@@ -266,6 +266,15 @@ class EntryControllerTest {
 		assertThat(titles(read(api.get(normal, "/api/entries?sort=CREATED")))).first().isEqualTo("E");
 	}
 
+	@Test
+	void releaseDateSortPutsEntriesWithoutADateLast() throws Exception {
+		api.createId(normal, movie("No date"));
+		api.createId(normal, movie("Old").known("releaseDate", "1990-01-01"));
+		api.createId(normal, movie("New").known("releaseDate", "2020-01-01"));
+		assertThat(titles(read(api.get(normal, "/api/entries?sort=RELEASE_DATE")))).containsExactly("New", "Old",
+				"No date");
+	}
+
 	static List<String> titles(JsonNode page) {
 		List<String> result = new ArrayList<>();
 		page.get("items").forEach(i -> result.add(i.get("title").asString()));

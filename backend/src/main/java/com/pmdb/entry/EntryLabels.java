@@ -6,9 +6,8 @@ import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.model.field.FieldState;
-import com.pmdb.tags.LabelRepository;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
+import com.pmdb.repository.GenreRepository;
+import com.pmdb.repository.TagRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,13 +30,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class EntryLabels {
 
-	@PersistenceContext
-	private EntityManager em;
+	private final TagRepository tags;
 
-	private final LabelRepository labels;
+	private final GenreRepository genres;
 
-	public EntryLabels(LabelRepository labels) {
-		this.labels = labels;
+	public EntryLabels(TagRepository tags, GenreRepository genres) {
+		this.tags = tags;
+		this.genres = genres;
 	}
 
 	/** A validated change, applied only when the whole write is valid. */
@@ -94,9 +93,9 @@ public class EntryLabels {
 			Tag tag = current.stream()
 				.filter(t -> t.getName().equals(name) && (ctx.fullAccess() || !t.isHidden()))
 				.findFirst()
-				.or(() -> labels.visibleTagNamed(name))
-				.or(() -> ctx.fullAccess() ? labels.hiddenTagNamed(ctx, name) : java.util.Optional.empty())
-				.orElseGet(() -> persist(new Tag(name, false)));
+				.or(() -> tags.findNamed(ctx, name, false))
+				.or(() -> tags.findNamed(ctx, name, true))
+				.orElseGet(() -> tags.save(new Tag(name, false)));
 			result.add(tag);
 		}
 		current.retainAll(result);
@@ -114,19 +113,14 @@ public class EntryLabels {
 			Genre genre = current.stream()
 				.filter(g -> g.getName().equals(name) && (ctx.fullAccess() || !g.isHidden()))
 				.findFirst()
-				.or(() -> labels.visibleGenreNamed(name))
-				.or(() -> ctx.fullAccess() ? labels.hiddenGenreNamed(ctx, name) : java.util.Optional.empty())
-				.orElseGet(() -> persist(new Genre(null, name)));
+				.or(() -> genres.findNamed(ctx, name, false))
+				.or(() -> genres.findNamed(ctx, name, true))
+				.orElseGet(() -> genres.save(new Genre(null, name)));
 			result.add(genre);
 		}
 		current.retainAll(result);
 		current.addAll(result);
 		entry.touch();
-	}
-
-	private <T> T persist(T label) {
-		em.persist(label);
-		return label;
 	}
 
 }

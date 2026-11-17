@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.repository;
 
 import com.pmdb.model.entity.AuthSession;
 import java.time.Instant;

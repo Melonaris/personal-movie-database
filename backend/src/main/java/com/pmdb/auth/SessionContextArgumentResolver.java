@@ -2,14 +2,16 @@ package com.pmdb.auth;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 /**
- * Lets controller methods declare a {@link SessionContext} parameter. Without a session the request fails as
- * unauthenticated (401), never with a default context.
+ * Lets controller methods declare a {@link SessionContext} parameter: the one {@link SessionAuthFilter} put into the
+ * security context. Without a session the request fails as unauthenticated (401), never with a default context.
  */
 public class SessionContextArgumentResolver implements HandlerMethodArgumentResolver {
 
@@ -21,8 +23,11 @@ public class SessionContextArgumentResolver implements HandlerMethodArgumentReso
 	@Override
 	public SessionContext resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
 			NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
-		return SessionContext.current()
-			.orElseThrow(() -> new AuthenticationCredentialsNotFoundException("no session"));
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof SessionContext ctx) {
+			return ctx;
+		}
+		throw new AuthenticationCredentialsNotFoundException("no session");
 	}
 
 }

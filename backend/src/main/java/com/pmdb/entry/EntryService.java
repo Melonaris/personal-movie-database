@@ -13,12 +13,20 @@ import com.pmdb.fields.RegisteredField.Kind;
 import com.pmdb.fields.RegisteredField;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.enums.EntrySort;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.spec.EntrySpecs;
 import com.pmdb.model.field.FieldState;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Sort.Order;
+import org.springframework.data.jpa.domain.PredicateSpecification;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,8 +65,24 @@ public class EntryService {
 
 	@Transactional(readOnly = true)
 	public Page<EntryView> list(SessionContext ctx, EntryListQuery query) {
-		return new Page<>(mapper.toViews(ctx, entries.list(ctx, query)), entries.count(ctx, query), query.page(),
-				query.size());
+		Specification<Entry> filter = Specification.where(EntrySpecs.ofType(query.type()))
+			.and(EntrySpecs.quickFilter(query.filter()))
+			// the "only hidden / only visible" filter exists in full mode only
+			.and(ctx.fullAccess() ? EntrySpecs.hiddenIs(query.hidden()) : PredicateSpecification.unrestricted());
+		org.springframework.data.domain.Page<Entry> page = entries.findLive(ctx, filter,
+				PageRequest.of(query.page(), query.size(), sortOf(query.sort())));
+		return new Page<>(mapper.toViews(ctx, page.getContent()), page.getTotalElements(), query.page(), query.size());
+	}
+
+	private static Sort sortOf(EntrySort sort) {
+		Order id = Order.asc("id");
+		Order title = Order.asc("title").ignoreCase();
+		return switch (sort) {
+			case TITLE -> Sort.by(title, id);
+			case CREATED -> Sort.by(Order.desc("createdAt"), id);
+			case UPDATED -> Sort.by(Order.desc("updatedAt"), id);
+			case RELEASE_DATE -> Sort.by(Order.desc("releaseDate").nullsLast(), title, id);
+		};
 	}
 
 	/**
@@ -81,10 +105,9 @@ public class EntryService {
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
-		if (full && write.hidden() != null) {
-			entry.setHidden(write.hidden());
-		}
-		entries.persist(ctx, entry);
+		// a normal-mode entry is always visible
+		entry.setHidden(full && Boolean.TRUE.equals(write.hidden()));
+		entries.save(entry);
 		return mapper.toView(ctx, entry);
 	}
 
@@ -115,7 +138,9 @@ public class EntryService {
 	public Page<EntryView> trash(SessionContext ctx, int page, int size) {
 		int p = Math.max(0, page);
 		int s = Math.clamp(size, 1, EntryListQuery.MAX_SIZE);
-		return new Page<>(mapper.toViews(ctx, entries.trash(ctx, p, s)), entries.trashCount(ctx), p, s);
+		org.springframework.data.domain.Page<Entry> trash = entries.findTrash(ctx,
+				PageRequest.of(p, s, Sort.by(Order.desc("deletedAt"), Order.asc("id"))));
+		return new Page<>(mapper.toViews(ctx, trash.getContent()), trash.getTotalElements(), p, s);
 	}
 
 	public EntryView restore(SessionContext ctx, UUID id) {
@@ -138,7 +163,7 @@ public class EntryService {
 	}
 
 	Entry load(SessionContext ctx, UUID id) {
-		return entries.find(ctx, id).orElseThrow(NotFoundException::new);
+		return entries.findLive(ctx, id).orElseThrow(NotFoundException::new);
 	}
 
 	/**

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.pmdb.config.AuthProperties;
+import com.pmdb.repository.AuthSessionRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

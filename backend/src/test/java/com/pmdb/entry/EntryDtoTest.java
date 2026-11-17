@@ -1,6 +1,5 @@
 package com.pmdb.entry;
 
-import static com.pmdb.auth.AuthTestSupport.as;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
@@ -65,16 +64,16 @@ class EntryDtoTest {
 	void normalModeJsonHasNoTraceOfHiddenData() {
 		UUID id = seed();
 		try {
-			String normal = as(SessionContext.FULL, () -> tx.execute(s -> json.writeValueAsString(
-					mapper.toView(SessionContext.NORMAL, em.find(Entry.class, id)))));
+			String normal = tx.execute(s -> json.writeValueAsString(
+					mapper.toView(SessionContext.NORMAL, em.find(Entry.class, id))));
 			assertThat(normal).doesNotContainIgnoringCase("hidden")
 				.doesNotContain("secret label")
 				.doesNotContain("Secret genre")
 				.contains("comfort watch")
 				.contains("Drama");
 
-			String full = as(SessionContext.FULL, () -> tx.execute(
-					s -> json.writeValueAsString(mapper.toView(SessionContext.FULL, em.find(Entry.class, id)))));
+			String full = tx.execute(
+					s -> json.writeValueAsString(mapper.toView(SessionContext.FULL, em.find(Entry.class, id))));
 			assertThat(full).contains("\"hidden\":false").contains("secret label").contains("Secret genre");
 		}
 		finally {
@@ -117,7 +116,7 @@ class EntryDtoTest {
 	}
 
 	private UUID seed() {
-		return as(SessionContext.FULL, () -> tx.execute(s -> {
+		return tx.execute(s -> {
 			Tag visibleTag = new Tag("comfort watch", false);
 			Tag hiddenTag = new Tag("secret label", true);
 			Genre drama = new Genre(null, "Drama");
@@ -134,7 +133,7 @@ class EntryDtoTest {
 			e.getGenres().add(secret);
 			em.persist(e);
 			return e.getId();
-		}));
+		});
 	}
 
 	private void delete(UUID id) {

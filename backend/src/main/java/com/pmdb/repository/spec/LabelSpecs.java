@@ -1,0 +1,33 @@
+package com.pmdb.repository.spec;
+
+import java.util.Locale;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+/** Building blocks for tag and genre queries (both have a {@code name}). */
+public final class LabelSpecs {
+
+	/** By name, case-insensitive; the id makes the order stable. */
+	public static final Sort BY_NAME = Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
+
+	private LabelSpecs() {
+	}
+
+	/** Name contains {@code q}, case-insensitive; a null or blank {@code q} matches everything. */
+	public static <L> Specification<L> nameContains(String q) {
+		String needle = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+		if (needle.isEmpty()) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> cb.like(cb.lower(root.get("name")), "%" + escapeLike(needle) + "%", '!');
+	}
+
+	public static <L> Specification<L> hasId(java.util.UUID id) {
+		return (root, query, cb) -> cb.equal(root.get("id"), id);
+	}
+
+	private static String escapeLike(String s) {
+		return s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+	}
+
+}

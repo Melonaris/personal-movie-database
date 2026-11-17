@@ -41,18 +41,4 @@ public final class AuthTestSupport {
 		return login(mvc, FULL_PASSWORD);
 	}
 
-	/** Runs code as if inside a request of the given session (for service-level tests). */
-	public static <T> T as(SessionContext ctx, java.util.function.Supplier<T> code) {
-		var previous = org.springframework.security.core.context.SecurityContextHolder.getContext();
-		var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
-		context.setAuthentication(new SessionAuthentication(ctx));
-		org.springframework.security.core.context.SecurityContextHolder.setContext(context);
-		try {
-			return code.get();
-		}
-		finally {
-			org.springframework.security.core.context.SecurityContextHolder.setContext(previous);
-		}
-	}
-
 }

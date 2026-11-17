@@ -1,4 +1,4 @@
-package com.pmdb.fields;
+package com.pmdb.repository;
 
 import com.pmdb.model.entity.FieldDefinition;
 import org.springframework.data.jpa.repository.JpaRepository;

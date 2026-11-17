@@ -48,7 +48,7 @@ public class EntryMapper {
 
 	/** Maps a batch; computed fields are loaded with one query each for the whole batch. */
 	public List<EntryView> toViews(SessionContext ctx, List<Entry> entries) {
-		Map<UUID, Map<String, FieldValue>> computedValues = computed.load(entries.stream().map(Entry::getId).toList());
+		Map<UUID, Map<String, FieldValue>> computedValues = computed.load(ctx, entries.stream().map(Entry::getId).toList());
 		return entries.stream().map(e -> map(ctx, e, computedValues.getOrDefault(e.getId(), Map.of()))).toList();
 	}
 

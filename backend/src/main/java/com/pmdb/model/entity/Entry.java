@@ -27,29 +27,19 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.annotations.Filter;
-import org.hibernate.annotations.FilterDef;
 
 /**
- * A movie or series. Every user-facing column carries {@link EntryField}; see FieldRegistry.
+ * A movie or series. Every user-facing column carries {@link EntryField}; see FieldMetadataService.
  * <p>
- * Never load entries through a plain repository: all entry queries go through {@link EntryRepository}, which takes a
- * {@code SessionContext}, so hidden entries stay hidden in normal mode.
- * <p>
- * Hidden filtering safety net: the Hibernate filter {@value #VISIBLE_ONLY} is on in every Hibernate session (also for
- * {@code find} by id) and is only switched off for transactions of a full-access request (see VisibilityJpaDialect).
+ * Load entries only through the {@code EntryRepository} methods that take a {@code SessionContext}: they add the
+ * hidden filter ({@code VisibilitySpecs.visibleTo}), so hidden entries stay hidden in normal mode.
  * {@code @DynamicUpdate}: an update only writes the columns that changed, so a normal-mode edit never writes
  * {@code hidden}.
  */
 @Entity
 @Table(name = "entry")
-@FilterDef(name = Entry.VISIBLE_ONLY, defaultCondition = "hidden = false", autoEnabled = true, applyToLoadByKey = true)
-@Filter(name = Entry.VISIBLE_ONLY)
 @DynamicUpdate
 public class Entry {
-
-	/** Name of the Hibernate filter that hides hidden entries. */
-	public static final String VISIBLE_ONLY = "visibleOnly";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)

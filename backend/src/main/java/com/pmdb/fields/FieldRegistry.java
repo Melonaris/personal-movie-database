@@ -8,6 +8,7 @@ import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.AppliesTo;
 import com.pmdb.model.field.EntryField;
 import com.pmdb.model.field.FieldType;
+import com.pmdb.repository.FieldDefinitionRepository;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
