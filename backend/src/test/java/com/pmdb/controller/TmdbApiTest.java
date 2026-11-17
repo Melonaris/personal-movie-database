@@ -24,7 +24,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * TMDB search and preview through the API, against the WireMock fixtures (hand-written TMDB v3 responses). The
@@ -185,6 +188,49 @@ class TmdbApiTest {
 		ok(api.get(normal, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
 		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/movie/120")));
 		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/search/tv")));
+	}
+
+	/** The add flow end to end: the preview's values, plus the status the user chooses, are a valid create. */
+	private JsonNode addFromPreview(String type, int tmdbId, String status) throws Exception {
+		ObjectNode request = (ObjectNode) ok(api.get(normal, "/api/tmdb/preview?type=" + type + "&tmdbId=" + tmdbId));
+		request.remove("seasonCount");
+		request.remove("totalEpisodes");
+		request.put("status", status);
+		MockHttpServletResponse created = mvc
+			.perform(MockMvcRequestBuilders.post("/api/entries")
+				.cookie(normal)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(request.toString()))
+			.andReturn()
+			.getResponse();
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		return read(created);
+	}
+
+	@Test
+	void aMovieAndASeriesCanBeAddedFromTheirPreview() throws Exception {
+		JsonNode heat = addFromPreview("MOVIE", 949, "WATCHED");
+		assertThat(heat.get("title").asString()).isEqualTo("Heat");
+		assertThat(heat.get("tmdbId").asInt()).isEqualTo(949);
+		assertThat(heat.get("runtimeMinutes").asInt()).isEqualTo(170);
+		assertThat(heat.get("genres")).hasSize(4);
+		assertThat(heat.get("fieldStates").get("description").asString()).isEqualTo("KNOWN");
+
+		JsonNode bb = addFromPreview("SERIES", 1396, "WANT_TO_WATCH");
+		assertThat(bb.get("seriesStatus").asString()).isEqualTo("ENDED");
+		assertThat(bb.get("seasonCount").asInt()).isEqualTo(5);
+		assertThat(bb.get("totalEpisodes").asInt()).isEqualTo(62);
+		assertThat(bb.get("status").asString()).isEqualTo("WANT_TO_WATCH");
+
+		// TMDB genres were created once and are shared ("Drama" and "Crime" are on both)
+		assertThat(jdbc.queryForObject("select count(*) from genre", Integer.class)).isEqualTo(4);
+		// right after adding, both are duplicates by TMDB id, and their comparison is clean
+		JsonNode same = ok(api.get(normal, "/api/entries/similar?type=SERIES&tmdbId=1396"));
+		assertThat(same).singleElement().satisfies(n -> assertThat(n.get("sameTmdbId").asBoolean()).isTrue());
+		for (JsonNode e : List.of(heat, bb)) {
+			assertThat(ok(api.get(normal, "/api/entries/" + e.get("id").asString() + "/tmdb-diff")).get("differing"))
+				.isEmpty();
+		}
 	}
 
 	/** Checklist: hidden genres never appear in the TMDB preview in normal mode. */

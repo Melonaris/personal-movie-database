@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 4, sub-task 4.6
+- **Next:** Step 4, verify the done criteria
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -59,7 +59,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 4.3 tmdb-diff + take over values
 - [x] 4.4 Frontend add stepper
 - [x] 4.5 Frontend comparison screen
-- [ ] 4.6 Tests
+- [x] 4.6 Tests
 - [ ] Step 4 done criteria verified
 
 ### Step 5: Watch tracking (sonnet, medium)
