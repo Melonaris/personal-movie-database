@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 3, sub-task 3.8
+- **Next:** Step 4, sub-task 4.1
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -38,8 +38,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 3.5 Hidden tags and genres
 - [x] 3.6 Trash
 - [x] 3.7 Frontend: login, list, detail, edit form, icon, trash
-- [ ] 3.8 Tests (whole leak checklist)
-- [ ] Step 3 done criteria verified
+- [x] 3.8 Tests (whole leak checklist)
+- [x] Step 3 done criteria verified
 
 ### Step 4: TMDB and add flow (opus, high)
 - [ ] 4.1 TmdbClient + TmdbMapper
@@ -91,6 +91,33 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 3: Step 3 Auth, hidden mode, entry CRUD, trash (opus instead of fable)
+- All of 3.1 to 3.8 done and committed; done criteria verified: every leak-checklist item has a passing test (map below). Backend 123 tests green (`./mvnw test`), frontend 59 green (`npm test -- --watch=false`). Manual check in the browser against a throwaway Testcontainers DB (`./mvnw spring-boot:test-run`, which uses the test hashes): full login → add movie → hide it (icon shows) → logout → normal login: list empty, no "Only hidden" toggle, the detail URL shows "Not found" (404). The dev DB was not touched.
+- **Test passwords:** `src/test/resources/application.properties` now holds hashes of the dummy passwords `normal-test-password` / `full-test-password` (see `AuthTestSupport`); the passwords of the old test hashes were unknown.
+- **Leak checklist → tests:**
+  - `hidden` left out of DTOs: `EntryDtoTest`, `HiddenModeLeakTest.everyGetEndpoint…` / `.writeResponses…`, `FieldControllerTest`
+  - toggle, filter, icon not rendered: frontend `list.page.spec`, `detail.page.spec`, `entry-form.component.spec`, `trash.page.spec`, `label-chips.component.spec`; backend `HiddenModeLeakTest.theHiddenListFilterIsIgnoredInNormalMode`
+  - 404 never 403: `HiddenModeLeakTest.everyOperationOnAHiddenEntryIsA404…`, `EntryControllerTest.aHiddenEntryIsA404…`, `LabelTest.aHiddenLabelIsA404…`
+  - totals and pagination: `HiddenModeLeakTest.totalsAndPages…`, `EntryControllerTest.listFiltersAndCounts…`
+  - autocomplete: `LabelTest.autocompleteOffers…`, `HiddenModeLeakTest.autocomplete…`
+  - hidden labels never appear, same-name tag succeeds: `LabelTest` (several), `HiddenModeLeakTest.hiddenLabelsNeverAppear…` (search: step 6 and TMDB preview: step 4 must add their own)
+  - duplicate of a hidden entry: `HiddenModeLeakTest.creatingADuplicateOfAHiddenEntrySucceedsNormally` (the duplicate-check endpoint itself is step 4)
+  - trash: `TrashTest.hiddenEntriesInTheTrash…`, `HiddenModeLeakTest.theTrash…` (export: step 8)
+  - `/api/fields`: `FieldControllerTest`, `HiddenModeLeakTest.fieldsLeaveOut…`
+  - `HiddenModeLeakTest.everyGetEndpointInNormalModeReturnsNoTraceOfHiddenData` discovers **every** GET `/api/**` mapping, so new GET endpoints are checked automatically (fails on the hidden marker or the word "hidden" in any body). A deliberate leak in `LabelRepository` made 3 of its tests fail (checked, then reverted).
+  - also: session expiry and logout (`SessionAuthFilterTest`, `LoginTest`), timing (`LoginTest.bothLoginsHaveSimilarTiming`, `LoginServiceUnitTest.everyLoginChecksBothHashes`), trash (`TrashTest`)
+- Decisions not in plan.md (closest readings, please review):
+  1. **The Hibernate filter is switched per transaction, not by a HandlerInterceptor.** open-in-view is off, so there is no request-wide EntityManager an interceptor could enable the filter on. `VisibilityJpaDialect` (installed on the EMF by `WebConfig`) enables or disables `visibleOnly` at every transaction begin from the request's `SessionContext`. The filter is `autoEnabled` (fail closed: no session means normal mode) and `applyToLoadByKey` (covers `em.find`). There is no class named `VisibilityFilterInterceptor`. Consequence for tests: MockMvc tests must **not** be `@Transactional` (the outer test transaction would fix the filter state); they clean up with `TestData.wipe`.
+  2. Repository layer: `EntryRepository` (entries, lists, counts, trash) and `LabelRepository` (tags, genres). Every method takes `SessionContext` and adds explicit `hidden` conditions (`EntryRepository.visibleOnly(ctx, alias)`). Steps 4 to 8 should put their queries there too (watch data, tasks, similar, export), joined to entry and filtered on hidden.
+  3. Auth API: `POST /api/auth/login {password}` → 204 + cookie `pmdb_session` (HttpOnly, Secure, SameSite=Strict, Path=/, no Max-Age); 401 / 429 with empty bodies. `POST /api/auth/logout`, `GET /api/auth/session` (204 / 401). A new login deletes the browser's previous session. Rate limit: 5 failed logins per client address per minute (`app.auth.login-max-failures`, `app.auth.login-failure-window`); a success clears them. Cleanup job hourly (`app.auth.session-cleanup-interval`). Spring Security: stateless, no form or basic login, CSRF off (SameSite=Strict cookie plus JSON API), `UserDetailsServiceAutoConfiguration` excluded, ERROR dispatches permitted. Startup now also *warns* (does not refuse) when the two hashes have different BCrypt costs, since that would make the two logins take different times.
+  4. Entry API: `GET /api/entries?filter=ALL|WATCHLIST|WATCHED|STATUS_NEEDS_INPUT&type=&sort=TITLE|CREATED|UPDATED|RELEASE_DATE&page=&size=` → `{items,total,page,size}` (size at most 200); full mode only: `&hidden=true|false`, read as a raw string and ignored in normal mode, so even an invalid value makes no difference. `GET` / `PATCH` / `DELETE /api/entries/{id}`, `POST /api/entries`, body `{fields:{key:{state,value}}, hidden?}`. Edits use `PATCH /api/entries/{id}`; plan.md's `PATCH /api/entries/{id}/fields` (task completion, step 7) can be an alias of it. Create: `type` and `title` required, and every applicable needs-input field must be KNOWN or UNKNOWN (the 400 lists them). Errors: 400 `{errors:{key:msg}}`; bare 404 (also for trashed entries on the normal endpoints).
+  5. Response DTOs (`EntryDtos`): `NormalEntry` / `FullEntry` (adds `hidden`; labels as `{id,name,hidden}`). The `fields` map includes the computed fields (`ComputedFields`: lastWatched = latest watch_event; seasonCount / totalEpisodes from series_season; watchthroughStatus = the IN_PROGRESS one, else the most recently created; MISSING without data). In full mode `fields.hidden` is present and writable too; normal mode rejects `fields.hidden` exactly like a nonexistent key. Request bodies are read per mode (`EntryRequestReader`); the normal DTO has no `hidden`.
+  6. Tags and genres (`EntryLabels`) are written as name lists (`fields.tag` / `fields.genre`: KNOWN list or MISSING; UNKNOWN rejected). Normal mode keeps hidden links, links the visible label of that name or creates a new visible one. Full mode keeps the entry's existing label of that name, else takes the visible one, else the hidden one, else creates a visible one. Genres can be typed by hand (created with `tmdb_genre_id` null). `GET /api/tags?q=&limit=` and `GET /api/genres?q=`: normal = not hidden and used by at least one visible, non-deleted entry; full = all labels. `PATCH /api/tags/{id}` and `/api/genres/{id}` with `{hidden}` (full only; normal mode reads no properties and returns the label or 404). Hiding or unhiding a tag whose (name, hidden) twin exists merges the two (relinks entries, deletes this tag).
+  7. Trash: `DELETE /api/entries/{id}` (soft), `GET /api/trash`, `POST /api/trash/{id}/restore`, `DELETE /api/trash/{id}` (only entries already in the trash), `DELETE /api/trash` (normal mode leaves hidden trashed entries alone). Permanent delete is native SQL, so `ON DELETE CASCADE` does the work.
+  8. `Entry` has `@DynamicUpdate` (a normal-mode update never writes the `hidden` column); `hibernate.default_batch_fetch_size: 100`.
+  9. Frontend: `auth/` (service; guard on every page except login; 401 interceptor → /login) and `entries/` (model, service, `EntryFormComponent` generated from /api/fields, `LabelChipsComponent` with autocomplete, `HiddenIconComponent`). Full mode is recognised only from the data: `FieldService.canHide()` (the `hidden` field is in /api/fields) and `hidden` properties on entries and labels. The Add page is a plain manual create form for now; step 4 puts the TMDB stepper in front of it. Routes are lazy-loaded (initial bundle 382 kB; it was over the 500 kB warning budget otherwise). The login field submits on Enter explicitly.
+- Left open for later steps: the duplicate-check endpoint and TMDB preview (step 4), search (step 6), tasks (step 7) and export (step 8) each need normal-mode tests with hidden data. The generic GET test covers new GET endpoints automatically, but POST endpoints (search, import preview) need their own. The "Currently watching" list filter comes with step 5.
 
 ### Session 2: Step 2 Fields foundation (opus)
 - All of 2.1 to 2.7 done and committed; done criteria verified: backend 51 tests green (`./mvnw test`), frontend 29 green (`npm test -- --watch=false`). Startup check verified two ways: `FieldRegistryStartupTest` starts the real app with a test-only migration (`src/test/resources/db/broken-mapping`) and expects `FieldMappingException`; and by hand against the dev DB (extra `rating` row → app refuses to start; row removed → starts).

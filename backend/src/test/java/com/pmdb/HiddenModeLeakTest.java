@@ -1,0 +1,361 @@
+package com.pmdb;
+
+import static com.pmdb.entry.EntryApi.body;
+import static com.pmdb.entry.EntryApi.movie;
+import static com.pmdb.entry.EntryApi.read;
+import static com.pmdb.entry.EntryApi.series;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+
+import com.pmdb.auth.AuthTestSupport;
+import com.pmdb.entry.EntryApi;
+import com.pmdb.entry.TestData;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * The hidden-mode leak checklist from plan.md (Feature 3), end to end through the API: hidden entries, tags and genres
+ * are seeded in full mode, then every normal-mode endpoint is checked for any trace of them. Items not covered here
+ * have their own tests (see the comments on each test) or belong to later steps.
+ */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@AutoConfigureMockMvc
+class HiddenModeLeakTest {
+
+	/** Every seeded hidden thing carries this marker in its name, so a leak shows up in any response body. */
+	static final String SECRET = "zzsecret";
+
+	@Autowired
+	MockMvc mvc;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	@Autowired
+	@Qualifier("requestMappingHandlerMapping")
+	RequestMappingHandlerMapping mappings;
+
+	EntryApi api;
+
+	Cookie normal;
+
+	Cookie full;
+
+	UUID visibleMovie;
+
+	UUID hiddenMovie;
+
+	UUID hiddenSeries;
+
+	UUID hiddenTrashed;
+
+	UUID hiddenTag;
+
+	UUID hiddenGenre;
+
+	@BeforeEach
+	void seed() throws Exception {
+		TestData.wipe(jdbc);
+		api = new EntryApi(mvc);
+		normal = AuthTestSupport.normal(mvc);
+		full = AuthTestSupport.full(mvc);
+
+		hiddenGenre = UUID.randomUUID();
+		jdbc.update("insert into genre (id, name, hidden) values (?, ?, true)", hiddenGenre, SECRET + " genre");
+		jdbc.update("insert into genre (id, name) values (?, 'Drama')", UUID.randomUUID());
+
+		// a visible entry carrying a hidden tag and a hidden genre
+		visibleMovie = api.createId(full, movie("Heat").known("tmdbId", 949)
+			.known("tag", List.of("crime", SECRET + " tag"))
+			.known("genre", List.of("Drama", SECRET + " genre")));
+		hiddenTag = jdbc.queryForObject("select id from tag where name = ?", UUID.class, SECRET + " tag");
+		patchLabel(full, "tags", hiddenTag, "{\"hidden\":true}");
+
+		// hidden entries: one of each type, one in the trash; they carry tags only they use
+		hiddenMovie = api.createId(full, movie(SECRET + " movie").with("hidden", true)
+			.known("tmdbId", 4242)
+			.known("tag", List.of(SECRET + " only-hidden-entry")));
+		hiddenSeries = api.createId(full, series(SECRET + " series").with("hidden", true));
+		hiddenTrashed = api.createId(full, movie(SECRET + " trashed").with("hidden", true));
+		assertThat(api.delete(full, "/api/entries/" + hiddenTrashed).getStatus()).isEqualTo(204);
+		jdbc.update("insert into series_season values (?, 1, 10)", hiddenSeries);
+		jdbc.update("insert into watchthrough (id, entry_id, status) values (?, ?, 'IN_PROGRESS')", UUID.randomUUID(),
+				hiddenSeries);
+		jdbc.update("insert into watch_event (id, entry_id, watched_on) values (?, ?, current_date)", UUID.randomUUID(),
+				hiddenMovie);
+
+		// a visible entry in the trash, so the trash isn't trivially empty
+		UUID visibleTrashed = api.createId(normal, movie("Ronin"));
+		api.delete(normal, "/api/entries/" + visibleTrashed);
+	}
+
+	@AfterEach
+	void clean() {
+		TestData.wipe(jdbc);
+	}
+
+	private MockHttpServletResponse patchLabel(Cookie session, String kind, UUID id, String json) throws Exception {
+		return mvc
+			.perform(patch("/api/" + kind + "/" + id).cookie(session).contentType(MediaType.APPLICATION_JSON).content(json))
+			.andReturn()
+			.getResponse();
+	}
+
+	/** A normal-mode response: no hidden data, no {@code hidden} property, no {@code fullAccess}. */
+	private static void assertNoTrace(String what, MockHttpServletResponse r) throws Exception {
+		assertThat(r.getStatus()).as(what + " status").isNotEqualTo(403);
+		assertThat(r.getContentAsString()).as(what)
+			.doesNotContain(SECRET)
+			.doesNotContainIgnoringCase("hidden")
+			.doesNotContainIgnoringCase("fullAccess");
+		assertThat(r.getHeaderNames()).as(what + " headers").noneMatch(h -> h.toLowerCase().contains("hidden"));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// "Integration test: every GET or search endpoint, called in normal mode with hidden rows seeded, must return none
+	// of them." Discovers every GET endpoint, so a new endpoint is covered automatically.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void everyGetEndpointInNormalModeReturnsNoTraceOfHiddenData() throws Exception {
+		List<String> checked = new ArrayList<>();
+		for (Map.Entry<RequestMappingInfo, HandlerMethod> m : mappings.getHandlerMethods().entrySet()) {
+			RequestMappingInfo info = m.getKey();
+			if (!info.getMethodsCondition().getMethods().contains(RequestMethod.GET)) {
+				continue;
+			}
+			for (String pattern : info.getDirectPaths().isEmpty() ? info.getPatternValues() : info.getDirectPaths()) {
+				if (!pattern.startsWith("/api/")) {
+					continue;
+				}
+				for (UUID id : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, hiddenTag, hiddenGenre)) {
+					String url = pattern.replace("{id}", id.toString());
+					MockHttpServletResponse r = api.get(normal, url);
+					assertNoTrace("GET " + url, r);
+					checked.add(pattern);
+					if (!pattern.contains("{")) {
+						break;
+					}
+					// an id the session can't see answers like one that doesn't exist
+					assertThat(r.getStatus()).as("GET " + url).isEqualTo(404);
+				}
+			}
+		}
+		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
+				"/api/fields", "/api/auth/session");
+		// the list views with every filter and sort
+		for (String q : List.of("filter=WATCHLIST", "filter=WATCHED", "filter=STATUS_NEEDS_INPUT", "type=SERIES",
+				"type=MOVIE", "sort=CREATED", "sort=UPDATED", "sort=RELEASE_DATE", "q=" + SECRET)) {
+			assertNoTrace(q, api.get(normal, "/api/entries?" + q));
+			assertNoTrace(q, api.get(normal, "/api/tags?" + q));
+			assertNoTrace(q, api.get(normal, "/api/genres?" + q));
+		}
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "the hidden property is left out of DTOs (separate DTO mapping, not just a null value)"
+	// (also EntryDtoTest.normalDtoTypesHaveNoHiddenPropertyAtAll, FieldControllerTest)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void writeResponsesInNormalModeHaveNoHiddenProperty() throws Exception {
+		assertNoTrace("create", api.create(normal, movie("New").with("hidden", true)));
+		assertNoTrace("update", api.update(normal, visibleMovie, body().known("title", "Heat 2").with("hidden", true)));
+		assertNoTrace("tag patch", patchLabel(normal, "tags",
+				jdbc.queryForObject("select id from tag where name = 'crime'", UUID.class), "{\"hidden\":true}"));
+		UUID trashed = api.createId(normal, movie("Bye"));
+		api.delete(normal, "/api/entries/" + trashed);
+		assertNoTrace("restore", api.post(normal, "/api/trash/" + trashed + "/restore"));
+		assertThat(jdbc.queryForObject("select count(*) from entry where hidden and title not like ?", Integer.class,
+				SECRET + "%")).as("nothing became hidden").isZero();
+		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isEqualTo(1);
+	}
+
+	@Test
+	void fullModeResponsesDoCarryTheHiddenProperty() throws Exception {
+		assertThat(read(api.entry(full, hiddenMovie)).get("hidden").asBoolean()).isTrue();
+		assertThat(read(api.get(full, "/api/entries")).get("total").asLong()).isEqualTo(3);
+		assertThat(api.get(full, "/api/tags").getContentAsString()).contains(SECRET);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "the hide toggle, filter and icon are not rendered in the UI" (frontend specs: list.page, detail.page,
+	// entry-form.component, trash.page, label-chips.component). Backend part: the hidden list filter doesn't exist in
+	// normal mode; any value is ignored like an unknown parameter.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void theHiddenListFilterIsIgnoredInNormalMode() throws Exception {
+		String plain = api.get(normal, "/api/entries").getContentAsString();
+		for (String value : List.of("true", "false", "garbage", "")) {
+			MockHttpServletResponse r = api.get(normal, "/api/entries?hidden=" + value);
+			assertThat(r.getStatus()).isEqualTo(200);
+			assertThat(r.getContentAsString()).isEqualTo(plain);
+		}
+		assertThat(EntryControllerTestAccess.titles(read(api.get(full, "/api/entries?hidden=true"))))
+			.allMatch(t -> t.startsWith(SECRET));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "a hidden entry returns 404, never 403"
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void everyOperationOnAHiddenEntryIsA404LikeANonexistentOne() throws Exception {
+		UUID none = UUID.randomUUID();
+		record Call(String name, MockHttpServletResponse hidden, MockHttpServletResponse missing) {
+		}
+		List<Call> calls = List.of(
+				new Call("get", api.entry(normal, hiddenMovie), api.entry(normal, none)),
+				new Call("update", api.update(normal, hiddenMovie, body().known("title", "x")),
+						api.update(normal, none, body().known("title", "x"))),
+				new Call("delete", api.delete(normal, "/api/entries/" + hiddenMovie),
+						api.delete(normal, "/api/entries/" + none)),
+				new Call("restore", api.post(normal, "/api/trash/" + hiddenTrashed + "/restore"),
+						api.post(normal, "/api/trash/" + none + "/restore")),
+				new Call("delete permanently", api.delete(normal, "/api/trash/" + hiddenTrashed),
+						api.delete(normal, "/api/trash/" + none)),
+				new Call("tag", patchLabel(normal, "tags", hiddenTag, "{}"), patchLabel(normal, "tags", none, "{}")),
+				new Call("genre", patchLabel(normal, "genres", hiddenGenre, "{}"),
+						patchLabel(normal, "genres", none, "{}")));
+		for (Call c : calls) {
+			assertThat(c.hidden().getStatus()).as(c.name()).isEqualTo(404).isEqualTo(c.missing().getStatus());
+			assertThat(c.hidden().getContentAsString()).as(c.name()).isEqualTo(c.missing().getContentAsString());
+			assertThat(c.hidden().getHeaderNames()).as(c.name())
+				.containsExactlyInAnyOrderElementsOf(c.missing().getHeaderNames());
+		}
+		// nothing changed
+		assertThat(jdbc.queryForObject("select count(*) from entry where title like ?", Integer.class, SECRET + "%"))
+			.isEqualTo(3);
+		assertThat(jdbc.queryForObject("select deleted_at from entry where id = ?", Object.class, hiddenMovie)).isNull();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "totals and pagination counts exclude hidden entries"
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void totalsAndPagesCountOnlyVisibleEntries() throws Exception {
+		assertThat(read(api.get(normal, "/api/entries")).get("total").asLong()).isEqualTo(1);
+		assertThat(read(api.get(normal, "/api/entries?filter=WATCHED")).get("total").asLong()).isEqualTo(1);
+		assertThat(read(api.get(normal, "/api/entries?filter=WATCHLIST")).get("total").asLong()).isZero();
+		assertThat(read(api.get(normal, "/api/entries?type=SERIES")).get("total").asLong()).isZero();
+		assertThat(read(api.get(normal, "/api/trash")).get("total").asLong()).isEqualTo(1);
+		// page 2 of size 1 is empty: no gap where a hidden entry would be
+		assertThat(read(api.get(normal, "/api/entries?size=1&page=1")).get("items")).isEmpty();
+		assertThat(read(api.get(full, "/api/entries")).get("total").asLong()).isEqualTo(3);
+		assertThat(read(api.get(full, "/api/trash")).get("total").asLong()).isEqualTo(2);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "tag and genre autocomplete only offer values that are visible themselves and used by visible entries"
+	// (more cases in LabelTest.autocompleteOffersOnlyVisibleTagsUsedByVisibleEntries)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void autocompleteOffersOnlyVisibleLabelsOfVisibleEntries() throws Exception {
+		assertThat(read(api.get(normal, "/api/tags")).toString()).contains("crime").doesNotContain(SECRET);
+		assertThat(read(api.get(normal, "/api/genres")).toString()).contains("Drama").doesNotContain(SECRET);
+		assertThat(read(api.get(normal, "/api/tags?q=" + SECRET))).isEmpty();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "hidden genres and tags never appear in entries, lists, search results or the preview; creating a tag
+	// with the same name as a hidden one succeeds normally" (search: step 6, preview: step 4; more in LabelTest)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void hiddenLabelsNeverAppearAndTheirNamesCanBeReused() throws Exception {
+		assertNoTrace("entry", api.entry(normal, visibleMovie));
+		assertThat(read(api.entry(normal, visibleMovie)).get("tags").toString()).contains("crime");
+		MockHttpServletResponse r = api.create(normal, movie("Ronin 2").known("tag", List.of(SECRET + " tag"))
+			.known("genre", List.of(SECRET + " genre")));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("select count(*) from tag where name = ?", Integer.class, SECRET + " tag"))
+			.isEqualTo(2);
+		// a normal-mode edit keeps the hidden links
+		api.update(normal, visibleMovie, body().known("tag", List.of("other")).known("genre", List.of("Drama")));
+		assertThat(jdbc.queryForObject("select count(*) from entry_tag where entry_id = ? and tag_id = ?",
+				Integer.class, visibleMovie, hiddenTag)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_genre where entry_id = ? and genre_id = ?",
+				Integer.class, visibleMovie, hiddenGenre)).isEqualTo(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "the duplicate check (title similarity and TMDB id) only sees visible entries, and creating a duplicate
+	// of a hidden entry succeeds normally (there is no unique constraint that could fail)". The duplicate check endpoint
+	// comes in step 4; the create part is testable now.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void creatingADuplicateOfAHiddenEntrySucceedsNormally() throws Exception {
+		MockHttpServletResponse r = api.create(normal, movie(SECRET + " movie").known("tmdbId", 4242));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("select count(*) from entry where tmdb_id = 4242", Integer.class)).isEqualTo(2);
+		assertThat(read(api.get(normal, "/api/entries")).get("total").asLong()).isEqualTo(2);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "the trash and JSON export only contain visible entries" (export: step 8; more in TrashTest)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes() throws Exception {
+		MockHttpServletResponse trash = api.get(normal, "/api/trash");
+		assertNoTrace("trash", trash);
+		assertThat(EntryControllerTestAccess.titles(read(trash))).containsExactly("Ronin");
+		assertThat(api.delete(normal, "/api/trash").getStatus()).isEqualTo(204);
+		assertThat(jdbc.queryForObject("select count(*) from entry where id = ?", Integer.class, hiddenTrashed))
+			.isEqualTo(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "/api/fields leaves out the hidden field" (also FieldControllerTest)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void fieldsLeaveOutTheHiddenField() throws Exception {
+		assertNoTrace("fields", api.get(normal, "/api/fields"));
+		assertThat(api.get(full, "/api/fields").getContentAsString()).contains("\"key\":\"hidden\"");
+	}
+
+	/** Computed values of hidden entries (watch data, seasons) are never reachable either. */
+	@Test
+	void computedDataOfHiddenEntriesStaysHidden() throws Exception {
+		assertThat(read(api.entry(full, hiddenSeries)).at("/fields/seasonCount/value").asInt()).isEqualTo(1);
+		assertThat(api.entry(normal, hiddenSeries).getStatus()).isEqualTo(404);
+		assertNoTrace("list", api.get(normal, "/api/entries?type=SERIES"));
+	}
+
+	/** Small bridge to the helper in another package. */
+	static final class EntryControllerTestAccess {
+
+		static List<String> titles(tools.jackson.databind.JsonNode page) {
+			List<String> result = new ArrayList<>();
+			page.get("items").forEach(i -> result.add(i.get("title").asString()));
+			return result;
+		}
+
+	}
+
+}
