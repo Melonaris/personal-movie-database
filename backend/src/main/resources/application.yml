@@ -11,6 +11,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      # loads tags, genres and unknown markers of a whole list page in a few queries
+      hibernate.default_batch_fetch_size: 100
   flyway:
     enabled: true
 

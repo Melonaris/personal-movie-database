@@ -3,6 +3,8 @@ package com.pmdb.entry;
 import com.pmdb.auth.SessionContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,6 +49,51 @@ public class EntryRepository {
 			.setParameter("id", id)
 			.getResultStream()
 			.findFirst();
+	}
+
+	/** One page of non-deleted entries the session may see. */
+	public List<Entry> list(SessionContext ctx, EntryListQuery query) {
+		String jpql = "select e from Entry e" + where(ctx, query) + orderBy(query.sort());
+		return params(em.createQuery(jpql, Entry.class), query).setFirstResult(query.page() * query.size())
+			.setMaxResults(query.size())
+			.getResultList();
+	}
+
+	/** The total for {@link #list}: hidden entries are never counted in normal mode. */
+	public long count(SessionContext ctx, EntryListQuery query) {
+		return params(em.createQuery("select count(e) from Entry e" + where(ctx, query), Long.class), query)
+			.getSingleResult();
+	}
+
+	private static String where(SessionContext ctx, EntryListQuery query) {
+		StringBuilder w = new StringBuilder(" where e.deletedAt is null").append(visibleOnly(ctx, "e"));
+		if (query.type() != null) {
+			w.append(" and e.type = :type");
+		}
+		switch (query.filter()) {
+			case WATCHLIST -> w.append(" and e.status = com.pmdb.entry.EntryStatus.WANT_TO_WATCH");
+			case WATCHED -> w.append(" and e.status = com.pmdb.entry.EntryStatus.WATCHED");
+			case STATUS_NEEDS_INPUT -> w.append(" and e.status is null and 'status' not member of e.unknownFields");
+			case ALL -> {
+			}
+		}
+		return w.toString();
+	}
+
+	private static String orderBy(EntryListQuery.Sort sort) {
+		return switch (sort) {
+			case TITLE -> " order by lower(e.title), e.id";
+			case CREATED -> " order by e.createdAt desc, e.id";
+			case UPDATED -> " order by e.updatedAt desc, e.id";
+			case RELEASE_DATE -> " order by e.releaseDate desc nulls last, lower(e.title), e.id";
+		};
+	}
+
+	private static <T> TypedQuery<T> params(TypedQuery<T> q, EntryListQuery query) {
+		if (query.type() != null) {
+			q.setParameter("type", query.type());
+		}
+		return q;
 	}
 
 	/** Saves a new entry. In normal mode it is always visible. */

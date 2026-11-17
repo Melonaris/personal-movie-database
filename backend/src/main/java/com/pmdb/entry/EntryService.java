@@ -1,0 +1,140 @@
+package com.pmdb.entry;
+
+import com.pmdb.api.NotFoundException;
+import com.pmdb.auth.SessionContext;
+import com.pmdb.entry.EntryDtos.EntryView;
+import com.pmdb.entry.EntryDtos.EntryWrite;
+import com.pmdb.entry.EntryDtos.Page;
+import com.pmdb.fields.FieldRegistry;
+import com.pmdb.fields.FieldState;
+import com.pmdb.fields.FieldStateService;
+import com.pmdb.fields.FieldValidationException;
+import com.pmdb.fields.FieldValue;
+import com.pmdb.fields.RegisteredField;
+import com.pmdb.fields.RegisteredField.Kind;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Entry create, read, update and list. Every write goes through {@link FieldStateService} (column fields) and
+ * {@link EntryLabels} (tags and genres), so field states stay consistent. In normal mode {@code hidden} is never
+ * read, written or mentioned; hidden entries are reported as not found.
+ */
+@Service
+@Transactional
+public class EntryService {
+
+	private final EntryRepository entries;
+
+	private final FieldRegistry registry;
+
+	private final FieldStateService fieldStates;
+
+	private final EntryLabels labels;
+
+	private final EntryMapper mapper;
+
+	public EntryService(EntryRepository entries, FieldRegistry registry, FieldStateService fieldStates,
+			EntryLabels labels, EntryMapper mapper) {
+		this.entries = entries;
+		this.registry = registry;
+		this.fieldStates = fieldStates;
+		this.labels = labels;
+		this.mapper = mapper;
+	}
+
+	@Transactional(readOnly = true)
+	public EntryView get(SessionContext ctx, UUID id) {
+		return mapper.toView(ctx, load(ctx, id));
+	}
+
+	@Transactional(readOnly = true)
+	public Page<EntryView> list(SessionContext ctx, EntryListQuery query) {
+		return new Page<>(mapper.toViews(ctx, entries.list(ctx, query)), entries.count(ctx, query), query.page(),
+				query.size());
+	}
+
+	/**
+	 * Creates an entry. {@code type} and {@code title} are required, and every applicable field that needs input must
+	 * be given a value or be marked unknown, so a new entry starts without a task.
+	 */
+	public EntryView create(SessionContext ctx, EntryWrite write) {
+		boolean full = ctx.fullAccess();
+		EntryType type = parseType(write.fields().get("type"), full);
+		Entry entry = new Entry(type, null);
+		Map<String, String> errors = apply(ctx, entry, write.fields());
+		if (!write.fields().containsKey("title")) {
+			errors.put("title", "Title is required");
+		}
+		if (errors.isEmpty()) {
+			for (RegisteredField f : fieldStates.missingInput(entry, full)) {
+				errors.put(f.key(), f.label() + " needs a value or must be marked unknown");
+			}
+		}
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
+		}
+		if (full && write.hidden() != null) {
+			entry.setHidden(write.hidden());
+		}
+		entries.persist(ctx, entry);
+		return mapper.toView(ctx, entry);
+	}
+
+	/** Changes the given fields; fields that are left out stay as they are. A MISSING result is allowed (task). */
+	public EntryView update(SessionContext ctx, UUID id, EntryWrite write) {
+		Entry entry = load(ctx, id);
+		Map<String, String> errors = apply(ctx, entry, write.fields());
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
+		}
+		if (ctx.fullAccess() && write.hidden() != null && write.hidden() != entry.isHidden()) {
+			entry.setHidden(write.hidden());
+			entry.touch();
+		}
+		return mapper.toView(ctx, entry);
+	}
+
+	Entry load(SessionContext ctx, UUID id) {
+		return entries.find(ctx, id).orElseThrow(NotFoundException::new);
+	}
+
+	/**
+	 * Validates and applies every input and returns the errors; with errors the caller must throw, so the transaction
+	 * rolls back. Column fields go through FieldStateService, tags and genres through EntryLabels.
+	 */
+	private Map<String, String> apply(SessionContext ctx, Entry entry, Map<String, FieldValue> inputs) {
+		Map<String, FieldValue> columns = new LinkedHashMap<>();
+		Map<String, FieldValue> joins = new LinkedHashMap<>();
+		inputs.forEach((key, value) -> {
+			boolean join = registry.find(key, ctx.fullAccess()).map(f -> f.kind() == Kind.JOIN).orElse(false);
+			(join ? joins : columns).put(key, value);
+		});
+		Map<String, String> errors = new LinkedHashMap<>();
+		try {
+			// validates everything first and changes nothing on an error
+			fieldStates.applyAll(entry, columns, ctx.fullAccess());
+		}
+		catch (FieldValidationException e) {
+			errors.putAll(e.errors());
+		}
+		EntryLabels.Prepared prepared = labels.prepare(ctx, entry, joins, errors);
+		if (errors.isEmpty()) {
+			prepared.applyTo(entry);
+		}
+		// with errors the caller throws, which rolls back any column change made above
+		return errors;
+	}
+
+	private EntryType parseType(FieldValue input, boolean full) {
+		RegisteredField typeField = registry.find("type", full).orElseThrow();
+		if (input == null || input.state() != FieldState.KNOWN || input.value() == null) {
+			throw new FieldValidationException("type", "Type is required");
+		}
+		return (EntryType) fieldStates.convert(typeField, input.value());
+	}
+
+}

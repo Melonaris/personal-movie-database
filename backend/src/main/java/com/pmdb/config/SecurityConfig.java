@@ -2,6 +2,7 @@ package com.pmdb.config;
 
 import com.pmdb.auth.LoginService;
 import com.pmdb.auth.SessionAuthFilter;
+import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,6 +39,9 @@ public class SecurityConfig {
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/logout")
+				.permitAll()
+				// error dispatches of requests that already passed the checks (Boot's generic error body)
+				.dispatcherTypeMatchers(DispatcherType.ERROR)
 				.permitAll()
 				.anyRequest()
 				.authenticated());
