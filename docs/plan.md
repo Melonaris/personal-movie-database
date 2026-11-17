@@ -81,17 +81,17 @@ private Integer rating;
   - read-only COMPUTED, e.g. `lastWatched`, `seasonCount`, `totalEpisodes`
 
   Each type defines its search operators, its input widget, and its "unknown" display.
-- At startup, `FieldRegistry` scans `Entry` by reflection and builds the list of fields: key, label, type, rules, allowed operators, JPA path. Computed and joined fields such as `lastWatched`, `genre`, `seasonCount`, `totalEpisodes` and `watchthroughStatus` are registered by hand in the same registry.
-- `GET /api/fields` returns the registry. The Angular edit form, the preview screen and the query builder all render from it, so a new field appears in the UI with no frontend change (unless it needs a special widget).
+- At startup, `FieldMetadataService` reads the `@EntryField` annotations of `Entry` (metadata only, never entity values) and builds the list of fields: key, label, type, rules, allowed operators, JPA path. Computed and joined fields such as `lastWatched`, `genre`, `seasonCount`, `totalEpisodes` and `watchthroughStatus` are registered by hand in the same service.
+- `GET /api/fields` returns the field metadata. The Angular edit form, the preview screen and the query builder all render from it, so a new field appears in the UI with no frontend change (unless it needs a special widget).
 - **Validation:** the backend checks the annotation rules. The frontend uses the same rules from `/api/fields` for instant feedback.
-- **Adding a field is a developer task:** one Flyway migration plus the entity field with its annotation, then restart. There is no runtime field editor. The migration:
+- **Adding a field is a developer task:** one Flyway migration plus the entity field with its annotation, and the typed code that carries it (accessor in `FieldStateService`, request / response DTOs, frontend model; see the checklist in [architecture.md](architecture.md)), then restart. There is no runtime field editor. The migration:
   ```sql
   ALTER TABLE entry ADD COLUMN rating int;
   INSERT INTO field_definition (field_key, applies_to, needs_input, added_in_version) VALUES ('rating', 'ALL', true, 2);
   ```
   Every existing entry now has `rating = null` and no unknown marker, so each one gets a task automatically. Adding fields several times works the same way, with nothing else to update.
 - **Removing a field:** the migration drops the column and deletes its `field_definition` row and its `entry_unknown_field` rows.
-- **Startup check:** `FieldRegistry` compares the annotated fields in code with the `field_definition` rows. If they don't match, the app refuses to start, so a forgotten `INSERT` or annotation is caught immediately.
+- **Startup check:** `FieldMetadataService` compares the annotated fields in code with the `field_definition` rows. If they don't match, the app refuses to start, so a forgotten `INSERT` or annotation is caught immediately. `FieldStateService` likewise refuses to start when a column or computed field has no typed accessor.
 
 **Field states: null + explicit unknown marker.** A column always keeps its real type (an integer year stays an integer), and there are no placeholder values like 0 or "unknown":
 
@@ -101,7 +101,7 @@ private Integer rating;
 | null | yes | UNKNOWN (you confirmed it) | per-type "unknown" display, e.g. "unknown" for text, "–" for a year |
 | null | no | MISSING → task | "needs input" |
 
-- **API shape:** the backend combines the column and the marker into one value per field, e.g. `"releaseYear": {"state":"KNOWN","value":1998}`, `{"state":"UNKNOWN"}` or `{"state":"MISSING"}`. On writes, the frontend sends a value or `UNKNOWN`.
+- **API shape** (since step 3R; details in [architecture.md](architecture.md)): responses have typed properties (absent when empty) plus a map `fieldStates {key: KNOWN|UNKNOWN|MISSING}` for every field that applies to the entry's type, e.g. `"releaseDate": "1998-05-01", "fieldStates": {"releaseDate": "KNOWN", "description": "UNKNOWN", ...}`. Requests are typed too (`EntryRequest`): a property with a value sets it, a property sent as `null` clears it (MISSING), and a field key in `unknownFields` marks it unknown. PATCH changes only the properties present in the JSON (the request DTO records which ones were present). Field keys equal the property names, except `tag` / `genre` for `tags` / `genres`. The frontend form still works per field with `{state, value}` and converts in `utils/field-values.ts`.
 - **Keeping it consistent** (`FieldStateService`, in the same transaction):
   - setting a value deletes the marker
   - marking unknown sets the column to null and inserts the marker
@@ -127,8 +127,8 @@ private Integer rating;
     { "field": "watchthroughStatus", "cmp": "EQ", "value": "ABANDONED" } ] },
   "sort": [{ "field": "releaseDate", "dir": "DESC" }], "page": 0, "size": 50 }
 ```
-- Backend: a sealed `FilterNode` interface (`Group` | `Condition`), deserialized polymorphically with Jackson. `SpecificationBuilder` walks the tree recursively and returns a JPA Criteria `Specification<Entry>`.
-- Only fields and operators listed in `FieldRegistry` are accepted, so there is no SQL injection and no arbitrary column access. Values are converted to the field's type. Join fields use subqueries or `EXISTS`, which avoids duplicate rows.
+- Backend: a sealed `FilterNode` interface (`Group` | `Condition`), deserialized polymorphically with Jackson. `SpecificationBuilder` walks the tree recursively and returns a JPA Criteria `Specification<Entry>`, built from the composable blocks in `repository/spec/` and run through `EntryRepository.findLive(ctx, spec, pageable)`, which always adds the hidden and trash filters.
+- Only fields and operators listed in `FieldMetadataService` are accepted, so there is no SQL injection and no arbitrary column access. Values are converted to the field's type. Join fields use subqueries or `EXISTS`, which avoids duplicate rows.
 - **Operators:**
   - comparisons: EQ, NEQ, LT, LTE, GT, GTE, BETWEEN, CONTAINS (ILIKE), IN
   - field states: **HAS_VALUE**, **IS_UNKNOWN** (marker exists), **IS_MISSING** (null and no marker). Plain IS_NULL isn't offered, because it would mix up "unknown" and "missing".
@@ -141,7 +141,7 @@ private Integer rating;
 - **Login:** checks the password against **both** hashes from config every time, so the response time is the same for either password. If either matches, the backend creates the same kind of random token and stores the session with `full_access` true or false. A wrong password gets a generic 401, and login is rate-limited.
 - **Session length: 8 hours, fixed** from login. It doesn't extend with activity. After that you log in again. The cookie is a session cookie, so closing the browser also logs you out. Logout deletes the session row.
 - **Token:** sent in an HttpOnly, Secure, SameSite=Strict cookie, so JavaScript can't read it and there is nothing to decode. A custom `OncePerRequestFilter` looks up the token hash and puts a `SessionContext(fullAccess)` in the security context.
-- **Central filtering:** a Hibernate `@Filter("visibleOnly")` on `Entry` is turned on for every request where `fullAccess=false`, via a filter or `HandlerInterceptor`. The search `SpecificationBuilder` also always adds `hidden = false` in that case.
+- **Central filtering** (since step 3R): one mechanism, Specifications. `VisibilitySpecs.visibleTo(ctx)` adds `hidden = false` in normal mode, and every repository method that returns entries takes the `SessionContext` and composes it (`EntryRepository.findLive(ctx, ...)`, `findInTrash`, `deletePermanently`, ...). The search `SpecificationBuilder` goes through the same methods. (Step 3 used a Hibernate `@Filter` switched per transaction; step 3R removed it.)
 - **Queries that don't go through `Entry` itself** must also join to entry and filter on `hidden`. The entity filter alone doesn't cover them. This applies to:
   - watch events and watchthroughs (e.g. "continue watching")
   - tasks
@@ -149,8 +149,8 @@ private Integer rating;
   - counts
   - **tag and genre lists and autocomplete:** only tags and genres used by at least one visible entry. Otherwise a tag you created in full mode would show up in normal mode.
 
-  All such queries live in one repository layer, which takes `SessionContext` as a required parameter.
-- **Only full mode can set `hidden`.** Normal mode uses separate request and response DTOs that have no `hidden` property. Jackson ignores unknown properties, so a `hidden` value sent by a normal session is dropped silently, exactly like any unknown field. An update in normal mode never touches the column. Full mode uses DTOs that include `hidden`, and only full mode shows the toggle.
+  All such queries live in the repository layer and take `SessionContext` as a required parameter (labels: `VisibilitySpecs.tagVisibleTo` / `genreVisibleTo`; watch data and seasons join to the entry). An ArchUnit test checks that services only call these repositories through `SessionContext` methods.
+- **Only full mode can set `hidden`.** Normal mode gets separate response DTOs that have no `hidden` property (`EntryResponse`, `LabelResponse`); full mode gets `FullEntryResponse` / `FullLabelResponse`. The request DTO is shared, but its `hidden` is read as a raw value and only interpreted for a full session (mapper and service both ignore it otherwise), so a `hidden` value sent by a normal session, even a malformed one, is dropped silently, exactly like any unknown property. An update in normal mode never touches the column. Only full mode shows the toggle.
 - **Hidden genres and tags:** `genre` and `tag` have their own `hidden` flag, which only full mode can set. In normal mode, hidden genres and tags:
   - are left out of an entry's genre and tag lists
   - don't appear in autocomplete, filters, the query builder or the TMDB preview
@@ -218,7 +218,7 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
 
 1. **Scaffold:** monorepo, docker-compose Postgres with the named volume, Spring Boot + Flyway V1, `.env` handling and `hash-password`, Angular shell with routing and Material, dev proxy.
-2. **Fields foundation:** `FieldRegistry`, `field_definition`, field types and validation, field states with unknown markers, the "value or unknown" input, `/api/fields`.
+2. **Fields foundation:** field registry (now `FieldMetadataService`), `field_definition`, field types and validation, field states with unknown markers, the "value or unknown" input, `/api/fields`.
 3. **Auth + hidden filtering + Entry CRUD + trash.** Built early because adding the filter to every query later is error-prone. Includes list (with watchlist / watched filters) and detail pages, and the full-mode icon.
 4. **TMDB + add flow:** duplicate check, TMDB search, preview screen, comparison screen for refresh, series seasons and airing status.
 5. **Watch tracking:** watch events, watchthroughs (start, update progress with season checks, finish or abandon), automatic status change, "continue watching" view.
@@ -227,18 +227,21 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 8. **Backup & export:** backup scripts, JSON export and import.
 9. **Polish:** saved searches, final ports and hosting setup for backend and frontend.
 
-## Key files (to be created)
-- `docker-compose.yml`, `.env.example`, `.gitignore`, `scripts/backup.sh`, `scripts/restore.sh`
+## Key files
+Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.
+- `docker-compose.yml`, `.env.example`, `.gitignore`, `scripts/backup.sh`, `scripts/restore.sh` *(step 8)*
 - `backend/src/main/resources/application.yml`, `db/migration/V1__init.sql`
-- `backend/src/main/java/.../entry/Entry.java`, `EntryService.java`, `EntryController.java`, `TrashController.java`
-- `backend/src/main/java/.../fields/EntryField.java` (annotation), `FieldType.java`, `FieldRegistry.java`, `FieldStateService.java`
-- `backend/src/main/java/.../search/FilterNode.java`, `SpecificationBuilder.java`, `SearchController.java`
-- `backend/src/main/java/.../tasks/TaskService.java` (missing-field query), `TaskController.java`
-- `backend/src/main/java/.../watch/WatchEventService.java`, `WatchthroughService.java`
-- `backend/src/main/java/.../auth/SessionAuthFilter.java`, `LoginController.java`, `VisibilityFilterInterceptor.java`, `HashPasswordCommand.java`
-- `backend/src/main/java/.../tmdb/TmdbClient.java`, `TmdbMapper.java`, `TmdbController.java`
-- `backend/src/main/java/.../export/ExportController.java`, `ImportService.java`
-- `frontend/src/app/search/query-group.component.ts`, `fields/value-or-unknown.component.ts`, `entries/`, `add/` (stepper), `tasks/`, `watch/`, `trash/`, `auth/`
+- `model/entity/Entry.java` (with the `@EntryField` annotations), `model/field/EntryField.java`, `FieldType.java`, `FieldMetadata.java`, `model/EntryInput.java`, `EntryWithStates.java`
+- `service/FieldMetadataService.java`, `FieldStateService.java`, `EntryService.java`, `LabelService.java`, `TrashService.java`, `AuthService.java`, `ComputedValuesService.java`
+- `repository/EntryRepository.java`, `TagRepository.java`, `GenreRepository.java`, the watch-data repositories; `repository/spec/VisibilitySpecs.java`, `EntrySpecs.java`, `LabelSpecs.java`
+- `controller/EntryController.java`, `TrashController.java`, `LabelController.java`, `FieldController.java`, `AuthController.java`; `controller/dto/<resource>/`, `controller/mapper/` (MapStruct)
+- `security/SessionAuthFilter.java`, `SessionContext.java`, `SessionContextArgumentResolver.java`, `LoginRateLimiter.java`, `HashPasswordCommand.java`, `PasswordHashStartupCheck.java`; `exception/ApiExceptionHandler.java`
+- *(step 4)* `service/TmdbClient.java`, `TmdbMapper.java`, `controller/TmdbController.java`
+- *(step 5)* `service/WatchEventService.java`, `WatchthroughService.java`
+- *(step 6)* `controller/dto/search/` (`FilterNode`), `repository/spec/SpecificationBuilder.java`, `service/SearchService.java`, `controller/SearchController.java`
+- *(step 7)* `service/TaskService.java` (missing-field query), `controller/TaskController.java`
+- *(step 8)* `controller/ExportController.java`, `service/ImportService.java`
+- Frontend: `models/` (entry, field, label), `services/` (auth, entry, field, label, trash), `utils/field-format.ts`, `utils/field-values.ts`, `components/value-or-unknown/`, `entry-form/`, `label-chips/`, `hidden-icon/`, `pages/list|detail|add|trash|login|search|tasks/`, `guards/`, `interceptors/`, `testing/`; later the add stepper in `pages/add/` *(step 4)*, `components/query-group/` *(step 6)*, watch components *(step 5)*
 
 ## Verification
 - **Backend:** Testcontainers (real Postgres) integration tests for

@@ -19,6 +19,8 @@ Every step runs as **one subagent** with the model and effort given here (see th
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
+From step 4 on, all code follows [architecture.md](architecture.md): package by layer in the backend (`controller/` with `dto/` and `mapper/`, `service/`, `repository/` with `spec/`, `model/`), by type in the frontend (`models/`, `services/`, `pages/<name>/`, `components/<name>/`, `utils/`, `testing/`). Every new query that returns entries, tags, genres or counts is a repository method taking `SessionContext` (built from `VisibilitySpecs`), and every new GET or POST endpoint gets a normal-mode test with hidden data seeded.
+
 ---
 
 ## Step 1: Scaffold
@@ -139,10 +141,10 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 ## Step 4: TMDB and add flow
 **Model:** opus · **Effort:** high · **Plan sections:** Feature 4
 
-- 4.1 `TmdbClient` (RestClient, `en-US`, Caffeine cache) and `TmdbMapper` for movies and series, including seasons and airing status.
-- 4.2 `GET /api/entries/similar` (pg_trgm, visible entries only), `GET /api/tmdb/search`, `GET /api/tmdb/preview` (saves nothing).
-- 4.3 `GET /api/entries/{id}/tmdb-diff` and taking over selected values, including season data.
-- 4.4 Frontend add stepper: title check → TMDB search → TMDB id check → preview with apply/overwrite/unknown per field and a live card → save. Manual entry path.
+- 4.1 `service/TmdbClient` (RestClient, `en-US`, Caffeine cache) and `service/TmdbMapper` for movies and series, including seasons and airing status; TMDB response types are service-internal model records, the API responses are DTOs in `controller/dto/tmdb/`.
+- 4.2 `GET /api/entries/similar` (pg_trgm via a native `@Query` in `EntryRepository` behind a `SessionContext` method, visible entries only), `GET /api/tmdb/search`, `GET /api/tmdb/preview` (saves nothing).
+- 4.3 `GET /api/entries/{id}/tmdb-diff` and taking over selected values (a normal `PATCH /api/entries/{id}` with an `EntryRequest`), including season data.
+- 4.4 Frontend add stepper in `pages/add/` (steps as components in `components/`, TMDB calls in `services/tmdb.service.ts`): title check → TMDB search → TMDB id check → preview with apply/overwrite/unknown per field and a live card → save. Manual entry path.
 - 4.5 Frontend comparison screen for refresh.
 - 4.6 Tests: WireMock with recorded TMDB responses (movie and series), the duplicate check including hidden entries, the preview saving nothing, the diff listing only differing fields.
 
@@ -151,10 +153,10 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 ## Step 5: Watch tracking
 **Model:** sonnet · **Effort:** medium · **Plan sections:** watch_event, watchthrough, Watch status
 
-- 5.1 Watch events (movies only) and the computed `lastWatched`.
+- 5.1 Watch events (movies only) and the computed `lastWatched` (already read by `ComputedValuesService`; writes in `service/WatchEventService`).
 - 5.2 Watchthroughs: start, update progress checked against `series_season`, finish, abandon, only one IN_PROGRESS per entry.
 - 5.3 Automatic status change to WATCHED (also removes the unknown marker).
-- 5.4 Frontend: watch log on movie detail, watchthrough panel with "S2E5 of 8 · 13/24 episodes", "Continue watching" view.
+- 5.4 Frontend (`components/`, `services/watch.service.ts`): watch log on movie detail, watchthrough panel with "S2E5 of 8 · 13/24 episodes", "Continue watching" view.
 - 5.5 Tests from the plan's watch tracking section, including the hidden filter on "continue watching".
 
 **Done when:** tests pass; status changes automatically.
@@ -162,10 +164,10 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 ## Step 6: Dynamic search
 **Model:** fable · **Effort:** high · **Plan sections:** Feature 2
 
-- 6.1 `FilterNode` (sealed, Jackson polymorphic), validation of fields, operators, depth and node count.
-- 6.2 `SpecificationBuilder`: every operator, including HAS_VALUE / IS_UNKNOWN / IS_MISSING, join fields with `EXISTS`, computed fields, sorting and paging; trash and hidden filters always applied; hidden tags and genres match nothing in normal mode.
+- 6.1 `FilterNode` (sealed, Jackson polymorphic; request DTO in `controller/dto/search/`, mapped to a model filter tree for the service), validation of fields and operators against `FieldMetadataService`, depth and node count.
+- 6.2 `SpecificationBuilder` (in `repository/spec/`, composed from `EntrySpecs` and run through `EntryRepository.findLive(ctx, spec, pageable)`): every operator, including HAS_VALUE / IS_UNKNOWN / IS_MISSING, join fields with `EXISTS`, computed fields, sorting and paging; trash and hidden filters always applied; hidden tags and genres match nothing in normal mode.
 - 6.3 `POST /api/entries/search`.
-- 6.4 Frontend: recursive `QueryGroupComponent`, operator and value widgets per field type, quick title search, results list.
+- 6.4 Frontend: recursive `components/query-group/` (`QueryGroupComponent`), `pages/search/`, operator and value widgets per field type, quick title search, results list.
 - 6.5 Tests: every operator, nested AND/OR, rejected input, the hidden and trash cases, and component tests for the query builder.
 
 **Done when:** all search tests pass, including the hidden-mode cases.
@@ -173,10 +175,10 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 ## Step 7: Tasks
 **Model:** opus · **Effort:** medium · **Plan sections:** Feature 1 → "Tasks are computed, not stored"
 
-- 7.1 `TaskService`: the missing-field query (`applies_to`, `needs_input`, `NOT EXISTS` on markers, trash and hidden excluded).
-- 7.2 `GET /api/tasks` (grouped counts per field, list of entries) and `PATCH /api/entries/{id}/fields`.
-- 7.3 Frontend: task inbox, quick-fill mode, the "Refresh from TMDB" button opening the comparison screen.
-- 7.4 Demo migration `V2__add_rating.sql` (`rating`, version 2), and the end-to-end check that tasks appear.
+- 7.1 `service/TaskService`: the missing-field query as a `SessionContext` repository method / Specification (`applies_to`, `needs_input`, `NOT EXISTS` on markers, trash and hidden excluded).
+- 7.2 `GET /api/tasks` (grouped counts per field, list of entries) and `PATCH /api/entries/{id}/fields` (same `EntryRequest` and PATCH semantics as `PATCH /api/entries/{id}`, can delegate to it).
+- 7.3 Frontend (`pages/tasks/`, `services/task.service.ts`): task inbox, quick-fill mode, the "Refresh from TMDB" button opening the comparison screen.
+- 7.4 Demo migration `V2__add_rating.sql` (`rating`, version 2), following the add-a-field checklist in architecture.md (entity, accessor, DTOs, frontend model), and the end-to-end check that tasks appear.
 - 7.5 Tests from the plan's tasks section.
 
 **Done when:** after the V2 migration, every existing entry shows a rating task; filling it in or marking it unknown removes it.
@@ -185,8 +187,8 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 **Model:** sonnet · **Effort:** medium · **Plan sections:** Backup & export
 
 - 8.1 `scripts/backup.sh` and `scripts/restore.sh` (pg_dump / pg_restore against the container, timestamped files).
-- 8.2 `GET /api/export` (mode-dependent contents).
-- 8.3 `POST /api/import` with preview and confirm; `hidden` ignored in normal mode.
+- 8.2 `GET /api/export` (mode-dependent contents: separate normal / full export DTOs chosen in the mapper, like the entry responses).
+- 8.3 `POST /api/import` with preview and confirm; `hidden` ignored in normal mode (read raw and only interpreted for full sessions, enforced in the service).
 - 8.4 Frontend: export and import pages.
 - 8.5 Tests: export → wipe → import round trip; the normal-mode export contains nothing hidden.
 
@@ -196,7 +198,7 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 **Model:** sonnet · **Effort:** medium
 
 - 9.1 Saved searches (store the filter JSON).
-- 9.2 Consistent API error format and frontend error display.
+- 9.2 Frontend error display for the API error format (`exception/ApiExceptionHandler`: 400 `{errors}`, bare 404 / 401 / 429; check new endpoints use it).
 - 9.3 Run the full manual end-to-end check from plan.md → Verification and fix what it finds.
 - 9.4 Final ports and hosting setup for backend and frontend, as the user decides at that point. Ask before choosing.
 

@@ -6,6 +6,17 @@ A personal app for tracking watched and want-to-watch movies and series. Angular
 1. [docs/plan.md](docs/plan.md): **the source of truth for what to build**: data model, features, rules, tests.
 2. [docs/build-steps.md](docs/build-steps.md): the steps in order, with sub-tasks, model, effort and done criteria.
 3. [docs/progress.md](docs/progress.md): where the build currently stands, plus handoff notes.
+4. [docs/architecture.md](docs/architecture.md): where code goes and the layer rules.
+
+## Architecture rules
+Since step 3R the code follows [docs/architecture.md](docs/architecture.md). **All later steps must follow it, in the backend and the frontend.** In short:
+- Backend packages by layer: `controller/` (thin, `dto/`, `mapper/`) → `service/` (all business rules) → `repository/` (Spring Data, `spec/`); `model/` for entities, enums and field types; `security/`, `config/`, `exception/` as supporting packages. No feature packages.
+- DTOs only in `controller/`; services and repositories never import `controller/`; controllers never touch repositories or return entities.
+- Hidden filtering has exactly one mechanism: `VisibilitySpecs` composed by repository methods that take a `SessionContext`, passed explicitly from the controller. No static session lookup, no Hibernate filter.
+- No reflection on entity values; no JPQL or `EntityManager` outside `repository/`.
+- Frontend by type: `models/`, `services/` (the only `HttpClient` users), `pages/<name>/`, `components/<name>/` (inputs and outputs only), `guards/`, `interceptors/`, `utils/`, `testing/`. Separate `.html` / `.scss` per page and component.
+- `ArchitectureTest` enforces the backend rules; a new field follows the checklist at the end of architecture.md.
+- If a step needs something the rules don't cover, pick the closest reading, note it in progress.md and architecture.md, and mention it in the final report.
 
 ## How to build: one subagent per step
 The main session is the **coordinator**. It doesn't write application code itself. For each step it starts **one subagent** with the Agent tool, using the `model` and `effort` listed for that step in build-steps.md (this file explicitly asks for those per-step settings). Subagents can't start further subagents, so each subagent does its whole step itself.
