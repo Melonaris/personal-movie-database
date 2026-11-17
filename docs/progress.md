@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 3R, sub-task 3R.1
+- **Next:** Step 3R, sub-task 3R.2
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -42,7 +42,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] Step 3 done criteria verified
 
 ### Step 3R: Refactor to a layered architecture (opus, high)
-- [ ] 3R.1 docs/architecture.md
+- [x] 3R.1 docs/architecture.md
 - [ ] 3R.2 model/: entities, enums, field domain types
 - [ ] 3R.3 repository/: Spring Data repositories + Specifications, remove VisibilityJpaDialect
 - [ ] 3R.4 service/: FieldMetadataService, FieldStateService, entry/label/trash/auth services

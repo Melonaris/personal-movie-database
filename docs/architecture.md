@@ -1,0 +1,114 @@
+# Architecture
+
+How the code is organised, and the rules every step follows. [plan.md](plan.md) says *what* the app does; this file says *where* code goes and *why*. Introduced by step 3R (refactor to a layered architecture). All later steps follow it, in the backend and the frontend.
+
+## Backend
+
+Package by layer, under `com.pmdb`:
+
+```
+com.pmdb
+  controller/            thin @RestControllers (HTTP only)
+    dto/<resource>/      request and response records: entry, auth, label, field (+ PageResponse)
+    mapper/              entity / model → response DTO, request DTO → service input (MapStruct)
+  service/               plain @Service classes: all business rules
+  model/
+    entity/              JPA entities
+    enums/               enums
+    field/               field domain types: FieldMetadata, FieldType, FieldKind, Operator, AppliesTo, FieldState, @EntryField
+    (root)               plain model records passed between layers: EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult
+  repository/            Spring Data JPA interfaces
+    spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs
+  security/              session cookie, SessionAuthFilter, SessionContext + argument resolver, rate limiter,
+                         session cleanup job, hash-password command, password-hash startup check
+  config/                Spring configuration only (security chain, MVC, properties)
+  exception/             exception types + ApiExceptionHandler (@RestControllerAdvice, one error format)
+```
+
+There are no feature packages (`entry/`, `auth/`, `tags/`, ...). `security/`, `config/` and `exception/` are supporting packages, not layers.
+
+### Layer rules
+
+- **Allowed dependencies: controller → service → repository.** Every layer may use `model/`. Controllers never touch repositories. Services and repositories never import anything from `controller/`, so they never see a DTO.
+- **Controllers** only do HTTP: read and validate the request DTO (Bean Validation), call **one** service method, map the result to a response DTO. No business logic, no repository access, no `JsonNode`.
+- **DTOs are the API contract** and live only in `controller/dto/`. They are records (the entry request is a small class, see "PATCH" below), never JPA entities, and never used outside `controller/`. A controller never returns an entity.
+- **Mappers** (`controller/mapper/`, MapStruct with `unmappedTargetPolicy = ERROR`, so a forgotten property fails the build) turn model types into response DTOs and request DTOs into service inputs. This is also where the **response type is chosen by mode**: `FullEntryResponse` / `FullLabelResponse` (with `hidden`) for full sessions, `EntryResponse` / `LabelResponse` (no `hidden` property at all) for normal sessions.
+- **Services** hold every business rule: field states and unknown markers, "create needs every applicable field confirmed", hidden-link rules for tags and genres, "`hidden` is only writable in full mode", the trash rules, login. They take and return model types (entities, enums, model records) and never import `controller/`. No interfaces, just classes.
+- **Repositories** are Spring Data interfaces (`JpaRepository` + `JpaSpecificationExecutor`). Queries are Specifications or `@Query`; nothing outside `repository/` builds JPQL or touches the `EntityManager`.
+- `SessionContext` is passed **explicitly** from the controller (it is a controller method parameter, resolved by `SessionContextArgumentResolver`) into every service and repository call that returns entries, tags, genres or counts. There is no static "current session" lookup.
+- An ArchUnit test (`ArchitectureTest`) enforces this: no feature packages; controller → service → repository; nothing outside `controller/` uses `controller.dto`; controllers don't depend on entities or repositories; no `EntityManager` outside `repository/`; no `java.lang.reflect.Field` reads or writes; outside `repository/`, the repositories of entries, labels and watch data are only called through methods that take a `SessionContext` (plus `save` / `flush`).
+
+### Hidden filtering: one mechanism
+
+Hidden mode is security-relevant (plan.md → Feature 3 and its leak checklist). There is exactly one filtering mechanism: **Specifications that take the `SessionContext`**, composed into every repository query.
+
+- `VisibilitySpecs.visibleTo(ctx)`: `hidden = false` on `Entry` in normal mode, nothing in full mode. A `PredicateSpecification<Entry>`, so it composes into reads, counts, pages and deletes alike.
+- `VisibilitySpecs.tagVisibleTo(ctx)` / `genreVisibleTo(ctx)`: in normal mode a label is visible only if it is not hidden itself **and** at least one visible, non-deleted entry carries it (an `EXISTS` subquery). Otherwise a tag created in full mode for a hidden entry would show up in normal mode.
+- Repository **default methods** take the `SessionContext` and always add the visibility spec, e.g. `EntryRepository.findLive(ctx, id)`, `findLive(ctx, filter, pageable)`, `findInTrash(...)`, `deletePermanently(ctx, id)`, `TagRepository.search(ctx, q, limit)`. Queries that don't select `Entry` itself (computed values from watch data and seasons) join to the entry and filter on `hidden` too, through a `SessionContext` overload.
+- Services only call those `SessionContext` methods (ArchUnit checks it). A hidden entry in normal mode is simply not found: the service throws `NotFoundException`, which is a bare 404, identical to a nonexistent id. Never 403, never "already exists".
+- **Writes:** `hidden` is ignored unless the session is full. This is enforced in the service (the mapper also only passes it on for full sessions). In requests, `hidden` is read as a raw value and only interpreted in full mode, so in normal mode even a malformed `hidden` is ignored exactly like an unknown property (a typed `Boolean` would turn `"hidden":"x"` into a 400 and reveal the property). `Entry` has `@DynamicUpdate`, so a normal-mode update never writes the `hidden` column.
+- Normal-mode edits of tags and genres only replace the visible labels; hidden links stay untouched (`LabelService.applyTags/applyGenres`).
+- The response type is chosen by mode in the mapper (see above); the label lists in `EntryWithStates` are already filtered for the session by the service.
+- The frontend never knows the mode: the full-mode icon and the hide toggles are rendered only when a response carries the `hidden` property (or `/api/fields` lists the `hidden` field).
+
+### Specifications compose
+
+`repository/spec/` holds small, reusable building blocks:
+
+- `VisibilitySpecs`: `visibleTo(ctx)`, `tagVisibleTo(ctx)`, `genreVisibleTo(ctx)`
+- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `hiddenIs(flag)` (full mode only), `quickFilter(filter)` (Watchlist / Watched / Status needs input)
+- `LabelSpecs`: `nameContains(q)`
+
+A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.quickFilter(f))`) and hands it to a repository default method, which adds `visibleTo(ctx)` and `notDeleted()`. Step 6 (dynamic search) builds its query tree out of the same blocks and passes the result through the same repository method, so the trash and hidden filters are always applied.
+
+### Field metadata and field states
+
+- `@EntryField` on an `Entry` column declares a stored field (key, label, type, appliesTo, min/max, required, fullAccessOnly). Tags, genres and the computed fields are registered by hand.
+- `FieldMetadataService` builds the list of `FieldMetadata` at startup by reading those **annotations** (metadata only) and checks it against the `field_definition` rows (the startup check). It only holds metadata, for `GET /api/fields`, validation, search and tasks. There are no reflection reads or writes of entity values anywhere.
+- `FieldStateService` works on typed entities. It has one explicit table of column accessors (`key → getter, setter, request value`, as method references); at startup it checks that every column field in the metadata has an accessor and vice versa, so a forgotten accessor stops the app like a forgotten `field_definition` row.
+  - **Reading:** KNOWN = the column has a value; UNKNOWN = null and a marker in `entry_unknown_field`; MISSING = null without marker. Tags and genres are KNOWN when the entry has at least one label visible to the session, else MISSING. Computed fields are KNOWN when they have a value, else MISSING. The result is a `Map<String, FieldState>` for every field of the mode that applies to the entry's type.
+  - **Writing** (one transaction, validate everything first, change nothing on any error): a value → set it and delete the marker; a key in `unknownFields` → null the column and insert the marker; a key present with `null` → null the column and delete the marker (MISSING). Required fields (`type`, `title`) can't be unknown or cleared, `type` of an existing entry can't change, fields of the other entry type and read-only fields are rejected, numbers are checked against min/max, text is trimmed and blank counts as empty.
+  - **Create** additionally requires every applicable `needs_input` field to be KNOWN or UNKNOWN, so a new entry starts without a task.
+- `EntryService` returns `EntryWithStates` (entity, session-filtered tags and genres, computed values, field states). The mapper turns it into `EntryResponse` / `FullEntryResponse`: typed fields plus `fieldStates {key: KNOWN|UNKNOWN|MISSING}`.
+
+### API shape
+
+- **Requests** are typed DTOs, validated with Bean Validation. `EntryRequest { type, status, title, originalTitle, releaseDate, description, posterPath, tmdbId, runtimeMinutes, seriesStatus, tags, genres, unknownFields, hidden }`. Tags and genres are lists of names.
+- **PATCH semantics: only properties present in the JSON change.** `EntryRequest` records which properties were present: Jackson only calls the setter of a property that is in the body, and each setter adds its field key to `presentFields()`. So `{"description": null}` clears the description (MISSING), a missing `description` leaves it alone, and `{"unknownFields": ["description"]}` marks it unknown. No extra dependency, plain JSON for the client, and the mapper passes the set on to the service as `EntryInput.present()`. Create uses the same request: a field that is absent or `null` is MISSING.
+- **Responses:** `EntryResponse` has the typed fields (absent when empty), the computed fields (`lastWatched`, `seasonCount`, `totalEpisodes`, `watchthroughStatus`), `tags` and `genres` as `{id, name}` labels, timestamps and `fieldStates`. `FullEntryResponse` additionally has `hidden`, and its labels are `{id, name, hidden}`. Lists are `PageResponse {items, total, page, size}`.
+- Field keys are the property names, except that the field keys `tag` / `genre` are the properties `tags` / `genres`. `fieldStates`, `unknownFields`, `/api/fields` and error keys always use field keys.
+- **Errors** (`ApiExceptionHandler`, one format): 400 `{"errors": {fieldKey: message}}` for validation errors from the service, Bean Validation, unreadable or mistyped JSON and bad parameters; a bare 404 for anything the session can't see; bare 401 / 429 from security and login. Messages only ever describe what the client sent.
+
+## Frontend
+
+By type, under `frontend/src/app/`:
+
+```
+models/        interfaces and types only, matching the backend DTOs (entry, field, label); no logic
+services/      the only place that uses HttpClient: auth, entry, field, label, trash
+pages/<name>/  one folder per route: login, list, detail, add, trash, search, tasks
+components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon
+guards/        auth.guard
+interceptors/  auth.interceptor
+utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request)
+testing/       test fixtures only, never imported by application code
+```
+
+- **`HttpClient` only in `services/`.** Pages load data through services.
+- **Pages** are routed, load data through services and compose components. **Components** have inputs and outputs only; they never call a service that hits the API. (The label chips emit the typed query; the page asks the label service and passes the suggestions back in.)
+- Every page and non-trivial component has separate `.ts`, `.html` and `.scss` files and a `.spec.ts`.
+- Models mirror the backend DTOs. The form works with per-field values (`FieldValue`: `{state, value}`); `utils/field-values.ts` converts an entry response into form values and form values into an `EntryRequest`.
+- Full mode is only ever recognised from the data: the `hidden` property on entries and labels, and the `hidden` field in `/api/fields`.
+- No feature folders (`auth/`, `entries/`, `fields/`).
+
+## Checklist: adding a new field
+
+Example: a `rating` (NUMBER, 1 to 10, all types, needs input).
+
+1. **Migration** `V<n>__add_rating.sql`: `ALTER TABLE entry ADD COLUMN rating int;` plus the `field_definition` row (`'rating', 'ALL', true, <version>`). Never edit an applied migration.
+2. **Entity:** the column on `Entry` with `@EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, min = 1, max = 10)` and a getter and setter.
+3. **Service:** one line in the accessor table of `FieldStateService` (`column("rating", Entry::getRating, Entry::setRating, EntryInput::rating)`) and the component in `EntryInput`.
+4. **DTOs:** the property in `EntryRequest` (setter records presence; Bean Validation `@Min(1) @Max(10)` matching the annotation) and in `EntryResponse` / `FullEntryResponse`.
+5. **Mapper:** nothing for same-named properties; MapStruct fails the build if a target property is not mapped.
+6. **Frontend model:** the property in `Entry` and `EntryRequest` (`models/entry.model.ts`). The form, the detail page and the query builder render from `/api/fields`, so they need no change unless the field needs a special widget.
+7. **Tests:** the startup checks (metadata vs `field_definition`, accessor table vs metadata) and `EntryRequestValidationTest` (Bean Validation vs `@EntryField` min/max) catch most omissions.
