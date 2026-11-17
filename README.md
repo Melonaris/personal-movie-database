@@ -7,7 +7,7 @@ Angular frontend, Spring Boot backend, Postgres in Docker. See `docs/plan.md`.
 JDK 21+, Node 20+ with npm, Docker.
 
 ## Configuration
-1. Copy `.env.example` to `.env` (database settings for docker compose) and to `backend/.env` (backend settings). Never commit them.
+1. Copy `.env.example` to `.env` (database settings for docker compose) and to `backend/.env` (backend: same Postgres values plus the hashes below). Fill in the values. Never commit them.
 2. Create BCrypt password hashes (one for normal, one for full access; they must differ):
    `java -jar backend/target/backend-0.0.1-SNAPSHOT.jar hash-password`
    and paste them into `backend/.env` as `APP_PASSWORD_HASH_NORMAL` / `APP_PASSWORD_HASH_FULL`.

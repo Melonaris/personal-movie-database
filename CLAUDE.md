@@ -60,8 +60,8 @@ If the user picks a different model for a step (e.g. opus instead of fable), use
 
 ## Commands
 - Start the database: `docker compose up -d` (data lives in the named volume `pmdb-pgdata`; never run `docker compose down -v` without asking)
-- Backend: `cd backend && ./mvnw spring-boot:run`, tests with `./mvnw test`
+- Backend: `cd backend && ./mvnw spring-boot:run` (Windows cmd/PowerShell: `mvnw.cmd`), tests with `./mvnw test` (needs Docker for Testcontainers). Needs JDK 21+: set `JAVA_HOME` (e.g. `export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.9-hotspot"; export PATH="$JAVA_HOME/bin:$PATH"`) if `java` is not on PATH. Config comes from `backend/.env` (copy of `.env.example` with the Postgres values, two BCrypt hashes, optional TMDB key); backend listens on 8080
 - Frontend: `cd frontend && npm start`, tests with `npm test -- --watch=false`
-- Create a password hash: `java -jar backend/target/*.jar hash-password`
+- Create a password hash: `cd backend && ./mvnw -DskipTests package`, then `java -jar target/backend-0.0.1-SNAPSHOT.jar hash-password` (reads one line from stdin when not on a terminal)
 
 (Update this section if the commands change during step 1.)

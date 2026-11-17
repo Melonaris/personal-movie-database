@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 1, sub-task 1.6
+- **Next:** Step 2, sub-task 2.1
 - **Model choice changes:** none
 
 ## Checklist
@@ -16,8 +16,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 1.3 Spring Boot backend, application.yml, Flyway placeholder
 - [x] 1.4 hash-password command, password startup checks
 - [x] 1.5 Angular shell, routing, proxy
-- [ ] 1.6 Testcontainers smoke test
-- [ ] Step 1 done criteria verified
+- [x] 1.6 Testcontainers smoke test
+- [x] Step 1 done criteria verified
 
 ### Step 2: Fields foundation (opus, high)
 - [ ] 2.1 V1__init.sql full schema + base field_definition rows
@@ -91,4 +91,10 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
-_(none yet)_
+### Session 1: Step 1 Scaffold (sonnet)
+- All of 1.1 to 1.6 done and committed; done criteria verified: `docker compose up -d` healthy, `spring-boot:run` starts (401 on /api/x from Security, as expected), `ng serve` compiles and serves; backend tests 7/7 green, frontend 2/2 green; `.env` and `backend/.env` are untracked (git check-ignore).
+- Versions: Spring Boot 4.1.2 (Java 21, Maven wrapper), Hibernate 7.4, Angular 22.2 with Angular Material, Vitest as the Angular test runner. Package `com.pmdb`. Backend on 8080, `proxy.conf.json` forwards `/api` to it.
+- Decisions not in plan.md: (1) `application.yml` uses empty defaults for the hash and TMDB placeholders (`${APP_PASSWORD_HASH_NORMAL:}`) so the startup check gives a clear message instead of an unresolved-placeholder error. (2) The check can only detect identical hash strings: two different hashes of the same password (different salts) cannot be told apart. (3) Test hashes live in `backend/src/test/resources/application.properties` (hashes of dummy passwords). (4) Testcontainers uses postgres:17 to match docker-compose. (5) Spring Security's default config is still active (everything returns 401); real auth comes in step 3.1. (6) Frontend pages are empty placeholders in `src/app/pages/`.
+- Local dev: untracked `.env` (root) and `backend/.env` exist with a dev DB password and dev hashes; recreate from `.env.example` if missing.
+- Windows notes: Java needs `JAVA_HOME` set in shells where it is not on PATH (see CLAUDE.md Commands).
+
