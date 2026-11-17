@@ -1,0 +1,266 @@
+# Personal Movie & Series Database — Plan
+
+## Context
+A personal app for logging movies and series you've watched or want to watch: titles, release dates, last-watched dates, where you stopped in a series, and so on. The data model should be easy to extend over time. Must-have features:
+1. **Tasks for new fields:** when a new field is added to the data model, every existing entry it applies to gets an open task asking for a value.
+2. **One dynamic search endpoint:** the GUI builds complex nested queries (AND/OR groups, comparisons) and a single backend endpoint turns them into SQL.
+3. **Hidden entries with two passwords:** password A shows only non-hidden entries, password B shows everything. Nothing visible on the client (tokens, responses, UI) may reveal that a second mode exists.
+4. **TMDB metadata:** shown as a preview when adding an entry. You choose what to take over, and TMDB never overwrites anything on its own.
+
+Decisions so far:
+- New fields are added at **dev time via Flyway migrations**, then the app is restarted.
+- Series progress lives in a separate **watchthrough** table.
+- Sessions use **opaque tokens, not JWT**.
+- The app and TMDB metadata are in **English**.
+
+> About the JWT question: a standard JWT (JWS) is only signed, not encrypted. Its payload is base64url, so anyone holding the token can paste it into jwt.io and read every claim, including a `scope`. Encrypted JWTs (JWE) exist, but for a single-user app a random opaque token that maps to a server-side session is simpler and leaks nothing. The token is just 32 random bytes. The scope lives only in the DB.
+
+## Stack & repo layout
+Empty folder → monorepo:
+```
+personal-movie-database/
+  backend/      Spring Boot (latest 4.x / Java 21+), Maven, Spring Web, Data JPA, Security, Validation, Flyway
+  frontend/     Angular (latest, standalone components + signals), Angular Material, English UI
+  docker-compose.yml   postgres:17 with a named volume
+  .env.example  template for .env (committed); the real .env is gitignored
+  scripts/      backup.sh / restore.sh (pg_dump / pg_restore)
+```
+- **Runs only on your own PC.** Browsers treat localhost as a secure context, so the cookie can still use `Secure`, and no TLS setup is needed. Login rate limiting stays simple and in memory.
+- **Two apps: one backend, one frontend.** In development, Angular uses `proxy.conf.json` to forward `/api` to the backend. Ports and the final hosting setup are decided once everything works. If the frontend is later served from a different origin, CORS for that one origin is added then.
+- **Database persistence:** `docker-compose.yml` uses a **named volume** (`pmdb-pgdata:/var/lib/postgresql/data`), so data survives `docker compose down` and container rebuilds. Only `docker compose down -v` would delete it.
+
+### Configuration & secrets
+- `application.yml` only contains placeholders: `app.auth.password-hash-normal: ${APP_PASSWORD_HASH_NORMAL}`, `app.auth.password-hash-full: ${APP_PASSWORD_HASH_FULL}`, `app.tmdb.api-key: ${TMDB_API_KEY}`, plus the DB credentials.
+- The values live in `backend/.env`, loaded via `spring.config.import: optional:file:.env[.properties]`. **`.env` is in `.gitignore`.** `.env.example` with empty values is committed as a template.
+- Only **BCrypt hashes** are stored, never the passwords themselves. A small command creates them: `java -jar backend.jar hash-password`, which asks for the password and prints the hash to paste into `.env`.
+- Startup checks refuse to start if a hash is missing, isn't valid BCrypt, or both hashes are for the same password.
+
+## Data model (Flyway `V1__init.sql`)
+- **entry**: `id UUID` (UUIDs so gaps in sequential IDs can't hint at hidden rows), `type` (MOVIE|SERIES), `status` (WANT_TO_WATCH|WATCHED, nullable; a regular ENUM field, see Watch status), `title`, `original_title`, `release_date`, `description` (prefilled from TMDB's overview, editable), `poster_path`, `tmdb_id`, `runtime_minutes` (movies), `series_status` (series: RETURNING|ENDED|CANCELED|IN_PRODUCTION, i.e. still airing or not), `hidden BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMP NULL` (trash), `created_at`, `updated_at`.
+  - There is deliberately **no** unique constraint on `tmdb_id`: a constraint error when re-adding a hidden movie in normal mode would leak that it exists. Duplicates are caught by a soft check instead (see Feature 4).
+  - Indexes: on `tmdb_id`, plus `pg_trgm` GIN indexes on `title` and `original_title` (`CREATE EXTENSION pg_trgm` in V1).
+- **series_season** (series only): `entry_id` (FK, cascade), `season_number`, `episode_count`, PK (`entry_id`, `season_number`). Filled from TMDB through the preview and comparison screens. **Number of seasons** and **total episodes** are computed from these rows rather than stored, so they can never disagree. In the API and search they appear as read-only fields `seasonCount` and `totalEpisodes`.
+- **genre**: `id`, `tmdb_genre_id` (unique, for matching on refresh), `name`, `hidden BOOLEAN NOT NULL DEFAULT false`. Linked via **entry_genre** (m:n), filled from TMDB.
+- **tag**: `id`, `name`, `hidden BOOLEAN NOT NULL DEFAULT false`, unique on (`name`, `hidden`). Linked via **entry_tag** (m:n). These are your own labels such as "comfort watch". Searchable as the `tag` field, with autocomplete in the UI.
+- **Hidden genres and tags** (see Feature 3): hiding a genre or tag hides only the label, not the entries that carry it. Genres and tags have `needs_input = false`, so an entry whose only tags are hidden doesn't look different from one without tags.
+- **watch_event** (movies only, enforced in the service): `entry_id`, `watched_on`, `note`. One row per viewing, so rewatches work. "Last watched" = `max(watched_on)`, exposed as a computed field that only movies have.
+- **watchthrough** (series only; series have no "last watched", their progress is the watchthrough): `entry_id`, `started_on`, `finished_on`, `status` (IN_PROGRESS|FINISHED|ABANDONED), `current_season`, `current_episode`.
+  - A partial unique index allows only one IN_PROGRESS row per entry.
+  - Progress is checked against `series_season`, e.g. S2E5 is only valid if season 2 has at least 5 episodes. If there's no season data, free entry is allowed.
+  - The UI shows progress as "S2E5 of 8 · 13/24 episodes".
+- **field_definition**: `field_key PK`, `applies_to` (MOVIE|SERIES|ALL), `needs_input BOOLEAN` (whether an empty value creates a task; false for things like tags or poster, where empty is normal), `added_in_version INT`, `added_at`.
+  - This is the complete list of fields. `V1__init.sql` inserts one row per base field with `added_in_version = 1`. Later migrations add rows with higher versions.
+  - The version number is history only; no logic depends on it.
+- **entry_unknown_field**: `entry_id` (FK → entry, `ON DELETE CASCADE`), `field_key` (FK → field_definition), PK (`entry_id`, `field_key`). A row means "this field of this entry is deliberately unknown". It may only exist while that field is null.
+- **auth_session**: `token_hash` (SHA-256 of the token), `full_access BOOLEAN`, `created_at`, `expires_at`. A scheduled job deletes expired rows.
+
+### Watch status
+- `status` is a **regular field** of type ENUM, with `applies_to = ALL` and `needs_input = true`, so it follows the same field-state rules as every other field:
+  - WANT_TO_WATCH (your watchlist) or WATCHED → KNOWN
+  - null without a marker → MISSING, so the entry gets a task "status needs input". This happens e.g. for imported entries or a cleared status.
+  - null with a marker → UNKNOWN. This is allowed for consistency, but rarely useful.
+- The create form and preview ask for it like any other field.
+- Logging a watch event (movie) or starting a watchthrough (series) sets the status to WATCHED automatically, from WANT_TO_WATCH or from null. Doing so also removes any unknown marker.
+- A series with an IN_PROGRESS watchthrough is shown as "watching". That's computed from the watchthrough, not a third stored status.
+- The list has quick filters for Watchlist, Watched, Currently watching and Status needs input.
+
+## Feature 1: Extensible fields + tasks
+**One place to declare a field.** Each user-facing field on the `Entry` entity carries a custom annotation:
+```java
+@EntryField(key="rating", label="Rating", type=FieldType.NUMBER, appliesTo=ALL, searchable=true, min=1, max=10)
+private Integer rating;
+```
+- **Field types:**
+  - TEXT, LONG_TEXT
+  - NUMBER, with optional `min`/`max`
+  - DATE
+  - DURATION, in minutes
+  - ENUM, with its allowed values
+  - BOOLEAN
+  - MULTI, for tags and genres
+  - read-only COMPUTED, e.g. `lastWatched`, `seasonCount`, `totalEpisodes`
+
+  Each type defines its search operators, its input widget, and its "unknown" display.
+- At startup, `FieldRegistry` scans `Entry` by reflection and builds the list of fields: key, label, type, rules, allowed operators, JPA path. Computed and joined fields such as `lastWatched`, `genre`, `seasonCount`, `totalEpisodes` and `watchthroughStatus` are registered by hand in the same registry.
+- `GET /api/fields` returns the registry. The Angular edit form, the preview screen and the query builder all render from it, so a new field appears in the UI with no frontend change (unless it needs a special widget).
+- **Validation:** the backend checks the annotation rules. The frontend uses the same rules from `/api/fields` for instant feedback.
+- **Adding a field is a developer task:** one Flyway migration plus the entity field with its annotation, then restart. There is no runtime field editor. The migration:
+  ```sql
+  ALTER TABLE entry ADD COLUMN rating int;
+  INSERT INTO field_definition (field_key, applies_to, needs_input, added_in_version) VALUES ('rating', 'ALL', true, 2);
+  ```
+  Every existing entry now has `rating = null` and no unknown marker, so each one gets a task automatically. Adding fields several times works the same way, with nothing else to update.
+- **Removing a field:** the migration drops the column and deletes its `field_definition` row and its `entry_unknown_field` rows.
+- **Startup check:** `FieldRegistry` compares the annotated fields in code with the `field_definition` rows. If they don't match, the app refuses to start, so a forgotten `INSERT` or annotation is caught immediately.
+
+**Field states: null + explicit unknown marker.** A column always keeps its real type (an integer year stays an integer), and there are no placeholder values like 0 or "unknown":
+
+| Value | Row in `entry_unknown_field`? | State | Display |
+|---|---|---|---|
+| a value | never | KNOWN | the value |
+| null | yes | UNKNOWN (you confirmed it) | per-type "unknown" display, e.g. "unknown" for text, "–" for a year |
+| null | no | MISSING → task | "needs input" |
+
+- **API shape:** the backend combines the column and the marker into one value per field, e.g. `"releaseYear": {"state":"KNOWN","value":1998}`, `{"state":"UNKNOWN"}` or `{"state":"MISSING"}`. On writes, the frontend sends a value or `UNKNOWN`.
+- **Keeping it consistent** (`FieldStateService`, in the same transaction):
+  - setting a value deletes the marker
+  - marking unknown sets the column to null and inserts the marker
+  - clearing a value without ticking unknown makes it MISSING again
+- **Frontend:** one reusable "value or unknown" input, which is the field's normal typed input plus an "unknown" checkbox. The per-type unknown display is a formatting rule in the field list.
+
+**Tasks are computed, not stored.** There is no task table and no generation job.
+- **Open task** = a non-deleted entry with at least one MISSING field among the fields that apply to its type and have `needs_input = true`. One query with `NOT EXISTS` on `entry_unknown_field` finds them. Hidden filtering applies to tasks automatically, because they are just entries.
+- **One task per entry** lists all its MISSING fields, no matter how many migrations added them.
+- **Completing a task** (`PATCH /api/entries/{id}/fields`): send a value or UNKNOWN for any of the missing fields. Each field is answered on its own, so partial work is kept and the task shrinks.
+- **New entries:** the create form requires every empty applicable field to be filled or ticked "unknown" before saving, so a new entry starts with no task.
+- **TMDB first:** a task has a "Refresh from TMDB" button that opens the comparison screen (Feature 4), so fields TMDB knows (such as runtime) can be taken from there. Only the rest needs manual input.
+- **UI:** a task inbox showing the count of missing values per field, plus a quick-fill mode: entries shown one after another, only the missing fields, Save → next.
+
+## Feature 2: Dynamic search
+`POST /api/entries/search` with a filter tree:
+```json
+{ "filter": { "op": "AND", "children": [
+    { "field": "type", "cmp": "EQ", "value": "SERIES" },
+    { "op": "OR", "children": [
+        { "field": "releaseDate", "cmp": "GTE", "value": "2015-01-01" },
+        { "field": "genre", "cmp": "IN", "value": ["Sci-Fi","Drama"] } ] },
+    { "field": "watchthroughStatus", "cmp": "EQ", "value": "ABANDONED" } ] },
+  "sort": [{ "field": "releaseDate", "dir": "DESC" }], "page": 0, "size": 50 }
+```
+- Backend: a sealed `FilterNode` interface (`Group` | `Condition`), deserialized polymorphically with Jackson. `SpecificationBuilder` walks the tree recursively and returns a JPA Criteria `Specification<Entry>`.
+- Only fields and operators listed in `FieldRegistry` are accepted, so there is no SQL injection and no arbitrary column access. Values are converted to the field's type. Join fields use subqueries or `EXISTS`, which avoids duplicate rows.
+- **Operators:**
+  - comparisons: EQ, NEQ, LT, LTE, GT, GTE, BETWEEN, CONTAINS (ILIKE), IN
+  - field states: **HAS_VALUE**, **IS_UNKNOWN** (marker exists), **IS_MISSING** (null and no marker). Plain IS_NULL isn't offered, because it would mix up "unknown" and "missing".
+  - Comparisons such as `releaseYear < 2000` only ever see real values.
+- Deleted entries (trash) are always excluded. Hidden entries are excluded in normal mode.
+- The tree is capped at a maximum depth and node count.
+- Frontend: a recursive `QueryGroupComponent` lets you add a condition or group, pick a field from `/api/fields`, then pick an operator and a value widget that match the field type. A plain search box can add a CONTAINS-on-title condition. Saved searches (store the JSON) come in a later phase.
+
+## Feature 3: Two-password hidden mode
+- **Login:** checks the password against **both** hashes from config every time, so the response time is the same for either password. If either matches, the backend creates the same kind of random token and stores the session with `full_access` true or false. A wrong password gets a generic 401, and login is rate-limited.
+- **Session length: 8 hours, fixed** from login. It doesn't extend with activity. After that you log in again. The cookie is a session cookie, so closing the browser also logs you out. Logout deletes the session row.
+- **Token:** sent in an HttpOnly, Secure, SameSite=Strict cookie, so JavaScript can't read it and there is nothing to decode. A custom `OncePerRequestFilter` looks up the token hash and puts a `SessionContext(fullAccess)` in the security context.
+- **Central filtering:** a Hibernate `@Filter("visibleOnly")` on `Entry` is turned on for every request where `fullAccess=false`, via a filter or `HandlerInterceptor`. The search `SpecificationBuilder` also always adds `hidden = false` in that case.
+- **Queries that don't go through `Entry` itself** must also join to entry and filter on `hidden`. The entity filter alone doesn't cover them. This applies to:
+  - watch events and watchthroughs (e.g. "continue watching")
+  - tasks
+  - the trash
+  - counts
+  - **tag and genre lists and autocomplete:** only tags and genres used by at least one visible entry. Otherwise a tag you created in full mode would show up in normal mode.
+
+  All such queries live in one repository layer, which takes `SessionContext` as a required parameter.
+- **Only full mode can set `hidden`.** Normal mode uses separate request and response DTOs that have no `hidden` property. Jackson ignores unknown properties, so a `hidden` value sent by a normal session is dropped silently, exactly like any unknown field. An update in normal mode never touches the column. Full mode uses DTOs that include `hidden`, and only full mode shows the toggle.
+- **Hidden genres and tags:** `genre` and `tag` have their own `hidden` flag, which only full mode can set. In normal mode, hidden genres and tags:
+  - are left out of an entry's genre and tag lists
+  - don't appear in autocomplete, filters, the query builder or the TMDB preview
+  - aren't returned by search
+  - make a search condition on them match nothing, exactly like a genre or tag that doesn't exist (no error)
+
+  Rules that keep them from leaking in normal mode:
+  - **Creating a tag** whose name matches a hidden tag creates a separate visible tag. The unique constraint is on (`name`, `hidden`), so there's no conflict error that would reveal it.
+  - **Editing an entry's tags** only changes its visible tags. Hidden tag links stay untouched, exactly like the entry's `hidden` column.
+  - **TMDB import:** a hidden genre is still linked (it's TMDB data), just not shown.
+
+  In full mode, hidden genres and tags carry the same icon as hidden entries.
+- **Full-mode indicator:** in full mode, hidden entries have a small icon (e.g. an eye-off) in lists and on the detail page. Normal mode has no such icon, so nothing hints at it.
+- **Leak checklist:** in normal mode
+  - the `hidden` property is left out of DTOs (separate DTO mapping, not just a null value)
+  - the hide toggle, filter and icon are not rendered in the UI
+  - a hidden entry returns 404, never 403
+  - totals and pagination counts exclude hidden entries
+  - tag and genre autocomplete only offer values that are visible themselves and used by visible entries
+  - hidden genres and tags never appear in entries, lists, search results or the preview; creating a tag with the same name as a hidden one succeeds normally
+  - the duplicate check (title similarity and TMDB id) only sees visible entries, and creating a duplicate of a hidden entry succeeds normally (there is no unique constraint that could fail)
+  - the trash and JSON export only contain visible entries
+  - `/api/fields` leaves out the `hidden` field
+- Integration test: every GET or search endpoint, called in normal mode with hidden rows seeded, must return none of them.
+
+## Feature 4: TMDB
+TMDB never writes to an entry directly. You always see what it would change and choose.
+
+- The backend proxies TMDB so the API key never reaches the browser. It uses Spring `RestClient` with responses cached via `@Cacheable` (Caffeine) and requests TMDB data in **English** (`language=en-US`).
+- Posters load from TMDB's image CDN using `poster_path`. Show the TMDB attribution their terms require.
+- `TmdbMapper` turns a TMDB response into field values:
+  - **both types:** title, original title, release or first-air date, description (from TMDB's overview), poster, genres
+  - **movies:** runtime
+  - **series:** seasons with their episode counts (→ `series_season`) and airing status (→ `series_status`)
+
+**Add flow (a stepper in the UI):**
+1. **Duplicate check by title:** `GET /api/entries/similar?title=&type=` uses `pg_trgm` similarity on `title` and `original_title`, above a threshold, sorted by score, and returns type and year. If there are matches, you choose "This is a new entry" or "Open the existing one".
+2. **TMDB search:** `GET /api/tmdb/search?query=&type=` → you pick a result, or "Skip TMDB" for manual entry.
+3. **TMDB id check:** if a visible entry with the same `tmdb_id` exists, a stronger warning appears, which you can also confirm.
+4. **Preview ("blueprint"):** `GET /api/tmdb/preview?tmdbId=&type=` returns the mapped values **without saving anything**.
+   - The screen shows one row per field that applies to the type: the TMDB value, an "apply" checkbox (ticked by default), and an input to overwrite it.
+   - The status (Want to watch or Watched) is one of these rows. TMDB doesn't provide it, so you always choose it.
+   - Fields TMDB doesn't provide (e.g. tags, or a missing runtime) must be filled in or ticked "unknown", as with any create.
+   - A live preview card shows the finished entry.
+5. **Save:** a normal `POST /api/entries` with the values you chose.
+
+Both duplicate checks are **warnings, never blocks**, and in normal mode they only look at visible entries.
+
+**Refresh (comparison screen):** `GET /api/entries/{id}/tmdb-diff` returns, per field, **your current value vs. TMDB's current value**.
+- Only differing fields are highlighted, and nothing is ticked by default. Season data is compared as a whole, e.g. "TMDB now has 5 seasons, you have 4".
+- You tick what to take over, and it's saved through the normal field update (taking a value also removes any unknown marker).
+- Your own edits are never overwritten without asking, so the app doesn't need to store which values came from TMDB.
+
+## Trash
+- Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
+- The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags and markers via `ON DELETE CASCADE`. **Empty trash** does this for everything in the trash.
+- Hidden filtering applies to the trash too.
+
+## Backup & export
+- **Database backup:** `scripts/backup.sh` runs `pg_dump` against the Docker container into a timestamped file. `scripts/restore.sh` restores one.
+- **In-app JSON export:** `GET /api/export` downloads all entries with their watch events, watchthroughs, seasons, tags, genres and unknown markers. Normal mode exports only visible entries without a `hidden` property. Full mode exports everything, including `hidden`.
+- **In-app JSON import:** `POST /api/import` previews first (how many entries, which look like duplicates), then imports on confirmation. In normal mode, `hidden` in the file is ignored, as with every other write.
+
+## Build order
+> The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
+
+1. **Scaffold:** monorepo, docker-compose Postgres with the named volume, Spring Boot + Flyway V1, `.env` handling and `hash-password`, Angular shell with routing and Material, dev proxy.
+2. **Fields foundation:** `FieldRegistry`, `field_definition`, field types and validation, field states with unknown markers, the "value or unknown" input, `/api/fields`.
+3. **Auth + hidden filtering + Entry CRUD + trash.** Built early because adding the filter to every query later is error-prone. Includes list (with watchlist / watched filters) and detail pages, and the full-mode icon.
+4. **TMDB + add flow:** duplicate check, TMDB search, preview screen, comparison screen for refresh, series seasons and airing status.
+5. **Watch tracking:** watch events, watchthroughs (start, update progress with season checks, finish or abandon), automatic status change, "continue watching" view.
+6. **Dynamic search** endpoint + query builder UI.
+7. **Tasks:** task inbox and quick-fill. Demo it by adding a `rating` field with a migration (version 2).
+8. **Backup & export:** backup scripts, JSON export and import.
+9. **Polish:** saved searches, final ports and hosting setup for backend and frontend.
+
+## Key files (to be created)
+- `docker-compose.yml`, `.env.example`, `.gitignore`, `scripts/backup.sh`, `scripts/restore.sh`
+- `backend/src/main/resources/application.yml`, `db/migration/V1__init.sql`
+- `backend/src/main/java/.../entry/Entry.java`, `EntryService.java`, `EntryController.java`, `TrashController.java`
+- `backend/src/main/java/.../fields/EntryField.java` (annotation), `FieldType.java`, `FieldRegistry.java`, `FieldStateService.java`
+- `backend/src/main/java/.../search/FilterNode.java`, `SpecificationBuilder.java`, `SearchController.java`
+- `backend/src/main/java/.../tasks/TaskService.java` (missing-field query), `TaskController.java`
+- `backend/src/main/java/.../watch/WatchEventService.java`, `WatchthroughService.java`
+- `backend/src/main/java/.../auth/SessionAuthFilter.java`, `LoginController.java`, `VisibilityFilterInterceptor.java`, `HashPasswordCommand.java`
+- `backend/src/main/java/.../tmdb/TmdbClient.java`, `TmdbMapper.java`, `TmdbController.java`
+- `backend/src/main/java/.../export/ExportController.java`, `ImportService.java`
+- `frontend/src/app/search/query-group.component.ts`, `fields/value-or-unknown.component.ts`, `entries/`, `add/` (stepper), `tasks/`, `watch/`, `trash/`, `auth/`
+
+## Verification
+- **Backend:** Testcontainers (real Postgres) integration tests for
+  - search: nested AND/OR, every operator including IS_UNKNOWN / IS_MISSING, rejecting unknown fields and too-deep trees, excluding trash
+  - hidden mode:
+    - every endpoint in normal mode returns zero hidden entries, hidden genres or hidden tags, and no `hidden` property; this includes tasks, trash, export and counts
+    - a normal-mode tag edit keeps hidden tag links; a search on a hidden tag in normal mode returns nothing
+    - both logins have similar timing
+    - a normal-mode create, update or import that sends `hidden=true` leaves the column false
+  - sessions: a session older than 8 hours is rejected; logout invalidates it
+  - config: startup fails with missing or identical password hashes
+  - tasks: adding a field gives every existing entry it applies to an open task; fields from two migrations appear in one task; answering some fields shrinks the task; a field that doesn't apply to the entry's type (or has `needs_input = false`) never creates a task
+  - field states: setting a value removes the unknown marker; marking unknown nulls the value; clearing makes it MISSING; deleting an entry deletes its markers; the startup check fails on a mismatch between code and `field_definition`
+  - watch tracking: a watch event or watchthrough sets the status to WATCHED (from WANT_TO_WATCH or null); an entry with a null status and no marker shows up as a task; progress beyond a season's episode count is rejected
+  - trash: deleted entries vanish everywhere, restore brings them back, permanent delete cascades
+  - TMDB mapping, using WireMock with recorded responses (movie and series with seasons); the preview endpoint saves nothing; the diff only lists differing fields
+  - duplicate check: "lord of the ring" finds "The Lord of the Rings"; a hidden entry is never returned in normal mode; creating a second entry with the same TMDB id succeeds
+  - export and import round trip: export, wipe, import → same data
+- **Frontend:** component tests for the query builder (the tree it produces → JSON), the "value or unknown" input, and the dynamic form.
+- **End-to-end by hand:** `docker compose up -d`, start the backend and `ng serve`, then:
+  - log in with password A, add a movie (Watched) and a series (Want to watch) through the TMDB preview, log a watch, start a watchthrough and check the series switches to Watched with progress "S1E3 of 10"
+  - log in with password B, mark one entry hidden and check the icon
+  - log back in with A and confirm the entry is gone from lists, search, tasks, tags, trash, export and counts, and that the browser's devtools (cookie, responses) show no trace of it
+  - add the `rating` migration, restart, and confirm tasks appear for every existing entry; mark one rating unknown and fill another, and confirm both tasks disappear
+  - `docker compose down`, then `up` again → all data still there

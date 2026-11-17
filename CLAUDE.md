@@ -1,0 +1,67 @@
+# Personal Movie Database
+
+A personal app for tracking watched and want-to-watch movies and series. Angular frontend, Spring Boot backend, Postgres in Docker.
+
+## Read first
+1. [docs/plan.md](docs/plan.md): **the source of truth for what to build**: data model, features, rules, tests.
+2. [docs/build-steps.md](docs/build-steps.md): the steps in order, with sub-tasks, model, effort and done criteria.
+3. [docs/progress.md](docs/progress.md): where the build currently stands, plus handoff notes.
+
+## How to build: one subagent per step
+The main session is the **coordinator**. It doesn't write application code itself. For each step it starts **one subagent** with the Agent tool, using the `model` and `effort` listed for that step in build-steps.md (this file explicitly asks for those per-step settings). Subagents can't start further subagents, so each subagent does its whole step itself.
+
+**Coordinator loop:**
+1. Read progress.md and run `git status` and `git log --oneline -15`. Handle leftovers first (see "Resuming" below).
+2. Find the next step with unchecked sub-tasks.
+3. Start a subagent for that step with `model` and `effort` from the table. The brief contains:
+   - the step number and name, and the instruction to read `CLAUDE.md`, `docs/plan.md` (the step's plan sections), `docs/build-steps.md` (the step) and `docs/progress.md`
+   - which sub-task to start at, plus the latest progress notes
+   - the working rules below, verbatim
+4. When it returns, verify instead of trusting the report:
+   - progress.md is updated
+   - the commits exist
+   - the tests run green (`./mvnw test` in `backend/`, `npm test -- --watch=false` in `frontend/`)
+   - the step's done criteria hold
+
+   If something is missing, start a new subagent with the same model to fix it.
+5. Report the result to the user in a few lines. Go on to the next step only if the user asked for more than one step. Otherwise stop and say which step is next.
+
+If the user picks a different model for a step (e.g. opus instead of fable), use it and record it in progress.md under "Model choice changes".
+
+## Working rules (for every subagent)
+- **One sub-task at a time, in order.** After each sub-task:
+  - run the relevant tests
+  - tick it in progress.md and update "Current position"
+  - commit everything, including progress.md, with the message `step X.Y: <what>`
+  - end the commit message with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+
+  The user asked for these commits so work can be resumed at any point. Never push.
+- **Small, working commits.** Never leave the build broken between sub-tasks. If a sub-task is large, commit intermediate working states as `step X.Y (part): <what>`.
+- **About to run out of budget or stopping early:**
+  - mark the current sub-task `[~]`
+  - write a note at the top of the progress.md Notes section: what's done, what's left, which files are half-finished, any decisions made
+  - commit as `step X.Y (wip): <what>`
+
+  An unfinished sub-task must always be committed with a note, never left only in the working tree.
+- **plan.md wins.** If something in plan.md is unclear or seems wrong, don't silently invent a different design. Pick the closest reading, note it in progress.md, and mention it in your final report. Real design changes need the user's agreement and then go into plan.md.
+- **Hidden mode is security-relevant.**
+  - Every endpoint and query that returns entries, tags, genres or counts must respect `SessionContext` and needs a normal-mode test with hidden data seeded.
+  - Never add a code path that tells normal mode something is hidden: no 403, no "already exists" errors, no `hidden` property.
+- **Secrets:** never commit `.env` or `backend/.env`. Only `.env.example` with empty values. Never print password hashes or the TMDB key in logs.
+- **Final report** (the subagent's last message): sub-tasks done, tests run and their result, anything deviating from plan.md, anything left open.
+
+## Resuming after an interruption
+1. `git status`. If there are uncommitted changes, inspect them:
+   - if they belong to the `[~]` sub-task and work, finish and commit them
+   - if they're unclear or broken, commit them as `wip: recovered uncommitted changes` with a progress note, then fix them as the first thing in the step
+   - never discard them without asking the user
+2. Read the newest Notes entry in progress.md and the "Current position".
+3. Continue with the coordinator loop. A `[~]` sub-task is resumed by the same step's model.
+
+## Commands
+- Start the database: `docker compose up -d` (data lives in the named volume `pmdb-pgdata`; never run `docker compose down -v` without asking)
+- Backend: `cd backend && ./mvnw spring-boot:run`, tests with `./mvnw test`
+- Frontend: `cd frontend && npm start`, tests with `npm test -- --watch=false`
+- Create a password hash: `java -jar backend/target/*.jar hash-password`
+
+(Update this section if the commands change during step 1.)
