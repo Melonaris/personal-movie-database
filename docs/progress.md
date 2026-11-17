@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 5, sub-task 5.1 (live TMDB check still open until a `TMDB_API_KEY` is set, see Session 5)
+- **Next:** Step 4, sub-task 4.7 (follow-up), then Step 5, sub-task 5.1
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -60,7 +60,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 4.4 Frontend add stepper
 - [x] 4.5 Frontend comparison screen
 - [x] 4.6 Tests
-- [x] Step 4 done criteria verified (against WireMock fixtures; live TMDB check open)
+- [ ] 4.7 Follow-up (user request): recorded TMDB fixtures (Bearer), opt-in live tests + re-record behind TMDB_LIVE_TEST, genre linking by TMDB genre id per plan.md, docs
+- [ ] Step 4 done criteria verified (WireMock end to end done; user's manual check against real TMDB passed 2026-11-17; re-tick after 4.7)
 
 ### Step 5: Watch tracking (sonnet, medium)
 - [ ] 5.1 Watch events + lastWatched
