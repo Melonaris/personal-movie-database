@@ -1,0 +1,24 @@
+{
+  "adult": false,
+  "backdrop_path": "/x2RS3uTcsJJ9IfjNPcgDmukoEcQ.jpg",
+  "genres": [
+    { "id": 12, "name": "Adventure" },
+    { "id": 14, "name": "Fantasy" },
+    { "id": 28, "name": "Action" }
+  ],
+  "id": 120,
+  "imdb_id": "tt0120737",
+  "original_language": "en",
+  "original_title": "The Lord of the Rings: The Fellowship of the Ring",
+  "overview": "Young hobbit Frodo Baggins, after inheriting a mysterious ring from his uncle Bilbo, must leave his home in order to keep it from falling into the hands of its evil creator.",
+  "popularity": 120.4,
+  "poster_path": "/6oom5QYQ2yQTMJIbnvbkBL9cHo6.jpg",
+  "release_date": "2001-12-18",
+  "runtime": 179,
+  "status": "Released",
+  "tagline": "One ring to rule them all.",
+  "title": "The Lord of the Rings: The Fellowship of the Ring",
+  "video": false,
+  "vote_average": 8.4,
+  "vote_count": 25000
+}

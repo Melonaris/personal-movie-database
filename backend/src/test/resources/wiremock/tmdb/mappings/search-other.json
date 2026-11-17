@@ -1,0 +1,23 @@
+{
+  "name": "search-other",
+  "priority": 9,
+  "request": {
+    "method": "GET",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "api_key": {
+        "matches": ".+"
+      }
+    },
+    "urlPathPattern": "/3/search/(movie|tv)"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "search-empty.json"
+  }
+}

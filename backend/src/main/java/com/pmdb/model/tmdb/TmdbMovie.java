@@ -1,0 +1,15 @@
+package com.pmdb.model.tmdb;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.List;
+
+/**
+ * TMDB v3 {@code GET /movie/{id}}, only the properties the app uses. Dates are strings because TMDB sends {@code ""}
+ * for an unknown date; {@link com.pmdb.service.TmdbMapper} turns them into values.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record TmdbMovie(Integer id, String title, @JsonProperty("original_title") String originalTitle,
+		@JsonProperty("release_date") String releaseDate, String overview, @JsonProperty("poster_path") String posterPath,
+		Integer runtime, List<TmdbGenre> genres) {
+}

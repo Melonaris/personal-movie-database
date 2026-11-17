@@ -1,0 +1,27 @@
+{
+  "name": "search-tv-breaking-bad",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "api_key": {
+        "matches": ".+"
+      },
+      "query": {
+        "equalTo": "breaking bad",
+        "caseInsensitive": true
+      }
+    },
+    "urlPath": "/3/search/tv"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "search-tv-breaking-bad.json"
+  }
+}

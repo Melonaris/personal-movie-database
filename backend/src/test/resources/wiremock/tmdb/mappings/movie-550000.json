@@ -1,0 +1,23 @@
+{
+  "name": "movie-550000",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "api_key": {
+        "matches": ".+"
+      }
+    },
+    "urlPath": "/3/movie/550000"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "movie-550000.json"
+  }
+}

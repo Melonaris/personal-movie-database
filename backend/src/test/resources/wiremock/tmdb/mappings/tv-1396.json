@@ -1,0 +1,23 @@
+{
+  "name": "tv-1396",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "api_key": {
+        "matches": ".+"
+      }
+    },
+    "urlPath": "/3/tv/1396"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "tv-1396.json"
+  }
+}

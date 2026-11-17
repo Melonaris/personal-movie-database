@@ -1,0 +1,113 @@
+package com.pmdb.service;
+
+import com.pmdb.config.CacheConfig;
+import com.pmdb.config.TmdbProperties;
+import com.pmdb.exception.NotFoundException;
+import com.pmdb.exception.TmdbUnavailableException;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.tmdb.TmdbMovie;
+import com.pmdb.model.tmdb.TmdbSearchPage;
+import com.pmdb.model.tmdb.TmdbSeries;
+import java.net.http.HttpClient;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriBuilder;
+
+/**
+ * The TMDB v3 API, proxied so the key never reaches the browser. Asks in English ({@code language=en-US}); responses
+ * are cached (Caffeine, see CacheConfig), errors are not.
+ * <p>
+ * Errors: an id TMDB doesn't know is a {@link NotFoundException} (a bare 404); no key, a rejected key, a TMDB outage or
+ * a timeout is a {@link TmdbUnavailableException} (503). Log lines and messages never contain the key or a request URL
+ * (a v3 key travels in the URL).
+ */
+@Service
+public class TmdbClient {
+
+	private static final Logger log = LoggerFactory.getLogger(TmdbClient.class);
+
+	private final TmdbProperties properties;
+
+	private final RestClient http;
+
+	public TmdbClient(TmdbProperties properties, RestClient.Builder builder) {
+		this.properties = properties;
+		JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(
+				HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
+		requests.setReadTimeout(properties.readTimeout());
+		RestClient.Builder b = builder.clone().baseUrl(properties.baseUrl()).requestFactory(requests);
+		if (properties.bearerToken()) {
+			b.defaultHeader("Authorization", "Bearer " + properties.apiKey().strip());
+		}
+		this.http = b.build();
+	}
+
+	/** Whether an API key is configured at all. */
+	public boolean configured() {
+		return properties.configured();
+	}
+
+	/** TMDB search for movies or tv shows, first page only. */
+	@Cacheable(cacheNames = CacheConfig.TMDB_SEARCH, key = "#type.name() + ':' + #query")
+	public TmdbSearchPage search(EntryType type, String query) {
+		String path = type == EntryType.MOVIE ? "/search/movie" : "/search/tv";
+		return get(TmdbSearchPage.class, u -> u.path(path).queryParam("query", query).queryParam("include_adult", false));
+	}
+
+	/** {@code GET /movie/{id}}. */
+	@Cacheable(cacheNames = CacheConfig.TMDB_MOVIE, key = "#id")
+	public TmdbMovie movie(int id) {
+		return get(TmdbMovie.class, u -> u.path("/movie/" + id));
+	}
+
+	/** {@code GET /tv/{id}}, including its seasons and airing status. */
+	@Cacheable(cacheNames = CacheConfig.TMDB_SERIES, key = "#id")
+	public TmdbSeries series(int id) {
+		return get(TmdbSeries.class, u -> u.path("/tv/" + id));
+	}
+
+	private <T> T get(Class<T> type, Function<UriBuilder, UriBuilder> uri) {
+		if (!properties.configured()) {
+			throw new TmdbUnavailableException("TMDB is not configured (no API key). Add the entry by hand.");
+		}
+		try {
+			T body = http.get().uri(u -> {
+				UriBuilder b = uri.apply(u).queryParam("language", properties.language());
+				if (!properties.bearerToken()) {
+					b.queryParam("api_key", properties.apiKey().strip());
+				}
+				return b.build();
+			}).retrieve().body(type);
+			if (body == null) {
+				throw new TmdbUnavailableException("TMDB sent an empty answer");
+			}
+			return body;
+		}
+		catch (HttpStatusCodeException e) {
+			HttpStatus status = HttpStatus.resolve(e.getStatusCode().value());
+			if (status == HttpStatus.NOT_FOUND) {
+				throw new NotFoundException();
+			}
+			// only the status: the exception message may contain the response body, the URL is never logged
+			log.warn("TMDB request failed with status {}", e.getStatusCode().value());
+			if (status == HttpStatus.UNAUTHORIZED || status == HttpStatus.FORBIDDEN) {
+				throw new TmdbUnavailableException("TMDB rejected the API key");
+			}
+			throw new TmdbUnavailableException("TMDB answered with an error (" + e.getStatusCode().value() + ")");
+		}
+		catch (RestClientException e) {
+			// the message of an I/O error contains the URL (and with it a v3 key): log the type only
+			log.warn("TMDB request failed: {}", e.getClass().getSimpleName());
+			throw new TmdbUnavailableException("TMDB is not reachable right now");
+		}
+	}
+
+}
