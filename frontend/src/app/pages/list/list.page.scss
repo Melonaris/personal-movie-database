@@ -1,0 +1,10 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.error {
+  color: var(--mat-sys-error);
+}

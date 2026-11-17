@@ -1,0 +1,84 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Entry, EntryRequest, FieldErrors } from '../models/entry.model';
+import { EntryType, FieldDef, FieldValue } from '../models/field.model';
+
+/**
+ * Converts between the API shape (typed properties plus `fieldStates`) and the per-field values the form and the
+ * detail page work with ({state, value}).
+ */
+
+export const UNKNOWN: FieldValue = { state: 'UNKNOWN' };
+export const MISSING: FieldValue = { state: 'MISSING' };
+
+export function known(value: unknown): FieldValue {
+  return { state: 'KNOWN', value };
+}
+
+export function appliesTo(field: FieldDef, type: EntryType): boolean {
+  return field.appliesTo === 'ALL' || field.appliesTo === type;
+}
+
+/** Field keys are the property names, except `tag` / `genre`, whose properties are `tags` / `genres`. */
+export function requestProperty(key: string): string {
+  return key === 'tag' ? 'tags' : key === 'genre' ? 'genres' : key;
+}
+
+/** Whether the object carries the full-mode-only `hidden` property. */
+export function hasHiddenProperty(item: { hidden?: boolean } | null | undefined): boolean {
+  return !!item && Object.prototype.hasOwnProperty.call(item, 'hidden');
+}
+
+/** One field of an entry as {state, value}, or undefined if the field doesn't apply to it. */
+export function fieldValueOf(entry: Entry, key: string): FieldValue | undefined {
+  const state = entry.fieldStates[key];
+  if (!state) {
+    return undefined;
+  }
+  if (state !== 'KNOWN') {
+    return state === 'UNKNOWN' ? UNKNOWN : MISSING;
+  }
+  if (key === 'tag' || key === 'genre') {
+    return known((key === 'tag' ? entry.tags : entry.genres).map((l) => l.name));
+  }
+  return known((entry as unknown as Record<string, unknown>)[key]);
+}
+
+/** Every field of the entry as {state, value}. */
+export function fieldValuesOf(entry: Entry): Record<string, FieldValue> {
+  const values: Record<string, FieldValue> = {};
+  for (const key of Object.keys(entry.fieldStates)) {
+    const v = fieldValueOf(entry, key);
+    if (v) {
+      values[key] = v;
+    }
+  }
+  return values;
+}
+
+/**
+ * The request for the given field values: KNOWN sets the property, UNKNOWN goes into `unknownFields`, MISSING sends
+ * the property as null (clears it). Only the given fields are mentioned, so a PATCH changes nothing else.
+ */
+export function toEntryRequest(values: Record<string, FieldValue>): EntryRequest {
+  const request: Record<string, unknown> = {};
+  const unknownFields: string[] = [];
+  for (const [key, value] of Object.entries(values)) {
+    if (value.state === 'UNKNOWN') {
+      unknownFields.push(key);
+    } else {
+      request[requestProperty(key)] = value.state === 'KNOWN' ? value.value : null;
+    }
+  }
+  if (unknownFields.length) {
+    request['unknownFields'] = unknownFields;
+  }
+  return request as EntryRequest;
+}
+
+/** The field errors of a 400 response, or a general error. */
+export function errorsOf(err: unknown): FieldErrors {
+  if (err instanceof HttpErrorResponse && err.status === 400 && err.error?.errors) {
+    return err.error.errors as FieldErrors;
+  }
+  return { request: 'Saving failed.' };
+}

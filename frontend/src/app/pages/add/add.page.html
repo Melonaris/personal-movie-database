@@ -1,0 +1,19 @@
+<h2>Add</h2>
+<mat-button-toggle-group [value]="type()" (change)="type.set($event.value)" aria-label="Type">
+  <mat-button-toggle value="MOVIE">Movie</mat-button-toggle>
+  <mat-button-toggle value="SERIES">Series</mat-button-toggle>
+</mat-button-toggle-group>
+<p class="hint">Fill in every field or tick "Unknown", so the new entry starts without a task.</p>
+<app-entry-form
+  [fields]="fields()"
+  [type]="type()"
+  [creating]="true"
+  [hidden]="hiddenDefault()"
+  [serverErrors]="errors()"
+  [busy]="busy()"
+  [tagSuggestions]="tagSuggestions()"
+  [genreSuggestions]="genreSuggestions()"
+  (labelSearch)="searchLabels($event)"
+  (saved)="create($event)"
+  (cancelled)="back()"
+/>

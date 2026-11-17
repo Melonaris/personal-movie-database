@@ -1,0 +1,9 @@
+.login {
+  display: flex;
+  flex-direction: column;
+  max-width: 320px;
+  gap: 8px;
+}
+.login-error {
+  color: var(--mat-sys-error);
+}

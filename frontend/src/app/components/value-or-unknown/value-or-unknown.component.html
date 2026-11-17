@@ -1,0 +1,70 @@
+@let f = field();
+<div class="value-or-unknown" [class.is-unknown]="isUnknown()" [attr.data-field]="f.key">
+  @if (f.readOnly) {
+    <div class="readonly">
+      <span class="readonly-label">{{ f.label }}</span>
+      <span class="readonly-value">{{ display() }}</span>
+    </div>
+  } @else {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value-input">
+      <mat-label>{{ f.label }}</mat-label>
+      @switch (f.widget) {
+        @case ('textarea') {
+          <textarea
+            matInput
+            rows="3"
+            [value]="text()"
+            [disabled]="inputDisabled()"
+            [placeholder]="placeholder()"
+            (input)="onInput($event)"
+          ></textarea>
+        }
+        @case ('select') {
+          <select matNativeControl [disabled]="inputDisabled()" (change)="onInput($event)">
+            <option value="" [selected]="text() === ''">{{ placeholder() }}</option>
+            @for (o of f.options; track o.value) {
+              <option [value]="o.value" [selected]="text() === o.value">{{ o.label }}</option>
+            }
+          </select>
+        }
+        @case ('boolean') {
+          <select matNativeControl [disabled]="inputDisabled()" (change)="onInput($event)">
+            <option value="" [selected]="text() === ''">{{ placeholder() }}</option>
+            <option value="true" [selected]="text() === 'true'">Yes</option>
+            <option value="false" [selected]="text() === 'false'">No</option>
+          </select>
+        }
+        @default {
+          <input
+            matInput
+            [type]="htmlInputType()"
+            [attr.min]="f.min ?? null"
+            [attr.max]="f.max ?? null"
+            [value]="text()"
+            [disabled]="inputDisabled()"
+            [placeholder]="placeholder()"
+            (input)="onInput($event)"
+          />
+          @if (f.widget === 'duration') {
+            <span matTextSuffix>min</span>
+          }
+        }
+      }
+      @if (needsInputHint()) {
+        <mat-hint class="needs-input">{{ needsInputText }}</mat-hint>
+      }
+    </mat-form-field>
+    @if (f.supportsUnknown) {
+      <mat-checkbox
+        class="unknown-toggle"
+        [checked]="isUnknown()"
+        [disabled]="disabled()"
+        (change)="onUnknownChange($event.checked)"
+        >Unknown</mat-checkbox
+      >
+    }
+    @if (error(); as message) {
+      <div class="field-error" role="alert">{{ message }}</div>
+    }
+  }
+</div>

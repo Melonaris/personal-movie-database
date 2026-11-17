@@ -1,0 +1,53 @@
+<h2>Movies and series</h2>
+<div class="controls">
+  <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)" aria-label="Quick filter">
+    @for (f of filters; track f.value) {
+      <mat-button-toggle [value]="f.value" [attr.data-filter]="f.value">{{ f.label }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Type</mat-label>
+    <mat-select [value]="type()" (selectionChange)="setType($event.value)">
+      <mat-option [value]="null">Movies and series</mat-option>
+      <mat-option value="MOVIE">Movies</mat-option>
+      <mat-option value="SERIES">Series</mat-option>
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Sort</mat-label>
+    <mat-select [value]="sort()" (selectionChange)="setSort($event.value)">
+      <mat-option value="TITLE">Title</mat-option>
+      <mat-option value="CREATED">Recently added</mat-option>
+      <mat-option value="UPDATED">Recently changed</mat-option>
+      <mat-option value="RELEASE_DATE">Release date</mat-option>
+    </mat-select>
+  </mat-form-field>
+  @if (canHide()) {
+    <mat-slide-toggle class="hidden-filter" [checked]="hiddenOnly()" (change)="setHiddenOnly($event.checked)"
+      >Only hidden</mat-slide-toggle
+    >
+  }
+</div>
+
+@if (error()) {
+  <p class="error" role="alert">Could not load the list.</p>
+}
+<mat-nav-list>
+  @for (e of entries(); track e.id) {
+    <a mat-list-item [routerLink]="['/entries', e.id]" class="entry-row" [attr.data-id]="e.id">
+      <span matListItemTitle>{{ e.title }} <app-hidden-icon [item]="e" /></span>
+      <span matListItemLine>{{ describe(e) }}</span>
+    </a>
+  } @empty {
+    @if (loaded()) {
+      <p class="empty">Nothing here yet.</p>
+    }
+  }
+</mat-nav-list>
+<mat-paginator
+  [length]="total()"
+  [pageIndex]="page()"
+  [pageSize]="size()"
+  [pageSizeOptions]="[25, 50, 100]"
+  (page)="onPage($event)"
+/>

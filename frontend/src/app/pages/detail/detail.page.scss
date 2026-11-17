@@ -1,0 +1,31 @@
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+}
+dt {
+  color: var(--mat-sys-on-surface-variant);
+}
+dd {
+  margin: 0;
+  white-space: pre-line;
+}
+.needs-input {
+  color: var(--mat-sys-tertiary);
+  font-style: italic;
+}
+.label-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hide-toggle {
+  display: block;
+  margin: 16px 0;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}

@@ -1,0 +1,56 @@
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatListModule } from '@angular/material/list';
+import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { Entry } from '../../models/entry.model';
+import { TrashService } from '../../services/trash.service';
+
+/** Deleted entries with Restore and Delete permanently; Empty trash. Permanent deletion asks for confirmation. */
+@Component({
+  selector: 'app-trash-page',
+  imports: [MatButtonModule, MatListModule, HiddenIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './trash.page.html',
+  styleUrl: './trash.page.scss',
+})
+export class TrashPage implements OnInit {
+  private readonly service = inject(TrashService);
+
+  readonly entries = signal<Entry[]>([]);
+  readonly loaded = signal(false);
+
+  /** Asks before deleting for good; replaceable in tests. */
+  confirm: (message: string) => boolean = (message) => window.confirm(message);
+
+  ngOnInit(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    this.service.list(0, 200).subscribe((p) => {
+      this.entries.set(p.items);
+      this.loaded.set(true);
+    });
+  }
+
+  restore(e: Entry): void {
+    this.service.restore(e.id).subscribe(() => this.reload());
+  }
+
+  deletePermanently(e: Entry): void {
+    if (this.confirm(`Delete "${e.title}" permanently? This can't be undone.`)) {
+      this.service.deletePermanently(e.id).subscribe(() => this.reload());
+    }
+  }
+
+  emptyTrash(): void {
+    const n = this.entries().length;
+    if (this.confirm(`Delete all ${n} entries in the trash permanently? This can't be undone.`)) {
+      this.service.empty().subscribe(() => this.reload());
+    }
+  }
+
+  protected day(iso: string | undefined): string {
+    return iso ? iso.slice(0, 10) : '';
+  }
+}

@@ -1,0 +1,22 @@
+<h2>Trash</h2>
+@if (entries().length) {
+  <button mat-stroked-button type="button" class="empty-trash" (click)="emptyTrash()">Empty trash</button>
+}
+<mat-list>
+  @for (e of entries(); track e.id) {
+    <mat-list-item class="trash-row" [attr.data-id]="e.id">
+      <span matListItemTitle>{{ e.title }} <app-hidden-icon [item]="e" /></span>
+      <span matListItemLine>{{ e.type === 'MOVIE' ? 'Movie' : 'Series' }} · deleted {{ day(e.deletedAt) }}</span>
+      <span matListItemMeta class="row-actions">
+        <button mat-button type="button" class="restore" (click)="restore(e)">Restore</button>
+        <button mat-button type="button" class="delete-permanently" (click)="deletePermanently(e)">
+          Delete permanently
+        </button>
+      </span>
+    </mat-list-item>
+  } @empty {
+    @if (loaded()) {
+      <p class="empty">The trash is empty.</p>
+    }
+  }
+</mat-list>
