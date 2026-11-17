@@ -5,9 +5,15 @@ import com.pmdb.controller.dto.entry.EntryRequest;
 import com.pmdb.controller.dto.entry.EntryResponse;
 import com.pmdb.controller.dto.entry.EntryView;
 import com.pmdb.controller.dto.entry.FullEntryResponse;
+import com.pmdb.controller.dto.entry.FullSimilarEntryResponse;
+import com.pmdb.controller.dto.entry.SimilarEntryResponse;
+import com.pmdb.controller.dto.entry.SimilarEntryView;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.SimilarEntry;
 import com.pmdb.security.SessionContext;
+import java.time.LocalDate;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.springframework.data.domain.Page;
@@ -55,5 +61,22 @@ public interface EntryMapper {
 	@Mapping(target = "present", source = "request.presentFields")
 	@Mapping(target = "hidden", source = "hiddenFlag")
 	EntryInput toInput(EntryRequest request, Boolean hiddenFlag);
+
+	/** Duplicate-check results in the session's shape (normal mode: no {@code hidden} property). */
+	default List<SimilarEntryView> toSimilar(SessionContext ctx, List<SimilarEntry> similar) {
+		return similar.stream()
+			.map(s -> ctx.fullAccess() ? (SimilarEntryView) toFullSimilar(s) : toNormalSimilar(s))
+			.toList();
+	}
+
+	@Mapping(target = "year", source = "releaseDate")
+	SimilarEntryResponse toNormalSimilar(SimilarEntry similar);
+
+	@Mapping(target = "year", source = "releaseDate")
+	FullSimilarEntryResponse toFullSimilar(SimilarEntry similar);
+
+	default Integer year(LocalDate date) {
+		return date == null ? null : date.getYear();
+	}
 
 }

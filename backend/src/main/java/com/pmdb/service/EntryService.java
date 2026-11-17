@@ -6,10 +6,12 @@ import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.model.enums.EntrySort;
+import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
 import com.pmdb.repository.EntryRepository;
@@ -37,6 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class EntryService {
+
+	/** At most this many title matches in the duplicate check. */
+	private static final int SIMILAR_LIMIT = 10;
 
 	private final EntryRepository entries;
 
@@ -69,6 +74,41 @@ public class EntryService {
 		Page<Entry> page = entries.findLive(ctx, filter,
 				PageRequest.of(query.page(), query.size(), sortOf(query.sort())));
 		return withStates(ctx, page);
+	}
+
+	/**
+	 * The duplicate check of the add flow: entries with the same TMDB id (of that type) first, then entries whose title
+	 * or original title is similar to {@code title} ({@code pg_trgm}), best match first. Only entries the session may
+	 * see are considered (in normal mode never a hidden one), and trashed entries never. A warning for the user, never
+	 * a block: creating a duplicate always works.
+	 */
+	@Transactional(readOnly = true)
+	public List<SimilarEntry> similar(SessionContext ctx, String title, EntryType type, Integer tmdbId) {
+		String t = title == null ? "" : title.strip();
+		if (t.isEmpty() && tmdbId == null) {
+			throw new FieldValidationException("title", "Title or TMDB id is required");
+		}
+		if (tmdbId != null && type == null) {
+			throw new FieldValidationException("type", "Type is required with a TMDB id");
+		}
+		Map<UUID, SimilarEntry> result = new LinkedHashMap<>();
+		if (tmdbId != null) {
+			Specification<Entry> sameTmdbId = Specification.where(EntrySpecs.ofType(type))
+				.and(EntrySpecs.hasTmdbId(tmdbId));
+			for (Entry e : entries.findAllLive(ctx, sameTmdbId, sortOf(EntrySort.TITLE))) {
+				result.put(e.getId(), new SimilarEntry(e.getId(), e.getType(), e.getTitle(), e.getOriginalTitle(),
+						e.getReleaseDate(), e.isHidden(), true, 1.0));
+			}
+		}
+		if (!t.isEmpty()) {
+			for (EntryRepository.SimilarTitle row : entries.findSimilarTitles(ctx, t,
+					type == null ? null : type.name(), SIMILAR_LIMIT)) {
+				result.putIfAbsent(row.getId(), new SimilarEntry(row.getId(), EntryType.valueOf(row.getType()),
+						row.getTitle(), row.getOriginalTitle(), row.getReleaseDate(), row.getHidden(), false,
+						row.getScore()));
+			}
+		}
+		return List.copyOf(result.values());
 	}
 
 	private static Sort sortOf(EntrySort sort) {

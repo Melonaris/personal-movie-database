@@ -328,9 +328,25 @@ class HiddenModeLeakTest {
 
 	// -----------------------------------------------------------------------------------------------------------------
 	// Checklist: "the duplicate check (title similarity and TMDB id) only sees visible entries, and creating a duplicate
-	// of a hidden entry succeeds normally (there is no unique constraint that could fail)". The duplicate check endpoint
-	// comes in step 4; the create part is testable now.
+	// of a hidden entry succeeds normally (there is no unique constraint that could fail)". More in DuplicateCheckTest.
 	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void theDuplicateCheckOnlySeesVisibleEntries() throws Exception {
+		for (String q : List.of("title=" + SECRET + " movie", "title=" + SECRET, "type=MOVIE&tmdbId=4242",
+				"type=SERIES&title=" + SECRET + " series", "title=" + SECRET + " trashed&type=MOVIE&tmdbId=4242")) {
+			MockHttpServletResponse r = api.get(normal, "/api/entries/similar?" + q);
+			assertThat(r.getStatus()).as(q).isEqualTo(200);
+			assertNoTrace(q, r);
+			assertThat(r.getContentAsString()).as(q).isEqualTo("[]");
+		}
+		// the visible entry is found, in the normal shape
+		MockHttpServletResponse heat = api.get(normal, "/api/entries/similar?title=Heat&type=MOVIE&tmdbId=949");
+		assertNoTrace("similar Heat", heat);
+		assertThat(read(heat)).singleElement().satisfies(n -> assertThat(n.get("sameTmdbId").asBoolean()).isTrue());
+		// full mode sees the hidden ones
+		assertThat(read(api.get(full, "/api/entries/similar?type=MOVIE&tmdbId=4242"))).hasSize(1);
+	}
 
 	@Test
 	void creatingADuplicateOfAHiddenEntrySucceedsNormally() throws Exception {

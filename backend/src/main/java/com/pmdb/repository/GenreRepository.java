@@ -5,12 +5,15 @@ import static com.pmdb.repository.spec.VisibilitySpecs.genreVisibleTo;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.repository.spec.LabelSpecs;
 import com.pmdb.security.SessionContext;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 /**
  * Genres. Read only through the methods that take a {@link SessionContext}; they add
@@ -39,6 +42,21 @@ public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecific
 		}
 		return findFirstByNameAndHiddenOrderByTmdbGenreIdAscIdAsc(name, hidden);
 	}
+
+	/**
+	 * The TMDB genre ids among {@code tmdbGenreIds} whose genre is hidden and so must not be shown to the session: in
+	 * normal mode the hidden ones, in full mode none.
+	 */
+	default Set<Integer> tmdbGenreIdsHiddenFrom(SessionContext ctx, Collection<Integer> tmdbGenreIds) {
+		if (ctx.fullAccess() || tmdbGenreIds.isEmpty()) {
+			return Set.of();
+		}
+		return Set.copyOf(hiddenTmdbGenreIds(tmdbGenreIds));
+	}
+
+	/** Use {@link #tmdbGenreIdsHiddenFrom}. */
+	@Query("select g.tmdbGenreId from Genre g where g.hidden = true and g.tmdbGenreId in :tmdbGenreIds")
+	List<Integer> hiddenTmdbGenreIds(Collection<Integer> tmdbGenreIds);
 
 	/** Use {@link #findNamed}. Postgres sorts nulls last in ascending order, so TMDB genres come first. */
 	Optional<Genre> findFirstByNameAndHiddenOrderByTmdbGenreIdAscIdAsc(String name, boolean hidden);

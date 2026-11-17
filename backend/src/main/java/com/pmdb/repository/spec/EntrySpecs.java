@@ -31,6 +31,12 @@ public final class EntrySpecs {
 		return (from, cb) -> cb.equal(from.get("id"), id);
 	}
 
+	/** Entries with this TMDB id; null = no restriction. */
+	public static PredicateSpecification<Entry> hasTmdbId(Integer tmdbId) {
+		return tmdbId == null ? PredicateSpecification.unrestricted()
+				: (from, cb) -> cb.equal(from.get("tmdbId"), tmdbId);
+	}
+
 	/** Only movies or only series; null = both. */
 	public static PredicateSpecification<Entry> ofType(EntryType type) {
 		return type == null ? PredicateSpecification.unrestricted() : (from, cb) -> cb.equal(from.get("type"), type);

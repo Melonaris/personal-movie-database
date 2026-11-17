@@ -3,6 +3,7 @@ package com.pmdb.controller;
 import com.pmdb.controller.dto.PageResponse;
 import com.pmdb.controller.dto.entry.EntryRequest;
 import com.pmdb.controller.dto.entry.EntryView;
+import com.pmdb.controller.dto.entry.SimilarEntryView;
 import com.pmdb.controller.mapper.EntryMapper;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.enums.EntryListFilter;
@@ -12,6 +13,7 @@ import com.pmdb.security.SessionContext;
 import com.pmdb.service.EntryService;
 import com.pmdb.service.TrashService;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  * <li>{@code GET /api/entries?filter=&type=&sort=&page=&size=}: one page with the total ({@code &hidden=} in full
  * mode)</li>
+ * <li>{@code GET /api/entries/similar?title=&type=&tmdbId=}: the duplicate check of the add flow (only entries the
+ * session may see)</li>
  * <li>{@code GET /api/entries/{id}}</li>
  * <li>{@code POST /api/entries} with an {@link EntryRequest}</li>
  * <li>{@code PATCH /api/entries/{id}} same body; only the properties present change</li>
@@ -62,6 +66,12 @@ public class EntryController {
 		// ignores it exactly like any unknown parameter (even an invalid value makes no difference).
 		Boolean hiddenFilter = ctx.fullAccess() && hidden != null ? Boolean.valueOf(hidden) : null;
 		return mapper.toPage(ctx, entries.list(ctx, new EntryListQuery(filter, type, sort, page, size, hiddenFilter)));
+	}
+
+	@GetMapping("/similar")
+	public List<SimilarEntryView> similar(SessionContext ctx, @RequestParam(required = false) String title,
+			@RequestParam(required = false) EntryType type, @RequestParam(required = false) Integer tmdbId) {
+		return mapper.toSimilar(ctx, entries.similar(ctx, title, type, tmdbId));
 	}
 
 	@GetMapping("/{id}")

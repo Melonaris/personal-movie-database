@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -88,6 +89,19 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
 	ResponseEntity<ErrorResponse> badParameter(MethodArgumentTypeMismatchException e) {
 		return badRequest(Map.of(e.getName(), expected(e.getRequiredType())));
+	}
+
+	/** A required parameter is missing. */
+	@ExceptionHandler(MissingServletRequestParameterException.class)
+	ResponseEntity<ErrorResponse> missingParameter(MissingServletRequestParameterException e) {
+		return badRequest(Map.of(e.getParameterName(), "is required"));
+	}
+
+	/** TMDB is not configured, rejected the key or can't be reached: 503, and the add flow offers manual entry. */
+	@ExceptionHandler(TmdbUnavailableException.class)
+	ResponseEntity<ErrorResponse> tmdbUnavailable(TmdbUnavailableException e) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+			.body(new ErrorResponse(Map.of("tmdb", e.getMessage())));
 	}
 
 	/** A bare 404, the same for "doesn't exist" and "hidden in normal mode". */

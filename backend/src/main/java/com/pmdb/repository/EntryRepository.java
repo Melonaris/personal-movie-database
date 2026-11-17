@@ -7,14 +7,18 @@ import static com.pmdb.repository.spec.VisibilitySpecs.visibleTo;
 
 import com.pmdb.model.entity.Entry;
 import com.pmdb.security.SessionContext;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.DeleteSpecification;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 /**
  * Entries. <b>Read and delete only through the methods that take a {@link SessionContext}</b>: they always add
@@ -36,6 +40,55 @@ public interface EntryRepository extends JpaRepository<Entry, UUID>, JpaSpecific
 	default Page<Entry> findLive(SessionContext ctx, Specification<Entry> filter, Pageable pageable) {
 		return findAll(Specification.where(visibleTo(ctx)).and(notDeleted()).and(filter), pageable);
 	}
+
+	/** All live entries the session may see that match {@code filter}, in {@code sort} order. */
+	default List<Entry> findAllLive(SessionContext ctx, Specification<Entry> filter, Sort sort) {
+		return findAll(Specification.where(visibleTo(ctx)).and(notDeleted()).and(filter), sort);
+	}
+
+	/** One row of the title duplicate check. */
+	interface SimilarTitle {
+
+		UUID getId();
+
+		String getType();
+
+		String getTitle();
+
+		String getOriginalTitle();
+
+		LocalDate getReleaseDate();
+
+		boolean getHidden();
+
+		double getScore();
+
+	}
+
+	/**
+	 * The duplicate check by title: live entries the session may see whose title or original title is similar to
+	 * {@code title} ({@code pg_trgm}: the {@code %} operator, i.e. similarity above {@code pg_trgm.similarity_threshold},
+	 * 0.3 by default, using the trigram indexes), best match first. {@code type} null = both types. In normal mode
+	 * hidden entries are never considered.
+	 */
+	default List<SimilarTitle> findSimilarTitles(SessionContext ctx, String title, String type, int limit) {
+		return similarTitles(title, type, ctx.fullAccess(), Math.clamp(limit, 1, 50));
+	}
+
+	/** Use {@link #findSimilarTitles}: this one only filters hidden entries through {@code fullAccess}. */
+	@Query(nativeQuery = true, value = """
+			select e.id as id, e.type as type, e.title as title, e.original_title as originalTitle,
+			       e.release_date as releaseDate, e.hidden as hidden,
+			       greatest(similarity(e.title, :title), coalesce(similarity(e.original_title, :title), 0)) as score
+			from entry e
+			where e.deleted_at is null
+			  and (:fullAccess or e.hidden = false)
+			  and (cast(:type as varchar) is null or e.type = cast(:type as varchar))
+			  and (e.title % :title or e.original_title % :title)
+			order by score desc, lower(e.title), e.id
+			limit :limit
+			""")
+	List<SimilarTitle> similarTitles(String title, String type, boolean fullAccess, int limit);
 
 	/** An entry in the trash the session may see. */
 	default Optional<Entry> findInTrash(SessionContext ctx, UUID id) {
