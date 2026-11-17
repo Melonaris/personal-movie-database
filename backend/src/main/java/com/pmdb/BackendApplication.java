@@ -3,8 +3,10 @@ package com.pmdb;
 import com.pmdb.auth.HashPasswordCommand;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
-@SpringBootApplication
+// No generated default user: authentication is the session cookie only (see SecurityConfig).
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @org.springframework.boot.context.properties.ConfigurationPropertiesScan
 public class BackendApplication {
 

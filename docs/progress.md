@@ -5,8 +5,9 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 3, sub-task 3.1
-- **Model choice changes:** none
+- **Next:** Step 3, sub-task 3.2
+- **Model choice changes:**
+  - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
 ## Checklist
 
@@ -29,8 +30,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 2.7 Tests
 - [x] Step 2 done criteria verified
 
-### Step 3: Auth, hidden mode, entry CRUD, trash (fable, high)
-- [ ] 3.1 Login, sessions, cookie, expiry, rate limit
+### Step 3: Auth, hidden mode, entry CRUD, trash (opus, high; planned: fable)
+- [x] 3.1 Login, sessions, cookie, expiry, rate limit
 - [ ] 3.2 SessionContext, filters, shared repository layer
 - [ ] 3.3 Normal / full DTOs
 - [ ] 3.4 Entry CRUD + list filters

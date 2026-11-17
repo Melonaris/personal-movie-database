@@ -11,6 +11,17 @@ public class PasswordHashStartupCheck {
 
 	public PasswordHashStartupCheck(AuthProperties props) {
 		validate(props.passwordHashNormal(), props.passwordHashFull());
+		if (!cost(props.passwordHashNormal()).equals(cost(props.passwordHashFull()))) {
+			// login checks both hashes every time; different costs would make the two logins take different times
+			org.slf4j.LoggerFactory.getLogger(PasswordHashStartupCheck.class)
+				.warn("APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL use different BCrypt costs:"
+						+ " create both with the same hash-password command so both logins take the same time.");
+		}
+	}
+
+	/** The cost part of a valid BCrypt hash, e.g. "10". */
+	static String cost(String hash) {
+		return hash.trim().substring(4, 6);
 	}
 
 	/** Messages name the setting only, never the value. */
