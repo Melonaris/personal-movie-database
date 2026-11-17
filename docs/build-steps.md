@@ -9,6 +9,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 1 | Scaffold | sonnet | medium |
 | 2 | Fields foundation | opus | high |
 | 3 | Auth, hidden mode, entry CRUD, trash | fable | high |
+| 3R | Refactor to a layered architecture | opus | high |
 | 4 | TMDB and add flow | opus | high |
 | 5 | Watch tracking | sonnet | medium |
 | 6 | Dynamic search | fable | high |
@@ -58,6 +59,82 @@ Every step runs as **one subagent** with the model and effort given here (see th
 - 3.8 Tests: the whole hidden-mode leak checklist from plan.md, session expiry, trash.
 
 **Done when:** every item of the leak checklist has a passing test.
+
+## Step 3R: Refactor to a layered architecture
+**Model:** opus · **Effort:** high · **Plan sections:** Feature 3 (hidden-mode rules and leak checklist), Feature 1 (field states), Key files
+
+Added by the user after step 3. No new features: behavior stays the same in backend and frontend; only tests are adapted to the new API shape, packages and folders.
+
+### Why
+The step 3 backend groups code by feature and runs every entry through a generic, reflection-based field engine: raw `JsonNode` request bodies plus `EntryRequestReader`, `Map<String, FieldValue>` everywhere, `RegisteredField.set()` writing entity fields via `java.lang.reflect`, hand-written JPQL strings, and hidden filtering done twice (a custom `HibernateJpaDialect` subclass plus a static security-context lookup). The frontend mixes a by-type `pages/` folder with by-feature folders (`auth/`, `entries/`, `fields/`), keeps templates and styles inline in the `.ts` files, and puts test fixtures next to application code.
+
+Target: a normal, readable Spring and Angular application: package by layer, typed DTOs, plain service classes, Spring Data repositories, one hidden-filter mechanism, dynamic queries via Specifications, and a by-type frontend layout.
+
+### Backend: target package layout (`com.pmdb`)
+- `controller/`: thin `@RestController`s. Only HTTP concerns: read and validate the request DTO, call one service method, map the result to a response DTO. No business logic, no repository access, no `JsonNode`.
+  - `controller/dto/`: request and response records, grouped by resource (entry, auth, label, field, trash). DTOs are the API contract and live only here. Never JPA entities, never used outside the controller layer.
+  - `controller/mapper/`: entity / model → response DTO, and request DTO → service input. MapStruct, or plain mapper classes if MapStruct is a problem. This is where the response type is chosen by mode: `FullEntryResponse` (with `hidden`) for full sessions, `EntryResponse` (without `hidden`) for normal sessions.
+- `service/`: plain `@Service` classes, no interfaces (`EntryService`, `FieldStateService`, `LabelService`, `TrashService`, `AuthService`, `FieldMetadataService`, ...). All business rules live here: field states and unknown markers; hidden-link rules for tags and genres; "hidden only writable in full mode"; create requires every applicable field to be confirmed; trash rules. Services take and return model types (entities, enums, plain model records such as a service input or `EntryWithStates`). They never import anything from `controller/`.
+- `model/`:
+  - `model/entity/`: JPA entities
+  - `model/enums/`: enums
+  - `model/field/`: non-entity domain types: `FieldState`, `FieldType`, `Operator`, `AppliesTo`, `FieldMetadata` (key, label, type, appliesTo, needsInput, operators, min/max, enum values, unknown display), and the `@EntryField` annotation
+- `repository/`: Spring Data JPA interfaces (`JpaRepository` + `JpaSpecificationExecutor`). No string-built JPQL; custom queries via `@Query` or Specifications.
+  - `repository/spec/`: Specifications as reusable building blocks: `VisibilitySpecs.visibleTo(SessionContext)` (hidden filter for entries; same idea for tags and genres), `notDeleted()` / `inTrash()`, `EntrySpecs` for the list quick filters. Step 6 (dynamic search) builds its query tree out of these, so they must compose.
+- Supporting packages (cross-cutting, not a layer):
+  - `security/`: session cookie, `SessionAuthFilter`, `SessionContext` and its argument resolver, rate limiter, session cleanup job, password hash command and startup check
+  - `config/`: Spring configuration only
+  - `exception/`: exception types plus one `@RestControllerAdvice` with a single consistent error format
+
+### Backend: layer rules
+- Allowed dependencies: controller → service → repository. Every layer may use `model/`. Controllers never touch repositories. Services and repositories never import `controller/` (so never a DTO).
+- `SessionContext` is passed explicitly from the controller to every service and repository call that returns entries, tags, genres or counts.
+- The field registry (`FieldMetadataService`) only holds metadata, for `GET /api/fields`, the startup check, search and tasks. No reflection reads or writes of entity values anywhere.
+- An ArchUnit test enforces these rules: no feature packages, controller → service → repository, nothing outside `controller/` uses `controller.dto`.
+
+### Frontend: target layout (`frontend/src/app/`)
+- `models/`: interfaces and types only, matching the backend request and response DTOs (entry, field, label, trash). No logic.
+- `services/`: the only place that uses `HttpClient` (auth, entry, field, label, trash).
+- `pages/<name>/`: one folder per route (login, list, detail, add, trash, search, tasks), each with `.ts`, `.html`, `.scss` and `.spec.ts`. Pages load data through services and compose components.
+- `components/<name>/`: reusable components (entry-form, label-chips, value-or-unknown, hidden-icon). Inputs and outputs only; they never call services that hit the API.
+- `guards/`, `interceptors/`, `utils/` (field-format)
+- `testing/`: test fixtures only, never imported by application code.
+- Separate `.html` and `.scss` files for every page and component, except trivially small ones.
+- No feature folders (`auth/`, `entries/`, `fields/`) remain.
+
+### Rules
+- API shape:
+  - Requests are typed DTOs, e.g. `EntryRequest { type, status, title, originalTitle, releaseDate, description, runtimeMinutes, seriesStatus, tags, genres, Set<String> unknownFields, Boolean hidden }`, validated with Bean Validation (`@NotBlank`, `@Min`, `@Max`, ...).
+  - Responses: `EntryResponse` with typed fields plus a map `fieldStates {key: KNOWN|UNKNOWN|MISSING}`. `FullEntryResponse` additionally has `hidden`. Same pattern for tag/genre responses (`hidden` only in full mode).
+  - PATCH semantics: only fields present in the request change. Pick a clean typed way to express "present" (e.g. `JsonNullable` or an explicit set of changed keys) and document the choice.
+- Hidden mode keeps exactly the rules in plan.md → Feature 3 and the leak checklist:
+  - `hidden` is ignored on writes unless the session is full (enforced in the service, not only by the DTO); normal mode never sees a `hidden` property, a 403 or an "already exists"
+  - hidden entries answer 404 in normal mode
+  - normal-mode edits keep hidden tag/genre links
+  - the trash shows only visible entries in normal mode
+  - in the frontend, the full-mode icon and hide toggles stay driven only by the presence of the `hidden` property
+  - every repository access that returns entries, tags, genres or counts goes through `VisibilitySpecs.visibleTo(ctx)` or a repository method taking `SessionContext`. Remove `VisibilityJpaDialect` and `SessionContext.current()` / `currentIsRestricted()`.
+- The leak-checklist tests from step 3.8 are the guarantee: they must all still exist and pass after the refactor. Adapt them to the new API shape, never weaken or delete one.
+- Field states and unknown markers keep the semantics in plan.md (KNOWN / UNKNOWN / MISSING, consistency rules, create requires every applicable `needs_input` field confirmed).
+- Do NOT change `V1__init.sql` or any other applied migration (applied to the user's dev DB; Flyway would fail on the checksum). The schema stays as is.
+
+### Sub-tasks
+- 3R.1 Write `docs/architecture.md`: backend (the four layers and supporting packages, the layer rules, where DTOs and mappers live and why, how hidden filtering works, how Specifications compose, how field states are computed and mapped); frontend (the by-type layout and its rules: who may use `HttpClient`, pages vs. components, `testing/`); the checklist for adding a new field (migration + `field_definition` row, entity, request/response DTO, mapper, metadata, frontend model). Commit before touching code.
+- 3R.2 `model/`: entities, enums and field domain types moved and cleaned up.
+- 3R.3 `repository/`: Spring Data repositories plus Specifications; remove `VisibilityJpaDialect`.
+- 3R.4 `service/`: `FieldMetadataService` without reflection writes; `FieldStateService` against typed entities; entry, label, trash, auth services.
+- 3R.5 `controller/`: `dto/`, `mapper/`, thin controllers; `exception/` with `@RestControllerAdvice`; security code moved into `security/`.
+- 3R.6 ArchUnit test for the layer rules.
+- 3R.7 Frontend: move to the by-type layout, split inline templates and styles into `.html`/`.scss` files, update models and services to the new API shape, fix all pages, components and tests.
+- 3R.8 Full test run, backend and frontend, including every leak-checklist test. Manual smoke check: log in with both passwords; create, edit and hide an entry; check it's invisible in normal mode; trash and restore it.
+- 3R.9 Docs: update plan.md (API shape, the parts of the architecture that changed, the frontend file names in "Key files"); CLAUDE.md: add a short "Architecture rules" section pointing to `docs/architecture.md`, stating that all later steps must follow it in backend and frontend; build-steps.md: update steps 4 to 9 wherever they name old classes, packages or frontend folders.
+
+**Done when:**
+- Backend and frontend tests are green, every leak-checklist test still exists, and the ArchUnit test passes.
+- Backend: no class outside `repository/` builds JPQL strings; no reflection writes of entity fields remain; `VisibilityJpaDialect` is gone; no DTO is used outside `controller/`, and no entity is returned from a controller.
+- Frontend: no `auth/`, `entries/` or `fields/` folders; `HttpClient` is used only in `services/`; components never call API services; pages and non-trivial components have separate `.html` and `.scss` files.
+- `docs/architecture.md` exists and matches the code.
+- Final report: what moved where (backend and frontend), the PATCH choice, and anything that deviates from plan.md.
 
 ## Step 4: TMDB and add flow
 **Model:** opus · **Effort:** high · **Plan sections:** Feature 4
