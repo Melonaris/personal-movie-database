@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 2, sub-task 2.4
+- **Next:** Step 2, sub-task 2.5
 - **Model choice changes:** none
 
 ## Checklist
@@ -23,7 +23,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 2.1 V1__init.sql full schema + base field_definition rows
 - [x] 2.2 JPA entities
 - [x] 2.3 @EntryField, FieldType, FieldRegistry, startup check
-- [ ] 2.4 FieldStateService
+- [x] 2.4 FieldStateService
 - [ ] 2.5 GET /api/fields
 - [ ] 2.6 Frontend field service + "value or unknown" input
 - [ ] 2.7 Tests
