@@ -1,0 +1,25 @@
+<div class="similar" [class.strong]="strong()" role="status">
+  @if (strong()) {
+    <p class="warning">You already have this TMDB title in your library:</p>
+  } @else {
+    <p class="warning">You may already have this:</p>
+  }
+  <ul class="matches">
+    @for (m of matches(); track m.id) {
+      <li class="match" [attr.data-id]="m.id">
+        <a [routerLink]="['/entries', m.id]" class="open-existing">{{ m.title }}</a>
+        <app-hidden-icon [item]="m" />
+        <span class="meta">{{ describe(m) }}</span>
+        @if (m.originalTitle && m.originalTitle !== m.title) {
+          <span class="meta">({{ m.originalTitle }})</span>
+        }
+      </li>
+    }
+  </ul>
+  <div class="actions">
+    <button mat-flat-button type="button" class="proceed" (click)="proceed.emit()">
+      {{ strong() ? 'Add it anyway' : 'This is a new entry' }}
+    </button>
+    <button mat-button type="button" class="back" (click)="back.emit()">Back</button>
+  </div>
+</div>

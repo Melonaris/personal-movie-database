@@ -1,6 +1,7 @@
 /** Mirrors the backend's entry DTOs: EntryRequest, EntryResponse / FullEntryResponse and PageResponse. */
 import { EntryType, FieldState } from './field.model';
 import { Label } from './label.model';
+import { Season } from './tmdb.model';
 
 export type EntryStatus = 'WANT_TO_WATCH' | 'WATCHED';
 export type SeriesStatus = 'RETURNING' | 'ENDED' | 'CANCELED' | 'IN_PRODUCTION';
@@ -40,7 +41,8 @@ export interface Entry {
 
 /**
  * Create / update body. PATCH changes only the properties that are present: a property with `null` clears the field,
- * a key in `unknownFields` marks it unknown. `hidden` is only sent from full mode.
+ * a key in `unknownFields` marks it unknown. `seasons` (series only) replaces all seasons of the series. `hidden` is
+ * only sent from full mode.
  */
 export interface EntryRequest {
   type?: EntryType;
@@ -55,6 +57,7 @@ export interface EntryRequest {
   seriesStatus?: SeriesStatus | null;
   tags?: string[] | null;
   genres?: string[] | null;
+  seasons?: Season[] | null;
   unknownFields?: string[];
   hidden?: boolean;
 }

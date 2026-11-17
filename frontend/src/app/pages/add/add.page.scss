@@ -1,3 +1,42 @@
 .hint {
   color: var(--mat-sys-on-surface-variant);
 }
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.steps .current {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+}
+.steps .done {
+  color: var(--mat-sys-on-surface);
+}
+.title-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 720px;
+}
+.title-input {
+  width: 100%;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tmdb-error {
+  color: var(--mat-sys-error);
+}
+.attribution {
+  margin-top: 32px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

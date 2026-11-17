@@ -1,0 +1,28 @@
+.similar {
+  border-left: 4px solid var(--mat-sys-tertiary);
+  padding: 4px 12px;
+  margin: 8px 0 16px;
+}
+.similar.strong {
+  border-left-color: var(--mat-sys-error);
+}
+.warning {
+  font: var(--mat-sys-title-small);
+}
+.strong .warning {
+  color: var(--mat-sys-error);
+}
+.matches {
+  padding-left: 20px;
+}
+.match {
+  margin: 4px 0;
+}
+.meta {
+  color: var(--mat-sys-on-surface-variant);
+  margin-left: 8px;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}

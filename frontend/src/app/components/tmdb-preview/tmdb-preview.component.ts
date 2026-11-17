@@ -1,0 +1,222 @@
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { EntryRequest, FieldErrors } from '../../models/entry.model';
+import { FieldDef, FieldValue } from '../../models/field.model';
+import { Label } from '../../models/label.model';
+import { TmdbValues } from '../../models/tmdb.model';
+import { formatFieldValue, validateFieldValue } from '../../utils/field-format';
+import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
+import { posterUrl, seasonsSummary, tmdbValueOf } from '../../utils/tmdb-values';
+import { EntryCard, EntryCardComponent } from '../entry-card/entry-card.component';
+import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
+import { LabelChipsComponent } from '../label-chips/label-chips.component';
+import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
+
+/** One row of the preview. */
+interface PreviewRow {
+  field: FieldDef;
+  /** TMDB's value, or undefined when TMDB doesn't provide the field. */
+  tmdb: FieldValue | undefined;
+  tmdbText: string;
+  applied: boolean;
+}
+
+/**
+ * The preview ("blueprint") of a new entry from TMDB: one row per editable field of the type, with TMDB's value, an
+ * "apply" checkbox (ticked by default) and, when unticked or when TMDB doesn't provide the field, the field's own
+ * input to overwrite it (value or unknown). The status is always chosen here (TMDB doesn't provide it). Seasons of a
+ * series are one row. A live card shows the finished entry. Like every create, each field that needs input must have
+ * a value or be marked unknown before saving.
+ *
+ * Saves nothing itself: emits the EntryRequest for a normal create. Inputs and outputs only.
+ */
+@Component({
+  selector: 'app-tmdb-preview',
+  imports: [
+    MatButtonModule,
+    MatCheckboxModule,
+    MatSlideToggleModule,
+    ValueOrUnknownComponent,
+    LabelChipsComponent,
+    EntryCardComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './tmdb-preview.component.html',
+  styleUrl: './tmdb-preview.component.scss',
+})
+export class TmdbPreviewComponent {
+  /** All fields from /api/fields. */
+  readonly fields = input<FieldDef[]>([]);
+  readonly tmdb = input.required<TmdbValues>();
+  /** Undefined (normal mode) means no hide toggle at all. */
+  readonly hidden = input<boolean | undefined>(undefined);
+  readonly tagSuggestions = input<Label[]>([]);
+  readonly genreSuggestions = input<Label[]>([]);
+  readonly serverErrors = input<FieldErrors>({});
+  readonly busy = input(false);
+
+  readonly saved = output<EntryRequest>();
+  readonly cancelled = output<void>();
+  readonly labelSearch = output<LabelSearch>();
+
+  /** Unticked "apply" checkboxes (key → false). */
+  protected readonly apply = signal<Record<string, boolean>>({});
+  /** The user's own values (overwrites, and fields TMDB doesn't provide). */
+  protected readonly own = signal<Record<string, FieldValue>>({});
+  protected readonly applySeasons = signal(true);
+  protected readonly hiddenValue = signal(false);
+  protected readonly localErrors = signal<FieldErrors>({});
+
+  protected readonly type = computed(() => this.tmdb().type);
+  protected readonly seasons = computed(() => (this.type() === 'SERIES' ? (this.tmdb().seasons ?? []) : []));
+  protected readonly seasonsText = computed(() => seasonsSummary(this.seasons()));
+
+  /** Editable fields of the type, except `type` (fixed) and `hidden` (the toggle). */
+  readonly formFields = computed<FieldDef[]>(() =>
+    this.fields().filter((f) => appliesTo(f, this.type()) && !f.readOnly && f.key !== 'type' && f.key !== 'hidden'),
+  );
+
+  readonly rows = computed<PreviewRow[]>(() =>
+    this.formFields().map((field) => {
+      const tmdb = tmdbValueOf(this.tmdb(), field.key);
+      return {
+        field,
+        tmdb,
+        tmdbText: tmdb ? formatFieldValue(field, tmdb) : '',
+        applied: !!tmdb && this.apply()[field.key] !== false,
+      };
+    }),
+  );
+
+  /** The value each field will be saved with. */
+  readonly effective = computed<Record<string, FieldValue>>(() => {
+    const result: Record<string, FieldValue> = {};
+    for (const row of this.rows()) {
+      result[row.field.key] = row.applied ? row.tmdb! : (this.own()[row.field.key] ?? MISSING);
+    }
+    return result;
+  });
+
+  readonly card = computed<EntryCard>(() => {
+    const v = this.effective();
+    const fields = new Map(this.formFields().map((f) => [f.key, f]));
+    const text = (key: string): string | undefined => {
+      const f = fields.get(key);
+      const value = v[key];
+      return f && value?.state === 'KNOWN' ? formatFieldValue(f, value) : undefined;
+    };
+    const names = (key: string): string[] => {
+      const value = v[key];
+      return value?.state === 'KNOWN' && Array.isArray(value.value) ? (value.value as string[]) : [];
+    };
+    const release = v['releaseDate'];
+    const year = release?.state === 'KNOWN' ? Number(String(release.value).slice(0, 4)) : undefined;
+    const poster = v['posterPath'];
+    return {
+      type: this.type(),
+      title: text('title') ?? '',
+      year: Number.isFinite(year) ? year : undefined,
+      status: text('status'),
+      runtime: text('runtimeMinutes'),
+      airing: text('seriesStatus'),
+      seasons: this.seasons().length && this.applySeasons() ? this.seasonsText() : undefined,
+      genres: names('genre'),
+      tags: names('tag'),
+      posterPath: poster?.state === 'KNOWN' ? String(poster.value) : undefined,
+      description: text('description'),
+    };
+  });
+
+  protected readonly generalError = computed(() => {
+    const known = new Set(this.formFields().map((f) => f.key));
+    const other = Object.entries(this.serverErrors()).filter(([k]) => !known.has(k));
+    return other.length ? other.map(([k, m]) => `${k}: ${m}`).join('; ') : null;
+  });
+
+  constructor() {
+    // a new TMDB title starts over: everything applied, nothing of one's own
+    effect(() => {
+      this.tmdb();
+      untracked(() => {
+        this.apply.set({});
+        this.own.set({});
+        this.applySeasons.set(true);
+        this.localErrors.set({});
+      });
+    });
+    effect(() => this.hiddenValue.set(this.hidden() ?? false));
+  }
+
+  protected posterSrc(path: unknown): string | null {
+    return posterUrl(typeof path === 'string' ? path : null, 'w92');
+  }
+
+  protected tmdbPoster(row: PreviewRow): string | null {
+    return row.tmdb?.state === 'KNOWN' ? this.posterSrc(row.tmdb.value) : null;
+  }
+
+  protected ownValue(key: string): FieldValue {
+    return this.own()[key] ?? MISSING;
+  }
+
+  /** Ticks or unticks "apply". Unticking starts the own value from TMDB's, ready to be changed. */
+  setApplied(row: PreviewRow, applied: boolean): void {
+    this.apply.update((a) => ({ ...a, [row.field.key]: applied }));
+    if (!applied && row.tmdb && !this.own()[row.field.key]) {
+      this.setOwn(row.field.key, row.tmdb);
+    }
+    this.clearError(row.field.key);
+  }
+
+  setOwn(key: string, value: FieldValue): void {
+    this.own.update((o) => ({ ...o, [key]: value }));
+    this.clearError(key);
+  }
+
+  private clearError(key: string): void {
+    this.localErrors.update((e) => {
+      const { [key]: _removed, ...rest } = e;
+      return rest;
+    });
+  }
+
+  protected errorFor(key: string): string | null {
+    return this.localErrors()[key] ?? this.serverErrors()[key] ?? null;
+  }
+
+  protected searchLabels(field: FieldDef, query: string): void {
+    this.labelSearch.emit({ kind: field.key === 'genre' ? 'genre' : 'tag', query });
+  }
+
+  /** Validates and emits the create request; returns whether it was valid. */
+  submit(): boolean {
+    const values = this.effective();
+    const errors: FieldErrors = {};
+    for (const f of this.formFields()) {
+      const v = values[f.key] ?? MISSING;
+      const message = validateFieldValue(f, v);
+      if (message) {
+        errors[f.key] = message;
+      } else if (f.needsInput && v.state === 'MISSING') {
+        errors[f.key] = `${f.label} ${NEEDS_VALUE_OR_UNKNOWN}`;
+      }
+    }
+    this.localErrors.set(errors);
+    if (Object.keys(errors).length) {
+      return false;
+    }
+    const chosen = Object.fromEntries(Object.entries(values).filter(([, v]) => v.state !== 'MISSING'));
+    const request = toEntryRequest(chosen);
+    request.type = this.type();
+    if (this.seasons().length && this.applySeasons()) {
+      request.seasons = this.seasons().map((s) => ({ ...s }));
+    }
+    if (this.hidden() !== undefined) {
+      request.hidden = this.hiddenValue();
+    }
+    this.saved.emit(request);
+    return true;
+  }
+}

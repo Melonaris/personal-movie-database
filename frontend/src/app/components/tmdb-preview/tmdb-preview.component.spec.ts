@@ -1,0 +1,137 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EntryRequest } from '../../models/entry.model';
+import { FieldDef } from '../../models/field.model';
+import { TmdbValues } from '../../models/tmdb.model';
+import { HIDDEN_FIELD } from '../../testing/test-entries';
+import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TMDB_FIELDS } from '../../testing/test-tmdb';
+import { known, UNKNOWN } from '../../utils/field-values';
+import { TmdbPreviewComponent } from './tmdb-preview.component';
+
+describe('TmdbPreviewComponent', () => {
+  let fixture: ComponentFixture<TmdbPreviewComponent>;
+  let emitted: EntryRequest[];
+
+  async function render(tmdb: TmdbValues, fields: FieldDef[] = TMDB_FIELDS, hidden?: boolean) {
+    fixture = TestBed.createComponent(TmdbPreviewComponent);
+    fixture.componentRef.setInput('fields', fields);
+    fixture.componentRef.setInput('tmdb', tmdb);
+    fixture.componentRef.setInput('hidden', hidden);
+    emitted = [];
+    fixture.componentInstance.saved.subscribe((r) => emitted.push(r));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+  const row = (key: string) => cmp().rows().find((r) => r.field.key === key)!;
+
+  it('shows one row per field of the type, TMDB values applied by default', async () => {
+    await render(HEAT_PREVIEW);
+    expect(el().querySelector('[data-row=runtimeMinutes]')).not.toBeNull();
+    expect(el().querySelector('[data-row=seriesStatus]')).toBeNull();
+    expect(el().querySelector('[data-tmdb-value=title]')?.textContent).toContain('Heat');
+    expect(el().querySelector('[data-tmdb-value=runtimeMinutes]')?.textContent).toContain('2 h 50 min');
+    expect(el().querySelector('[data-tmdb-value=genre]')?.textContent).toContain('Action, Crime');
+    expect(row('title').applied).toBe(true);
+    // TMDB never provides the status: always an input
+    expect(row('status').tmdb).toBeUndefined();
+    expect(el().querySelector('[data-row=status] app-value-or-unknown')).not.toBeNull();
+  });
+
+  it('requires the status (and anything else TMDB lacks) before saving', async () => {
+    await render(HEAT_PREVIEW);
+    expect(cmp().submit()).toBe(false);
+    await fixture.whenStable();
+    expect(el().querySelector('[data-error-for=status]')?.textContent).toContain('needs a value or must be marked unknown');
+    expect(emitted).toEqual([]);
+  });
+
+  it('emits a create request with the applied TMDB values and the chosen status', async () => {
+    await render(HEAT_PREVIEW);
+    cmp().setOwn('status', known('WATCHED'));
+    expect(cmp().submit()).toBe(true);
+    expect(emitted).toEqual([
+      {
+        type: 'MOVIE',
+        title: 'Heat',
+        originalTitle: 'Heat',
+        description: 'A crime saga.',
+        releaseDate: '1995-12-15',
+        runtimeMinutes: 170,
+        posterPath: '/heat.jpg',
+        tmdbId: 949,
+        genres: ['Action', 'Crime'],
+        status: 'WATCHED',
+      },
+    ]);
+    expect(emitted[0]).not.toHaveProperty('hidden');
+  });
+
+  it('unticking a row overwrites it with an own value, or marks it unknown', async () => {
+    await render(HEAT_PREVIEW);
+    cmp().setApplied(row('runtimeMinutes'), false);
+    await fixture.whenStable();
+    expect(el().querySelector('[data-row=runtimeMinutes] app-value-or-unknown')).not.toBeNull();
+    // starts from TMDB's value
+    expect(cmp().effective()['runtimeMinutes']).toEqual(known(170));
+    cmp().setOwn('runtimeMinutes', known(175));
+    cmp().setApplied(row('description'), false);
+    cmp().setOwn('description', UNKNOWN);
+    cmp().setOwn('status', known('WANT_TO_WATCH'));
+    cmp().submit();
+    expect(emitted[0].runtimeMinutes).toBe(175);
+    expect(emitted[0]).not.toHaveProperty('description');
+    expect(emitted[0].unknownFields).toEqual(['description']);
+  });
+
+  it('a field TMDB does not provide needs a value or unknown', async () => {
+    await render({ type: 'MOVIE', tmdbId: 1, title: 'Short' });
+    cmp().setOwn('status', known('WATCHED'));
+    expect(cmp().submit()).toBe(false);
+    expect(Object.keys(cmp()['localErrors']())).toEqual(
+      expect.arrayContaining(['originalTitle', 'description', 'releaseDate', 'runtimeMinutes']),
+    );
+    for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes']) {
+      cmp().setOwn(key, UNKNOWN);
+    }
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0].unknownFields).toEqual(['originalTitle', 'description', 'releaseDate', 'runtimeMinutes']);
+  });
+
+  it('a series takes its seasons and airing status from TMDB, and the seasons can be left out', async () => {
+    await render(BREAKING_BAD_PREVIEW);
+    expect(el().querySelector('[data-row=runtimeMinutes]')).toBeNull();
+    expect(el().querySelector('[data-tmdb-value=seasons]')?.textContent).toContain('2 seasons · 20 episodes');
+    cmp().setOwn('status', known('WANT_TO_WATCH'));
+    cmp().submit();
+    expect(emitted[0].seriesStatus).toBe('ENDED');
+    expect(emitted[0].seasons).toEqual(BREAKING_BAD_PREVIEW.seasons);
+    cmp()['applySeasons'].set(false);
+    cmp().submit();
+    expect(emitted[1]).not.toHaveProperty('seasons');
+  });
+
+  it('the live card shows the finished entry', async () => {
+    await render(HEAT_PREVIEW);
+    cmp().setOwn('status', known('WATCHED'));
+    await fixture.whenStable();
+    const card = el().querySelector('app-entry-card')!;
+    expect(card.textContent).toContain('Heat');
+    expect(card.textContent).toContain('1995');
+    expect(card.textContent).toContain('Watched');
+    expect(card.textContent).toContain('Crime');
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w154/heat.jpg');
+  });
+
+  it('normal mode has no hide toggle; full mode does and sends hidden', async () => {
+    await render(HEAT_PREVIEW);
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+    expect(el().textContent).not.toMatch(/hidden/i);
+    await render(HEAT_PREVIEW, [...TMDB_FIELDS, HIDDEN_FIELD], false);
+    expect(el().querySelector('.hide-toggle')).not.toBeNull();
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().submit();
+    expect(emitted[0].hidden).toBe(false);
+  });
+});

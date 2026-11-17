@@ -1,0 +1,50 @@
+.entry-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+}
+.poster {
+  width: 92px;
+  height: 138px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+}
+.poster.placeholder {
+  background: var(--mat-sys-surface-container-highest);
+}
+.body {
+  min-width: 0;
+}
+.title {
+  margin: 0 0 4px;
+  font: var(--mat-sys-title-medium);
+}
+.facts {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+.label {
+  font: var(--mat-sys-label-small);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--mat-sys-secondary-container);
+}
+.label.tag {
+  background: var(--mat-sys-tertiary-container);
+}
+.description {
+  font: var(--mat-sys-body-small);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

@@ -1,19 +1,116 @@
 <h2>Add</h2>
-<mat-button-toggle-group [value]="type()" (change)="type.set($event.value)" aria-label="Type">
-  <mat-button-toggle value="MOVIE">Movie</mat-button-toggle>
-  <mat-button-toggle value="SERIES">Series</mat-button-toggle>
-</mat-button-toggle-group>
-<p class="hint">Fill in every field or tick "Unknown", so the new entry starts without a task.</p>
-<app-entry-form
-  [fields]="fields()"
-  [type]="type()"
-  [creating]="true"
-  [hidden]="hiddenDefault()"
-  [serverErrors]="errors()"
-  [busy]="busy()"
-  [tagSuggestions]="tagSuggestions()"
-  [genreSuggestions]="genreSuggestions()"
-  (labelSearch)="searchLabels($event)"
-  (saved)="create($event)"
-  (cancelled)="back()"
-/>
+@if (step() !== 'manual') {
+  <ol class="steps" aria-label="Steps">
+    @for (s of stepLabels; track s.step; let i = $index) {
+      <li
+        [class.current]="s.step === step()"
+        [class.done]="i < stepIndex(step())"
+        [attr.data-step]="s.step"
+        [attr.aria-current]="s.step === step() ? 'step' : null"
+      >
+        {{ i + 1 }}. {{ s.label }}
+      </li>
+    }
+  </ol>
+}
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@switch (step()) {
+  @case ('title') {
+    <form class="title-step" (submit)="$event.preventDefault(); checkTitle()">
+      <mat-button-toggle-group [value]="type()" (change)="setType($event.value)" aria-label="Type">
+        <mat-button-toggle value="MOVIE">Movie</mat-button-toggle>
+        <mat-button-toggle value="SERIES">Series</mat-button-toggle>
+      </mat-button-toggle-group>
+      <mat-form-field appearance="outline" class="title-input">
+        <mat-label>Title</mat-label>
+        <input matInput name="title" [value]="title()" (input)="setTitle($any($event.target).value)" />
+      </mat-form-field>
+      @if (similar(); as matches) {
+        @if (matches.length) {
+          <app-similar-entries [matches]="matches" (proceed)="searchTmdb()" (back)="setTitle(title())" />
+        }
+      } @else {
+        <div class="actions">
+          <button mat-flat-button type="submit" class="next" [disabled]="!title().trim() || loading()">Next</button>
+          <button mat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
+        </div>
+      }
+    </form>
+  }
+  @case ('search') {
+    <section class="search-step">
+      <p>
+        TMDB results for <strong>{{ title() }}</strong> ({{ type() === 'MOVIE' ? 'movies' : 'series' }}):
+      </p>
+      @if (tmdbError(); as message) {
+        <p class="tmdb-error" role="alert">{{ message }}</p>
+        <div class="actions">
+          <button mat-flat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
+          <button mat-button type="button" class="retry" (click)="searchTmdb()">Try again</button>
+        </div>
+      } @else if (results(); as list) {
+        <app-tmdb-results [results]="list" (picked)="pick($event)" />
+      }
+      <div class="actions">
+        <button mat-button type="button" class="skip-tmdb" (click)="skipTmdb()">Skip TMDB</button>
+        <button mat-button type="button" (click)="backToTitle()">Back</button>
+      </div>
+    </section>
+  }
+  @case ('tmdbCheck') {
+    <app-similar-entries
+      [matches]="sameTmdbId()"
+      [strong]="true"
+      (proceed)="confirmTmdbDuplicate()"
+      (back)="backToResults()"
+    />
+  }
+  @case ('preview') {
+    @if (preview(); as values) {
+      <p class="hint">Untick a row to overwrite it. Fields TMDB doesn't have need a value or "Unknown".</p>
+      <app-tmdb-preview
+        [fields]="fields()"
+        [tmdb]="values"
+        [hidden]="hiddenDefault()"
+        [serverErrors]="errors()"
+        [busy]="busy()"
+        [tagSuggestions]="tagSuggestions()"
+        [genreSuggestions]="genreSuggestions()"
+        (labelSearch)="searchLabels($event)"
+        (saved)="create($event)"
+        (cancelled)="backToResults()"
+      />
+    }
+  }
+  @case ('manual') {
+    <mat-button-toggle-group [value]="type()" (change)="setType($event.value)" aria-label="Type">
+      <mat-button-toggle value="MOVIE">Movie</mat-button-toggle>
+      <mat-button-toggle value="SERIES">Series</mat-button-toggle>
+    </mat-button-toggle-group>
+    <p class="hint">Fill in every field or tick "Unknown", so the new entry starts without a task.</p>
+    <app-entry-form
+      [fields]="fields()"
+      [type]="type()"
+      [creating]="true"
+      [initial]="manualInitial()"
+      [hidden]="hiddenDefault()"
+      [serverErrors]="errors()"
+      [busy]="busy()"
+      [tagSuggestions]="tagSuggestions()"
+      [genreSuggestions]="genreSuggestions()"
+      (labelSearch)="searchLabels($event)"
+      (saved)="create($event)"
+      (cancelled)="back()"
+    />
+  }
+}
+
+@if (step() === 'search' || step() === 'preview' || step() === 'tmdbCheck') {
+  <footer class="attribution">
+    {{ attribution }} Data and images from
+    <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">themoviedb.org</a>.
+  </footer>
+}
