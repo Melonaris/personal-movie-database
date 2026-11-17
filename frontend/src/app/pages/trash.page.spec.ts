@@ -1,0 +1,83 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Entry } from '../entries/entry.model';
+import { fullEntry, normalEntry, page } from '../entries/test-entries';
+import { TrashPage } from './trash.page';
+
+describe('TrashPage', () => {
+  let fixture: ComponentFixture<TrashPage>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [TrashPage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  function deleted(e: Entry): Entry {
+    return { ...e, deletedAt: '2026-11-01T10:00:00Z' };
+  }
+
+  async function render(items: Entry[]) {
+    fixture = TestBed.createComponent(TrashPage);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/trash').flush(page(items));
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const reloadWith = (items: Entry[]) => http.expectOne((r) => r.url === '/api/trash').flush(page(items));
+
+  it('lists deleted entries; no hidden icon in normal mode', async () => {
+    await render([deleted(normalEntry('1', 'Heat'))]);
+    expect(el().querySelectorAll('.trash-row').length).toBe(1);
+    expect(el().textContent).toContain('deleted 2026-11-01');
+    expect(el().querySelector('.hidden-icon')).toBeNull();
+  });
+
+  it('marks hidden entries in full mode', async () => {
+    await render([deleted(fullEntry('1', 'Secret', true))]);
+    expect(el().querySelector('.trash-row .hidden-icon')).not.toBeNull();
+  });
+
+  it('restores', async () => {
+    await render([deleted(normalEntry('1', 'Heat'))]);
+    (el().querySelector('button.restore') as HTMLButtonElement).click();
+    const req = http.expectOne('/api/trash/1/restore');
+    expect(req.request.method).toBe('POST');
+    req.flush(normalEntry('1', 'Heat'));
+    reloadWith([]);
+  });
+
+  it('asks before deleting permanently', async () => {
+    await render([deleted(normalEntry('1', 'Heat'))]);
+    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fixture.componentInstance.confirm = confirm;
+    const button = el().querySelector('button.delete-permanently') as HTMLButtonElement;
+    button.click();
+    http.expectNone('/api/trash/1');
+    button.click();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm.mock.calls[0][0]).toContain("can't be undone");
+    const req = http.expectOne('/api/trash/1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    reloadWith([]);
+  });
+
+  it('empties the trash after confirmation', async () => {
+    await render([deleted(normalEntry('1', 'Heat')), deleted(normalEntry('2', 'Ronin'))]);
+    fixture.componentInstance.confirm = () => true;
+    (el().querySelector('button.empty-trash') as HTMLButtonElement).click();
+    const req = http.expectOne((r) => r.url === '/api/trash' && r.method === 'DELETE');
+    req.flush(null);
+    reloadWith([]);
+    await fixture.whenStable();
+    expect(el().textContent).toContain('The trash is empty.');
+  });
+});

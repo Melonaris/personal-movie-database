@@ -1,19 +1,45 @@
 import { Routes } from '@angular/router';
-import { AddPage } from './pages/add.page';
-import { DetailPage } from './pages/detail.page';
-import { ListPage } from './pages/list.page';
-import { LoginPage } from './pages/login.page';
-import { SearchPage } from './pages/search.page';
-import { TasksPage } from './pages/tasks.page';
-import { TrashPage } from './pages/trash.page';
+import { authGuard } from './auth/auth.guard';
 
+/** Pages are lazy-loaded; every page except login needs a session. */
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', component: ListPage, title: 'Library' },
-  { path: 'entries/:id', component: DetailPage, title: 'Details' },
-  { path: 'add', component: AddPage, title: 'Add' },
-  { path: 'search', component: SearchPage, title: 'Search' },
-  { path: 'tasks', component: TasksPage, title: 'Tasks' },
-  { path: 'trash', component: TrashPage, title: 'Trash' },
-  { path: 'login', component: LoginPage, title: 'Login' },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./pages/list.page').then((m) => m.ListPage),
+    title: 'Library',
+    canActivate: [authGuard],
+  },
+  {
+    path: 'entries/:id',
+    loadComponent: () => import('./pages/detail.page').then((m) => m.DetailPage),
+    title: 'Details',
+    canActivate: [authGuard],
+  },
+  {
+    path: 'add',
+    loadComponent: () => import('./pages/add.page').then((m) => m.AddPage),
+    title: 'Add',
+    canActivate: [authGuard],
+  },
+  {
+    path: 'search',
+    loadComponent: () => import('./pages/search.page').then((m) => m.SearchPage),
+    title: 'Search',
+    canActivate: [authGuard],
+  },
+  {
+    path: 'tasks',
+    loadComponent: () => import('./pages/tasks.page').then((m) => m.TasksPage),
+    title: 'Tasks',
+    canActivate: [authGuard],
+  },
+  {
+    path: 'trash',
+    loadComponent: () => import('./pages/trash.page').then((m) => m.TrashPage),
+    title: 'Trash',
+    canActivate: [authGuard],
+  },
+  { path: 'login', loadComponent: () => import('./pages/login.page').then((m) => m.LoginPage), title: 'Login' },
   { path: '**', redirectTo: '' },
 ];

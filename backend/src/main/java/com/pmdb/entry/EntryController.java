@@ -21,7 +21,8 @@ import tools.jackson.databind.JsonNode;
  * Entries. Request and response bodies use the DTOs of the session's mode (see {@link EntryDtos}); a hidden entry in
  * normal mode answers exactly like a nonexistent one: a bare 404.
  * <ul>
- * <li>{@code GET /api/entries?filter=&type=&sort=&page=&size=}: one page with the total</li>
+ * <li>{@code GET /api/entries?filter=&type=&sort=&page=&size=}: one page with the total ({@code &hidden=} in full
+ * mode)</li>
  * <li>{@code GET /api/entries/{id}}</li>
  * <li>{@code POST /api/entries} {@code {"fields": {key: {state, value}}}} (+ {@code hidden} in full mode)</li>
  * <li>{@code PATCH /api/entries/{id}} same body; only the given fields change</li>
@@ -44,8 +45,12 @@ public class EntryController {
 	@GetMapping
 	public Page<EntryView> list(SessionContext ctx, @RequestParam(required = false) EntryListQuery.Filter filter,
 			@RequestParam(required = false) EntryType type, @RequestParam(required = false) EntryListQuery.Sort sort,
-			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-		return service.list(ctx, new EntryListQuery(filter, type, sort, page, size));
+			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size,
+			@RequestParam(required = false) String hidden) {
+		// The hidden filter only exists in full mode. It is read as a plain string and parsed only there, so normal mode
+		// ignores it exactly like any unknown parameter (even an invalid value can't make a difference).
+		Boolean hiddenFilter = ctx.fullAccess() && hidden != null ? Boolean.valueOf(hidden) : null;
+		return service.list(ctx, new EntryListQuery(filter, type, sort, page, size, hiddenFilter));
 	}
 
 	@GetMapping("/{id}")

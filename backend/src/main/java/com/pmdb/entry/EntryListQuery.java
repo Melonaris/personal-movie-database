@@ -9,8 +9,10 @@ package com.pmdb.entry;
  * @param sort sort order
  * @param page zero-based page
  * @param size page size
+ * @param hidden full mode only: true = only hidden entries, false = only visible ones, null = both. Ignored in normal
+ * mode, exactly like any unknown parameter.
  */
-public record EntryListQuery(Filter filter, EntryType type, Sort sort, int page, int size) {
+public record EntryListQuery(Filter filter, EntryType type, Sort sort, int page, int size, Boolean hidden) {
 
 	public static final int MAX_SIZE = 200;
 
@@ -40,6 +42,10 @@ public record EntryListQuery(Filter filter, EntryType type, Sort sort, int page,
 		sort = sort == null ? Sort.TITLE : sort;
 		page = Math.max(0, page);
 		size = Math.clamp(size, 1, MAX_SIZE);
+	}
+
+	public EntryListQuery(Filter filter, EntryType type, Sort sort, int page, int size) {
+		this(filter, type, sort, page, size, null);
 	}
 
 }

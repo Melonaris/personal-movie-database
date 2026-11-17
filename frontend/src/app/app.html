@@ -1,12 +1,18 @@
 <mat-toolbar>
   <span class="brand">Movie Database</span>
-  <nav>
-    @for (link of links; track link.path) {
-      <a mat-button [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.exact }">{{ link.label }}</a>
-    }
-  </nav>
+  @if (loggedIn()) {
+    <nav>
+      @for (link of links; track link.path) {
+        <a mat-button [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.exact }">{{ link.label }}</a>
+      }
+    </nav>
+  }
   <span class="spacer"></span>
-  <a mat-button routerLink="/login">Login</a>
+  @if (loggedIn()) {
+    <button mat-button type="button" class="logout" (click)="logout()">Logout</button>
+  } @else {
+    <a mat-button routerLink="/login">Login</a>
+  }
 </mat-toolbar>
 <main>
   <router-outlet />

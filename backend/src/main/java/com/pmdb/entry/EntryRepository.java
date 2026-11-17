@@ -70,6 +70,9 @@ public class EntryRepository {
 		if (query.type() != null) {
 			w.append(" and e.type = :type");
 		}
+		if (ctx.fullAccess() && query.hidden() != null) {
+			w.append(query.hidden() ? " and e.hidden = true" : " and e.hidden = false");
+		}
 		switch (query.filter()) {
 			case WATCHLIST -> w.append(" and e.status = com.pmdb.entry.EntryStatus.WANT_TO_WATCH");
 			case WATCHED -> w.append(" and e.status = com.pmdb.entry.EntryStatus.WATCHED");
