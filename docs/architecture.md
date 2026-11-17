@@ -9,19 +9,21 @@ Package by layer, under `com.pmdb`:
 ```
 com.pmdb
   controller/            thin @RestControllers (HTTP only)
-    dto/<resource>/      request and response records: entry, auth, label, field (+ PageResponse)
+    dto/<resource>/      request and response records: entry, auth, label, field, tmdb (+ PageResponse)
     mapper/              entity / model → response DTO, request DTO → service input (MapStruct)
   service/               plain @Service classes: all business rules
   model/
     entity/              JPA entities
     enums/               enums
     field/               field domain types: FieldMetadata, FieldType, FieldKind, Operator, AppliesTo, FieldState, @EntryField
-    (root)               plain model records passed between layers: EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult
+    tmdb/                TMDB v3 response records (service-internal; only TmdbClient / TmdbMapper read them)
+    (root)               plain model records passed between layers: EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
+                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff
   repository/            Spring Data JPA interfaces
     spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs
   security/              session cookie, SessionAuthFilter, SessionContext + argument resolver, rate limiter,
                          session cleanup job, hash-password command, password-hash startup check
-  config/                Spring configuration only (security chain, MVC, properties)
+  config/                Spring configuration only (security chain, MVC, cache, properties incl. TmdbProperties)
   exception/             exception types + ApiExceptionHandler (@RestControllerAdvice, one error format)
 ```
 
@@ -75,11 +77,11 @@ A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.q
 
 ### API shape
 
-- **Requests** are typed DTOs, validated with Bean Validation. `EntryRequest { type, status, title, originalTitle, releaseDate, description, posterPath, tmdbId, runtimeMinutes, seriesStatus, tags, genres, unknownFields, hidden }`. Tags and genres are lists of names.
+- **Requests** are typed DTOs, validated with Bean Validation. `EntryRequest { type, status, title, originalTitle, releaseDate, description, posterPath, tmdbId, runtimeMinutes, seriesStatus, tags, genres, seasons, unknownFields, hidden }`. Tags and genres are lists of names. `seasons` (series only, `[{seasonNumber, episodeCount}]`) is no field: when present it replaces all `series_season` rows of the series (empty removes them); `seasonCount` / `totalEpisodes` are computed from them.
 - **PATCH semantics: only properties present in the JSON change.** `EntryRequest` records which properties were present: Jackson only calls the setter of a property that is in the body, and each setter adds its field key to `getPresentFields()`. So `{"description": null}` clears the description (MISSING), a missing `description` leaves it alone, and `{"unknownFields": ["description"]}` marks it unknown. No extra dependency, plain JSON for the client, and the mapper passes the set on to the service as `EntryInput.present()`. Create uses the same request: a field that is absent or `null` is MISSING.
 - **Responses:** `EntryResponse` has the typed fields (absent when empty), the computed fields (`lastWatched`, `seasonCount`, `totalEpisodes`, `watchthroughStatus`), `tags` and `genres` as `{id, name}` labels, timestamps and `fieldStates`. `FullEntryResponse` additionally has `hidden`, and its labels are `{id, name, hidden}`. Lists are `PageResponse {items, total, page, size}`.
 - Field keys are the property names, except that the field keys `tag` / `genre` are the properties `tags` / `genres`. `fieldStates`, `unknownFields`, `/api/fields` and error keys always use field keys.
-- **Errors** (`ApiExceptionHandler`, one format): 400 `{"errors": {fieldKey: message}}` for validation errors from the service, Bean Validation, unreadable or mistyped JSON and bad parameters; a bare 404 for anything the session can't see; bare 401 / 429 from security and login. Messages only ever describe what the client sent.
+- **Errors** (`ApiExceptionHandler`, one format): 400 `{"errors": {fieldKey: message}}` for validation errors from the service, Bean Validation, unreadable or mistyped JSON and bad parameters; a missing required parameter is 400 `{"errors": {param: "is required"}}`; a bare 404 for anything the session can't see (also a TMDB id TMDB doesn't know in search/preview); 503 `{"errors": {"tmdb": message}}` when TMDB is not configured, rejects the key or can't be reached; bare 401 / 429 from security and login. Messages only ever describe what the client sent.
 
 ## Frontend
 
@@ -87,12 +89,13 @@ By type, under `frontend/src/app/`:
 
 ```
 models/        interfaces and types only, matching the backend DTOs (entry, field, label); no logic
-services/      the only place that uses HttpClient: auth, entry, field, label, trash
-pages/<name>/  one folder per route: login, list, detail, add, trash, search, tasks
-components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon
+services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb
+pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), trash, search, tasks
+components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon, similar-entries,
+               tmdb-results, tmdb-preview, entry-card, tmdb-diff
 guards/        auth.guard
 interceptors/  auth.interceptor
-utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request)
+utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors)
 testing/       test fixtures only, never imported by application code
 ```
 
