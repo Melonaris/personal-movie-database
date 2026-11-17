@@ -1,5 +1,7 @@
 package com.pmdb.config;
 
+import com.pmdb.auth.LoginService;
+import com.pmdb.auth.SessionAuthFilter;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +12,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
@@ -24,8 +27,9 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-		http.csrf(c -> c.disable())
+	SecurityFilterChain securityFilterChain(HttpSecurity http, LoginService login) throws Exception {
+		http.addFilterBefore(new SessionAuthFilter(login), AnonymousAuthenticationFilter.class)
+			.csrf(c -> c.disable())
 			.formLogin(f -> f.disable())
 			.httpBasic(b -> b.disable())
 			.logout(l -> l.disable())

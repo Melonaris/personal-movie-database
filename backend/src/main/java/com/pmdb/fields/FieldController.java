@@ -1,5 +1,6 @@
 package com.pmdb.fields;
 
+import com.pmdb.auth.SessionContext;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,15 +17,10 @@ public class FieldController {
 		this.registry = registry;
 	}
 
-	/**
-	 * In normal mode the full-access-only fields (the {@code hidden} flag) are left out entirely.
-	 * <p>
-	 * There is no SessionContext yet (step 3.2), so this always answers in normal mode, the safe default. Step 3.2
-	 * passes {@code sessionContext.fullAccess()} here.
-	 */
+	/** In normal mode the full-access-only fields (the {@code hidden} flag) are left out entirely. */
 	@GetMapping
-	public List<FieldDto> fields() {
-		return list(false);
+	public List<FieldDto> fields(SessionContext ctx) {
+		return list(ctx.fullAccess());
 	}
 
 	List<FieldDto> list(boolean fullAccess) {

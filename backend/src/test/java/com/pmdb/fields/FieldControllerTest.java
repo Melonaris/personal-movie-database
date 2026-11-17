@@ -9,19 +9,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.auth.AuthTestSupport;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** GET /api/fields. Security is Spring's default until step 3, hence the mock user. */
+/** GET /api/fields, called with real session cookies. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
-@WithMockUser
 class FieldControllerTest {
 
 	@Autowired
@@ -31,8 +31,13 @@ class FieldControllerTest {
 	FieldController controller;
 
 	@Test
+	void needsASession() throws Exception {
+		mvc.perform(get("/api/fields")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void returnsTheRegistry() throws Exception {
-		mvc.perform(get("/api/fields"))
+		mvc.perform(get("/api/fields").cookie(AuthTestSupport.normal(mvc)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[0].key").value("type"))
 			.andExpect(jsonPath("$[?(@.key == 'releaseDate')].type").value(contains("DATE")))
@@ -53,7 +58,7 @@ class FieldControllerTest {
 
 	@Test
 	void normalModeLeavesOutTheHiddenFieldWithoutATrace() throws Exception {
-		String body = mvc.perform(get("/api/fields"))
+		String body = mvc.perform(get("/api/fields").cookie(AuthTestSupport.normal(mvc)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[*].key").value(not(hasItem("hidden"))))
 			.andReturn()
@@ -63,7 +68,12 @@ class FieldControllerTest {
 	}
 
 	@Test
-	void fullModeListIncludesTheHiddenField() {
+	void fullModeListIncludesTheHiddenField() throws Exception {
+		Cookie full = AuthTestSupport.full(mvc);
+		mvc.perform(get("/api/fields").cookie(full))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[*].key").value(hasItem("hidden")))
+			.andExpect(jsonPath("$[?(@.key == 'hidden')].type").value(contains("BOOLEAN")));
 		assertThat(controller.list(true)).extracting(FieldDto::key).contains("hidden");
 		assertThat(controller.list(false)).extracting(FieldDto::key).doesNotContain("hidden");
 	}
