@@ -96,6 +96,46 @@ public class EntryRepository {
 		return q;
 	}
 
+	/** One page of the trash the session may see, most recently deleted first. */
+	public List<Entry> trash(SessionContext ctx, int page, int size) {
+		return em
+			.createQuery("select e from Entry e where e.deletedAt is not null" + visibleOnly(ctx, "e")
+					+ " order by e.deletedAt desc, e.id", Entry.class)
+			.setFirstResult(page * size)
+			.setMaxResults(size)
+			.getResultList();
+	}
+
+	/** Size of the trash the session may see. */
+	public long trashCount(SessionContext ctx) {
+		return em.createQuery("select count(e) from Entry e where e.deletedAt is not null" + visibleOnly(ctx, "e"),
+				Long.class)
+			.getSingleResult();
+	}
+
+	/**
+	 * Permanently deletes one entry in the trash; watch events, watchthroughs, seasons, tag / genre links and unknown
+	 * markers go with it via {@code ON DELETE CASCADE}. Returns whether a row was deleted.
+	 */
+	@Transactional
+	public boolean deletePermanently(SessionContext ctx, UUID id) {
+		em.flush();
+		int n = em.createNativeQuery("delete from entry e where e.id = :id and e.deleted_at is not null"
+				+ visibleOnly(ctx, "e")).setParameter("id", id).executeUpdate();
+		em.clear();
+		return n > 0;
+	}
+
+	/** Permanently deletes everything in the trash the session may see; returns how many entries. */
+	@Transactional
+	public int emptyTrash(SessionContext ctx) {
+		em.flush();
+		int n = em.createNativeQuery("delete from entry e where e.deleted_at is not null" + visibleOnly(ctx, "e"))
+			.executeUpdate();
+		em.clear();
+		return n;
+	}
+
 	/** Saves a new entry. In normal mode it is always visible. */
 	@Transactional
 	public Entry persist(SessionContext ctx, Entry entry) {

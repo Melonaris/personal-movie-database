@@ -12,6 +12,7 @@ import com.pmdb.fields.FieldValidationException;
 import com.pmdb.fields.FieldValue;
 import com.pmdb.fields.RegisteredField;
 import com.pmdb.fields.RegisteredField.Kind;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -96,6 +97,41 @@ public class EntryService {
 			entry.touch();
 		}
 		return mapper.toView(ctx, entry);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Trash
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** Soft delete: the entry moves to the trash and disappears from lists, search, tasks and counts. */
+	public void moveToTrash(SessionContext ctx, UUID id) {
+		load(ctx, id).setDeletedAt(Instant.now());
+	}
+
+	@Transactional(readOnly = true)
+	public Page<EntryView> trash(SessionContext ctx, int page, int size) {
+		int p = Math.max(0, page);
+		int s = Math.clamp(size, 1, EntryListQuery.MAX_SIZE);
+		return new Page<>(mapper.toViews(ctx, entries.trash(ctx, p, s)), entries.trashCount(ctx), p, s);
+	}
+
+	public EntryView restore(SessionContext ctx, UUID id) {
+		Entry entry = entries.findInTrash(ctx, id).orElseThrow(NotFoundException::new);
+		entry.setDeletedAt(null);
+		entry.touch();
+		return mapper.toView(ctx, entry);
+	}
+
+	/** Deletes an entry in the trash for good, with everything attached to it. */
+	public void deletePermanently(SessionContext ctx, UUID id) {
+		if (!entries.deletePermanently(ctx, id)) {
+			throw new NotFoundException();
+		}
+	}
+
+	/** Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. */
+	public void emptyTrash(SessionContext ctx) {
+		entries.emptyTrash(ctx);
 	}
 
 	Entry load(SessionContext ctx, UUID id) {

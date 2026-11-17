@@ -5,6 +5,7 @@ import com.pmdb.entry.EntryDtos.EntryView;
 import com.pmdb.entry.EntryDtos.Page;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +25,7 @@ import tools.jackson.databind.JsonNode;
  * <li>{@code GET /api/entries/{id}}</li>
  * <li>{@code POST /api/entries} {@code {"fields": {key: {state, value}}}} (+ {@code hidden} in full mode)</li>
  * <li>{@code PATCH /api/entries/{id}} same body; only the given fields change</li>
+ * <li>{@code DELETE /api/entries/{id}}: moves it to the trash (see TrashController)</li>
  * </ul>
  */
 @RestController
@@ -60,6 +62,13 @@ public class EntryController {
 	@PatchMapping("/{id}")
 	public EntryView update(SessionContext ctx, @PathVariable UUID id, @RequestBody JsonNode body) {
 		return service.update(ctx, id, reader.read(ctx, body));
+	}
+
+	/** Moves the entry to the trash (soft delete). */
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(SessionContext ctx, @PathVariable UUID id) {
+		service.moveToTrash(ctx, id);
 	}
 
 }
