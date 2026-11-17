@@ -1,9 +1,11 @@
 package com.pmdb.fields;
 
-import com.pmdb.entry.Entry;
 import com.pmdb.fields.RegisteredField.Kind;
-import com.pmdb.tags.Genre;
-import com.pmdb.tags.Tag;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
+import com.pmdb.model.field.FieldState;
+import com.pmdb.model.field.FieldType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.LocalDate;

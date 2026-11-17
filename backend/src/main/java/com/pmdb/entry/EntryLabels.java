@@ -1,11 +1,12 @@
 package com.pmdb.entry;
 
 import com.pmdb.auth.SessionContext;
-import com.pmdb.fields.FieldState;
 import com.pmdb.fields.FieldValue;
-import com.pmdb.tags.Genre;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
+import com.pmdb.model.field.FieldState;
 import com.pmdb.tags.LabelRepository;
-import com.pmdb.tags.Tag;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;

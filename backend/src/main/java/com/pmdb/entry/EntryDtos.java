@@ -3,6 +3,7 @@ package com.pmdb.entry;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.pmdb.fields.FieldValue;
+import com.pmdb.model.enums.EntryType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

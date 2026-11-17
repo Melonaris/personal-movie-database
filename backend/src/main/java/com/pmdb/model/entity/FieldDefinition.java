@@ -1,5 +1,6 @@
-package com.pmdb.fields;
+package com.pmdb.model.entity;
 
+import com.pmdb.model.field.AppliesTo;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

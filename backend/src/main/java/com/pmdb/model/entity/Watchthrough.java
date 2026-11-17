@@ -1,6 +1,6 @@
-package com.pmdb.watch;
+package com.pmdb.model.entity;
 
-import com.pmdb.entry.Entry;
+import com.pmdb.model.enums.WatchthroughStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

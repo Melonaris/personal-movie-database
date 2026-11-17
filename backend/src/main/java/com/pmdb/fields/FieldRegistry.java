@@ -1,9 +1,13 @@
 package com.pmdb.fields;
 
-import com.pmdb.entry.Entry;
-import com.pmdb.entry.EntryType;
 import com.pmdb.fields.RegisteredField.Kind;
-import com.pmdb.watch.WatchthroughStatus;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.FieldDefinition;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.model.field.AppliesTo;
+import com.pmdb.model.field.EntryField;
+import com.pmdb.model.field.FieldType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;

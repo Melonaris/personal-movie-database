@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.model.entity.AuthSession;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;

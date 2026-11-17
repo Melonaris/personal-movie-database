@@ -1,10 +1,11 @@
-package com.pmdb.entry;
+package com.pmdb.model.entity;
 
-import com.pmdb.fields.AppliesTo;
-import com.pmdb.fields.EntryField;
-import com.pmdb.fields.FieldType;
-import com.pmdb.tags.Genre;
-import com.pmdb.tags.Tag;
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
+import com.pmdb.model.field.AppliesTo;
+import com.pmdb.model.field.EntryField;
+import com.pmdb.model.field.FieldType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;

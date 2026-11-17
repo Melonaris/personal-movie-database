@@ -1,4 +1,4 @@
-package com.pmdb.fields;
+package com.pmdb.model.field;
 
 /**
  * Search operators. The field-state operators replace a plain IS_NULL, which would mix up "unknown" and

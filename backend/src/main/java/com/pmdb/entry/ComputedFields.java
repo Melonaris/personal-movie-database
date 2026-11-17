@@ -1,7 +1,7 @@
 package com.pmdb.entry;
 
 import com.pmdb.fields.FieldValue;
-import com.pmdb.watch.WatchthroughStatus;
+import com.pmdb.model.enums.WatchthroughStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Instant;

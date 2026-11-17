@@ -1,6 +1,7 @@
 package com.pmdb.auth;
 
 import com.pmdb.config.AuthProperties;
+import com.pmdb.model.entity.AuthSession;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

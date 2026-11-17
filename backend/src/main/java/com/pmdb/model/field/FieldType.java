@@ -1,14 +1,14 @@
-package com.pmdb.fields;
+package com.pmdb.model.field;
 
-import static com.pmdb.fields.Operator.BETWEEN;
-import static com.pmdb.fields.Operator.CONTAINS;
-import static com.pmdb.fields.Operator.EQ;
-import static com.pmdb.fields.Operator.GT;
-import static com.pmdb.fields.Operator.GTE;
-import static com.pmdb.fields.Operator.IN;
-import static com.pmdb.fields.Operator.LT;
-import static com.pmdb.fields.Operator.LTE;
-import static com.pmdb.fields.Operator.NEQ;
+import static com.pmdb.model.field.Operator.BETWEEN;
+import static com.pmdb.model.field.Operator.CONTAINS;
+import static com.pmdb.model.field.Operator.EQ;
+import static com.pmdb.model.field.Operator.GT;
+import static com.pmdb.model.field.Operator.GTE;
+import static com.pmdb.model.field.Operator.IN;
+import static com.pmdb.model.field.Operator.LT;
+import static com.pmdb.model.field.Operator.LTE;
+import static com.pmdb.model.field.Operator.NEQ;
 
 import java.time.LocalDate;
 import java.util.List;

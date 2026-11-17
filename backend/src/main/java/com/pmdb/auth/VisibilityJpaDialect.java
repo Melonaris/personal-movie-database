@@ -1,6 +1,6 @@
 package com.pmdb.auth;
 
-import com.pmdb.entry.Entry;
+import com.pmdb.model.entity.Entry;
 import jakarta.persistence.EntityManager;
 import java.sql.SQLException;
 import org.hibernate.Session;

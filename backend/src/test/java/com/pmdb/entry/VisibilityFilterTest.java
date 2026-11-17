@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.auth.SessionContext;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.enums.EntryType;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;

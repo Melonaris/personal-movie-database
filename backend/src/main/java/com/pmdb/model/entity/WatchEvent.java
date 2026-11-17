@@ -1,6 +1,5 @@
-package com.pmdb.watch;
+package com.pmdb.model.entity;
 
-import com.pmdb.entry.Entry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

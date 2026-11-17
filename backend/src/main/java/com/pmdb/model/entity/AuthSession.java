@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.model.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

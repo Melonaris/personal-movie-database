@@ -1,6 +1,6 @@
-package com.pmdb.fields;
+package com.pmdb.model.field;
 
-import com.pmdb.entry.EntryType;
+import com.pmdb.model.enums.EntryType;
 
 /** Which entry types a field belongs to. */
 public enum AppliesTo {

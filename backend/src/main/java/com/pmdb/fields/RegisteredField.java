@@ -1,5 +1,8 @@
 package com.pmdb.fields;
 
+import com.pmdb.model.field.AppliesTo;
+import com.pmdb.model.field.FieldType;
+import com.pmdb.model.field.Operator;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;

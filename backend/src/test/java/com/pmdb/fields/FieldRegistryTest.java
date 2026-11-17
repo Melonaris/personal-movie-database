@@ -3,8 +3,13 @@ package com.pmdb.fields;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.pmdb.entry.Entry;
-import com.pmdb.entry.EntryType;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.FieldDefinition;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.field.AppliesTo;
+import com.pmdb.model.field.EntryField;
+import com.pmdb.model.field.FieldType;
+import com.pmdb.model.field.Operator;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -182,7 +187,7 @@ class FieldRegistryTest {
 		private EntryType type;
 
 		@EntryField(key = "status", label = "Status", type = FieldType.ENUM)
-		private com.pmdb.entry.EntryStatus status;
+		private com.pmdb.model.enums.EntryStatus status;
 
 		@EntryField(key = "title", label = "Title", type = FieldType.TEXT, required = true)
 		private String title;
@@ -206,7 +211,7 @@ class FieldRegistryTest {
 		private Integer runtimeMinutes;
 
 		@EntryField(key = "seriesStatus", label = "Airing status", type = FieldType.ENUM, appliesTo = AppliesTo.SERIES)
-		private com.pmdb.entry.SeriesStatus seriesStatus;
+		private com.pmdb.model.enums.SeriesStatus seriesStatus;
 
 		@EntryField(key = "hidden", label = "Hidden", type = FieldType.BOOLEAN, required = true, fullAccessOnly = true)
 		private boolean hidden;

@@ -1,4 +1,4 @@
-package com.pmdb.fields;
+package com.pmdb.model.field;
 
 /**
  * The state of one field of one entry, combined from the column and the unknown marker.

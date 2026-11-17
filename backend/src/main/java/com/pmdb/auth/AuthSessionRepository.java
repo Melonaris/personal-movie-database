@@ -1,5 +1,6 @@
 package com.pmdb.auth;
 
+import com.pmdb.model.entity.AuthSession;
 import java.time.Instant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;

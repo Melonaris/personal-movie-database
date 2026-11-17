@@ -3,6 +3,8 @@ package com.pmdb.tags;
 import static com.pmdb.entry.EntryRepository.visibleOnly;
 
 import com.pmdb.auth.SessionContext;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.List;

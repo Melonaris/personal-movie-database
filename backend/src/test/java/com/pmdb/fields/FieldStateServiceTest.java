@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
-import com.pmdb.entry.Entry;
-import com.pmdb.entry.EntryStatus;
-import com.pmdb.entry.EntryType;
-import com.pmdb.tags.Genre;
-import com.pmdb.tags.Tag;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;

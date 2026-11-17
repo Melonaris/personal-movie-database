@@ -4,6 +4,8 @@ import com.pmdb.api.NotFoundException;
 import com.pmdb.auth.SessionContext;
 import com.pmdb.entry.EntryDtos.FullLabel;
 import com.pmdb.entry.EntryDtos.Label;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.List;

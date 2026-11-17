@@ -1,6 +1,9 @@
 package com.pmdb.fields;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pmdb.model.field.AppliesTo;
+import com.pmdb.model.field.FieldType;
+import com.pmdb.model.field.Operator;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;

@@ -1,6 +1,7 @@
 package com.pmdb.fields;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pmdb.model.field.FieldState;
 
 /**
  * The API shape of one field, used for reads and writes alike: {@code {"state":"KNOWN","value":1998}},

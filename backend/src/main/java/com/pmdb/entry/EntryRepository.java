@@ -1,6 +1,9 @@
 package com.pmdb.entry;
 
 import com.pmdb.auth.SessionContext;
+import com.pmdb.model.EntryListQuery;
+import com.pmdb.model.enums.EntrySort;
+import com.pmdb.model.entity.Entry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.TypedQuery;
@@ -74,8 +77,8 @@ public class EntryRepository {
 			w.append(query.hidden() ? " and e.hidden = true" : " and e.hidden = false");
 		}
 		switch (query.filter()) {
-			case WATCHLIST -> w.append(" and e.status = com.pmdb.entry.EntryStatus.WANT_TO_WATCH");
-			case WATCHED -> w.append(" and e.status = com.pmdb.entry.EntryStatus.WATCHED");
+			case WATCHLIST -> w.append(" and e.status = com.pmdb.model.enums.EntryStatus.WANT_TO_WATCH");
+			case WATCHED -> w.append(" and e.status = com.pmdb.model.enums.EntryStatus.WATCHED");
 			case STATUS_NEEDS_INPUT -> w.append(" and e.status is null and 'status' not member of e.unknownFields");
 			case ALL -> {
 			}
@@ -83,7 +86,7 @@ public class EntryRepository {
 		return w.toString();
 	}
 
-	private static String orderBy(EntryListQuery.Sort sort) {
+	private static String orderBy(EntrySort sort) {
 		return switch (sort) {
 			case TITLE -> " order by lower(e.title), e.id";
 			case CREATED -> " order by e.createdAt desc, e.id";

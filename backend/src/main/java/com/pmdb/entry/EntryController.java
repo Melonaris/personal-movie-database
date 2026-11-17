@@ -3,6 +3,10 @@ package com.pmdb.entry;
 import com.pmdb.auth.SessionContext;
 import com.pmdb.entry.EntryDtos.EntryView;
 import com.pmdb.entry.EntryDtos.Page;
+import com.pmdb.model.EntryListQuery;
+import com.pmdb.model.enums.EntryListFilter;
+import com.pmdb.model.enums.EntrySort;
+import com.pmdb.model.enums.EntryType;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -43,8 +47,8 @@ public class EntryController {
 	}
 
 	@GetMapping
-	public Page<EntryView> list(SessionContext ctx, @RequestParam(required = false) EntryListQuery.Filter filter,
-			@RequestParam(required = false) EntryType type, @RequestParam(required = false) EntryListQuery.Sort sort,
+	public Page<EntryView> list(SessionContext ctx, @RequestParam(required = false) EntryListFilter filter,
+			@RequestParam(required = false) EntryType type, @RequestParam(required = false) EntrySort sort,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size,
 			@RequestParam(required = false) String hidden) {
 		// The hidden filter only exists in full mode. It is read as a plain string and parsed only there, so normal mode

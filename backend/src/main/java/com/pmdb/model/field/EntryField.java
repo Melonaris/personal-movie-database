@@ -1,4 +1,4 @@
-package com.pmdb.fields;
+package com.pmdb.model.field;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
