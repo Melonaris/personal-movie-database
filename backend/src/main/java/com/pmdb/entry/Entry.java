@@ -1,0 +1,250 @@
+package com.pmdb.entry;
+
+import com.pmdb.tags.Genre;
+import com.pmdb.tags.Tag;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * A movie or series.
+ * <p>
+ * Never load entries through a plain repository: from step 3 on, all entry queries go through the
+ * repository layer that takes a {@code SessionContext}, so hidden entries stay hidden in normal mode.
+ */
+@Entity
+@Table(name = "entry")
+public class Entry {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
+	private UUID id;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private EntryType type;
+
+	@Enumerated(EnumType.STRING)
+	private EntryStatus status;
+
+	@Column(nullable = false)
+	private String title;
+
+	private String originalTitle;
+
+	private LocalDate releaseDate;
+
+	private String description;
+
+	private String posterPath;
+
+	private Integer tmdbId;
+
+	private Integer runtimeMinutes;
+
+	@Enumerated(EnumType.STRING)
+	private SeriesStatus seriesStatus;
+
+	@Column(nullable = false)
+	private boolean hidden;
+
+	private Instant deletedAt;
+
+	@Column(nullable = false, updatable = false)
+	private Instant createdAt;
+
+	@Column(nullable = false)
+	private Instant updatedAt;
+
+	@ManyToMany
+	@JoinTable(name = "entry_genre", joinColumns = @JoinColumn(name = "entry_id"),
+			inverseJoinColumns = @JoinColumn(name = "genre_id"))
+	private Set<Genre> genres = new HashSet<>();
+
+	@ManyToMany
+	@JoinTable(name = "entry_tag", joinColumns = @JoinColumn(name = "entry_id"),
+			inverseJoinColumns = @JoinColumn(name = "tag_id"))
+	private Set<Tag> tags = new HashSet<>();
+
+	/** Keys of the fields that are deliberately unknown (table {@code entry_unknown_field}). Maintained by FieldStateService. */
+	@ElementCollection
+	@CollectionTable(name = "entry_unknown_field", joinColumns = @JoinColumn(name = "entry_id"))
+	@Column(name = "field_key", nullable = false)
+	private Set<String> unknownFields = new HashSet<>();
+
+	protected Entry() {
+	}
+
+	public Entry(EntryType type, String title) {
+		this.type = type;
+		this.title = title;
+	}
+
+	@PrePersist
+	void onCreate() {
+		Instant now = Instant.now();
+		if (createdAt == null) {
+			createdAt = now;
+		}
+		updatedAt = now;
+	}
+
+	@PreUpdate
+	void onUpdate() {
+		updatedAt = Instant.now();
+	}
+
+	public UUID getId() {
+		return id;
+	}
+
+	public EntryType getType() {
+		return type;
+	}
+
+	public void setType(EntryType type) {
+		this.type = type;
+	}
+
+	public EntryStatus getStatus() {
+		return status;
+	}
+
+	public void setStatus(EntryStatus status) {
+		this.status = status;
+	}
+
+	public String getTitle() {
+		return title;
+	}
+
+	public void setTitle(String title) {
+		this.title = title;
+	}
+
+	public String getOriginalTitle() {
+		return originalTitle;
+	}
+
+	public void setOriginalTitle(String originalTitle) {
+		this.originalTitle = originalTitle;
+	}
+
+	public LocalDate getReleaseDate() {
+		return releaseDate;
+	}
+
+	public void setReleaseDate(LocalDate releaseDate) {
+		this.releaseDate = releaseDate;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
+	public String getPosterPath() {
+		return posterPath;
+	}
+
+	public void setPosterPath(String posterPath) {
+		this.posterPath = posterPath;
+	}
+
+	public Integer getTmdbId() {
+		return tmdbId;
+	}
+
+	public void setTmdbId(Integer tmdbId) {
+		this.tmdbId = tmdbId;
+	}
+
+	public Integer getRuntimeMinutes() {
+		return runtimeMinutes;
+	}
+
+	public void setRuntimeMinutes(Integer runtimeMinutes) {
+		this.runtimeMinutes = runtimeMinutes;
+	}
+
+	public SeriesStatus getSeriesStatus() {
+		return seriesStatus;
+	}
+
+	public void setSeriesStatus(SeriesStatus seriesStatus) {
+		this.seriesStatus = seriesStatus;
+	}
+
+	public boolean isHidden() {
+		return hidden;
+	}
+
+	public void setHidden(boolean hidden) {
+		this.hidden = hidden;
+	}
+
+	public Instant getDeletedAt() {
+		return deletedAt;
+	}
+
+	public void setDeletedAt(Instant deletedAt) {
+		this.deletedAt = deletedAt;
+	}
+
+	public Instant getCreatedAt() {
+		return createdAt;
+	}
+
+	public Instant getUpdatedAt() {
+		return updatedAt;
+	}
+
+	/** Marks the entry as changed, e.g. when only an unknown marker changed. */
+	public void touch() {
+		updatedAt = Instant.now();
+	}
+
+	public Set<Genre> getGenres() {
+		return genres;
+	}
+
+	public Set<Tag> getTags() {
+		return tags;
+	}
+
+	/** Read-only view; change markers through FieldStateService only. */
+	public Set<String> getUnknownFields() {
+		return java.util.Collections.unmodifiableSet(unknownFields);
+	}
+
+	/** Only for FieldStateService, which keeps markers and column values consistent. */
+	public void addUnknownMarker(String fieldKey) {
+		unknownFields.add(fieldKey);
+	}
+
+	/** Only for FieldStateService, which keeps markers and column values consistent. */
+	public void removeUnknownMarker(String fieldKey) {
+		unknownFields.remove(fieldKey);
+	}
+
+}
