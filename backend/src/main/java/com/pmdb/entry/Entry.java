@@ -1,5 +1,8 @@
 package com.pmdb.entry;
 
+import com.pmdb.fields.AppliesTo;
+import com.pmdb.fields.EntryField;
+import com.pmdb.fields.FieldType;
 import com.pmdb.tags.Genre;
 import com.pmdb.tags.Tag;
 import jakarta.persistence.CollectionTable;
@@ -24,7 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A movie or series.
+ * A movie or series. Every user-facing column carries {@link EntryField}; see FieldRegistry.
  * <p>
  * Never load entries through a plain repository: from step 3 on, all entry queries go through the
  * repository layer that takes a {@code SessionContext}, so hidden entries stay hidden in normal mode.
@@ -37,31 +40,44 @@ public class Entry {
 	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
+	@EntryField(key = "type", label = "Type", type = FieldType.ENUM, required = true)
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private EntryType type;
 
+	@EntryField(key = "status", label = "Status", type = FieldType.ENUM)
 	@Enumerated(EnumType.STRING)
 	private EntryStatus status;
 
+	@EntryField(key = "title", label = "Title", type = FieldType.TEXT, required = true)
 	@Column(nullable = false)
 	private String title;
 
+	@EntryField(key = "originalTitle", label = "Original title", type = FieldType.TEXT)
 	private String originalTitle;
 
+	@EntryField(key = "releaseDate", label = "Release date", type = FieldType.DATE)
 	private LocalDate releaseDate;
 
+	@EntryField(key = "description", label = "Description", type = FieldType.LONG_TEXT)
 	private String description;
 
+	@EntryField(key = "posterPath", label = "Poster", type = FieldType.TEXT, searchable = false)
 	private String posterPath;
 
+	@EntryField(key = "tmdbId", label = "TMDB id", type = FieldType.NUMBER, min = 1)
 	private Integer tmdbId;
 
+	@EntryField(key = "runtimeMinutes", label = "Runtime", type = FieldType.DURATION, appliesTo = AppliesTo.MOVIE,
+			min = 1)
 	private Integer runtimeMinutes;
 
+	@EntryField(key = "seriesStatus", label = "Airing status", type = FieldType.ENUM, appliesTo = AppliesTo.SERIES)
 	@Enumerated(EnumType.STRING)
 	private SeriesStatus seriesStatus;
 
+	/** Full mode only: normal mode never sees, sets or hears about this field. */
+	@EntryField(key = "hidden", label = "Hidden", type = FieldType.BOOLEAN, required = true, fullAccessOnly = true)
 	@Column(nullable = false)
 	private boolean hidden;
 
