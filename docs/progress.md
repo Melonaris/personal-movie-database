@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 2, sub-task 2.7
+- **Next:** Step 2, verify done criteria
 - **Model choice changes:** none
 
 ## Checklist
@@ -26,7 +26,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 2.4 FieldStateService
 - [x] 2.5 GET /api/fields
 - [x] 2.6 Frontend field service + "value or unknown" input
-- [ ] 2.7 Tests
+- [x] 2.7 Tests
 - [ ] Step 2 done criteria verified
 
 ### Step 3: Auth, hidden mode, entry CRUD, trash (fable, high)
