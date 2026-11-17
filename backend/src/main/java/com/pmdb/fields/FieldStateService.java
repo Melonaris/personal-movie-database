@@ -27,8 +27,8 @@ import org.springframework.stereotype.Service;
  * The service changes the managed {@link Entry} in memory; the caller's transaction writes column and markers
  * together.
  * <p>
- * Tags and genres (JOIN fields) are read here, but written by the tag/genre service (step 3.5), which has to keep
- * hidden links. Computed fields come from their own queries and are never read or written here.
+ * Tags and genres (JOIN fields) are read here, but written by {@code EntryLabels}, which has to keep hidden links
+ * (EntryService routes them there). Computed fields come from their own queries and are never read or written here.
  * <p>
  * {@code fullAccess=false} means normal mode: full-access-only fields (the {@code hidden} flag) behave as if they
  * didn't exist, and hidden tags and genres are left out.
@@ -149,8 +149,8 @@ public class FieldStateService {
 			throw new FieldValidationException(key, f.label() + " does not apply to " + e.getType());
 		}
 		if (f.kind() == Kind.JOIN) {
-			// tags and genres need the hidden-link rules of the tag/genre service (step 3.5)
-			throw new UnsupportedOperationException(key + " is written by the tag/genre service, not FieldStateService");
+			// tags and genres need the hidden-link rules of EntryLabels
+			throw new UnsupportedOperationException(key + " is written by EntryLabels, not FieldStateService");
 		}
 		if (input == null || input.state() == null) {
 			throw new FieldValidationException(key, "a state (KNOWN, UNKNOWN or MISSING) is required");
