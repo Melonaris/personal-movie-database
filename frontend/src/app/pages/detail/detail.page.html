@@ -47,6 +47,9 @@
     }
     <div class="actions">
       <button mat-flat-button type="button" (click)="editing.set(true)">Edit</button>
+      @if (e.tmdbId) {
+        <a mat-stroked-button class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
+      }
       <button mat-button type="button" class="delete" (click)="moveToTrash()">Move to trash</button>
     </div>
   }

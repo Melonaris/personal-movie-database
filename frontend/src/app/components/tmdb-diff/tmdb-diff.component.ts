@@ -1,0 +1,109 @@
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { Entry, EntryRequest } from '../../models/entry.model';
+import { FieldDef, FieldValue } from '../../models/field.model';
+import { TmdbDiff } from '../../models/tmdb.model';
+import { formatFieldValue } from '../../utils/field-format';
+import { fieldValueOf, MISSING, toEntryRequest } from '../../utils/field-values';
+import { seasonsSummary, tmdbValueOf } from '../../utils/tmdb-values';
+
+/** One differing field (or the seasons) of the comparison screen. */
+interface DiffRow {
+  key: string;
+  label: string;
+  current: string;
+  tmdb: string;
+  /** What taking it over sets (not for `seasons`). */
+  value?: FieldValue;
+}
+
+/**
+ * The comparison screen ("refresh from TMDB"): your current value vs. TMDB's for every field that differs (the backend
+ * lists only those), seasons as a whole. Nothing is ticked by default; "Take over" emits an EntryRequest with just the
+ * ticked values, for a normal update (taking a value also removes an unknown marker). Inputs and outputs only.
+ */
+@Component({
+  selector: 'app-tmdb-diff',
+  imports: [MatButtonModule, MatCheckboxModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './tmdb-diff.component.html',
+  styleUrl: './tmdb-diff.component.scss',
+})
+export class TmdbDiffComponent {
+  readonly fields = input<FieldDef[]>([]);
+  readonly entry = input.required<Entry>();
+  readonly diff = input.required<TmdbDiff>();
+  readonly busy = input(false);
+
+  readonly take = output<EntryRequest>();
+  readonly cancelled = output<void>();
+
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+
+  readonly rows = computed<DiffRow[]>(() => {
+    const diff = this.diff();
+    const entry = this.entry();
+    const byKey = new Map(this.fields().map((f) => [f.key, f]));
+    return diff.differing.map((key) => {
+      if (key === 'seasons') {
+        return {
+          key,
+          label: 'Seasons',
+          current: seasonsSummary(diff.current.seasons),
+          tmdb: seasonsSummary(diff.tmdb.seasons),
+        };
+      }
+      const field = byKey.get(key);
+      const value = tmdbValueOf(diff.tmdb, key);
+      return {
+        key,
+        label: field?.label ?? key,
+        current: field ? formatFieldValue(field, fieldValueOf(entry, key) ?? MISSING) || '–' : '–',
+        tmdb: field && value ? formatFieldValue(field, value) : '–',
+        value,
+      };
+    });
+  });
+
+  constructor() {
+    // a new comparison starts with nothing ticked
+    effect(() => {
+      this.diff();
+      untracked(() => this.selected.set(new Set()));
+    });
+  }
+
+  isSelected(key: string): boolean {
+    return this.selected().has(key);
+  }
+
+  toggle(key: string, checked: boolean): void {
+    const next = new Set(this.selected());
+    if (checked) {
+      next.add(key);
+    } else {
+      next.delete(key);
+    }
+    this.selected.set(next);
+  }
+
+  /** Emits the update with the ticked values; returns whether anything was ticked. */
+  submit(): boolean {
+    const values: Record<string, FieldValue> = {};
+    for (const row of this.rows()) {
+      if (row.key !== 'seasons' && row.value && this.isSelected(row.key)) {
+        values[row.key] = row.value;
+      }
+    }
+    const request = toEntryRequest(values);
+    if (this.isSelected('seasons')) {
+      request.seasons = (this.diff().tmdb.seasons ?? []).map((s) => ({ ...s }));
+    }
+    if (Object.keys(request).length === 0) {
+      return false;
+    }
+    this.take.emit(request);
+    return true;
+  }
+}

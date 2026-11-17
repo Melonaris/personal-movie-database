@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
@@ -16,11 +16,11 @@ import { errorsOf, fieldValueOf, fieldValuesOf, hasHiddenProperty } from '../../
 /**
  * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
  * from /api/fields, and "move to trash". The hide toggle and the hidden icons only exist when the entry has the
- * `hidden` property, i.e. in full mode.
+ * `hidden` property, i.e. in full mode. Entries with a TMDB id link to the comparison screen ("Refresh from TMDB").
  */
 @Component({
   selector: 'app-detail-page',
-  imports: [MatButtonModule, MatChipsModule, MatSlideToggleModule, EntryFormComponent, HiddenIconComponent],
+  imports: [MatButtonModule, MatChipsModule, MatSlideToggleModule, RouterLink, EntryFormComponent, HiddenIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './detail.page.html',
   styleUrl: './detail.page.scss',

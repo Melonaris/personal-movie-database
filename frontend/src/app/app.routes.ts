@@ -17,6 +17,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'entries/:id/refresh',
+    loadComponent: () => import('./pages/refresh/refresh.page').then((m) => m.RefreshPage),
+    title: 'Refresh from TMDB',
+    canActivate: [authGuard],
+  },
+  {
     path: 'add',
     loadComponent: () => import('./pages/add/add.page').then((m) => m.AddPage),
     title: 'Add',

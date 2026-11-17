@@ -49,6 +49,16 @@ describe('DetailPage', () => {
     expect(el().querySelector('[data-label=crime]')).not.toBeNull();
   });
 
+  it('links entries with a TMDB id to the comparison screen', async () => {
+    await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    expect(el().querySelector('a.refresh')?.getAttribute('href')).toBe('/entries/e1/refresh');
+  });
+
+  it('offers no refresh without a TMDB id', async () => {
+    await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: undefined });
+    expect(el().querySelector('a.refresh')).toBeNull();
+  });
+
   it('normal mode renders no hide toggle and no hidden icon', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
     expect(el().querySelector('.hide-toggle')).toBeNull();

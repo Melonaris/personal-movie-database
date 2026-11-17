@@ -1,0 +1,42 @@
+@if (rows().length === 0) {
+  <p class="same">Everything TMDB has matches your entry.</p>
+  <div class="actions">
+    <button mat-button type="button" (click)="cancelled.emit()">Back</button>
+  </div>
+} @else {
+  <form (submit)="$event.preventDefault(); submit()">
+    <table class="diff">
+      <thead>
+        <tr>
+          <th scope="col">Take</th>
+          <th scope="col">Field</th>
+          <th scope="col">Yours</th>
+          <th scope="col">TMDB now</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.key) {
+          <tr [attr.data-row]="row.key" [class.selected]="isSelected(row.key)">
+            <td>
+              <mat-checkbox
+                class="take"
+                [checked]="isSelected(row.key)"
+                (change)="toggle(row.key, $event.checked)"
+                [aria-label]="'Take ' + row.label + ' from TMDB'"
+              />
+            </td>
+            <th scope="row">{{ row.label }}</th>
+            <td class="current">{{ row.current }}</td>
+            <td class="tmdb">{{ row.tmdb }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <div class="actions">
+      <button mat-flat-button type="submit" class="take-over" [disabled]="busy() || selected().size === 0">
+        Take over selected
+      </button>
+      <button mat-button type="button" (click)="cancelled.emit()">Cancel</button>
+    </div>
+  </form>
+}

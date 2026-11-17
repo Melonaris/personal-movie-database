@@ -1,0 +1,38 @@
+.diff {
+  width: 100%;
+  max-width: 960px;
+  border-collapse: collapse;
+}
+.diff th,
+.diff td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+.diff thead th {
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+.diff tbody th {
+  font: var(--mat-sys-title-small);
+  white-space: nowrap;
+}
+.current,
+.tmdb {
+  white-space: pre-line;
+}
+.tmdb {
+  background: var(--mat-sys-tertiary-container);
+}
+.selected .tmdb {
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.same {
+  color: var(--mat-sys-on-surface-variant);
+}
