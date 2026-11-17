@@ -15,7 +15,7 @@ import com.pmdb.security.AuthTestSupport;
 import com.pmdb.security.LoginRateLimiter;
 import com.pmdb.security.SessionCookie;
 import com.pmdb.security.SessionTokens;
-import com.pmdb.service.LoginService;
+import com.pmdb.service.AuthService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -44,7 +44,7 @@ class LoginTest {
 	MockMvc mvc;
 
 	@Autowired
-	LoginService login;
+	AuthService login;
 
 	@Autowired
 	LoginRateLimiter rateLimiter;

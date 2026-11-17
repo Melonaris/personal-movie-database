@@ -1,0 +1,67 @@
+package com.pmdb.service;
+
+import com.pmdb.model.EntryInput;
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Builds {@link EntryInput}s for service tests, in terms of field keys: {@code set("releaseDate", date).unknown("description")}. */
+final class Inputs {
+
+	private final Map<String, Object> values = new HashMap<>();
+
+	private final Set<String> present = new LinkedHashSet<>();
+
+	private final Set<String> unknown = new LinkedHashSet<>();
+
+	private Boolean hidden;
+
+	static Inputs input() {
+		return new Inputs();
+	}
+
+	/** A movie with every field that needs input answered. */
+	static Inputs movie(String title) {
+		return input().set("type", EntryType.MOVIE)
+			.set("title", title)
+			.set("status", EntryStatus.WATCHED)
+			.unknown("originalTitle")
+			.unknown("releaseDate")
+			.unknown("description")
+			.unknown("runtimeMinutes");
+	}
+
+	/** A present field with this value; null clears it. */
+	Inputs set(String key, Object value) {
+		values.put(key, value);
+		present.add(key);
+		return this;
+	}
+
+	Inputs unknown(String key) {
+		unknown.add(key);
+		return this;
+	}
+
+	Inputs hidden(Boolean value) {
+		hidden = value;
+		return this;
+	}
+
+	@SuppressWarnings("unchecked")
+	EntryInput build() {
+		return new EntryInput((EntryType) values.get("type"), (EntryStatus) values.get("status"),
+				(String) values.get("title"), (String) values.get("originalTitle"),
+				(LocalDate) values.get("releaseDate"), (String) values.get("description"),
+				(String) values.get("posterPath"), (Integer) values.get("tmdbId"),
+				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
+				(List<String>) values.get("tag"), (List<String>) values.get("genre"), unknown, hidden, present);
+	}
+
+}

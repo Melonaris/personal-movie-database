@@ -1,0 +1,207 @@
+package com.pmdb.controller.dto.entry;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Create ({@code POST /api/entries}) and update ({@code PATCH /api/entries/{id}}) body.
+ * <p>
+ * <b>PATCH semantics: only the properties present in the JSON change.</b> Jackson only calls the setter of a property
+ * that is in the body, and every setter records its field key in {@link #getPresentFields()}. So
+ * {@code {"description": null}} clears the description (MISSING), a body without {@code description} leaves it as
+ * it is, and {@code {"unknownFields": ["description"]}} marks it unknown. On create, an absent or null field is
+ * MISSING.
+ * <ul>
+ * <li>{@code tags} / {@code genres}: lists of names (field keys {@code tag} / {@code genre}); null or empty removes
+ * them</li>
+ * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
+ * <li>{@code hidden}: full mode only. Kept as the raw JSON value and only interpreted for a full session (see the
+ * entry mapper): a typed {@code Boolean} would turn {@code "hidden":"x"} into a 400 in normal mode and so reveal the
+ * property. This way normal mode ignores any value exactly like an unknown property.</li>
+ * </ul>
+ * Bean Validation checks the number bounds; they match the {@code @EntryField} min / max (EntryRequestValidationTest
+ * keeps them in sync). Everything else (required fields, fields of the other type, unknown markers) is checked by
+ * the services.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class EntryRequest {
+
+	private final Set<String> presentFields = new LinkedHashSet<>();
+
+	private EntryType type;
+
+	private EntryStatus status;
+
+	private String title;
+
+	private String originalTitle;
+
+	private LocalDate releaseDate;
+
+	private String description;
+
+	private String posterPath;
+
+	@Min(value = 1, message = "must be at least 1")
+	private Integer tmdbId;
+
+	@Min(value = 1, message = "must be at least 1")
+	private Integer runtimeMinutes;
+
+	private SeriesStatus seriesStatus;
+
+	private List<String> tags;
+
+	private List<String> genres;
+
+	private Set<@NotBlank(message = "must only contain field keys") String> unknownFields;
+
+	private Object hidden;
+
+	/** The field keys of the properties the JSON contained (PATCH: only these change). */
+	@JsonIgnore
+	public Set<String> getPresentFields() {
+		return Collections.unmodifiableSet(presentFields);
+	}
+
+	private void present(String key) {
+		presentFields.add(key);
+	}
+
+	public EntryType getType() {
+		return type;
+	}
+
+	public void setType(EntryType type) {
+		this.type = type;
+		present("type");
+	}
+
+	public EntryStatus getStatus() {
+		return status;
+	}
+
+	public void setStatus(EntryStatus status) {
+		this.status = status;
+		present("status");
+	}
+
+	public String getTitle() {
+		return title;
+	}
+
+	public void setTitle(String title) {
+		this.title = title;
+		present("title");
+	}
+
+	public String getOriginalTitle() {
+		return originalTitle;
+	}
+
+	public void setOriginalTitle(String originalTitle) {
+		this.originalTitle = originalTitle;
+		present("originalTitle");
+	}
+
+	public LocalDate getReleaseDate() {
+		return releaseDate;
+	}
+
+	public void setReleaseDate(LocalDate releaseDate) {
+		this.releaseDate = releaseDate;
+		present("releaseDate");
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
+		present("description");
+	}
+
+	public String getPosterPath() {
+		return posterPath;
+	}
+
+	public void setPosterPath(String posterPath) {
+		this.posterPath = posterPath;
+		present("posterPath");
+	}
+
+	public Integer getTmdbId() {
+		return tmdbId;
+	}
+
+	public void setTmdbId(Integer tmdbId) {
+		this.tmdbId = tmdbId;
+		present("tmdbId");
+	}
+
+	public Integer getRuntimeMinutes() {
+		return runtimeMinutes;
+	}
+
+	public void setRuntimeMinutes(Integer runtimeMinutes) {
+		this.runtimeMinutes = runtimeMinutes;
+		present("runtimeMinutes");
+	}
+
+	public SeriesStatus getSeriesStatus() {
+		return seriesStatus;
+	}
+
+	public void setSeriesStatus(SeriesStatus seriesStatus) {
+		this.seriesStatus = seriesStatus;
+		present("seriesStatus");
+	}
+
+	public List<String> getTags() {
+		return tags;
+	}
+
+	public void setTags(List<String> tags) {
+		this.tags = tags;
+		present("tag");
+	}
+
+	public List<String> getGenres() {
+		return genres;
+	}
+
+	public void setGenres(List<String> genres) {
+		this.genres = genres;
+		present("genre");
+	}
+
+	public Set<String> getUnknownFields() {
+		return unknownFields;
+	}
+
+	public void setUnknownFields(Set<String> unknownFields) {
+		this.unknownFields = unknownFields;
+	}
+
+	/** The raw {@code hidden} value; interpreted only for full sessions. */
+	public Object getHidden() {
+		return hidden;
+	}
+
+	public void setHidden(Object hidden) {
+		this.hidden = hidden;
+	}
+
+}

@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 3R, sub-task 3R.4
+- **Next:** Step 3R, sub-task 3R.6
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -45,8 +45,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 3R.1 docs/architecture.md
 - [x] 3R.2 model/: entities, enums, field domain types
 - [x] 3R.3 repository/: Spring Data repositories + Specifications, remove VisibilityJpaDialect
-- [ ] 3R.4 service/: FieldMetadataService, FieldStateService, entry/label/trash/auth services
-- [ ] 3R.5 controller/: dto, mapper, thin controllers; exception/; security/
+- [x] 3R.4 service/: FieldMetadataService, FieldStateService, entry/label/trash/auth services
+- [x] 3R.5 controller/: dto, mapper, thin controllers; exception/; security/
 - [ ] 3R.6 ArchUnit layer test
 - [ ] 3R.7 Frontend by-type layout
 - [ ] 3R.8 Full test run + manual smoke check

@@ -1,14 +1,14 @@
 package com.pmdb;
 
-import static com.pmdb.entry.EntryApi.body;
-import static com.pmdb.entry.EntryApi.movie;
-import static com.pmdb.entry.EntryApi.read;
-import static com.pmdb.entry.EntryApi.series;
+import static com.pmdb.controller.EntryApi.body;
+import static com.pmdb.controller.EntryApi.movie;
+import static com.pmdb.controller.EntryApi.read;
+import static com.pmdb.controller.EntryApi.series;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
-import com.pmdb.entry.EntryApi;
-import com.pmdb.entry.TestData;
+import com.pmdb.controller.EntryApi;
+import com.pmdb.controller.TestData;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -191,6 +191,31 @@ class HiddenModeLeakTest {
 		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isEqualTo(1);
 	}
 
+	/**
+	 * Requests carry {@code hidden} as a raw value that only full mode reads: in normal mode any value, even a malformed
+	 * one, is ignored exactly like an unknown property (a 400 would reveal that the property exists).
+	 */
+	@Test
+	void anyHiddenValueInNormalModeRequestsIsIgnoredLikeAnUnknownProperty() throws Exception {
+		UUID crime = jdbc.queryForObject("select id from tag where name = 'crime'", UUID.class);
+		for (String value : List.of("true", "\"garbage\"", "42", "{\"a\":1}", "null")) {
+			MockHttpServletResponse label = patchLabel(normal, "tags", crime, "{\"hidden\":" + value + "}");
+			MockHttpServletResponse unknown = patchLabel(normal, "tags", crime, "{\"nope\":" + value + "}");
+			assertThat(label.getStatus()).as(value).isEqualTo(200).isEqualTo(unknown.getStatus());
+			assertThat(label.getContentAsString()).isEqualTo(unknown.getContentAsString());
+			MockHttpServletResponse entry = mvc
+				.perform(patch("/api/entries/" + visibleMovie).cookie(normal)
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"hidden\":" + value + "}"))
+				.andReturn()
+				.getResponse();
+			assertThat(entry.getStatus()).as(value).isEqualTo(200);
+			assertNoTrace("entry patch " + value, entry);
+		}
+		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select hidden from entry where id = ?", Boolean.class, visibleMovie)).isFalse();
+	}
+
 	@Test
 	void fullModeResponsesDoCarryTheHiddenProperty() throws Exception {
 		assertThat(read(api.entry(full, hiddenMovie)).get("hidden").asBoolean()).isTrue();
@@ -342,7 +367,7 @@ class HiddenModeLeakTest {
 	/** Computed values of hidden entries (watch data, seasons) are never reachable either. */
 	@Test
 	void computedDataOfHiddenEntriesStaysHidden() throws Exception {
-		assertThat(read(api.entry(full, hiddenSeries)).at("/fields/seasonCount/value").asInt()).isEqualTo(1);
+		assertThat(read(api.entry(full, hiddenSeries)).at("/seasonCount").asInt()).isEqualTo(1);
 		assertThat(api.entry(normal, hiddenSeries).getStatus()).isEqualTo(404);
 		assertNoTrace("list", api.get(normal, "/api/entries?type=SERIES"));
 	}

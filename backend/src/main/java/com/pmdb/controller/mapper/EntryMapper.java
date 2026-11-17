@@ -1,0 +1,59 @@
+package com.pmdb.controller.mapper;
+
+import com.pmdb.controller.dto.PageResponse;
+import com.pmdb.controller.dto.entry.EntryRequest;
+import com.pmdb.controller.dto.entry.EntryResponse;
+import com.pmdb.controller.dto.entry.EntryView;
+import com.pmdb.controller.dto.entry.FullEntryResponse;
+import com.pmdb.model.EntryInput;
+import com.pmdb.model.EntryWithStates;
+import com.pmdb.security.SessionContext;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.springframework.data.domain.Page;
+
+/**
+ * Entries → response DTOs, and the request DTO → the service input.
+ * <p>
+ * The response type is chosen by mode: {@link FullEntryResponse} (with {@code hidden}) for full sessions,
+ * {@link EntryResponse} (no such property at all) for normal ones. They are separate types, not one type with a
+ * nullable property. The labels come already filtered for the session ({@link EntryWithStates}); the entity's own
+ * tag and genre sets are never read here.
+ */
+@Mapper(uses = LabelMapper.class)
+public interface EntryMapper {
+
+	default EntryView toView(SessionContext ctx, EntryWithStates entry) {
+		return ctx.fullAccess() ? toFull(entry) : toNormal(entry);
+	}
+
+	default PageResponse<EntryView> toPage(SessionContext ctx, Page<EntryWithStates> page) {
+		return new PageResponse<>(page.getContent().stream().map(e -> toView(ctx, e)).toList(),
+				page.getTotalElements(), page.getNumber(), page.getSize());
+	}
+
+	@Mapping(target = ".", source = "entry")
+	@Mapping(target = ".", source = "computed")
+	@Mapping(target = "tags", source = "tags")
+	@Mapping(target = "genres", source = "genres")
+	EntryResponse toNormal(EntryWithStates entry);
+
+	@Mapping(target = ".", source = "entry")
+	@Mapping(target = ".", source = "computed")
+	@Mapping(target = "tags", source = "tags")
+	@Mapping(target = "genres", source = "genres")
+	FullEntryResponse toFull(EntryWithStates entry);
+
+	/**
+	 * The service input of a create or update. {@code hidden} is only read for a full session; a normal session's
+	 * value is dropped whatever it is (the services ignore it for normal sessions too).
+	 */
+	default EntryInput toInput(SessionContext ctx, EntryRequest request) {
+		return toInput(request, ctx.fullAccess() ? HiddenFlag.parse(request.getHidden()) : null);
+	}
+
+	@Mapping(target = "present", source = "request.presentFields")
+	@Mapping(target = "hidden", source = "hiddenFlag")
+	EntryInput toInput(EntryRequest request, Boolean hiddenFlag);
+
+}

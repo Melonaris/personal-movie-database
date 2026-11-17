@@ -14,7 +14,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "tag")
-public class Tag {
+public class Tag implements Label {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)

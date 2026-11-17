@@ -1,0 +1,39 @@
+package com.pmdb.model;
+
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * A create or update of an entry, as the services take it. Typed values plus two key sets:
+ * <ul>
+ * <li>{@code present}: the field keys the request mentioned (PATCH semantics: only those change). A present key with a
+ * null value clears the field (MISSING); on create, an absent key is MISSING too.</li>
+ * <li>{@code unknownFields}: the field keys to mark as deliberately unknown.</li>
+ * </ul>
+ * {@code tags} / {@code genres} are lists of names (field keys {@code tag} / {@code genre}). {@code hidden} is null
+ * unless a full session set it; the services ignore it for normal sessions anyway.
+ */
+public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
+		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
+		List<String> tags, List<String> genres, Set<String> unknownFields, Boolean hidden, Set<String> present) {
+
+	public EntryInput {
+		unknownFields = unknownFields == null ? Set.of() : Set.copyOf(unknownFields);
+		present = present == null ? Set.of() : Set.copyOf(present);
+	}
+
+	/** Whether the request mentioned this field key (as a property or in {@code unknownFields}). */
+	public boolean mentions(String key) {
+		return present.contains(key) || unknownFields.contains(key);
+	}
+
+	/** Whether the request mentioned any field at all. */
+	public boolean mentionsAnything() {
+		return !present.isEmpty() || !unknownFields.isEmpty();
+	}
+
+}

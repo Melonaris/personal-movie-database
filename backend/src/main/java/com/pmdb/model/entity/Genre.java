@@ -11,7 +11,7 @@ import java.util.UUID;
 /** A genre from TMDB. Its own {@code hidden} flag hides only the label, never the entries carrying it. */
 @Entity
 @Table(name = "genre")
-public class Genre {
+public class Genre implements Label {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)

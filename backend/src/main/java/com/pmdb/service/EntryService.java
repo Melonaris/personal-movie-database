@@ -1,0 +1,170 @@
+package com.pmdb.service;
+
+import com.pmdb.exception.FieldValidationException;
+import com.pmdb.exception.NotFoundException;
+import com.pmdb.model.ComputedValues;
+import com.pmdb.model.EntryInput;
+import com.pmdb.model.EntryListQuery;
+import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
+import com.pmdb.model.enums.EntrySort;
+import com.pmdb.model.field.FieldMetadata;
+import com.pmdb.model.field.FieldState;
+import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.spec.EntrySpecs;
+import com.pmdb.security.SessionContext;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort.Order;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.PredicateSpecification;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Entry create, read, update and list. Every write goes through {@link FieldStateService} (column fields) and
+ * {@link LabelService} (tags and genres), so field states stay consistent. In normal mode {@code hidden} is never
+ * read, written or mentioned; hidden entries are reported as not found.
+ */
+@Service
+@Transactional
+public class EntryService {
+
+	private final EntryRepository entries;
+
+	private final FieldStateService fieldStates;
+
+	private final LabelService labels;
+
+	private final ComputedValuesService computedValues;
+
+	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
+			ComputedValuesService computedValues) {
+		this.entries = entries;
+		this.fieldStates = fieldStates;
+		this.labels = labels;
+		this.computedValues = computedValues;
+	}
+
+	@Transactional(readOnly = true)
+	public EntryWithStates get(SessionContext ctx, UUID id) {
+		return withStates(ctx, load(ctx, id));
+	}
+
+	/** One page of the list. In normal mode hidden entries are neither listed nor counted. */
+	@Transactional(readOnly = true)
+	public Page<EntryWithStates> list(SessionContext ctx, EntryListQuery query) {
+		Specification<Entry> filter = Specification.where(EntrySpecs.ofType(query.type()))
+			.and(EntrySpecs.quickFilter(query.filter()))
+			// the "only hidden / only visible" filter exists in full mode only
+			.and(ctx.fullAccess() ? EntrySpecs.hiddenIs(query.hidden()) : PredicateSpecification.unrestricted());
+		Page<Entry> page = entries.findLive(ctx, filter,
+				PageRequest.of(query.page(), query.size(), sortOf(query.sort())));
+		return withStates(ctx, page);
+	}
+
+	private static Sort sortOf(EntrySort sort) {
+		Order id = Order.asc("id");
+		Order title = Order.asc("title").ignoreCase();
+		return switch (sort) {
+			case TITLE -> Sort.by(title, id);
+			case CREATED -> Sort.by(Order.desc("createdAt"), id);
+			case UPDATED -> Sort.by(Order.desc("updatedAt"), id);
+			case RELEASE_DATE -> Sort.by(Order.desc("releaseDate").nullsLast(), title, id);
+		};
+	}
+
+	/**
+	 * Creates an entry. {@code type} and {@code title} are required, and every applicable field that needs input must
+	 * be given a value or be marked unknown, so a new entry starts without a task. {@code hidden} is only taken from a
+	 * full session; a normal-mode entry is always visible.
+	 */
+	public EntryWithStates create(SessionContext ctx, EntryInput input) {
+		boolean full = ctx.fullAccess();
+		if (input.type() == null) {
+			throw new FieldValidationException("type", "Type is required");
+		}
+		Entry entry = new Entry(input.type(), null);
+		Map<String, String> errors = new LinkedHashMap<>();
+		Runnable columns = fieldStates.prepare(entry, input, full, true, errors);
+		if (errors.isEmpty()) {
+			columns.run();
+			labels.apply(ctx, entry, input);
+			Map<String, FieldState> states = fieldStates.states(entry, labels.visibleTags(ctx, entry),
+					labels.visibleGenres(ctx, entry), ComputedValues.NONE, full);
+			for (FieldMetadata f : fieldStates.missingInput(entry.getType(), states, full)) {
+				errors.put(f.key(), f.label() + " needs a value or must be marked unknown");
+			}
+		}
+		if (!errors.isEmpty()) {
+			// rolls back anything already written (e.g. a new tag)
+			throw new FieldValidationException(errors);
+		}
+		entry.setHidden(full && Boolean.TRUE.equals(input.hidden()));
+		entries.save(entry);
+		return withStates(ctx, entry);
+	}
+
+	/**
+	 * Changes the fields the input mentions; all others stay as they are. A MISSING result is allowed (it is an open
+	 * task). {@code hidden} only changes for a full session.
+	 */
+	public EntryWithStates update(SessionContext ctx, UUID id, EntryInput input) {
+		Entry entry = load(ctx, id);
+		Map<String, String> errors = new LinkedHashMap<>();
+		Runnable columns = fieldStates.prepare(entry, input, ctx.fullAccess(), false, errors);
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
+		}
+		columns.run();
+		labels.apply(ctx, entry, input);
+		if (ctx.fullAccess() && input.hidden() != null) {
+			entry.setHidden(input.hidden());
+		}
+		if (input.mentionsAnything() || (ctx.fullAccess() && input.hidden() != null)) {
+			entry.touch(); // also when only a marker or a label link changed
+		}
+		return withStates(ctx, entry);
+	}
+
+	/** A live entry the session may see; a hidden one in normal mode is reported exactly like a missing one. */
+	Entry load(SessionContext ctx, UUID id) {
+		return entries.findLive(ctx, id).orElseThrow(NotFoundException::new);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Preparing results
+	// -----------------------------------------------------------------------------------------------------------------
+
+	EntryWithStates withStates(SessionContext ctx, Entry entry) {
+		return withStates(ctx, List.of(entry)).getFirst();
+	}
+
+	Page<EntryWithStates> withStates(SessionContext ctx, Page<Entry> page) {
+		return new PageImpl<>(withStates(ctx, page.getContent()), page.getPageable(), page.getTotalElements());
+	}
+
+	/**
+	 * Labels filtered for the session, computed values (one query each for the whole batch) and field states. Runs
+	 * inside the transaction, so everything the response needs is loaded.
+	 */
+	List<EntryWithStates> withStates(SessionContext ctx, List<Entry> list) {
+		Map<UUID, ComputedValues> computed = computedValues.load(ctx, list.stream().map(Entry::getId).toList());
+		return list.stream().map(e -> {
+			List<Tag> tags = labels.visibleTags(ctx, e);
+			List<Genre> genres = labels.visibleGenres(ctx, e);
+			ComputedValues values = computed.getOrDefault(e.getId(), ComputedValues.NONE);
+			return new EntryWithStates(e, tags, genres, values,
+					fieldStates.states(e, tags, genres, values, ctx.fullAccess()));
+		}).toList();
+	}
+
+}

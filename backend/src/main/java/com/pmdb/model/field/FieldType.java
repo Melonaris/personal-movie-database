@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * Field types. Each type defines its comparison operators, its input widget and its "unknown" display.
- * The field-state operators (HAS_VALUE, IS_UNKNOWN, IS_MISSING) are added per field by {@link RegisteredField},
+ * The field-state operators (HAS_VALUE, IS_UNKNOWN, IS_MISSING) are added per field by {@link FieldMetadata},
  * because they depend on whether the field can be empty or unknown at all.
  */
 public enum FieldType {

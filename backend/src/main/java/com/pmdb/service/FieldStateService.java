@@ -1,0 +1,284 @@
+package com.pmdb.service;
+
+import com.pmdb.exception.FieldMappingException;
+import com.pmdb.model.ComputedValues;
+import com.pmdb.model.EntryInput;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Label;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.field.FieldKind;
+import com.pmdb.model.field.FieldMetadata;
+import com.pmdb.model.field.FieldState;
+import com.pmdb.model.field.FieldType;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+
+/**
+ * Field states on typed entities: combines column values and unknown markers into KNOWN / UNKNOWN / MISSING, and
+ * keeps them consistent on writes:
+ * <ul>
+ * <li>setting a value deletes the marker</li>
+ * <li>marking unknown sets the column to null and inserts the marker</li>
+ * <li>clearing a value (a present key with null, without unknown) makes it MISSING again</li>
+ * </ul>
+ * The service changes the managed {@link Entry} in memory; the caller's transaction writes columns and markers
+ * together.
+ * <p>
+ * Every column is listed once in {@link #COLUMNS}, with method references for reading, writing and taking its value
+ * from an {@link EntryInput}. No reflection. At startup the table is checked against the field metadata, so a column
+ * field without an accessor (or the other way round) stops the app.
+ * <p>
+ * Tags and genres are validated here, but written by {@link LabelService}, which keeps hidden links. Computed fields
+ * are read from {@link ComputedValues} and are never written. {@code fullAccess=false} means normal mode:
+ * full-access-only fields (the {@code hidden} flag) behave as if they didn't exist.
+ */
+@Service
+public class FieldStateService {
+
+	/** One column field: how to read it from the entity, write it, and take its value from an input. */
+	private record Column<T>(String key, Function<Entry, T> get, BiConsumer<Entry, T> set,
+			Function<EntryInput, T> input) {
+	}
+
+	private static <T> Column<T> column(String key, Function<Entry, T> get, BiConsumer<Entry, T> set,
+			Function<EntryInput, T> input) {
+		return new Column<>(key, get, set, input);
+	}
+
+	/** Adding a column field: one line here (see docs/architecture.md, "Checklist: adding a new field"). */
+	private static final Map<String, Column<?>> COLUMNS = table(
+			column("type", Entry::getType, Entry::setType, EntryInput::type),
+			column("status", Entry::getStatus, Entry::setStatus, EntryInput::status),
+			column("title", Entry::getTitle, Entry::setTitle, EntryInput::title),
+			column("originalTitle", Entry::getOriginalTitle, Entry::setOriginalTitle, EntryInput::originalTitle),
+			column("releaseDate", Entry::getReleaseDate, Entry::setReleaseDate, EntryInput::releaseDate),
+			column("description", Entry::getDescription, Entry::setDescription, EntryInput::description),
+			column("posterPath", Entry::getPosterPath, Entry::setPosterPath, EntryInput::posterPath),
+			column("tmdbId", Entry::getTmdbId, Entry::setTmdbId, EntryInput::tmdbId),
+			column("runtimeMinutes", Entry::getRuntimeMinutes, Entry::setRuntimeMinutes, EntryInput::runtimeMinutes),
+			column("seriesStatus", Entry::getSeriesStatus, Entry::setSeriesStatus, EntryInput::seriesStatus),
+			// written by the entry service (full mode only), never through the generic path
+			column("hidden", Entry::isHidden, Entry::setHidden, EntryInput::hidden));
+
+	/** The computed fields and where their value comes from. */
+	private static final Map<String, Function<ComputedValues, Object>> COMPUTED = Map.of(
+			"lastWatched", ComputedValues::lastWatched,
+			"seasonCount", ComputedValues::seasonCount,
+			"totalEpisodes", ComputedValues::totalEpisodes,
+			"watchthroughStatus", ComputedValues::watchthroughStatus);
+
+	private final FieldMetadataService metadata;
+
+	public FieldStateService(FieldMetadataService metadata) {
+		this.metadata = metadata;
+		checkTables(metadata.fields(true));
+	}
+
+	private static Map<String, Column<?>> table(Column<?>... columns) {
+		Map<String, Column<?>> result = new LinkedHashMap<>();
+		for (Column<?> c : columns) {
+			result.put(c.key(), c);
+		}
+		return result;
+	}
+
+	/** Every column / computed field of the metadata has an accessor here, and vice versa. */
+	static void checkTables(List<FieldMetadata> fields) {
+		List<String> errors = new ArrayList<>();
+		compare(errors, "column", keysOf(fields, FieldKind.COLUMN), COLUMNS.keySet());
+		compare(errors, "computed", keysOf(fields, FieldKind.COMPUTED), COMPUTED.keySet());
+		if (!errors.isEmpty()) {
+			throw new FieldMappingException("FieldStateService accessors do not match the field metadata:\n  - "
+					+ String.join("\n  - ", errors));
+		}
+	}
+
+	private static Set<String> keysOf(List<FieldMetadata> fields, FieldKind kind) {
+		return fields.stream().filter(f -> f.kind() == kind).map(FieldMetadata::key).collect(Collectors.toSet());
+	}
+
+	private static void compare(List<String> errors, String what, Set<String> declared, Set<String> accessors) {
+		new TreeSet<>(declared).stream()
+			.filter(k -> !accessors.contains(k))
+			.forEach(k -> errors.add("'" + k + "' is a " + what + " field without an accessor in FieldStateService"));
+		new TreeSet<>(accessors).stream()
+			.filter(k -> !declared.contains(k))
+			.forEach(k -> errors.add("'" + k + "' has a " + what + " accessor but is no " + what + " field"));
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Reading
+	// ---------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * The state of every field of the session's mode that applies to the entry's type, in metadata order. Tags and
+	 * genres are KNOWN when the entry has at least one label the session may see ({@code tags} / {@code genres} are
+	 * already filtered), so an entry whose only tags are hidden looks exactly like one without tags.
+	 */
+	public Map<String, FieldState> states(Entry entry, List<? extends Label> tags, List<? extends Label> genres,
+			ComputedValues computed, boolean fullAccess) {
+		Map<String, FieldState> result = new LinkedHashMap<>();
+		for (FieldMetadata f : metadata.fieldsFor(entry.getType(), fullAccess)) {
+			result.put(f.key(), switch (f.kind()) {
+				case COLUMN -> columnState(entry, f.key());
+				case JOIN -> (f.key().equals("tag") ? tags : genres).isEmpty() ? FieldState.MISSING : FieldState.KNOWN;
+				case COMPUTED -> COMPUTED.get(f.key()).apply(computed) == null ? FieldState.MISSING : FieldState.KNOWN;
+			});
+		}
+		return result;
+	}
+
+	/** KNOWN = value; UNKNOWN = null with a marker; MISSING = null without one. */
+	public FieldState columnState(Entry entry, String key) {
+		if (COLUMNS.get(key).get().apply(entry) != null) {
+			return FieldState.KNOWN;
+		}
+		return entry.getUnknownFields().contains(key) ? FieldState.UNKNOWN : FieldState.MISSING;
+	}
+
+	/**
+	 * Stored fields that need input and are MISSING in {@code states}. For an existing entry these are its open task;
+	 * a new entry must have none before it can be saved.
+	 */
+	public List<FieldMetadata> missingInput(EntryType type, Map<String, FieldState> states, boolean fullAccess) {
+		return metadata.fieldsFor(type, fullAccess)
+			.stream()
+			.filter(f -> f.stored() && f.needsInput() && states.get(f.key()) == FieldState.MISSING)
+			.toList();
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Writing
+	// ---------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Validates a write against the field rules and returns the column changes to make. Every problem is added to
+	 * {@code errors} (field key → message); nothing changes until the caller runs the result, which it must only do
+	 * when there are no errors. Only fields the input mentions are touched; on create ({@code creating}) a required
+	 * field the input doesn't mention is an error too.
+	 */
+	public Runnable prepare(Entry entry, EntryInput input, boolean fullAccess, boolean creating,
+			Map<String, String> errors) {
+		for (String key : input.unknownFields()) {
+			if (metadata.find(key, fullAccess).isEmpty()) {
+				// in normal mode "hidden" lands here too: exactly like a key that doesn't exist
+				errors.put(key, "unknown field");
+			}
+		}
+		List<Runnable> changes = new ArrayList<>();
+		for (FieldMetadata f : metadata.fields(fullAccess)) {
+			boolean unknown = input.unknownFields().contains(f.key());
+			if (!input.mentions(f.key())) {
+				if (creating && f.required() && f.kind() == FieldKind.COLUMN && !f.fullAccessOnly()) {
+					errors.put(f.key(), f.label() + " is required");
+				}
+				continue;
+			}
+			if (f.readOnly()) {
+				errors.put(f.key(), f.label() + " is read-only");
+			}
+			else if (f.fullAccessOnly()) {
+				// the hidden flag: always has a value, written by the entry service in full mode only
+				if (unknown) {
+					errors.put(f.key(), f.label() + " is required");
+				}
+			}
+			else if (!f.appliesTo(entry.getType())) {
+				errors.put(f.key(), f.label() + " does not apply to " + entry.getType());
+			}
+			else if (f.kind() == FieldKind.JOIN) {
+				validateLabels(f, input, unknown, errors);
+			}
+			else {
+				changes.add(prepareColumn(entry, f, COLUMNS.get(f.key()), input, unknown, errors));
+			}
+		}
+		return () -> changes.forEach(Runnable::run);
+	}
+
+	private static void validateLabels(FieldMetadata f, EntryInput input, boolean unknown,
+			Map<String, String> errors) {
+		if (unknown) {
+			errors.put(f.key(), f.label() + " can't be unknown; leave them empty instead");
+			return;
+		}
+		List<String> names = f.key().equals("tag") ? input.tags() : input.genres();
+		if (names != null && names.stream().anyMatch(n -> n == null || n.isBlank())) {
+			errors.put(f.key(), f.label() + " must be a list of names");
+		}
+	}
+
+	private <T> Runnable prepareColumn(Entry e, FieldMetadata f, Column<T> c, EntryInput input, boolean unknown,
+			Map<String, String> errors) {
+		T value = normalize(f, c.input().apply(input));
+		String key = f.key();
+		if (f.required() && (unknown || value == null)) {
+			errors.put(key, f.label() + " is required");
+			return () -> {
+			};
+		}
+		if (unknown && value != null) {
+			errors.put(key, f.label() + " can't have a value and be unknown at the same time");
+			return () -> {
+			};
+		}
+		if (key.equals("type") && e.getId() != null && value != e.getType()) {
+			errors.put(key, "the type of an existing entry cannot be changed");
+			return () -> {
+			};
+		}
+		String outOfBounds = value instanceof Integer i ? checkBounds(f, i) : null;
+		if (outOfBounds != null) {
+			errors.put(key, outOfBounds);
+			return () -> {
+			};
+		}
+		if (value != null) {
+			return () -> {
+				c.set().accept(e, value);
+				e.removeUnknownMarker(key);
+			};
+		}
+		if (unknown) {
+			return () -> {
+				c.set().accept(e, null);
+				e.addUnknownMarker(key);
+			};
+		}
+		return () -> {
+			c.set().accept(e, null);
+			e.removeUnknownMarker(key);
+		};
+	}
+
+	/** TEXT is trimmed; blank text counts as empty (it clears the field). */
+	@SuppressWarnings("unchecked")
+	private static <T> T normalize(FieldMetadata f, T value) {
+		if (value instanceof String s) {
+			if (s.isBlank()) {
+				return null;
+			}
+			return f.valueType() == FieldType.TEXT ? (T) s.strip() : value;
+		}
+		return value;
+	}
+
+	private static String checkBounds(FieldMetadata f, int value) {
+		if (f.min() != null && value < f.min()) {
+			return f.label() + " must be at least " + f.min();
+		}
+		if (f.max() != null && value > f.max()) {
+			return f.label() + " must be at most " + f.max();
+		}
+		return null;
+	}
+
+}

@@ -1,0 +1,24 @@
+package com.pmdb.controller.dto.entry;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pmdb.controller.dto.label.FullLabelResponse;
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
+import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.model.field.FieldState;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** An entry in full mode: like {@link EntryResponse} plus {@code hidden}, with all labels and their hidden flags. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record FullEntryResponse(UUID id, EntryType type, EntryStatus status, String title, boolean hidden,
+		String originalTitle, LocalDate releaseDate, String description, String posterPath, Integer tmdbId,
+		Integer runtimeMinutes, SeriesStatus seriesStatus, List<FullLabelResponse> tags,
+		List<FullLabelResponse> genres, LocalDate lastWatched, Integer seasonCount, Integer totalEpisodes,
+		WatchthroughStatus watchthroughStatus, Map<String, FieldState> fieldStates, Instant createdAt,
+		Instant updatedAt, Instant deletedAt) implements EntryView {
+}

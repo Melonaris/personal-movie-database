@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.entity.AuthSession;
 import com.pmdb.repository.AuthSessionRepository;
-import com.pmdb.service.LoginService;
+import com.pmdb.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -69,13 +69,13 @@ class SessionAuthFilterTest {
 	void aSessionOlderThanEightHoursIsRejected() throws Exception {
 		String token = SessionTokens.newToken();
 		Instant created = Instant.now().minus(8, ChronoUnit.HOURS).minus(1, ChronoUnit.MINUTES);
-		sessions.save(new AuthSession(SessionTokens.hash(token), true, created, created.plus(LoginService.SESSION_LENGTH)));
+		sessions.save(new AuthSession(SessionTokens.hash(token), true, created, created.plus(AuthService.SESSION_LENGTH)));
 		mvc.perform(get("/api/auth/session").cookie(new Cookie(SessionCookie.NAME, token)))
 			.andExpect(status().isUnauthorized());
 
 		String young = SessionTokens.newToken();
 		Instant recent = Instant.now().minus(7, ChronoUnit.HOURS).minus(59, ChronoUnit.MINUTES);
-		sessions.save(new AuthSession(SessionTokens.hash(young), true, recent, recent.plus(LoginService.SESSION_LENGTH)));
+		sessions.save(new AuthSession(SessionTokens.hash(young), true, recent, recent.plus(AuthService.SESSION_LENGTH)));
 		mvc.perform(get("/api/auth/session").cookie(new Cookie(SessionCookie.NAME, young)))
 			.andExpect(status().isNoContent());
 	}

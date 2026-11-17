@@ -1,6 +1,6 @@
 package com.pmdb.security;
 
-import com.pmdb.service.LoginService;
+import com.pmdb.service.AuthService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,11 +20,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class SessionAuthFilter extends OncePerRequestFilter {
 
-	private final LoginService login;
+	private final AuthService login;
 
 	private final SecurityContextHolderStrategy holder = SecurityContextHolder.getContextHolderStrategy();
 
-	public SessionAuthFilter(LoginService login) {
+	public SessionAuthFilter(AuthService login) {
 		this.login = login;
 	}
 
