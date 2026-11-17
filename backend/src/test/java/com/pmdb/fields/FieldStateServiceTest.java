@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;

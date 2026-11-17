@@ -1,7 +1,7 @@
 package com.pmdb.repository;
 
-import com.pmdb.auth.SessionContext;
 import com.pmdb.model.entity.WatchEvent;
+import com.pmdb.security.SessionContext;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;

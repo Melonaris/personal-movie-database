@@ -1,6 +1,6 @@
 package com.pmdb;
 
-import com.pmdb.auth.HashPasswordCommand;
+import com.pmdb.security.HashPasswordCommand;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;

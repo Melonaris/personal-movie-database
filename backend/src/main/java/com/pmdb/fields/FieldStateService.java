@@ -1,5 +1,6 @@
 package com.pmdb.fields;
 
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.fields.RegisteredField.Kind;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;

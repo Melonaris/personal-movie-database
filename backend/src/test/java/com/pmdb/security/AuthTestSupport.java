@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 

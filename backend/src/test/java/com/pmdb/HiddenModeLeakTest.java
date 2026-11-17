@@ -7,9 +7,9 @@ import static com.pmdb.entry.EntryApi.series;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 
-import com.pmdb.auth.AuthTestSupport;
 import com.pmdb.entry.EntryApi;
 import com.pmdb.entry.TestData;
+import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;

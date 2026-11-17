@@ -1,7 +1,7 @@
 package com.pmdb.tags;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.pmdb.auth.SessionContext;
+import com.pmdb.security.SessionContext;
 import com.pmdb.tags.LabelService.Kind;
 import java.util.List;
 import java.util.UUID;

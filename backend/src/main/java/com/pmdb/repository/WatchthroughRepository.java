@@ -1,8 +1,8 @@
 package com.pmdb.repository;
 
-import com.pmdb.auth.SessionContext;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.security.SessionContext;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;

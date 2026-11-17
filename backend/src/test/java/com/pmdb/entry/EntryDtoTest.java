@@ -3,7 +3,6 @@ package com.pmdb.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
-import com.pmdb.auth.SessionContext;
 import com.pmdb.entry.EntryDtos.EntryView;
 import com.pmdb.entry.EntryDtos.EntryWrite;
 import com.pmdb.entry.EntryDtos.FullEntry;
@@ -14,6 +13,7 @@ import com.pmdb.model.entity.Tag;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.FieldState;
+import com.pmdb.security.SessionContext;
 import jakarta.persistence.EntityManager;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;

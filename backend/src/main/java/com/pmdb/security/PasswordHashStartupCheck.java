@@ -1,5 +1,6 @@
-package com.pmdb.config;
+package com.pmdb.security;
 
+import com.pmdb.config.AuthProperties;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 

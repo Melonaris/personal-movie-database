@@ -1,8 +1,8 @@
 package com.pmdb.entry;
 
-import com.pmdb.auth.SessionContext;
 import com.pmdb.entry.EntryDtos.EntryView;
 import com.pmdb.entry.EntryDtos.Page;
+import com.pmdb.security.SessionContext;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;

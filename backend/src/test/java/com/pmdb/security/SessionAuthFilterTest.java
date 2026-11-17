@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.entity.AuthSession;
 import com.pmdb.repository.AuthSessionRepository;
+import com.pmdb.service.LoginService;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;

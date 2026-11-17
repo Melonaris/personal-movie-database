@@ -1,4 +1,4 @@
-package com.pmdb.api;
+package com.pmdb.exception;
 
 /**
  * Answered as a bare 404. Used for anything the session can't see: a nonexistent id and a hidden entry in normal mode

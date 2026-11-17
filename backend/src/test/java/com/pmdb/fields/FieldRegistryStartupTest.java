@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.BackendApplication;
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.exception.FieldMappingException;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;

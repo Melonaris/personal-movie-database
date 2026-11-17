@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.security;
 
 import java.util.List;
 import org.springframework.security.authentication.AbstractAuthenticationToken;

@@ -3,7 +3,7 @@ package com.pmdb.repository.spec;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
-import com.pmdb.auth.SessionContext;
+import com.pmdb.security.SessionContext;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;

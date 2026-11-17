@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
-import com.pmdb.auth.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.repository.spec.EntrySpecs;
 import com.pmdb.repository.spec.VisibilitySpecs;
+import com.pmdb.security.SessionContext;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;

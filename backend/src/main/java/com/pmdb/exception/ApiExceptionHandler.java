@@ -1,6 +1,5 @@
-package com.pmdb.api;
+package com.pmdb.exception;
 
-import com.pmdb.fields.FieldValidationException;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

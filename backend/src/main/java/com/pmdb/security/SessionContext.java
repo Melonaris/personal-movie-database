@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.security;
 
 /**
  * Who is asking: a normal session (password A, sees only non-hidden data) or a full session (password B, sees

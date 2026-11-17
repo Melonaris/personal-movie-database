@@ -1,6 +1,5 @@
 package com.pmdb.entry;
 
-import com.pmdb.auth.SessionContext;
 import com.pmdb.fields.FieldValue;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
@@ -8,6 +7,7 @@ import com.pmdb.model.entity.Tag;
 import com.pmdb.model.field.FieldState;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.TagRepository;
+import com.pmdb.security.SessionContext;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;

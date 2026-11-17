@@ -3,6 +3,7 @@ package com.pmdb.fields;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.pmdb.exception.FieldMappingException;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.FieldDefinition;
 import com.pmdb.model.enums.EntryType;

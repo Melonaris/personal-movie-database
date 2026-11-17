@@ -1,6 +1,6 @@
 package com.pmdb.config;
 
-import com.pmdb.auth.SessionContextArgumentResolver;
+import com.pmdb.security.SessionContextArgumentResolver;
 import java.util.List;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;

@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.security;
 
 import java.time.Clock;
 import java.time.Duration;

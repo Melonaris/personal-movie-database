@@ -1,8 +1,8 @@
-package com.pmdb.auth;
+package com.pmdb.controller;
 
-import static com.pmdb.auth.AuthTestSupport.FULL_PASSWORD;
-import static com.pmdb.auth.AuthTestSupport.NORMAL_PASSWORD;
-import static com.pmdb.auth.AuthTestSupport.loginJson;
+import static com.pmdb.security.AuthTestSupport.FULL_PASSWORD;
+import static com.pmdb.security.AuthTestSupport.NORMAL_PASSWORD;
+import static com.pmdb.security.AuthTestSupport.loginJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -11,6 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.entity.AuthSession;
 import com.pmdb.repository.AuthSessionRepository;
+import com.pmdb.security.AuthTestSupport;
+import com.pmdb.security.LoginRateLimiter;
+import com.pmdb.security.SessionCookie;
+import com.pmdb.security.SessionTokens;
+import com.pmdb.service.LoginService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;

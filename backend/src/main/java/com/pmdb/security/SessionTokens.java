@@ -1,4 +1,4 @@
-package com.pmdb.auth;
+package com.pmdb.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

@@ -7,7 +7,7 @@ import static com.pmdb.entry.EntryApi.series;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
-import com.pmdb.auth.AuthTestSupport;
+import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;

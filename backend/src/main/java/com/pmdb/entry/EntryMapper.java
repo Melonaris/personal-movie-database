@@ -1,6 +1,5 @@
 package com.pmdb.entry;
 
-import com.pmdb.auth.SessionContext;
 import com.pmdb.entry.EntryDtos.EntryView;
 import com.pmdb.entry.EntryDtos.FullEntry;
 import com.pmdb.entry.EntryDtos.FullLabel;
@@ -13,6 +12,7 @@ import com.pmdb.fields.RegisteredField;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
+import com.pmdb.security.SessionContext;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;

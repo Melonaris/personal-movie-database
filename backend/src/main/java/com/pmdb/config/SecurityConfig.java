@@ -1,7 +1,7 @@
 package com.pmdb.config;
 
-import com.pmdb.auth.LoginService;
-import com.pmdb.auth.SessionAuthFilter;
+import com.pmdb.security.SessionAuthFilter;
+import com.pmdb.service.LoginService;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;

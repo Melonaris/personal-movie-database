@@ -1,13 +1,13 @@
 package com.pmdb.tags;
 
-import com.pmdb.api.NotFoundException;
-import com.pmdb.auth.SessionContext;
 import com.pmdb.entry.EntryDtos.FullLabel;
 import com.pmdb.entry.EntryDtos.Label;
+import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.TagRepository;
+import com.pmdb.security.SessionContext;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
