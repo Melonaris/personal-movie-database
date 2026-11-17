@@ -1,9 +1,11 @@
 package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
+import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
 import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
 import com.pmdb.model.SeasonInfo;
+import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import java.time.LocalDate;
@@ -26,6 +28,8 @@ public interface TmdbDtoMapper {
 	TmdbValuesResponse toValues(TmdbValues values);
 
 	SeasonDto toSeason(SeasonInfo season);
+
+	TmdbDiffResponse toDiff(TmdbDiff diff);
 
 	default Integer year(LocalDate date) {
 		return date == null ? null : date.getYear();

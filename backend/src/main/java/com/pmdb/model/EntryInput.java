@@ -14,12 +14,17 @@ import java.util.Set;
  * null value clears the field (MISSING); on create, an absent key is MISSING too.</li>
  * <li>{@code unknownFields}: the field keys to mark as deliberately unknown.</li>
  * </ul>
- * {@code tags} / {@code genres} are lists of names (field keys {@code tag} / {@code genre}). {@code hidden} is null
+ * {@code tags} / {@code genres} are lists of names (field keys {@code tag} / {@code genre}). {@code seasons} (series
+ * only) replace the series' seasons when {@code present} contains {@code seasons}. {@code hidden} is null
  * unless a full session set it; the services ignore it for normal sessions anyway.
  */
 public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
 		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		List<String> tags, List<String> genres, Set<String> unknownFields, Boolean hidden, Set<String> present) {
+		List<String> tags, List<String> genres, List<SeasonInfo> seasons, Set<String> unknownFields, Boolean hidden,
+		Set<String> present) {
+
+	/** The key {@code present} carries when the request contained {@code seasons} (no field key). */
+	public static final String SEASONS = "seasons";
 
 	public EntryInput {
 		unknownFields = unknownFields == null ? Set.of() : Set.copyOf(unknownFields);

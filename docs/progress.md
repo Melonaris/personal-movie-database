@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 4, sub-task 4.3
+- **Next:** Step 4, sub-task 4.4
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -56,7 +56,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step 4: TMDB and add flow (opus, high)
 - [x] 4.1 TmdbClient + TmdbMapper
 - [x] 4.2 similar / search / preview endpoints
-- [ ] 4.3 tmdb-diff + take over values
+- [x] 4.3 tmdb-diff + take over values
 - [ ] 4.4 Frontend add stepper
 - [ ] 4.5 Frontend comparison screen
 - [ ] 4.6 Tests

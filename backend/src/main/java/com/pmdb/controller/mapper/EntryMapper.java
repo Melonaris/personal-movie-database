@@ -6,10 +6,12 @@ import com.pmdb.controller.dto.entry.EntryResponse;
 import com.pmdb.controller.dto.entry.EntryView;
 import com.pmdb.controller.dto.entry.FullEntryResponse;
 import com.pmdb.controller.dto.entry.FullSimilarEntryResponse;
+import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.entry.SimilarEntryResponse;
 import com.pmdb.controller.dto.entry.SimilarEntryView;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.security.SessionContext;
 import java.time.LocalDate;
@@ -61,6 +63,8 @@ public interface EntryMapper {
 	@Mapping(target = "present", source = "request.presentFields")
 	@Mapping(target = "hidden", source = "hiddenFlag")
 	EntryInput toInput(EntryRequest request, Boolean hiddenFlag);
+
+	SeasonInfo toSeason(SeasonDto season);
 
 	/** Duplicate-check results in the session's shape (normal mode: no {@code hidden} property). */
 	default List<SimilarEntryView> toSimilar(SessionContext ctx, List<SimilarEntry> similar) {

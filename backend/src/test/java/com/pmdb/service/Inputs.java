@@ -61,7 +61,7 @@ final class Inputs {
 				(LocalDate) values.get("releaseDate"), (String) values.get("description"),
 				(String) values.get("posterPath"), (Integer) values.get("tmdbId"),
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
-				(List<String>) values.get("tag"), (List<String>) values.get("genre"), unknown, hidden, present);
+				(List<String>) values.get("tag"), (List<String>) values.get("genre"), null, unknown, hidden, present);
 	}
 
 }

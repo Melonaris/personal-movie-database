@@ -16,17 +16,23 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 		List<GenreRef> genres, List<SeasonInfo> seasons) {
 
 	public TmdbValues {
-		genres = genres == null ? List.of() : List.copyOf(genres);
+		genres = genres == null ? null : List.copyOf(genres);
 		seasons = seasons == null ? null : List.copyOf(seasons);
 	}
 
-	/** A TMDB genre: its TMDB id and name. */
-	public record GenreRef(int tmdbGenreId, String name) {
+	/** A genre: its TMDB id (null for a genre typed in by hand) and name. */
+	public record GenreRef(Integer tmdbGenreId, String name) {
 	}
 
-	/** The genre names, in TMDB's order. */
+	/** The genres; empty when there are none (or when this is a diff side without genres). */
+	@Override
+	public List<GenreRef> genres() {
+		return genres == null ? List.of() : genres;
+	}
+
+	/** The genre names, in TMDB's order; null when this value set carries no genres (a diff side without them). */
 	public List<String> genreNames() {
-		return genres.stream().map(GenreRef::name).toList();
+		return genres == null ? null : genres.stream().map(GenreRef::name).toList();
 	}
 
 	public TmdbValues withGenres(List<GenreRef> filtered) {

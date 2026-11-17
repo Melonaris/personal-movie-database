@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
-import jakarta.validation.constraints.Max;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDate;
@@ -25,6 +25,8 @@ import java.util.Set;
  * <ul>
  * <li>{@code tags} / {@code genres}: lists of names (field keys {@code tag} / {@code genre}); null or empty removes
  * them</li>
+ * <li>{@code seasons}: series only; replaces all seasons of the series (null or empty removes them). Not a field:
+ * {@code seasonCount} and {@code totalEpisodes} are computed from them.</li>
  * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
  * <li>{@code hidden}: full mode only. Kept as the raw JSON value and only interpreted for a full session (see the
  * entry mapper): a typed {@code Boolean} would turn {@code "hidden":"x"} into a 400 in normal mode and so reveal the
@@ -64,6 +66,8 @@ public class EntryRequest {
 	private List<String> tags;
 
 	private List<String> genres;
+
+	private List<@Valid SeasonDto> seasons;
 
 	private Set<@NotBlank(message = "must only contain field keys") String> unknownFields;
 
@@ -185,6 +189,15 @@ public class EntryRequest {
 	public void setGenres(List<String> genres) {
 		this.genres = genres;
 		present("genre");
+	}
+
+	public List<SeasonDto> getSeasons() {
+		return seasons;
+	}
+
+	public void setSeasons(List<SeasonDto> seasons) {
+		this.seasons = seasons;
+		present("seasons");
 	}
 
 	public Set<String> getUnknownFields() {

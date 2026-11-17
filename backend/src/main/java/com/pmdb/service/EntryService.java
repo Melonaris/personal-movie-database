@@ -6,20 +6,25 @@ import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.model.enums.EntrySort;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.spec.EntrySpecs;
 import com.pmdb.security.SessionContext;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -51,12 +56,15 @@ public class EntryService {
 
 	private final ComputedValuesService computedValues;
 
+	private final SeriesSeasonRepository seasons;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
-			ComputedValuesService computedValues) {
+			ComputedValuesService computedValues, SeriesSeasonRepository seasons) {
 		this.entries = entries;
 		this.fieldStates = fieldStates;
 		this.labels = labels;
 		this.computedValues = computedValues;
+		this.seasons = seasons;
 	}
 
 	@Transactional(readOnly = true)
@@ -135,6 +143,7 @@ public class EntryService {
 		Entry entry = new Entry(input.type(), null);
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, full, true, errors);
+		validateSeasons(entry, input, errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
@@ -150,6 +159,7 @@ public class EntryService {
 		}
 		entry.setHidden(full && Boolean.TRUE.equals(input.hidden()));
 		entries.save(entry);
+		applySeasons(ctx, entry, input);
 		return withStates(ctx, entry);
 	}
 
@@ -161,11 +171,13 @@ public class EntryService {
 		Entry entry = load(ctx, id);
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, ctx.fullAccess(), false, errors);
+		validateSeasons(entry, input, errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
 		columns.run();
 		labels.apply(ctx, entry, input);
+		applySeasons(ctx, entry, input);
 		if (ctx.fullAccess() && input.hidden() != null) {
 			entry.setHidden(input.hidden());
 		}
@@ -173,6 +185,45 @@ public class EntryService {
 			entry.touch(); // also when only a marker or a label link changed
 		}
 		return withStates(ctx, entry);
+	}
+
+	/** Seasons are for series only, with unique season numbers. */
+	private static void validateSeasons(Entry entry, EntryInput input, Map<String, String> errors) {
+		if (!input.present().contains(EntryInput.SEASONS) || input.seasons() == null || input.seasons().isEmpty()) {
+			return;
+		}
+		if (entry.getType() != EntryType.SERIES) {
+			errors.put(EntryInput.SEASONS, "Seasons do not apply to " + entry.getType());
+			return;
+		}
+		Set<Integer> numbers = new HashSet<>();
+		for (SeasonInfo s : input.seasons()) {
+			if (!numbers.add(s.seasonNumber())) {
+				errors.put(EntryInput.SEASONS, "Season " + s.seasonNumber() + " is listed twice");
+				return;
+			}
+		}
+	}
+
+	/** A present {@code seasons} list replaces all seasons of the series (null or empty removes them). */
+	private void applySeasons(SessionContext ctx, Entry entry, EntryInput input) {
+		if (!input.present().contains(EntryInput.SEASONS) || entry.getType() != EntryType.SERIES) {
+			return;
+		}
+		List<SeasonInfo> list = input.seasons() == null ? List.of() : input.seasons();
+		seasons.replace(ctx, entry.getId(), list.stream()
+			.map(s -> new SeriesSeason(entry.getId(), s.seasonNumber(), s.episodeCount()))
+			.toList());
+	}
+
+	/** The seasons of a series the session may see, by season number. */
+	@Transactional(readOnly = true)
+	public List<SeasonInfo> seasons(SessionContext ctx, UUID id) {
+		Entry entry = load(ctx, id);
+		return seasons.findForEntry(ctx, entry.getId())
+			.stream()
+			.map(s -> new SeasonInfo(s.getSeasonNumber(), s.getEpisodeCount()))
+			.toList();
 	}
 
 	/** A live entry the session may see; a hidden one in normal mode is reported exactly like a missing one. */
