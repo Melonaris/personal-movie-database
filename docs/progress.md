@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 1, sub-task 1.3
+- **Next:** Step 1, sub-task 1.4
 - **Model choice changes:** none
 
 ## Checklist
@@ -13,7 +13,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step 1: Scaffold (sonnet, medium)
 - [x] 1.1 git init, .gitignore, README
 - [x] 1.2 docker-compose, named volume, .env.example
-- [ ] 1.3 Spring Boot backend, application.yml, Flyway placeholder
+- [x] 1.3 Spring Boot backend, application.yml, Flyway placeholder
 - [ ] 1.4 hash-password command, password startup checks
 - [ ] 1.5 Angular shell, routing, proxy
 - [ ] 1.6 Testcontainers smoke test
