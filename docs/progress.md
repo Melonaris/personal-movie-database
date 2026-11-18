@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step R, sub-task R.4 (review wave 4)
+- **Next:** Step R, sub-task R.5 (review wave 5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -84,7 +84,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] R.1 Wave 1, rules and docs (sonnet, medium): R1–R8 (R7 docs part)
 - [x] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
 - [x] R.3 Wave 3, foundations (opus, high): R12–R15
-- [ ] R.4 Wave 4, upper layers (opus, high): R16–R21
+- [x] R.4 Wave 4, upper layers (opus, high): R16–R21
 - [ ] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
 - [ ] Step R done criteria verified
 
@@ -113,6 +113,13 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 12: Step R, wave 4 (upper layers)
+- R16 to R21 done, one commit each, each with a test written first and confirmed failing for the right reason (R18 has no behavior change; the existing continue-watching tests cover it). Nothing skipped. Backend **284** tests (280 before: +1 `EntryControllerTest` hidden filter, +1 405 / 415 / unknown path, +2 new `controller/WatchthroughConflictTest`), 0 failures, 4 skipped live tests; frontend **169** (157 before: +3 `label-suggestions.spec`, +1 list, +3 search, +3 detail, +2 `search-query.spec`); `ng build` clean. ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green; no endpoint added, no migration added or touched, dev DB not used.
+- **R16:** `EntryMapper.hiddenFilterOf(ctx, raw)` (via `HiddenFlag.parseParameter`). In full mode an empty `?hidden=` is a 400 too (only `true` / `false` are accepted); the frontend only ever sends `hidden=true`.
+- **R17:** `ApiExceptionHandler` now has the `DataIntegrityViolationException` (400 `request`), 405 / 415 and `Exception` handlers. Decision: the fallback answers Spring MVC's own exceptions (`org.springframework.web.ErrorResponse`, e.g. `NoResourceFoundException`) with their status and headers but no body, so an unknown path is still a bare 404 (before, a real server gave Boot's error body) and is not turned into a 500. Logs: the constraint name only for a constraint violation (the database's detail contains values), class + stack + method + path (no query string, no body) for a 500. `WatchthroughConflictTest` uses `@MockitoBean WatchthroughRepository` (its own Spring context).
+- **R18:** `WatchMapper` is an abstract class now (an interface's default method can't reach a `uses` mapper), with `@Autowired EntryMapper`.
+- **R19 / R20 / R21:** see the review file's Status lines and architecture.md → Frontend ("The last request wins", the query builder paragraph). R20: the detail page now renders `errors` outside the edit form too (`.page-error`); a failed post-watch reload shows `errorsOf`'s generic "Saving failed." in the watch panel, as the review asked.
 
 ### Session 11: Step R, wave 3 (foundations)
 - R12 to R15 done, one commit each; nothing skipped. Backend **280** tests (274 before: +4 `LabelTest`, +2 new `repository/SeriesSeasonRepositoryTest`), 0 failures, 4 skipped live tests; frontend **157** green. ArchitectureTest, HiddenModeLeakTest and `FieldPlumbingTest` green; no endpoint added, no migration added or touched, dev DB not used.
