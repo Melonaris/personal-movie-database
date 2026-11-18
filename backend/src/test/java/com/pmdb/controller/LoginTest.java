@@ -18,7 +18,6 @@ import com.pmdb.security.SessionTokens;
 import com.pmdb.service.AuthService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
@@ -189,8 +188,12 @@ class LoginTest {
 	}
 
 	/**
-	 * Both logins (and a wrong password) take about the same time, since both hashes are always checked. Medians of
-	 * several runs, with a generous tolerance so the test is not flaky.
+	 * A sanity check that the normal and the full login take about the same time. The real guarantee is structural:
+	 * {@code AuthServiceUnitTest.everyLoginChecksBothHashes}. A wrong password is not compared: it skips the session
+	 * insert and the delete of the old session, so it is cheaper by construction, and it reveals nothing about the mode.
+	 * <p>
+	 * The two logins run interleaved (so a load spike hits both), and each is judged by its fastest run, which is the
+	 * least disturbed by other work on the machine.
 	 */
 	@Test
 	void bothLoginsHaveSimilarTiming() {
@@ -198,24 +201,20 @@ class LoginTest {
 			login.login(NORMAL_PASSWORD);
 			login.login(FULL_PASSWORD);
 		}
-		long normal = median(() -> login.login(NORMAL_PASSWORD).orElseThrow());
-		long full = median(() -> login.login(FULL_PASSWORD).orElseThrow());
-		long wrong = median(() -> login.login("wrong").orElse("none"));
-		long max = Math.max(normal, Math.max(full, wrong));
-		long min = Math.min(normal, Math.min(full, wrong));
-		assertThat((double) max / min).as("normal %d ns, full %d ns, wrong %d ns", normal, full, wrong)
-			.isLessThan(1.5);
+		long normal = Long.MAX_VALUE;
+		long full = Long.MAX_VALUE;
+		for (int i = 0; i < 15; i++) {
+			normal = Math.min(normal, time(() -> login.login(NORMAL_PASSWORD).orElseThrow()));
+			full = Math.min(full, time(() -> login.login(FULL_PASSWORD).orElseThrow()));
+		}
+		double ratio = (double) Math.max(normal, full) / Math.min(normal, full);
+		assertThat(ratio).as("fastest normal %d ns, fastest full %d ns", normal, full).isLessThan(1.3);
 	}
 
-	private static long median(Supplier<String> run) {
-		long[] times = new long[7];
-		for (int i = 0; i < times.length; i++) {
-			long start = System.nanoTime();
-			run.get();
-			times[i] = System.nanoTime() - start;
-		}
-		Arrays.sort(times);
-		return times[times.length / 2];
+	private static long time(Supplier<String> run) {
+		long start = System.nanoTime();
+		run.get();
+		return System.nanoTime() - start;
 	}
 
 }
