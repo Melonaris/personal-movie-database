@@ -38,13 +38,23 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * are seeded in full mode, then every normal-mode endpoint is checked for any trace of them. Items not covered here
  * have their own tests (see the comments on each test) or belong to later steps.
  */
-@Import(TestcontainersConfiguration.class)
+@Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
 @SpringBootTest
 @AutoConfigureMockMvc
 class HiddenModeLeakTest {
 
 	/** Every seeded hidden thing carries this marker in its name, so a leak shows up in any response body. */
 	static final String SECRET = "zzsecret";
+
+	/**
+	 * Query strings for GET endpoints that need parameters (without them the endpoint answers 400 and never runs its
+	 * query). Keyed by the mapping pattern; every listed query is called. The TMDB values are backed by the WireMock
+	 * fixtures. A new GET endpoint with a required parameter must be added here, the generic test fails otherwise.
+	 */
+	static final Map<String, List<String>> SAMPLE_QUERY = Map.of(
+			"/api/entries/similar", List.of("title=" + SECRET + "&type=MOVIE", "tmdbId=4242&type=MOVIE"),
+			"/api/tmdb/search", List.of("type=MOVIE&query=Heat"),
+			"/api/tmdb/preview", List.of("type=MOVIE&tmdbId=949"));
 
 	@Autowired
 	MockMvc mvc;
@@ -82,7 +92,9 @@ class HiddenModeLeakTest {
 		full = AuthTestSupport.full(mvc);
 
 		hiddenGenre = UUID.randomUUID();
-		jdbc.update("insert into genre (id, name, hidden) values (?, ?, true)", hiddenGenre, SECRET + " genre");
+		// the hidden genre is TMDB's Crime (80, a genre of movie 949 in the fixtures), so the preview's genre filter runs
+		jdbc.update("insert into genre (id, name, hidden, tmdb_genre_id) values (?, ?, true, 80)", hiddenGenre,
+				SECRET + " genre");
 		jdbc.update("insert into genre (id, name) values (?, 'Drama')", UUID.randomUUID());
 
 		// a visible entry carrying a hidden tag and a hidden genre
@@ -149,16 +161,22 @@ class HiddenModeLeakTest {
 				if (!pattern.startsWith("/api/")) {
 					continue;
 				}
-				for (UUID id : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, hiddenTag, hiddenGenre)) {
-					String url = pattern.replace("{id}", id.toString());
-					MockHttpServletResponse r = api.get(normal, url);
-					assertNoTrace("GET " + url, r);
-					checked.add(pattern);
-					if (!pattern.contains("{")) {
-						break;
+				for (String query : SAMPLE_QUERY.getOrDefault(pattern, List.of(""))) {
+					for (UUID id : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, hiddenTag, hiddenGenre)) {
+						String url = pattern.replace("{id}", id.toString()) + (query.isEmpty() ? "" : "?" + query);
+						MockHttpServletResponse r = api.get(normal, url);
+						assertNoTrace("GET " + url, r);
+						// a 400 means the call never ran its query: it needs a SAMPLE_QUERY entry
+						assertThat(r.getStatus() / 100 == 2 || r.getStatus() == 404)
+							.as("GET " + url + " answered " + r.getStatus() + ": add a SAMPLE_QUERY for " + pattern)
+							.isTrue();
+						checked.add(pattern);
+						if (!pattern.contains("{")) {
+							break;
+						}
+						// an id the session can't see answers like one that doesn't exist
+						assertThat(r.getStatus()).as("GET " + url).isEqualTo(404);
 					}
-					// an id the session can't see answers like one that doesn't exist
-					assertThat(r.getStatus()).as("GET " + url).isEqualTo(404);
 				}
 			}
 		}
@@ -166,6 +184,10 @@ class HiddenModeLeakTest {
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching");
+		// the preview really ran and left out the hidden genre (TMDB's Crime, linked to the hidden genre row)
+		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres").toString())
+			.contains("Drama")
+			.doesNotContain("Crime");
 		// the list views with every filter and sort
 		for (String q : List.of("filter=WATCHLIST", "filter=WATCHED", "filter=STATUS_NEEDS_INPUT", "type=SERIES",
 				"type=MOVIE", "sort=CREATED", "sort=UPDATED", "sort=RELEASE_DATE", "q=" + SECRET)) {
