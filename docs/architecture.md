@@ -142,6 +142,9 @@ plan.md → Backup & export. The database backup is `scripts/backup.sh` / `resto
 - **Duplicates** in the preview are `EntryService.similar(ctx, ...)` per file entry (the add flow's check: same TMDB id or similar title), so a normal session is never told about a hidden entry and importing a duplicate of one works normally. A duplicate is a warning; `skip` lets the user leave those out. Nothing existing is ever changed or merged.
 - **Frontend** `pages/export/` and `pages/import/` with `services/backup.service.ts` and `models/backup.model.ts`; the import page only parses the file as JSON (needs an `entries` list), sends it back unchanged and shows the preview; it never interprets entries.
 
+### Serving the frontend
+`config/WebConfig` serves the built Angular app from `classpath:/static/` (the Dockerfile copies `ng build`'s output there; it is not in git, and the test classpath has a stand-in `index.html`). A path that is not a file falls back to `index.html` (client-side routes), except under `/api` and paths with a file extension, which stay a 404. `config/SecurityConfig` requires a session only for `/api/**`; everything else is public static content. Controllers still never serve the app, so `/api/**` is never shadowed (`SpaFallbackTest`).
+
 ## Frontend
 
 By type, under `frontend/src/app/`:

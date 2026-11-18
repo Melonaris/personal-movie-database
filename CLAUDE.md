@@ -71,7 +71,8 @@ If the user picks a different model for a step (e.g. opus instead of fable), use
 3. Continue with the coordinator loop. A `[~]` sub-task is resumed by the same step's model.
 
 ## Commands
-- Start the database: `docker compose up -d` (data lives in the named volume `pmdb-pgdata`; never run `docker compose down -v` without asking)
+- Run everything: `docker compose up -d --build` (the `app` service = backend + built Angular app, one origin on `127.0.0.1:8080`, config from `backend/.env`; see the Dockerfile). **Never start `app` against the real DB (`pmdb-db` / `pmdb-pgdata`) in an agent session** (it runs pending Flyway migrations on the user's data); test it with a separate project name (`-p`), a scratch override with its own volume and other ports, and a throwaway env file
+- Start only the database (development): `docker compose up -d db` (data lives in the named volume `pmdb-pgdata`; never run `docker compose down -v` without asking)
 - Backend: `cd backend && ./mvnw spring-boot:run` (Windows cmd/PowerShell: `mvnw.cmd`), tests with `./mvnw test` (needs Docker for Testcontainers). Needs JDK 21+: set `JAVA_HOME` (e.g. `export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.9-hotspot"; export PATH="$JAVA_HOME/bin:$PATH"`) if `java` is not on PATH. Config comes from `backend/.env` (copy of `.env.example` with the Postgres values, two BCrypt hashes, optional TMDB key); backend listens on 8080
 - Frontend: `cd frontend && npm start`, tests with `npm test -- --watch=false`
 - Throwaway run for manual checks: `cd backend && ./mvnw spring-boot:test-run` (Testcontainers DB, test passwords, TMDB served by the WireMock fixtures in `src/test/resources/wiremock/tmdb`); never use the dev DB for manual checks. With `TMDB_LIVE_TEST=true` in front, the same run uses the real TMDB (token from `TMDB_API_KEY` or `backend/.env`)

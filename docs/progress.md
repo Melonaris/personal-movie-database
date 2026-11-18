@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 9, sub-task 9.4 (ports and hosting, waiting for the user's decision)
+- **Next:** Step 10, sub-task 10.1
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -111,7 +111,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 9.1 Saved searches
 - [x] 9.2 Error format
 - [x] 9.3 Manual end-to-end check
-- [ ] 9.4 Final ports and hosting (ask the user first)
+- [x] 9.4 Final ports and hosting (user: all in Docker Compose)
 - [x] Step 9 done criteria verified (the manual end-to-end check passes, see Session 17; 9.4 is a separate decision)
 - [x] 9.5 Self-review of step 9's code
 
@@ -150,6 +150,16 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 18: Step 9.4 Final ports and hosting (sonnet)
+- **WARNING: the first `docker compose up -d` (or any backend start) against the real database runs the Flyway migrations V2, V3 and V4 on the user's data. Back up first with `scripts/backup.sh` (container `pmdb-db`).**
+- **Built (user's decision "all in Docker Compose"):** root `Dockerfile` (Node 24.21.0 `ng build`, then Temurin JDK 21.0.9 Maven build with the Angular output copied to `src/main/resources/static/`, then a Temurin JRE 21.0.9 runtime as non-root user `pmdb`), `.dockerignore` (`.env*`, backups, dumps, node_modules, target, docs, scripts, .git), `docker-compose.yml` with the new `app` service (`depends_on` healthy `db`, `env_file: backend/.env` with `format: raw` because the BCrypt hashes contain `$` that Compose would otherwise interpolate, `SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/${POSTGRES_DB}`, port `127.0.0.1:${APP_PORT:-8080}:8080`). The `db` service and the volume `pmdb-pgdata` are unchanged; `docker compose up -d db` still works for development. `.env.example` has `APP_PORT=8080`.
+- **How to run:** `docker compose up -d --build`, then http://localhost:8080 (one origin, no CORS). Development: `docker compose up -d db`, `./mvnw spring-boot:run`, `npm start` (4200 with the proxy); don't run both at once (port 8080). Docs: README, CLAUDE.md Commands, plan.md (Stack & repo layout, "Hosting as built"), architecture.md ("Serving the frontend").
+- **Backend:** `config/WebConfig` resource handler for `/**` with a `SpaFallbackResolver` (not a file and not under `/api` and no extension: `index.html`); static files `Cache-Control: no-cache`. `SecurityConfig`: `/api/**` needs a session, everything else is public (the app and the login page must load first). Unknown `/api/**` stays the bare 404 with a session and the bare 401 without. Test: `SpaFallbackTest` (7 tests, written first; the test classpath has `src/test/resources/static/index.html` as stand-in). In MockMvc `/` is forwarded by Boot's welcome page handler, so the test checks the forwarded URL; the real container answers 200 with the app.
+- **Session cookie:** stays `Secure; HttpOnly; SameSite=Strict`, not weakened. Chrome and Firefox accept Secure cookies on `http://localhost` / `127.0.0.1`, verified by logging in through the UI served over plain HTTP. Consequence: reaching the app over plain HTTP on a LAN address will not keep the login (and the port is bound to 127.0.0.1 anyway).
+- **Tested on an isolated stack** (project `pmdb-hostingtest`, scratch override in the scratchpad: own volume `pmdb-hostingtest-pgdata`, container names `pmdb-hostingtest-*`, ports 18080 / 25432, throwaway env with test passwords; 55432 is in a Windows excluded port range). Volume checked before `app` started. Results: V1 to V4 applied; `/` 200, deep links `/search` and `/entries/<id>` serve the SPA, a missing `.js` is 404, `/api/*` 401 without a session; login with both test passwords (204, cookie Secure/HttpOnly/SameSite=Strict); `/api/fields` 200; a hidden entry created in full mode: normal-mode list empty, full-mode list has it; data still there after `docker compose restart app`; a LAN address (172.23.96.1:18080) refused; container runs as uid 999, the hash arrived at full length in the container environment; UI login and a deep-link reload in the built-in browser. Afterwards `down -v` for that project only and the test image removed; `pmdb-pgdata` was never touched, the real stack never started.
+- **Final:** backend **343** tests (336 plus 7 `SpaFallbackTest`), 0 failures, 4 skipped live tests; frontend **216**; `ng build` clean.
+- **Open:** nothing for 9.4. Without `backend/.env` (or with an empty hash) the `app` container refuses to start (the password startup check), as the backend does locally.
 
 ### Session 17: Step 9 Polish (sonnet)
 - **9.1 Saved searches** done (details in architecture.md → "Saved searches"). `V4__saved_search.sql`; `GET|POST /api/saved-searches`, `DELETE /api/saved-searches/{id}`; frontend `components/saved-searches`, `services/saved-search.service.ts`, `utils/search-query.fromFilter`, wired into the search page.

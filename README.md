@@ -16,12 +16,32 @@ JDK 21+, Node 20+ with npm, Docker.
    settings, not the short "API Key"). The backend sends it as `Authorization: Bearer` and never logs it. Without it
    the app runs, and entries are added by hand.
 
-## Run
+## Run (everything in Docker Compose)
 ```
-docker compose up -d                      # Postgres (named volume pmdb-pgdata)
-cd backend && ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run
+docker compose up -d --build              # Postgres + the app; open http://localhost:8080
+```
+The `app` service is the Spring Boot backend with the built Angular app inside the same image (`Dockerfile`: Node build,
+Maven build, slim JRE 21 runtime, non-root user). Backend and frontend share one origin, so there is no CORS and the
+session cookie is the same for both. Both ports are bound to `127.0.0.1` (this PC only, not the LAN): the app on 8080
+(`APP_PORT` in `.env` changes it), Postgres on 5432 (`POSTGRES_PORT`).
+- Configuration: the app reads `backend/.env` through `env_file` (no secrets in the image or in `docker-compose.yml`) and
+  gets its database URL from compose (`db:5432`). Root `.env` supplies the `POSTGRES_*` values to the `db` service.
+- Update after a code change: `docker compose up -d --build`. Logs: `docker compose logs -f app`.
+- The session cookie is `Secure`; browsers accept it on `http://localhost` and `http://127.0.0.1` (secure contexts), so
+  plain HTTP works there. Do not put the app on a plain-HTTP LAN address: the login would not stick.
+- **The first start against an existing database runs the Flyway migrations (V2, V3, V4) on it: back up first with
+  `scripts/backup.sh`.**
+
+## Run (development)
+```
+docker compose up -d db                   # only Postgres (named volume pmdb-pgdata)
+cd backend && ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run; http://localhost:8080 (API only)
 cd frontend && npm install && npm start   # http://localhost:4200, /api proxied to the backend
 ```
+Do not run both ways at once (both use port 8080): stop the `app` container with `docker compose stop app` first.
+To try the Compose setup without touching the real data, use another project name and a scratch override that gives the
+database a throwaway volume and other ports (`docker compose -p pmdb-test -f docker-compose.yml -f <override> up -d`),
+and remove it with `docker compose -p pmdb-test down -v`.
 Tests: `./mvnw test` in `backend/` (needs Docker), `npm test -- --watch=false` in `frontend/`.
 The normal tests never call the real TMDB: they use WireMock with recorded TMDB responses in
 `backend/src/test/resources/wiremock/tmdb/` (`__files/recorded/`, plus edge cases in `__files/edge/` and
