@@ -18,7 +18,8 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
  * Security: no HTTP session, no form login, no basic auth. Authentication is the opaque session cookie only. Every
- * {@code /api} endpoint except login and logout needs a valid session; anything else gets a bare 401.
+ * {@code /api} endpoint except login and logout needs a valid session, otherwise a bare 401. Everything outside
+ * {@code /api} is the static Angular app (see {@code WebConfig}) and is public.
  * <p>
  * CSRF tokens are off: the session cookie is SameSite=Strict, so a cross-site request never carries it, and the API
  * only accepts JSON.
@@ -43,8 +44,11 @@ public class SecurityConfig {
 				// error dispatches of requests that already passed the checks (Boot's generic error body)
 				.dispatcherTypeMatchers(DispatcherType.ERROR)
 				.permitAll()
+				.requestMatchers("/api/**")
+				.authenticated()
+				// the built Angular app (index.html, scripts, styles) must load before the login
 				.anyRequest()
-				.authenticated());
+				.permitAll());
 		return http.build();
 	}
 
