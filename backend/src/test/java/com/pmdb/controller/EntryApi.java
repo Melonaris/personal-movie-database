@@ -36,7 +36,8 @@ public class EntryApi {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("runtimeMinutes");
+			.unknown("runtimeMinutes")
+			.unknown("rating");
 	}
 
 	/** A series body with every field that needs input answered. */
@@ -47,7 +48,8 @@ public class EntryApi {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("seriesStatus");
+			.unknown("seriesStatus")
+			.unknown("rating");
 	}
 
 	/**

@@ -64,7 +64,8 @@ class TaskServiceTest {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("seriesStatus");
+			.unknown("seriesStatus")
+			.unknown("rating");
 	}
 
 	private void clear(UUID id, String... keys) {

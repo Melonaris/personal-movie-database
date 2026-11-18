@@ -237,6 +237,8 @@ class TmdbApiTest {
 		request.remove("genres");
 		request.set("tmdbGenreIds", ids);
 		request.put("status", status);
+		// TMDB has no rating: the user answers it like any field TMDB lacks
+		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));
 		MockHttpServletResponse created = mvc
 			.perform(MockMvcRequestBuilders.post("/api/entries")
 				.cookie(normal)

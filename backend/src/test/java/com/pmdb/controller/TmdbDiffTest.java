@@ -185,7 +185,7 @@ class TmdbDiffTest {
 		JsonNode updated = read(api.update(normal, id, body().known("releaseDate", "1995-12-15")));
 		assertThat(updated.get("fieldStates").get("releaseDate").asString()).isEqualTo("KNOWN");
 		assertThat(jdbc.queryForObject("select count(*) from entry_unknown_field where entry_id = ?", Integer.class, id))
-			.isZero();
+			.isEqualTo(1); // only the rating
 		assertThat(diff(normal, id).get("differing")).isEmpty();
 	}
 

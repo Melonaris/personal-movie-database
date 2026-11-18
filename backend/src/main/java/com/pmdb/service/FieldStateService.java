@@ -66,6 +66,7 @@ public class FieldStateService {
 			column("tmdbId", Entry::getTmdbId, Entry::setTmdbId, EntryInput::tmdbId),
 			column("runtimeMinutes", Entry::getRuntimeMinutes, Entry::setRuntimeMinutes, EntryInput::runtimeMinutes),
 			column("seriesStatus", Entry::getSeriesStatus, Entry::setSeriesStatus, EntryInput::seriesStatus),
+			column("rating", Entry::getRating, Entry::setRating, EntryInput::rating),
 			// written by the entry service (full mode only), never through the generic path
 			column("hidden", Entry::isHidden, Entry::setHidden, EntryInput::hidden));
 

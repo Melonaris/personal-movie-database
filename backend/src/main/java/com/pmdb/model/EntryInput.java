@@ -22,7 +22,7 @@ import java.util.Set;
  */
 public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
 		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		List<String> tags, List<String> genres, List<Integer> tmdbGenreIds, List<SeasonInfo> seasons,
+		Integer rating, List<String> tags, List<String> genres, List<Integer> tmdbGenreIds, List<SeasonInfo> seasons,
 		Set<String> unknownFields, Boolean hidden, Set<String> present) {
 
 	/** The key {@code present} carries when the request contained {@code seasons} (no field key). */

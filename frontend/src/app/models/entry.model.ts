@@ -27,6 +27,8 @@ export interface Entry {
   tmdbId?: number;
   runtimeMinutes?: number;
   seriesStatus?: SeriesStatus;
+  /** 1 to 10 (added by the V3 migration). */
+  rating?: number;
   tags: Label[];
   genres: Label[];
   lastWatched?: string;
@@ -56,6 +58,7 @@ export interface EntryRequest {
   tmdbId?: number | null;
   runtimeMinutes?: number | null;
   seriesStatus?: SeriesStatus | null;
+  rating?: number | null;
   tags?: string[] | null;
   genres?: string[] | null;
   tmdbGenreIds?: number[];

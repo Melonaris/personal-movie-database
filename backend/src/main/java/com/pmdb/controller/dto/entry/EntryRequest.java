@@ -6,6 +6,7 @@ import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -66,6 +67,10 @@ public class EntryRequest {
 	private Integer runtimeMinutes;
 
 	private SeriesStatus seriesStatus;
+
+	@Min(value = 1, message = "must be at least 1")
+	@Max(value = 10, message = "must be at most 10")
+	private Integer rating;
 
 	private List<String> tags;
 
@@ -177,6 +182,15 @@ public class EntryRequest {
 	public void setSeriesStatus(SeriesStatus seriesStatus) {
 		this.seriesStatus = seriesStatus;
 		present("seriesStatus");
+	}
+
+	public Integer getRating() {
+		return rating;
+	}
+
+	public void setRating(Integer rating) {
+		this.rating = rating;
+		present("rating");
 	}
 
 	public List<String> getTags() {

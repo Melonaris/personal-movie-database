@@ -81,6 +81,10 @@ public class Entry {
 	@Enumerated(EnumType.STRING)
 	private SeriesStatus seriesStatus;
 
+	/** Added by {@code V3__add_rating.sql}: the demo of adding a field, so every older entry got a rating task. */
+	@EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, min = 1, max = 10)
+	private Integer rating;
+
 	/** Full mode only: normal mode never sees, sets or hears about this field. */
 	@EntryField(key = "hidden", label = "Hidden", type = FieldType.BOOLEAN, required = true, fullAccessOnly = true)
 	@Column(nullable = false)
@@ -214,6 +218,14 @@ public class Entry {
 
 	public void setSeriesStatus(SeriesStatus seriesStatus) {
 		this.seriesStatus = seriesStatus;
+	}
+
+	public Integer getRating() {
+		return rating;
+	}
+
+	public void setRating(Integer rating) {
+		this.rating = rating;
 	}
 
 	public boolean isHidden() {

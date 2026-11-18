@@ -21,13 +21,14 @@ import org.junit.jupiter.api.Test;
 /** FieldMetadataService without Spring: scanning, operators, mode filtering and the startup check logic. */
 class FieldMetadataServiceTest {
 
-	/** The rows V1__init.sql inserts. */
-	static List<FieldDefinition> v1Rows() {
+	/** The rows the migrations insert (V1__init.sql, V3__add_rating.sql). */
+	static List<FieldDefinition> migrationRows() {
 		return new ArrayList<>(List.of(row("type", AppliesTo.ALL, true), row("status", AppliesTo.ALL, true),
 				row("title", AppliesTo.ALL, true), row("originalTitle", AppliesTo.ALL, true),
 				row("releaseDate", AppliesTo.ALL, true), row("description", AppliesTo.ALL, true),
 				row("posterPath", AppliesTo.ALL, false), row("tmdbId", AppliesTo.ALL, false),
 				row("runtimeMinutes", AppliesTo.MOVIE, true), row("seriesStatus", AppliesTo.SERIES, true),
+				row("rating", AppliesTo.ALL, true),
 				row("hidden", AppliesTo.ALL, false), row("genre", AppliesTo.ALL, false),
 				row("tag", AppliesTo.ALL, false)));
 	}
@@ -36,13 +37,13 @@ class FieldMetadataServiceTest {
 		return new FieldDefinition(key, appliesTo, needsInput, 1);
 	}
 
-	private final FieldMetadataService registry = new FieldMetadataService(Entry.class, v1Rows());
+	private final FieldMetadataService registry = new FieldMetadataService(Entry.class, migrationRows());
 
 	@Test
 	void registersColumnJoinAndComputedFields() {
 		assertThat(registry.fields(true)).extracting(FieldMetadata::key).containsExactly("type", "status", "title",
 				"originalTitle", "releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes",
-				"seriesStatus", "hidden", "genre", "tag", "lastWatched", "seasonCount", "totalEpisodes",
+				"seriesStatus", "rating", "hidden", "genre", "tag", "lastWatched", "seasonCount", "totalEpisodes",
 				"watchthroughStatus");
 		FieldMetadata releaseDate = registry.find("releaseDate", false).orElseThrow();
 		assertThat(releaseDate.type()).isEqualTo(FieldType.DATE);
@@ -115,7 +116,7 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void missingRowFailsStartup() {
-		List<FieldDefinition> rows = v1Rows();
+		List<FieldDefinition> rows = migrationRows();
 		rows.removeIf(r -> r.getFieldKey().equals("releaseDate"));
 		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows)).isInstanceOf(FieldMappingException.class)
 				.hasMessageContaining("'releaseDate' is declared in code but has no field_definition row");
@@ -123,15 +124,15 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void rowWithoutAnnotationFailsStartup() {
-		List<FieldDefinition> rows = v1Rows();
-		rows.add(row("rating", AppliesTo.ALL, true));
+		List<FieldDefinition> rows = migrationRows();
+		rows.add(row("favorite", AppliesTo.ALL, true));
 		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows)).isInstanceOf(FieldMappingException.class)
-				.hasMessageContaining("'rating' has a field_definition row but no field in code");
+				.hasMessageContaining("'favorite' has a field_definition row but no field in code");
 	}
 
 	@Test
 	void missingRowForJoinFieldFailsStartup() {
-		List<FieldDefinition> rows = v1Rows();
+		List<FieldDefinition> rows = migrationRows();
 		rows.removeIf(r -> r.getFieldKey().equals("tag"));
 		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
 				.hasMessageContaining("'tag' is declared in code but has no field_definition row");
@@ -139,7 +140,7 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void appliesToMismatchFailsStartup() {
-		List<FieldDefinition> rows = v1Rows();
+		List<FieldDefinition> rows = migrationRows();
 		rows.removeIf(r -> r.getFieldKey().equals("runtimeMinutes"));
 		rows.add(row("runtimeMinutes", AppliesTo.SERIES, true));
 		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
@@ -148,7 +149,7 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void rowForComputedFieldFailsStartup() {
-		List<FieldDefinition> rows = v1Rows();
+		List<FieldDefinition> rows = migrationRows();
 		rows.add(row("lastWatched", AppliesTo.MOVIE, false));
 		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
 				.hasMessageContaining("'lastWatched' is a computed field but has a field_definition row");
@@ -156,13 +157,13 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void newFieldWithAnnotationAndRowIsAccepted() {
-		List<FieldDefinition> rows = v1Rows();
-		rows.add(new FieldDefinition("rating", AppliesTo.ALL, true, 2));
-		FieldMetadataService withRating = new FieldMetadataService(EntryWithRating.class, rows);
-		FieldMetadata rating = withRating.find("rating", false).orElseThrow();
-		assertThat(rating.needsInput()).isTrue();
-		assertThat(rating.min()).isEqualTo(1L);
-		assertThat(rating.max()).isEqualTo(10L);
+		List<FieldDefinition> rows = migrationRows();
+		rows.add(new FieldDefinition("favorite", AppliesTo.MOVIE, true, 4));
+		FieldMetadataService withFavorite = new FieldMetadataService(EntryWithFavorite.class, rows);
+		FieldMetadata favorite = withFavorite.find("favorite", false).orElseThrow();
+		assertThat(favorite.needsInput()).isTrue();
+		assertThat(favorite.appliesTo()).isEqualTo(AppliesTo.MOVIE);
+		assertThat(favorite.type()).isEqualTo(FieldType.BOOLEAN);
 	}
 
 	@Test
@@ -184,7 +185,7 @@ class FieldMetadataServiceTest {
 	// --- test entities -----------------------------------------------------------------------------------------
 
 	@SuppressWarnings("unused")
-	static class EntryWithRating {
+	static class EntryWithFavorite {
 
 		@EntryField(key = "type", label = "Type", type = FieldType.ENUM, required = true)
 		private EntryType type;
@@ -221,6 +222,9 @@ class FieldMetadataServiceTest {
 
 		@EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, min = 1, max = 10)
 		private Integer rating;
+
+		@EntryField(key = "favorite", label = "Favorite", type = FieldType.BOOLEAN, appliesTo = AppliesTo.MOVIE)
+		private Boolean favorite;
 
 	}
 

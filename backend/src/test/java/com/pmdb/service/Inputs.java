@@ -34,7 +34,8 @@ final class Inputs {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("runtimeMinutes");
+			.unknown("runtimeMinutes")
+			.unknown("rating");
 	}
 
 	/** A present field with this value; null clears it. */
@@ -61,6 +62,7 @@ final class Inputs {
 				(LocalDate) values.get("releaseDate"), (String) values.get("description"),
 				(String) values.get("posterPath"), (Integer) values.get("tmdbId"),
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
+				(Integer) values.get("rating"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
 				(List<Integer>) values.get("tmdbGenreIds"), null, unknown, hidden, present);
 	}

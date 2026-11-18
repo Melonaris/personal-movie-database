@@ -72,7 +72,8 @@ class FieldStateServiceTest {
 	void statesListEveryFieldOfTheModeThatApplies() {
 		Entry movie = persistedMovie();
 		assertThat(states(movie, false).keySet()).containsExactly("type", "status", "title", "originalTitle",
-				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "genre", "tag", "lastWatched");
+				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "rating", "genre", "tag",
+				"lastWatched");
 		assertThat(states(movie, true)).containsEntry("hidden", FieldState.KNOWN);
 		Entry series = new Entry(EntryType.SERIES, "Lost");
 		em.persist(series);
@@ -207,11 +208,12 @@ class FieldStateServiceTest {
 	void missingInputListsTheOpenTaskFields() {
 		Entry movie = persistedMovie();
 		assertThat(missing(movie)).containsExactly("status", "originalTitle", "releaseDate", "description",
-				"runtimeMinutes");
+				"runtimeMinutes", "rating");
 		apply(movie, input().set("status", EntryStatus.WATCHED)
 			.unknown("originalTitle")
 			.set("releaseDate", LocalDate.of(1995, 12, 15))
-			.unknown("description"));
+			.unknown("description")
+			.unknown("rating"));
 		// tags, genres, poster and TMDB id have needs_input = false; seriesStatus doesn't apply to movies
 		assertThat(missing(movie)).containsExactly("runtimeMinutes");
 	}
@@ -279,11 +281,11 @@ class FieldStateServiceTest {
 	void everyColumnAndComputedFieldNeedsAnAccessor() {
 		List<FieldMetadata> fields = new ArrayList<>(metadata.fields(true));
 		FieldStateService.checkTables(fields);
-		fields.add(new FieldMetadata("rating", "Rating", FieldType.NUMBER, FieldType.NUMBER, FieldKind.COLUMN,
-				AppliesTo.ALL, true, false, false, 1L, 10L, List.of(), true, "rating"));
+		fields.add(new FieldMetadata("favorite", "Favorite", FieldType.BOOLEAN, FieldType.BOOLEAN, FieldKind.COLUMN,
+				AppliesTo.ALL, true, false, false, null, null, List.of(), true, "favorite"));
 		assertThatThrownBy(() -> FieldStateService.checkTables(fields)).isInstanceOf(FieldMappingException.class)
-			.hasMessageContaining("'rating' is a column field without an accessor");
-		fields.removeIf(f -> f.key().equals("rating") || f.key().equals("lastWatched"));
+			.hasMessageContaining("'favorite' is a column field without an accessor");
+		fields.removeIf(f -> f.key().equals("favorite") || f.key().equals("lastWatched"));
 		assertThatThrownBy(() -> FieldStateService.checkTables(fields))
 			.hasMessageContaining("'lastWatched' has a computed accessor but is no computed field");
 	}

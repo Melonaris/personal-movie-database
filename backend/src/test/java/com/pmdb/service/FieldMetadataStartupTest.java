@@ -27,7 +27,7 @@ class FieldMetadataStartupTest {
 			.extracting(NestedExceptionUtils::getMostSpecificCause)
 			.isInstanceOf(FieldMappingException.class)
 			.extracting(Throwable::getMessage, InstanceOfAssertFactories.STRING)
-			.contains("'rating' has a field_definition row but no field in code")
+			.contains("'favorite' has a field_definition row but no field in code")
 			.contains("'description' is declared in code but has no field_definition row");
 	}
 
