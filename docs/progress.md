@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step R, sub-task R.2 (review wave 2), then Step 7, sub-task 7.1 (TaskService)
+- **Next:** Step R, sub-task R.3 (review wave 3), then Step 7, sub-task 7.1 (TaskService)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -82,7 +82,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ### Step R: Review fixes (review-2026-11-18, waves 1–5)
 - [x] R.1 Wave 1, rules and docs (sonnet, medium): R1–R8 (R7 docs part)
-- [ ] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
+- [x] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
 - [ ] R.3 Wave 3, foundations (opus, high): R12–R15
 - [ ] R.4 Wave 4, upper layers (opus, high): R16–R21
 - [ ] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
@@ -113,6 +113,12 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 10: Step R, wave 2 (correctness and hidden mode)
+- R7 item 2, R10, R11 done, one commit each, each with a failing test first (confirmed failing for the right reason); R9 stays won't fix. Backend **274** tests (272 before: +1 TMDB cache, +1 genre backfill), 0 failures, 4 skipped live tests; frontend **157** green (155 before: +2). ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green; no endpoint added, no migration touched, dev DB not used.
+- **R7/2 per-mode TMDB cache:** six caches `tmdb-{search,movie,series}-{normal,full}` (`CacheConfig`, application.yml); `TmdbClient.search/movie/series` take `boolean fullAccess` first and pick the cache with two conditional `@Cacheable`s in `@Caching`. `TmdbService.search` now takes the `SessionContext` (the controller passes it), `LabelService.tmdbGenres` passes `ctx.fullAccess()`. The search cache is per mode too ("two cache names per kind"). `TmdbApiTest.tmdbResponsesAreCached` became `tmdbResponsesAreCachedWithinAMode` (once per mode) plus `aFullModePreviewDoesNotPopulateTheNormalModeCache`; both clear the caches first through the `CacheManager`. plan.md "Residual risks" item 2 is closed.
+- **R10:** `GenreRepository.findWithoutTmdbId` composes `genreVisibleTo(ctx)` + `LabelSpecs.tmdbGenreIdIsNull()` + `LabelSpecs.nameEqualsIgnoreCase(name)` (upper on both sides, like the old derived `IgnoreCase`), ordered by id; the two derived queries are gone. Consequence: in normal mode a not-hidden genre that no visible live entry carries (orphan, or only on hidden / trashed entries) is no backfill candidate any more. `anAmbiguousNameIsNotBackfilled...` therefore seeds its two "Action" genres on visible entries, so it still tests the ambiguity.
+- **R11:** `FieldService.clear()` (request, list, loaded), called by `AuthService.markLoggedOut()` (logout and the 401 interceptor) and at the start of `login()`; `reload()` clears first. Small addition within the finding: a `/api/fields` answer for a request that was cleared meanwhile is dropped, so a slow response of the old session can't put its list back.
 
 ### Session 9: Step R, wave 1 (rules and docs)
 - R1 to R8 all done, one commit each (`review R<n>: ...`); nothing skipped. Backend **272** tests (263 before: +4 ArchitectureTest, +4 `FieldPlumbingTest`, +1 `everyWriteEndpointHasANormalModeLeakTest`), 0 failures, 4 skipped live tests; frontend **155** green. No application code behavior changed (only the `EntryField` Javadoc); no migration touched.
