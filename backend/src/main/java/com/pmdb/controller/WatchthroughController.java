@@ -6,7 +6,6 @@ import com.pmdb.controller.dto.watch.StartWatchthroughRequest;
 import com.pmdb.controller.dto.watch.WatchthroughProgressRequest;
 import com.pmdb.controller.dto.watch.WatchthroughResponse;
 import com.pmdb.controller.dto.watch.WatchthroughsResponse;
-import com.pmdb.controller.mapper.EntryMapper;
 import com.pmdb.controller.mapper.WatchMapper;
 import com.pmdb.security.SessionContext;
 import com.pmdb.service.WatchthroughService;
@@ -45,12 +44,9 @@ public class WatchthroughController {
 
 	private final WatchMapper mapper;
 
-	private final EntryMapper entryMapper;
-
-	public WatchthroughController(WatchthroughService watchthroughs, WatchMapper mapper, EntryMapper entryMapper) {
+	public WatchthroughController(WatchthroughService watchthroughs, WatchMapper mapper) {
 		this.watchthroughs = watchthroughs;
 		this.mapper = mapper;
-		this.entryMapper = entryMapper;
 	}
 
 	@GetMapping("/api/entries/{id}/watchthroughs")
@@ -93,11 +89,7 @@ public class WatchthroughController {
 
 	@GetMapping("/api/continue-watching")
 	public List<ContinueWatchingResponse> continueWatching(SessionContext ctx) {
-		return watchthroughs.continueWatching(ctx)
-			.stream()
-			.map(c -> new ContinueWatchingResponse(entryMapper.toView(ctx, c.entry()),
-					mapper.toResponse(c.watchthrough())))
-			.toList();
+		return mapper.toContinueWatching(ctx, watchthroughs.continueWatching(ctx));
 	}
 
 }
