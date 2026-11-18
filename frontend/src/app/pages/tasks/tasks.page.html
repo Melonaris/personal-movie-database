@@ -52,7 +52,7 @@
     <p class="error" role="alert">Could not load the next task.</p>
   }
   @if (current(); as task) {
-    <p class="position">Task {{ position()! + 1 }} of {{ remaining() }}</p>
+    <p class="position">Task {{ position()! + 1 }} of {{ fillTotal() }}</p>
     <h3>{{ task.entry.title }} <app-hidden-icon [item]="task.entry" /></h3>
     @if (task.entry.tmdbId) {
       <a mat-stroked-button class="refresh" [routerLink]="['/entries', task.entry.id, 'refresh']">Refresh from TMDB</a>

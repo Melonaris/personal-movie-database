@@ -20,6 +20,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -179,7 +180,7 @@ class TaskControllerTest {
 
 	@Test
 	void tasksNeedASession() throws Exception {
-		assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/tasks"))
+		assertThat(mvc.perform(MockMvcRequestBuilders.get("/api/tasks"))
 			.andReturn()
 			.getResponse()
 			.getStatus()).isEqualTo(401);

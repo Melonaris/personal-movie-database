@@ -1,16 +1,15 @@
-package com.pmdb;
+package com.pmdb.service;
 
+import static com.pmdb.service.Inputs.input;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.pmdb.model.EntryInput;
+import com.pmdb.BackendApplication;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.Task;
 import com.pmdb.model.TaskInbox;
-import com.pmdb.service.TaskService;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
@@ -116,11 +115,6 @@ class RatingMigrationTest {
 			.collect(Collectors.toMap(t -> t.entry().entry().getId(), Task::missingFields));
 	}
 
-	private static EntryInput rating(Integer value, boolean unknown) {
-		return new EntryInput(null, null, null, null, null, null, null, null, null, null, value, null, null, null,
-				null, unknown ? Set.of("rating") : Set.of(), null, unknown ? Set.of() : Set.of("rating"));
-	}
-
 	@Test
 	void afterV3EveryExistingEntryHasARatingTaskUntilItIsAnswered() {
 		// before V3 only Ronin has a task, and there is no rating yet
@@ -143,9 +137,9 @@ class RatingMigrationTest {
 		assertThat(missing(full)).containsOnlyKeys(MOVIE, MOVIE_MISSING_DESCRIPTION, SERIES, HIDDEN);
 
 		// filling it in or marking it unknown removes the task
-		assertThat(tasks.complete(SessionContext.NORMAL, MOVIE, rating(8, false)).missingFields()).isEmpty();
-		assertThat(tasks.complete(SessionContext.NORMAL, SERIES, rating(null, true)).missingFields()).isEmpty();
-		assertThat(tasks.complete(SessionContext.NORMAL, MOVIE_MISSING_DESCRIPTION, rating(6, false))
+		assertThat(tasks.complete(SessionContext.NORMAL, MOVIE, input().set("rating", 8).build()).missingFields()).isEmpty();
+		assertThat(tasks.complete(SessionContext.NORMAL, SERIES, input().unknown("rating").build()).missingFields()).isEmpty();
+		assertThat(tasks.complete(SessionContext.NORMAL, MOVIE_MISSING_DESCRIPTION, input().set("rating", 6).build())
 			.missingFields()).containsExactly("description");
 		assertThat(missing(tasks.inbox(SessionContext.NORMAL, null, 0, 50)))
 			.containsOnly(Map.entry(MOVIE_MISSING_DESCRIPTION, List.of("description")));

@@ -38,6 +38,18 @@ final class Inputs {
 			.unknown("rating");
 	}
 
+	/** A series with every field that needs input answered. */
+	static Inputs series(String title) {
+		return input().set("type", EntryType.SERIES)
+			.set("title", title)
+			.set("status", EntryStatus.WANT_TO_WATCH)
+			.unknown("originalTitle")
+			.unknown("releaseDate")
+			.unknown("description")
+			.unknown("seriesStatus")
+			.unknown("rating");
+	}
+
 	/** A present field with this value; null clears it. */
 	Inputs set(String key, Object value) {
 		values.put(key, value);

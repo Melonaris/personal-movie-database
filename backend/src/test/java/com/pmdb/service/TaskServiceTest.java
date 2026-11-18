@@ -2,6 +2,7 @@ package com.pmdb.service;
 
 import static com.pmdb.service.Inputs.input;
 import static com.pmdb.service.Inputs.movie;
+import static com.pmdb.service.Inputs.series;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -11,8 +12,6 @@ import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.Task;
 import com.pmdb.model.TaskInbox;
-import com.pmdb.model.enums.EntryStatus;
-import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.LabelKind;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
@@ -67,18 +66,6 @@ class TaskServiceTest {
 
 	private UUID create(SessionContext ctx, Inputs input) {
 		return entries.create(ctx, input.build()).entry().getId();
-	}
-
-	/** A series with every field that needs input answered. */
-	private static Inputs series(String title) {
-		return input().set("type", EntryType.SERIES)
-			.set("title", title)
-			.set("status", EntryStatus.WANT_TO_WATCH)
-			.unknown("originalTitle")
-			.unknown("releaseDate")
-			.unknown("description")
-			.unknown("seriesStatus")
-			.unknown("rating");
 	}
 
 	private void clear(UUID id, String... keys) {

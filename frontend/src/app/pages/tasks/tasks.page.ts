@@ -56,7 +56,8 @@ export class TasksPage implements OnInit {
   /** The quick-fill: null = showing the inbox. */
   readonly position = signal<number | null>(null);
   readonly current = signal<Task | null>(null);
-  readonly remaining = signal(0);
+  /** Open tasks in the quick-fill's list, including skipped ones (they keep their positions). */
+  readonly fillTotal = signal(0);
   readonly busy = signal(false);
   readonly errors = signal<FieldErrors>({});
   protected readonly currentValues = computed(() => {
@@ -86,9 +87,8 @@ export class TasksPage implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe((inbox) => {
-        this.counts.set(inbox.fields);
         this.current.set(inbox.items[0] ?? null);
-        this.remaining.set(inbox.total);
+        this.fillTotal.set(inbox.total);
         this.errors.set({});
       });
   }

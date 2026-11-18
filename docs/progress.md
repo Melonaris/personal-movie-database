@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 7, sub-task 7.6 (self-review)
+- **Next:** Step 8, sub-task 8.1 (backup / restore scripts)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -96,7 +96,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 7.4 V3 rating demo migration (V2 is review R25's label migration)
 - [x] 7.5 Tests
 - [x] Step 7 done criteria verified (RatingMigrationTest: a V2 database with seeded entries, then the app applies V3; plus a manual check in the browser on a throwaway DB)
-- [ ] 7.6 Self-review of step 7's code
+- [x] 7.6 Self-review of step 7's code
 
 ### Step 8: Backup and export (sonnet, medium)
 - [ ] 8.1 Backup / restore scripts
@@ -113,8 +113,34 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [ ] 9.4 Final ports and hosting (ask the user first)
 - [ ] Step 9 done criteria verified
 
+## Review notes
+Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
+
+- **Step 7 (self-review 7.6):**
+  1. `EntrySpecs.fieldIsMissing` and `SpecificationBuilder.label` both derive the label collection from the field path (`"tags.name"` → `"tags"`) with the same `substring`. A small shared helper (e.g. on `FieldMetadata` or `EntrySpecs`) would remove the duplication; it touches step 6's `SpecificationBuilder`.
+  2. `GET /api/tasks` always runs one count query per task field (7 today) besides the page query, also for every quick-fill step (`size=1`), which never shows the counts. Fine for a personal database; if it ever matters, a `counts=false` parameter or one grouped query (`count(*) filter (where ...)` per field) would do. Needs an API decision.
+  3. `TaskService` sorts by title ignoring case then id, the same `Sort` as `EntryService.sortOf(TITLE)` (private there). Sharing it means touching `EntryService`.
+  4. The quick-fill form gets no tag / genre suggestions (`labelSuggestions` is not wired into the tasks page), because tags and genres have `needs_input = false` and are never part of a task today. Wire it up if a label field ever needs input.
+
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 15: Step 7 Tasks (opus)
+- 7.1 to 7.6 done, one commit each (plus a commit for the done criteria); the session was interrupted once by the usage limit after 7.4 (nothing was lost, everything was committed). Backend **313** tests (293 before: +10 `TaskServiceTest`, +7 `TaskControllerTest`, +2 `RatingMigrationTest`, +1 `HiddenModeLeakTest.tasksInNormalModeShowNoTraceOfHiddenData`), 0 failures, 4 skipped live tests; frontend **176** (169 before: the tasks placeholder spec replaced by 7 tests, +1 entry-form); `ng build` clean. ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green. Dev DB not used.
+- **Backend** (details in architecture.md → "Tasks"): `FieldMetadata.createsTask()` (stored, `needs_input`, not required; `FieldStateService.missingInput` uses it too), `EntrySpecs.fieldIsMissing(ctx, field)` / `hasOpenTask(ctx, fields)`, `EntryRepository.countLive(ctx, filter)`, `service/TaskService` (`inbox`, `complete`), model records `Task`, `TaskInbox`; `controller/TaskController`, `TaskMapper`, DTOs in `controller/dto/task/`.
+- **API:** `GET /api/tasks?field=&page=&size=` → `{fields: [{key, count}], items: [{entry, missingFields}], total, page, size}`; `PATCH /api/entries/{id}/fields` (an `EntryRequest`, exactly the PATCH of `/api/entries/{id}`) → `{entry, missingFields}`.
+- **V3:** `V3__add_rating.sql` (`rating int`, `entry_rating_check` 1 to 10, `field_definition` row version 3), following the add-a-field checklist: `Entry.rating` with `@EntryField`, the accessor line, `EntryInput.rating` (after `seriesStatus`), `EntryRequest` with `@Min(1) @Max(10)`, both response DTOs, frontend `Entry` / `EntryRequest`. Test fixtures answer the rating (`EntryApi.movie/series`, `Inputs.movie/series`); the test-only `V900__broken_mapping.sql` and the "hypothetical new field" tests now use `favorite` instead of `rating`. `FieldMetadataServiceTest.v1Rows` → `migrationRows` (includes rating).
+- **Frontend:** `models/task.model.ts`, `services/task.service.ts`, `pages/tasks/` (inbox with counts per field as a filter, task list with the missing fields and "Refresh from TMDB" for entries with a TMDB id, paging; quick-fill: one task at a time, only its missing fields, Save → next, Skip → next, "Back to the inbox"). `EntryFormComponent` got the inputs `only` (field keys to show) and `cancelLabel`.
+- **Decisions not in plan.md** (closest readings, please review):
+  1. The inbox counts are per field and only list fields with at least one missing value; they are never filtered by `field`. `total` counts entries (one task per entry), so it is less than the sum of the counts when an entry misses several fields.
+  2. `field` filter: a field that has no tasks (needs no input, required, computed, unknown) is a 400 `{"errors": {"field": "is not a field that needs input"}}`; in normal mode `hidden` gets exactly this response, like a nonexistent key. A blank `field` means all.
+  3. Task order: title ignoring case, then id (stable for paging and the quick-fill).
+  4. `PATCH /api/entries/{id}/fields` delegates to `EntryService.update` completely (also `seasons`, labels, and `hidden` in full mode), as build-steps 7.2 allows; it answers with the task (`missingFields` empty when done) rather than the plain entry.
+  5. Quick-fill walks by position (`page = position`, `size = 1`): a finished task leaves the list, so the next one moves up; a skipped or partly answered one stays, so the position moves on. Saving without any change counts as Skip. Order and count come from the server, so "Task 3 of 7" includes the skipped ones before it.
+  6. Required fields never make a task (they always have a value), so the counts skip them (saves two queries).
+- **Done criteria:** `service/RatingMigrationTest` migrates its own Postgres to V2, seeds entries with every V1 field answered (one also missing its description, one hidden, one trashed), then starts the real app on that database (command-line datasource properties, so `backend/.env` can't win), which applies V3: every live entry has a rating task (normal mode: the visible ones; full mode: plus the hidden one; the trashed one never), Ronin's task lists `description` and `rating` together, and filling the rating in or marking it unknown removes it. The database rejects ratings 0 and 11. **Manual check** (throwaway `./mvnw spring-boot:test-run` + `ng serve`, built-in browser, normal mode, entries made by curl with the rating cleared): the inbox showed "Description · 1, Rating · 3", quick-fill showed only the missing fields, rating 8 for Heat and "Unknown" for Lost removed both tasks, Skip on Ronin reached "No more tasks", the inbox then showed only Ronin. Servers stopped, the Testcontainers DB removed.
+- **Self-review (7.6)** fixed: `series(...)` moved into the shared test helper `Inputs`; `RatingMigrationTest` moved to `service/` to build its inputs with `Inputs` instead of a positional 17-argument `EntryInput`; a fully qualified `MockMvcRequestBuilders` in `TaskControllerTest` imported; the quick-fill no longer updates the inbox counts it doesn't show, and its `remaining` signal is `fillTotal` (it counts skipped tasks too). Listed for later under "Review notes": four items (shared label-collection helper, count queries per request, shared title sort, label suggestions in the quick-fill).
+- **The dev DB will run V2 and V3 on the next backend start** (V2 from Session 14). Back it up first (see Session 14). After V3 every existing entry has a rating task; that is the intended demo.
 
 ### Session 14: Step R, wave 6 (large cross-cutting changes)
 - R26, R24, R25 done, one commit each, tests first where behavior changed. Step R is complete: R1 to R26 all `done`, except R9 (won't fix). Backend **293** tests (284 before: +4 `VisibilitySpecsTest`, +1 `ArchitectureTest`, +3 new `LabelNameMigrationTest`, +1 `SchemaTest`), 0 failures, 4 skipped live tests; frontend **169**; `ng build` ok. ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green. Dev DB not used.
