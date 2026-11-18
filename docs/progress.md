@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 7, done criteria, then 7.6 (self-review)
+- **Next:** Step 7, sub-task 7.6 (self-review)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -95,7 +95,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 7.3 Frontend inbox + quick-fill
 - [x] 7.4 V3 rating demo migration (V2 is review R25's label migration)
 - [x] 7.5 Tests
-- [ ] Step 7 done criteria verified
+- [x] Step 7 done criteria verified (RatingMigrationTest: a V2 database with seeded entries, then the app applies V3; plus a manual check in the browser on a throwaway DB)
+- [ ] 7.6 Self-review of step 7's code
 
 ### Step 8: Backup and export (sonnet, medium)
 - [ ] 8.1 Backup / restore scripts
