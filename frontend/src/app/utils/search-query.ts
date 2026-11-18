@@ -220,3 +220,21 @@ export function withChild(group: QueryGroup, index: number, child: QueryNode | n
   }
   return { ...group, children };
 }
+
+/**
+ * The editable query for a saved filter: the reverse of `toFilter`. A lone condition (or no filter) gets a top-level
+ * group. Values become the text of the inputs; a field the session's list doesn't know stays in the condition and
+ * shows up as incomplete.
+ */
+export function fromFilter(filter: FilterNode | undefined): QueryGroup {
+  if (!filter) return newGroup('AND');
+  const node = toQueryNode(filter);
+  return node.kind === 'group' ? node : newGroup('AND', [node]);
+}
+
+function toQueryNode(node: FilterNode): QueryNode {
+  if ('op' in node) return newGroup(node.op, node.children.map(toQueryNode));
+  const raw = node.value;
+  const values = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw]).map(String);
+  return { kind: 'condition', id: nextId++, field: node.field, cmp: node.cmp, values };
+}

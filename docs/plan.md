@@ -135,7 +135,8 @@ private Integer rating;
   - Comparisons such as `releaseYear < 2000` only ever see real values.
 - Deleted entries (trash) are always excluded. Hidden entries are excluded in normal mode.
 - The tree is capped at a maximum depth and node count.
-- Frontend: a recursive `QueryGroupComponent` lets you add a condition or group, pick a field from `/api/fields`, then pick an operator and a value widget that match the field type. A plain search box can add a CONTAINS-on-title condition. Saved searches (store the JSON) come in a later phase.
+- Frontend: a recursive `QueryGroupComponent` lets you add a condition or group, pick a field from `/api/fields`, then pick an operator and a value widget that match the field type. A plain search box can add a CONTAINS-on-title condition.
+- **Saved searches** (step 9.1): a name plus the `{filter, sort}` JSON, stored as sent (`GET|POST /api/saved-searches`, `DELETE /api/saved-searches/{id}`). The filter is checked when saved, like a search that is run. **A saved search belongs to the mode that created it:** normal mode sees only the ones created in normal mode (so a full-mode search that uses the `hidden` field or names a hidden tag is never listed, loaded or deletable there, and answers like a nonexistent id), full mode sees all. Details: [architecture.md](architecture.md) → "Saved searches".
 
 ## Feature 3: Two-password hidden mode
 - **Login:** checks the password against **both** hashes from config every time, so the response time is the same for either password. If either matches, the backend creates the same kind of random token and stores the session with `full_access` true or false. A wrong password gets a generic 401, and login is rate-limited.
@@ -247,6 +248,7 @@ Layout and rules: [architecture.md](architecture.md). Backend under `backend/src
 - *(step 6)* `controller/dto/search/` (`FilterNode`), `repository/spec/SpecificationBuilder.java`, `service/SearchService.java`, `controller/SearchController.java`
 - *(step 7)* `service/TaskService.java` (missing-field query), `controller/TaskController.java`
 - *(step 8)* `controller/ExportController.java`, `service/ImportService.java`
+- *(step 9)* `controller/SavedSearchController.java`, `service/SavedSearchService.java`, `repository/SavedSearchRepository.java`, `db/migration/V4__saved_search.sql`
 - Frontend: `models/` (entry, field, label), `services/` (auth, entry, field, label, trash), `utils/field-format.ts`, `utils/field-values.ts`, `components/value-or-unknown/`, `entry-form/`, `label-chips/`, `hidden-icon/`, `pages/list|detail|add|trash|login|search|tasks/`, `guards/`, `interceptors/`, `testing/`; later the add stepper in `pages/add/` *(step 4)*, `components/query-group/` and `query-condition/`, `services/search.service.ts`, `utils/search-query.ts` *(step 6)*, watch components *(step 5)*
 
 ## Verification

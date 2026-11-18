@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { SavedSearch } from '../../models/search.model';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../testing/test-entries';
 import { newCondition, newGroup } from '../../utils/search-query';
 import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
@@ -21,10 +22,11 @@ describe('SearchPage', () => {
 
   afterEach(() => http.verify());
 
-  async function render(fields: object[]) {
+  async function render(fields: object[], saved: SavedSearch[] = []) {
     fixture = TestBed.createComponent(SearchPage);
     fixture.detectChanges();
     http.expectOne('/api/fields').flush(fields);
+    http.expectOne('/api/saved-searches').flush(saved);
     await fixture.whenStable();
   }
 
@@ -164,5 +166,73 @@ describe('SearchPage', () => {
     req.flush([{ id: 't1', name: 'crime' }]);
     expect(page_().suggestions()['tag']).toEqual([{ id: 't1', name: 'crime' }]);
     page_().onLabelSearch({ field: 'title', q: 'x' });
+  });
+
+  describe('saved searches', () => {
+    const SAVED: SavedSearch = {
+      id: 's1',
+      name: 'Old dramas',
+      filter: { op: 'AND', children: [{ field: 'releaseDate', cmp: 'LT', value: '2000-01-01' }] },
+      sort: [{ field: 'releaseDate', dir: 'DESC' }],
+    };
+
+    it('lists the saved searches and loads one into the builder, the sort controls and a search', async () => {
+      await render(NORMAL_FIELDS, [SAVED]);
+      expect(el().querySelector('.saved-load')?.textContent).toContain('Old dramas');
+      (el().querySelector('.saved-load') as HTMLButtonElement).click();
+      const req = http.expectOne('/api/entries/search');
+      expect(req.request.body).toEqual({
+        filter: { op: 'AND', children: [{ field: 'releaseDate', cmp: 'LT', value: '2000-01-01' }] },
+        sort: [{ field: 'releaseDate', dir: 'DESC' }],
+        page: 0,
+        size: 50,
+      });
+      req.flush(page([normalEntry('1', 'Heat')]));
+      await fixture.whenStable();
+      expect(page_().sortField()).toBe('releaseDate');
+      expect(page_().sortDir()).toBe('DESC');
+      expect(page_().query().children.length).toBe(1);
+      expect(el().querySelectorAll('.entry-row').length).toBe(1);
+    });
+
+    it('saves the current filter and sort without paging, then reloads the list', async () => {
+      await render(NORMAL_FIELDS);
+      page_().query.set(newGroup('AND', [newCondition(STATUS, 'EQ', ['WATCHED'])]));
+      page_().page.set(3);
+      page_().saveCurrent('Watched');
+      const req = http.expectOne('/api/saved-searches');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        name: 'Watched',
+        filter: { op: 'AND', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] },
+        sort: [{ field: 'title', dir: 'ASC' }],
+      });
+      req.flush({ id: 's2', name: 'Watched' });
+      http.expectOne('/api/saved-searches').flush([{ id: 's2', name: 'Watched' }]);
+      await fixture.whenStable();
+      expect(page_().saved().map((s) => s.name)).toEqual(['Watched']);
+    });
+
+    it('shows the errors of a rejected save', async () => {
+      await render(NORMAL_FIELDS);
+      page_().saveCurrent('x');
+      http
+        .expectOne('/api/saved-searches')
+        .flush({ errors: { name: 'is required' } }, { status: 400, statusText: 'Bad Request' });
+      await fixture.whenStable();
+      expect(el().querySelector('.error')?.textContent).toContain('name: is required');
+    });
+
+    it('deletes a saved search and reloads the list', async () => {
+      await render(NORMAL_FIELDS, [SAVED]);
+      (el().querySelector('.saved-remove') as HTMLButtonElement).click();
+      const del = http.expectOne('/api/saved-searches/s1');
+      expect(del.request.method).toBe('DELETE');
+      del.flush(null);
+      http.expectOne('/api/saved-searches').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el().querySelector('.saved-empty')).not.toBeNull();
+    });
   });
 });

@@ -185,7 +185,7 @@ class HiddenModeLeakTest {
 		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
-				"/api/continue-watching", "/api/tasks", "/api/export");
+				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches");
 		// the preview really ran and left out the hidden genre (TMDB's Crime, linked to the hidden genre row)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres").toString())
 			.contains("Drama")
@@ -218,6 +218,8 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes"),
 			Map.entry("POST /api/entries/search", ME + "theSearchInNormalModeReturnsNoTraceOfHiddenData"),
 			Map.entry("PATCH /api/entries/{id}/fields", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("POST /api/saved-searches", ME + "savedSearchesMadeInFullModeNeverShowUpInNormalMode"),
+			Map.entry("DELETE /api/saved-searches/{id}", ME + "savedSearchesMadeInFullModeNeverShowUpInNormalMode"),
 			Map.entry("POST /api/import/preview",
 					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries"),
 			Map.entry("POST /api/import",
@@ -530,6 +532,41 @@ class HiddenModeLeakTest {
 			.containsExactlyInAnyOrder(SECRET + " movie", SECRET + " series");
 	}
 
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Saved searches (step 9.1) belong to the mode that created them: one made in full mode (here on the hidden field and
+	// naming a hidden tag) is never listed, deleted or counted in normal mode. More in SavedSearchTest.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void savedSearchesMadeInFullModeNeverShowUpInNormalMode() throws Exception {
+		String onHidden = "{\"name\":\"" + SECRET + " saved\",\"filter\":{\"op\":\"OR\",\"children\":["
+				+ cond("hidden", "EQ", "true") + "," + cond("tag", "EQ", "\"" + SECRET + " tag\"") + "]}}";
+		MockHttpServletResponse made = api.send(full, org.springframework.http.HttpMethod.POST, "/api/saved-searches",
+				onHidden);
+		assertThat(made.getStatus()).isEqualTo(201);
+		UUID fullOnly = UUID.fromString(read(made).get("id").asString());
+		assertThat(api.send(normal, org.springframework.http.HttpMethod.POST, "/api/saved-searches",
+				"{\"name\":\"plain\"}").getStatus()).isEqualTo(201);
+
+		MockHttpServletResponse list = api.get(normal, "/api/saved-searches");
+		assertNoTrace("saved searches", list);
+		assertThat(read(list)).hasSize(1);
+		assertThat(read(api.get(full, "/api/saved-searches"))).hasSize(2);
+
+		// the same bare 404 as for an id that never existed, and nothing is deleted
+		MockHttpServletResponse other = api.delete(normal, "/api/saved-searches/" + fullOnly);
+		assertThat(other.getStatus()).isEqualTo(404);
+		assertThat(other.getContentAsString()).isEqualTo(api.delete(normal, "/api/saved-searches/" + UUID.randomUUID())
+			.getContentAsString());
+		assertThat(read(api.get(full, "/api/saved-searches"))).hasSize(2);
+
+		// normal mode can't save one that uses the hidden field, with the error of a field that doesn't exist
+		MockHttpServletResponse refused = api.send(normal, org.springframework.http.HttpMethod.POST,
+				"/api/saved-searches", onHidden);
+		assertThat(refused.getStatus()).isEqualTo(400);
+		assertThat(refused.getContentAsString()).contains("filter.children[0].field");
+	}
 	// -----------------------------------------------------------------------------------------------------------------
 	// Checklist: "the duplicate check (title similarity and TMDB id) only sees visible entries, and creating a duplicate
 	// of a hidden entry succeeds normally (there is no unique constraint that could fail)". More in DuplicateCheckTest.

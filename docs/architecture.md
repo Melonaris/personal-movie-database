@@ -23,7 +23,7 @@ com.pmdb
     properties/          @ConfigurationProperties records: AuthProperties, TmdbProperties (plain values, read by services and security)
     (root)               plain model records passed between layers: SessionContext (who is asking: normal or full),
                          EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
-                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff, Task, TaskInbox,
+                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff, Task, TaskInbox, NewSavedSearch,
                          ExportedEntry, ImportedEntry, ImportPreview, ImportResult
   repository/            Spring Data JPA interfaces
     spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification)
@@ -114,6 +114,16 @@ A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.q
 - **Repository** `SpecificationBuilder.build(ctx, checkedFilter)` turns the checked tree into a `Specification<Entry>`; `SearchService.search` runs it through `EntryRepository.findLive(ctx, spec, pageable)`, so `visibleTo(ctx)` and `notDeleted()` are always added, and the page total counts the same entries. Rules: every condition is also restricted to the entry types its field applies to (`EntrySpecs.appliesTo`), so IS_MISSING on the runtime never matches a series. Columns: comparisons on the column (SQL null never matches, also not NEQ); text EQ / NEQ / IN ignore case, CONTAINS is a case-insensitive substring with LIKE wildcards escaped; HAS_VALUE / IS_UNKNOWN / IS_MISSING use the column and the unknown marker. Tags and genres: `EntrySpecs.hasLabel` (correlated EXISTS, no duplicate rows) on a label the session may see, names ignoring case: EQ = has it, NEQ = doesn't have it, IN = has any, HAS_VALUE = has any, IS_MISSING = has none; in normal mode a hidden label matches nothing, exactly like one that doesn't exist. Computed fields: correlated subqueries with the same definitions as `ComputedValuesService` (`max(watched_on)`; season count and episode sum, which have no value without season rows; the deciding watchthrough: the IN_PROGRESS one, else the most recently created). `SpecificationBuilder.COMPUTED_FIELDS` must list every computed field (a test checks it).
 - **Response**: `PageResponse<EntryView>` in the session's shape, exactly like `GET /api/entries` (the entries go through `EntryService.withStates`).
 
+### Saved searches
+
+plan.md → Feature 2 (step 9.1). A saved search is a name plus the `{filter, sort}` JSON of the search endpoint (no paging).
+
+- **Endpoints** (`SavedSearchController`, `SavedSearchMapper`, DTOs in `controller/dto/search/`): `GET /api/saved-searches` → `[{id, name, filter?, sort?}]` (by name, ignoring case), `POST /api/saved-searches {name, filter?, sort?}` → 201 with the saved search, `DELETE /api/saved-searches/{id}` → 204. There is no rename or edit (save again, delete the old one). Running one is the client sending its filter and sort to `POST /api/entries/search`.
+- **Storage** `V4__saved_search.sql`: the table `saved_search (id, name, definition text, full_access, created_at)`. The mapper turns the request into a model `NewSavedSearch {name, query, definition}` (the model query for checking, the JSON text for storing), so the service and the entity never see a DTO; reading parses the text back into `SavedSearchDefinition`. Names are not unique (a conflict could only ever reveal something); at most 100 characters.
+- **Checked on save:** `SavedSearchService.create` runs `SearchService.check(ctx, query)`, so a normal session can't save a search that names the `hidden` field (the same 400 as a nonexistent field), and errors are keyed like the search's (`filter.children[0].field`).
+- **Hidden mode: a saved search belongs to the mode that created it** (`saved_search.full_access`, set from the session). `VisibilitySpecs.savedSearchVisibleTo(ctx)`: normal mode sees only the searches created in normal mode, full mode sees all of them. So a search made in full mode (which may use `hidden` or name hidden tags) is never listed or deletable in normal mode, and deleting one it can't see is the bare 404 of a nonexistent id. The repository's methods (`findAllVisible`, `find`, `deleteVisible`) all take the `SessionContext`; `SavedSearchRepository` is in `ArchitectureTest.GUARDED_REPOSITORIES`.
+- **Frontend:** `components/saved-searches` (inputs and outputs only: the list, load, delete, save under a name), `services/saved-search.service.ts`; the search page loads the list on init, applies a saved search with `utils/search-query.fromFilter` (the reverse of `toFilter`) and runs it, and saves the current filter and sort.
+
 ### Tasks
 
 Tasks are computed, never stored (plan.md → Feature 1). The fields that make up a task are `FieldMetadata.createsTask()`: stored, `needs_input = true`, not required (type and title always have a value). `FieldStateService.missingInput` uses the same rule for an entry's own missing fields and for the create check.
@@ -137,12 +147,12 @@ plan.md → Backup & export. The database backup is `scripts/backup.sh` / `resto
 By type, under `frontend/src/app/`:
 
 ```
-models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search, task, backup); no logic
-services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search, task, backup
+models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search (incl. saved searches), task, backup); no logic
+services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search, saved-search, task, backup
 pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks, export, import
 components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon, similar-entries,
                tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel,
-               query-group (recursive AND / OR group), query-condition (field, operator, value widgets)
+               query-group (recursive AND / OR group), query-condition (field, operator, value widgets), saved-searches
 guards/        auth.guard
 interceptors/  auth.interceptor
 utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors),

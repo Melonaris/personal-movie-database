@@ -15,6 +15,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.GenreRepository;
+import com.pmdb.repository.SavedSearchRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.TagRepository;
 import com.pmdb.repository.WatchEventRepository;
@@ -195,7 +196,7 @@ class ArchitectureTest {
 	/** The repositories whose reads must always carry the session's visibility. */
 	static final Set<String> GUARDED_REPOSITORIES = Stream
 		.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
-				WatchthroughRepository.class, SeriesSeasonRepository.class)
+				WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class)
 		.map(Class::getName)
 		.collect(Collectors.toSet());
 

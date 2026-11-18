@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 9, sub-task 9.1 (saved searches)
+- **Next:** Step 9, sub-task 9.2 (frontend error display)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -108,11 +108,26 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 8.6 Self-review of step 8's code
 
 ### Step 9: Polish (sonnet, medium)
-- [ ] 9.1 Saved searches
+- [x] 9.1 Saved searches
 - [ ] 9.2 Error format
 - [ ] 9.3 Manual end-to-end check
 - [ ] 9.4 Final ports and hosting (ask the user first)
 - [ ] Step 9 done criteria verified
+
+### Step 10: Adult search switch for TMDB (opus, high)
+- [ ] 10.1 include_adult by mode, cache key per mode
+- [ ] 10.2 Adult ids answer like nonexistent ids in normal mode
+- [ ] 10.3 Full mode: pre-tick hidden for adult / softcore titles
+- [ ] 10.4 Docs
+- [ ] 10.5 Tests
+- [ ] 10.6 Self-review of step 10's code
+- [ ] Step 10 done criteria verified
+
+### Step 11: Final review and fixes (fable or opus, high; fixes per wave)
+- [ ] 11.1 Review written to docs/review-<date>.md
+- [ ] 11.2 User approved findings and waves
+- [ ] 11.3 Approved waves applied
+- [ ] Step 11 done criteria verified
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
@@ -130,6 +145,14 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 17: Step 9 Polish (sonnet)
+- **9.1 Saved searches** done (details in architecture.md → "Saved searches"). `V4__saved_search.sql`; `GET|POST /api/saved-searches`, `DELETE /api/saved-searches/{id}`; frontend `components/saved-searches`, `services/saved-search.service.ts`, `utils/search-query.fromFilter`, wired into the search page.
+- **Decisions not in plan.md** (closest readings, please review):
+  1. **A saved search belongs to the mode that created it** (`saved_search.full_access`): normal mode sees only the ones created in normal mode, full mode sees all. Chosen over "filter the stored JSON for `hidden`" because a search can also name hidden tags or genres, and per-mode storage needs no inspection of the JSON. Deleting one the session can't see is the bare 404 of a nonexistent id. A normal session can't save a search that names `hidden` (the search's own 400, identical to a nonexistent field).
+  2. The stored JSON is `{filter, sort}` as sent (no paging), kept as text; the controller's mapper (de)serializes it, so no DTO or `JsonNode` reaches the service.
+  3. Names: required, trimmed, at most 100 characters, **not unique**. No rename; delete and save again.
+  4. 201 on create, 204 on delete.
 
 ### Session 16: Step 8 Backup and export (sonnet)
 - 8.1 to 8.5 done, plus the done-criteria check and the 8.6 self-review (see below). Commits: 8.1; 8.2 and 8.3 together (shared DTOs, mapper pattern and tests); 8.4 (frontend and the 8.5 tests); done criteria; self-review. Backend **328** tests at the end of 8.5 (313 before: +14 `ExportImportTest`, +1 `FieldPlumbingTest`; `HiddenModeLeakTest` got `/api/export` in its checked GETs and both import endpoints in `WRITE_ENDPOINT_TESTS`), frontend **195** (176 before: export page, import page, `backup.service`, `utils/import-file`); `ng build` clean. The dev DB and its volume were never touched.

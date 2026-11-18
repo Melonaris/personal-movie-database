@@ -1,0 +1,31 @@
+.saved {
+  margin-bottom: 12px;
+}
+h3 {
+  margin: 0 0 4px;
+}
+.saved-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.saved-row {
+  display: flex;
+  align-items: center;
+}
+.saved-empty {
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+}
+.saved-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.saved-name-field {
+  flex: 1 1 280px;
+}

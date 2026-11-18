@@ -8,6 +8,13 @@
   <button mat-stroked-button type="submit" class="quick-button">Add and search</button>
 </form>
 
+<app-saved-searches
+  [searches]="saved()"
+  (load)="applySaved($event)"
+  (remove)="removeSaved($event)"
+  (save)="saveCurrent($event)"
+/>
+
 <section class="builder" aria-label="Query builder">
   <app-query-group
     [(group)]="query"

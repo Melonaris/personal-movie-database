@@ -1,0 +1,30 @@
+<section class="saved" aria-label="Saved searches">
+  <h3>Saved searches</h3>
+  @if (searches().length) {
+    <ul class="saved-list">
+      @for (s of searches(); track s.id) {
+        <li class="saved-row">
+          <button mat-button type="button" class="saved-load" (click)="load.emit(s)">{{ s.name }}</button>
+          <button
+            mat-icon-button
+            type="button"
+            class="saved-remove"
+            [attr.aria-label]="'Delete saved search ' + s.name"
+            (click)="remove.emit(s)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="saved-empty">No saved searches yet.</p>
+  }
+  <form class="saved-form" (submit)="$event.preventDefault(); submit()">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="saved-name-field">
+      <mat-label>Save the current search as</mat-label>
+      <input matInput class="saved-name" maxlength="100" [value]="name()" (input)="setName($event)" />
+    </mat-form-field>
+    <button mat-stroked-button type="submit" class="saved-save" [disabled]="name().trim() === ''">Save</button>
+  </form>
+</section>

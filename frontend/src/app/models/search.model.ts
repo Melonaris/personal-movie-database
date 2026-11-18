@@ -1,4 +1,4 @@
-/** Mirrors the backend's search DTOs (SearchRequest, FilterNode), plus the editable query of the query builder. */
+/** Mirrors the backend's search DTOs (SearchRequest, FilterNode, SavedSearch), plus the editable query of the query builder. */
 import { Operator } from './field.model';
 
 export type GroupOp = 'AND' | 'OR';
@@ -56,3 +56,18 @@ export interface QueryGroup {
 }
 
 export type QueryNode = QueryGroup | QueryCondition;
+
+/** A saved search (GET /api/saved-searches): a name and the filter and sort to send to the search. */
+export interface SavedSearch {
+  id: string;
+  name: string;
+  filter?: FilterNode;
+  sort?: SearchSort[];
+}
+
+/** Body of POST /api/saved-searches. */
+export interface SavedSearchRequest {
+  name: string;
+  filter?: FilterNode;
+  sort?: SearchSort[];
+}

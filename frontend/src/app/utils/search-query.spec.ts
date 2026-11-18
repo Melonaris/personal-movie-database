@@ -1,4 +1,5 @@
 import { FieldDef } from '../models/field.model';
+import { FilterNode } from '../models/search.model';
 import { HIDDEN_FIELD } from '../testing/test-entries';
 import { DESCRIPTION, LAST_WATCHED, RATING, RELEASE_DATE, RUNTIME, STATUS, TAGS, TITLE } from '../testing/test-fields';
 import {
@@ -6,6 +7,7 @@ import {
   convertValue,
   splitSearchErrors,
   fieldLabel,
+  fromFilter,
   incompleteCount,
   isComplete,
   newCondition,
@@ -164,5 +166,39 @@ describe('search-query', () => {
     expect(withChild(g, 0, null).children).toEqual([b]);
     expect(withChild(g, 1, a).children).toEqual([a, a]);
     expect(g.children).toEqual([a, b]);
+  });
+
+  describe('fromFilter', () => {
+    it('is the reverse of toFilter: values become the text of the inputs', () => {
+      const filter: FilterNode = {
+        op: 'OR',
+        children: [
+          { field: 'releaseDate', cmp: 'BETWEEN', value: ['2000-01-01', '2010-12-31'] },
+          { field: 'tag', cmp: 'IN', value: ['a', 'b'] },
+          { op: 'AND', children: [{ field: 'rating', cmp: 'GTE', value: 7 }, { field: 'description', cmp: 'IS_UNKNOWN' }] },
+        ],
+      };
+      const query = fromFilter(filter);
+      expect(query.op).toBe('OR');
+      expect(query.children.map((c) => (c.kind === 'condition' ? c.values : 'group'))).toEqual([
+        ['2000-01-01', '2010-12-31'],
+        ['a', 'b'],
+        'group',
+      ]);
+      expect(toFilter(query, FIELDS)).toEqual(filter);
+    });
+
+    it('wraps a lone condition, and no filter is an empty AND group', () => {
+      const lone = fromFilter({ field: 'title', cmp: 'CONTAINS', value: 'heat' });
+      expect(lone.op).toBe('AND');
+      expect(lone.children.length).toBe(1);
+      expect(fromFilter(undefined).op).toBe('AND');
+      expect(fromFilter(undefined).children).toEqual([]);
+    });
+
+    it('keeps a field the list does not know, as an incomplete condition', () => {
+      const query = fromFilter({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
+      expect(incompleteCount(query, FIELDS)).toBe(1);
+    });
   });
 });

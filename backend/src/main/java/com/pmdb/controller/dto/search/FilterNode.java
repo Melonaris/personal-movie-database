@@ -1,5 +1,6 @@
 package com.pmdb.controller.dto.search;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.pmdb.model.field.Operator;
@@ -24,6 +25,7 @@ public sealed interface FilterNode permits FilterNode.Group, FilterNode.Conditio
 	 * {@code field cmp value}. The value is a JSON value of the field's type: a string, number or boolean; a list of
 	 * two for BETWEEN ({@code [from, to]}, inclusive), a list for IN, absent for HAS_VALUE / IS_UNKNOWN / IS_MISSING.
 	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record Condition(String field, Operator cmp, Object value) implements FilterNode {
 	}
 

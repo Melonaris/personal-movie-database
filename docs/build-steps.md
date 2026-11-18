@@ -17,6 +17,8 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 7 | Tasks | opus | medium |
 | 8 | Backup and export | sonnet | medium |
 | 9 | Polish | sonnet | medium |
+| 10 | Adult search switch for TMDB | opus | high |
+| 11 | Final review and fixes | fable or opus (review), per wave (fixes) | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -218,3 +220,29 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - 9.4 Final ports and hosting setup for backend and frontend, as the user decides at that point. Ask before choosing.
 
 **Done when:** the manual end-to-end check passes.
+
+## Step 10: Adult search switch for TMDB
+**Model:** opus · **Effort:** high · **Plan sections:** Feature 3, Feature 4
+
+- 10.1 TMDB search: `include_adult=false` in normal mode (as now), `include_adult=true` in full mode, taken from the `SessionContext`. The TMDB cache key includes the mode, so results never cross modes.
+- 10.2 Preview, tmdb-diff and refresh: in normal mode, a TMDB title flagged `adult` answers exactly like a nonexistent TMDB id (same status and body).
+- 10.3 Full mode only: the add preview pre-ticks "hidden" when TMDB flags the title `adult` or `softcore`; the user can untick it. Normal mode never sees this.
+- 10.4 Update docs/plan.md (Feature 3 and 4) and docs/architecture.md if needed.
+- 10.5 Tests:
+  - normal-mode search never returns adult results and never sends `include_adult=true`; full-mode search does
+  - a normal-mode preview or diff of an adult id equals the nonexistent-id response
+  - cache separation between modes
+  - the hidden pre-tick in full mode
+  - the normal-mode cases added to the leak-checklist tests
+- 10.6 Self-review of step 10's code.
+
+**Done when:** all tests pass, including the leak checklist; in a full-mode session an adult title can be found and added with "hidden" pre-ticked, and in normal mode it can be neither found nor opened by id.
+
+## Step 11: Final review and fixes
+**Model:** fable or opus, high (review); per wave (fixes) · **Runs after:** step 10
+
+- 11.1 Full read-only review of backend and frontend against CLAUDE.md, plan.md and architecture.md. Include the open items under "Review notes" in progress.md. Findings go to `docs/review-<date>.md`, grouped into waves (rules and docs → correctness and hidden mode → foundations bottom-up → upper layers → mechanical cleanup → large cross-cutting changes needing approval), each with a model and effort, the same way as the first review (step R).
+- 11.2 **Stop and ask the user** which findings and waves to apply.
+- 11.3 Apply the approved waves, one subagent per wave, in order. Per finding: test first where behavior changes, fix, affected tests, mark it done in the review file, commit as `review R<n>: <what>`. Per wave: full backend and frontend test suites.
+
+**Done when:** every approved finding is done or explicitly skipped with a reason, and all tests are green.

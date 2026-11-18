@@ -3,6 +3,7 @@ package com.pmdb.repository.spec;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.SavedSearch;
 import com.pmdb.model.entity.Tag;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
@@ -81,6 +82,18 @@ public final class VisibilitySpecs {
 	/** Genres the session may see. */
 	public static Specification<Genre> genreVisibleTo(SessionContext ctx) {
 		return labelVisibleTo(ctx, "genres");
+	}
+
+	/**
+	 * Saved searches the session may see. A saved search belongs to the mode it was created in, because it may use the
+	 * full-access-only {@code hidden} field or name hidden labels: normal mode sees only the ones created in normal mode,
+	 * full mode sees all of them.
+	 */
+	public static Specification<SavedSearch> savedSearchVisibleTo(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> cb.isFalse(root.get("fullAccess"));
 	}
 
 	/**

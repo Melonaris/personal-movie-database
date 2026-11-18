@@ -12,6 +12,7 @@ public final class TestData {
 		jdbc.update("delete from entry");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
+		jdbc.update("delete from saved_search");
 		jdbc.update("delete from auth_session");
 	}
 

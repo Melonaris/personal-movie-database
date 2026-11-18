@@ -11,20 +11,30 @@ import { RouterLink } from '@angular/router';
 import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
 import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
 import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
+import { SavedSearchesComponent } from '../../components/saved-searches/saved-searches.component';
 import { Entry } from '../../models/entry.model';
 import { Label } from '../../models/label.model';
-import { QueryGroup, SearchRequest, SortDir } from '../../models/search.model';
+import { QueryGroup, SavedSearch, SearchRequest, SortDir } from '../../models/search.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
 import { describeEntry } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
-import { buildFilter, incompleteCount, newGroup, splitSearchErrors, titleContains } from '../../utils/search-query';
+import {
+  buildFilter,
+  fromFilter,
+  incompleteCount,
+  newGroup,
+  splitSearchErrors,
+  titleContains,
+} from '../../utils/search-query';
 
 /**
  * The dynamic search: a quick title search, the query builder (nested AND / OR groups of conditions, rendered from
- * /api/fields), sort and the results with paging. The query is one signal; `request` is the JSON it sends.
+ * /api/fields), sort and the results with paging, and the saved searches. The query is one signal; `request` is the
+ * JSON it sends.
  */
 @Component({
   selector: 'app-search-page',
@@ -39,6 +49,7 @@ import { buildFilter, incompleteCount, newGroup, splitSearchErrors, titleContain
     MatPaginatorModule,
     HiddenIconComponent,
     QueryGroupComponent,
+    SavedSearchesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './search.page.html',
@@ -48,6 +59,7 @@ export class SearchPage implements OnInit {
   private readonly fieldService = inject(FieldService);
   private readonly searchService = inject(SearchService);
   private readonly labelService = inject(LabelService);
+  private readonly savedSearchService = inject(SavedSearchService);
 
   readonly query = signal<QueryGroup>(newGroup('AND'));
   readonly quickText = signal('');
@@ -59,6 +71,7 @@ export class SearchPage implements OnInit {
   readonly total = signal(0);
   readonly searched = signal(false);
   readonly errors = signal<string[]>([]);
+  readonly saved = signal<SavedSearch[]>([]);
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   /** Field key → suggestions, for the query builder. */
   readonly suggestions = computed<Record<string, Label[]>>(() => ({
@@ -117,6 +130,7 @@ export class SearchPage implements OnInit {
 
   ngOnInit(): void {
     this.fieldService.load().subscribe({ error: () => undefined });
+    this.refreshSaved();
   }
 
   /** Runs the search from the first page. */
@@ -141,6 +155,33 @@ export class SearchPage implements OnInit {
     this.searched.set(false);
     this.errors.set([]);
     this.conditionErrors.set({});
+  }
+
+  /** Saves the current filter and sort under a name (paging is not part of a saved search). */
+  saveCurrent(name: string): void {
+    const { filter, sort } = this.request();
+    this.savedSearchService.create({ name, ...(filter ? { filter } : {}), sort }).subscribe({
+      next: () => {
+        this.errors.set([]);
+        this.refreshSaved();
+      },
+      error: (err: unknown) => this.showErrors(errorsOf(err), this.built().paths),
+    });
+  }
+
+  /** Loads a saved search into the builder and the sort controls, and runs it. */
+  applySaved(saved: SavedSearch): void {
+    this.query.set(fromFilter(saved.filter));
+    this.sortField.set(saved.sort?.[0]?.field ?? 'title');
+    this.sortDir.set(saved.sort?.[0]?.dir ?? 'ASC');
+    this.search();
+  }
+
+  removeSaved(saved: SavedSearch): void {
+    this.savedSearchService.delete(saved.id).subscribe({
+      next: () => this.refreshSaved(),
+      error: () => this.errors.set(['The saved search could not be deleted.']),
+    });
   }
 
   setSortField(field: string): void {
@@ -171,6 +212,10 @@ export class SearchPage implements OnInit {
 
   protected describe(e: Entry): string {
     return describeEntry(e, this.statusField());
+  }
+
+  private refreshSaved(): void {
+    this.savedSearchService.list().subscribe({ next: (list) => this.saved.set(list), error: () => undefined });
   }
 
   private run(): void {
