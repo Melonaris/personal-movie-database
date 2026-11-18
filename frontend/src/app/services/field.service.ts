@@ -30,20 +30,34 @@ export class FieldService {
   /** Loads the list (once); later calls get the cached result. */
   load(): Observable<FieldDef[]> {
     if (!this.request$) {
-      this.request$ = this.http.get<FieldDef[]>('/api/fields').pipe(
+      const request$: Observable<FieldDef[]> = this.http.get<FieldDef[]>('/api/fields').pipe(
         tap((fields) => {
-          this.list.set(fields);
-          this.loaded.set(true);
+          // an answer for a session that was cleared meanwhile must not come back
+          if (this.request$ === request$) {
+            this.list.set(fields);
+            this.loaded.set(true);
+          }
         }),
         shareReplay({ bufferSize: 1, refCount: false }),
       );
+      this.request$ = request$;
     }
     return this.request$;
   }
 
+  /**
+   * Forgets the list (empty, not loaded). Called on logout, on an expired session and before a login, so a session
+   * never keeps the previous one's fields (a full-mode list has `hidden`), not even when its own reload fails.
+   */
+  clear(): void {
+    this.request$ = null;
+    this.list.set([]);
+    this.loaded.set(false);
+  }
+
   /** Forgets the cached list and loads it again. */
   reload(): Observable<FieldDef[]> {
-    this.request$ = null;
+    this.clear();
     return this.load();
   }
 

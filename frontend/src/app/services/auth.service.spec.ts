@@ -4,7 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { authInterceptor } from '../interceptors/auth.interceptor';
+import { FULL_FIELDS } from '../testing/test-entries';
 import { AuthService } from './auth.service';
+import { FieldService } from './field.service';
 
 describe('AuthService', () => {
   let auth: AuthService;
@@ -65,6 +67,42 @@ describe('AuthService', () => {
     http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
     await out;
     expect(auth.loggedIn()).toBe(false);
+  });
+
+  // review R11: a failed field reload after a normal-mode login must not keep the full-mode list (with `hidden`)
+  it('logout forgets the field list, so a failed reload never keeps the previous session`s hidden field', async () => {
+    const fields = TestBed.inject(FieldService);
+    const loaded = firstValueFrom(fields.load());
+    http.expectOne('/api/fields').flush(FULL_FIELDS);
+    await loaded;
+    expect(fields.canHide()).toBe(true);
+
+    const out = auth.logout();
+    http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    await out;
+    expect(fields.canHide()).toBe(false);
+    expect(fields.fields()).toEqual([]);
+    expect(fields.loaded()).toBe(false);
+
+    const result = auth.login('secret');
+    http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
+    (await vi.waitFor(() => http.expectOne('/api/fields'))).flush(null, { status: 500, statusText: 'Error' });
+    expect(await result).toBe('ok');
+    expect(fields.canHide()).toBe(false);
+    expect(fields.fields()).toEqual([]);
+  });
+
+  it('an expired session (401) forgets the field list too', async () => {
+    const fields = TestBed.inject(FieldService);
+    const loaded = firstValueFrom(fields.load());
+    http.expectOne('/api/fields').flush(FULL_FIELDS);
+    await loaded;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const call = firstValueFrom(TestBed.inject(HttpClient).get('/api/entries')).catch(() => 'failed');
+    http.expectOne('/api/entries').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await call;
+    expect(fields.canHide()).toBe(false);
+    expect(fields.fields()).toEqual([]);
   });
 
   it('a 401 from any API call sends the user to the login page', async () => {

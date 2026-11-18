@@ -37,6 +37,8 @@ export class AuthService {
   }
 
   async login(password: string): Promise<LoginResult> {
+    // whatever the previous session loaded is not this session's
+    this.fields.clear();
     try {
       await firstValueFrom(this.http.post('/api/auth/login', { password }));
     } catch (e) {
@@ -54,8 +56,9 @@ export class AuthService {
     this.markLoggedOut();
   }
 
-  /** Called when the backend answers 401: the session expired or was logged out. */
+  /** Called on logout and when the backend answers 401: the session expired or was logged out. */
   markLoggedOut(): void {
     this.state.set('out');
+    this.fields.clear();
   }
 }
