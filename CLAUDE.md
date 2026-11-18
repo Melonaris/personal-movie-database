@@ -12,7 +12,8 @@ A personal app for tracking watched and want-to-watch movies and series. Angular
 Since step 3R the code follows [docs/architecture.md](docs/architecture.md). **All later steps must follow it, in the backend and the frontend.** In short:
 - Backend packages by layer: `controller/` (thin, `dto/`, `mapper/`) → `service/` (all business rules) → `repository/` (Spring Data, `spec/`); `model/` for entities, enums and field types; `security/`, `config/`, `exception/` as supporting packages. No feature packages.
 - DTOs only in `controller/`; services and repositories never import `controller/`; controllers never touch repositories or return entities.
-- Hidden filtering has exactly one mechanism: `VisibilitySpecs` composed by repository methods that take a `SessionContext`, passed explicitly from the controller. No static session lookup, no Hibernate filter.
+- Hidden filtering is done by `VisibilitySpecs` composed by repository methods that take a `SessionContext`, passed explicitly from the controller. No static session lookup, no Hibernate filter.
+- The one sanctioned second pattern: raw `@Query` methods that can't be a Specification (aggregates over watch data and seasons, pg_trgm) take a `boolean fullAccess`, are only reachable through a `SessionContext` default method, and filter on `hidden = false` of the entry the row belongs to in normal mode. Exceptions: `GenreRepository.findForLinking` (link-only) and `remove(ctx, x)`. See architecture.md → "Hidden filtering".
 - No reflection on entity values; no JPQL or `EntityManager` outside `repository/`.
 - Frontend by type: `models/`, `services/` (the only `HttpClient` users), `pages/<name>/`, `components/<name>/` (inputs and outputs only), `guards/`, `interceptors/`, `utils/`, `testing/`. Separate `.html` / `.scss` per page and component.
 - `ArchitectureTest` enforces the backend rules; a new field follows the checklist at the end of architecture.md.
