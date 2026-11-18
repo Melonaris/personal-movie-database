@@ -3,7 +3,9 @@ package com.pmdb.model;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * What TMDB knows about one movie or series, mapped to the entry's fields (see {@code TmdbMapper}). A null value means
@@ -38,6 +40,26 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 	public TmdbValues withGenres(List<GenreRef> filtered) {
 		return new TmdbValues(type, tmdbId, title, originalTitle, releaseDate, description, posterPath, runtimeMinutes,
 				seriesStatus, filtered, seasons);
+	}
+
+	/**
+	 * Only the values of the given field keys (the keys of {@code TmdbService.FIELDS}: {@code genre} for the genres,
+	 * {@code seasons} for the seasons, sorted by number); everything else null. {@code type} and {@code tmdbId} always
+	 * stay. A diff side, so it carries exactly the differing fields.
+	 */
+	public TmdbValues only(Set<String> keys) {
+		return new TmdbValues(type, tmdbId, keys.contains("title") ? title : null,
+				keys.contains("originalTitle") ? originalTitle : null, keys.contains("releaseDate") ? releaseDate : null,
+				keys.contains("description") ? description : null, keys.contains("posterPath") ? posterPath : null,
+				keys.contains("runtimeMinutes") ? runtimeMinutes : null,
+				keys.contains("seriesStatus") ? seriesStatus : null, keys.contains("genre") ? genres() : null,
+				keys.contains("seasons") ? bySeasonNumber(seasons) : null);
+	}
+
+	/** The seasons sorted by season number; empty for null. */
+	public static List<SeasonInfo> bySeasonNumber(List<SeasonInfo> seasons) {
+		return seasons == null ? List.of()
+				: seasons.stream().sorted(Comparator.comparingInt(SeasonInfo::seasonNumber)).toList();
 	}
 
 }

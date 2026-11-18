@@ -15,7 +15,10 @@ export function posterUrl(path: string | null | undefined, size = 'w185'): strin
   return path ? `${TMDB_IMAGE_BASE}${size}${path}` : null;
 }
 
-/** Field key → property of {@link TmdbValues}; fields not listed here are never provided by TMDB. */
+/**
+ * Field key → property of {@link TmdbValues}; fields not listed here are never provided by TMDB.
+ * Keep in step with the backend's field table `TmdbService.FIELDS` (plus `tmdbId`, which the diff never lists).
+ */
 const TMDB_PROPERTY: Record<string, keyof TmdbValues> = {
   title: 'title',
   originalTitle: 'originalTitle',
