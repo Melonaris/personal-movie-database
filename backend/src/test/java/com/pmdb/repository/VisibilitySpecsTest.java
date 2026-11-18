@@ -201,7 +201,10 @@ class VisibilitySpecsTest {
 		List<UUID> ids = List.of(hidden, visible);
 		assertThat(watchEvents.lastWatched(NORMAL, ids)).isEmpty();
 		assertThat(seasons.totals(NORMAL, ids)).isEmpty();
+		assertThat(seasons.findForEntries(NORMAL, ids)).isEmpty();
 		assertThat(watchthroughs.statuses(NORMAL, ids)).isEmpty();
+		assertThat(seasons.findForEntries(FULL, ids)).singleElement()
+			.satisfies(s -> assertThat(s.getEntryId()).isEqualTo(hidden));
 		assertThat(watchEvents.lastWatched(FULL, ids)).hasSize(1);
 		assertThat(seasons.totals(FULL, ids)).singleElement().satisfies(t -> {
 			assertThat(t.getSeasonCount()).isEqualTo(1);

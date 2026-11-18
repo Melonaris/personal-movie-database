@@ -288,8 +288,9 @@ class WatchthroughTest {
 	void hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching() throws Exception {
 		UUID visible = seriesWithSeasons(normal, "Visible series");
 		startId(normal, visible, "{\"currentSeason\":1,\"currentEpisode\":3}");
+		// other seasons than the visible series, so mixing them up in "Continue watching" would show
 		UUID hidden = api.createId(full, series(SECRET + " series").with("hidden", true)
-			.with("seasons", SEASONS)
+			.with("seasons", List.of(Map.of("seasonNumber", 1, "episodeCount", 10), Map.of("seasonNumber", 2, "episodeCount", 10)))
 			.known("status", "WANT_TO_WATCH"));
 		UUID hiddenW = startId(full, hidden, "{\"currentSeason\":2,\"currentEpisode\":5}");
 		UUID hiddenMovie = api.createId(full, movie(SECRET + " movie").with("hidden", true));
@@ -299,6 +300,8 @@ class WatchthroughTest {
 		assertThat(cont.getStatus()).isEqualTo(200);
 		assertThat(cont.getContentAsString()).doesNotContain(SECRET).doesNotContainIgnoringCase("hidden");
 		assertThat(read(cont).size()).isEqualTo(1);
+		assertThat(read(cont).at("/0/watchthrough/episodesWatched").asInt()).isEqualTo(3);
+		assertThat(read(cont).at("/0/watchthrough/totalEpisodes").asInt()).isEqualTo(24);
 		MockHttpServletResponse watching = api.get(normal, "/api/entries?filter=WATCHING");
 		assertThat(watching.getContentAsString()).doesNotContain(SECRET).doesNotContainIgnoringCase("hidden");
 		assertThat(read(watching).get("total").asLong()).isEqualTo(1);
@@ -307,6 +310,11 @@ class WatchthroughTest {
 		JsonNode all = read(api.get(full, "/api/continue-watching"));
 		assertThat(all.size()).isEqualTo(2);
 		assertThat(all.toString()).contains("\"hidden\":true");
+		// each series with its own seasons: the hidden one (started last) S2E5 of 2x10, the visible one S1E3 of 3x8
+		assertThat(all.at("/0/watchthrough/episodesWatched").asInt()).isEqualTo(15);
+		assertThat(all.at("/0/watchthrough/totalEpisodes").asInt()).isEqualTo(20);
+		assertThat(all.at("/1/watchthrough/episodesWatched").asInt()).isEqualTo(3);
+		assertThat(all.at("/1/watchthrough/totalEpisodes").asInt()).isEqualTo(24);
 		assertThat(read(api.get(full, "/api/entries?filter=WATCHING")).get("total").asLong()).isEqualTo(2);
 
 		// every call on the hidden series is a bare 404 that looks exactly like one for a nonexistent id

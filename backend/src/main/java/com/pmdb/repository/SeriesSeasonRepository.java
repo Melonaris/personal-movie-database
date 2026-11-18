@@ -33,6 +33,19 @@ public interface SeriesSeasonRepository extends JpaRepository<SeriesSeason, Seri
 	List<SeriesSeason> findSeasons(UUID entryId, boolean fullAccess);
 
 	/**
+	 * The seasons of each given series the session may see, by entry id and season number, in one query (none for a
+	 * series it can't see).
+	 */
+	default List<SeriesSeason> findForEntries(SessionContext ctx, Collection<UUID> entryIds) {
+		return entryIds.isEmpty() ? List.of() : findSeasonsOf(entryIds, ctx.fullAccess());
+	}
+
+	/** Use {@link #findForEntries}. */
+	@Query("select s from SeriesSeason s where s.entryId in :entryIds and (:fullAccess = true or s.entry.hidden = false)"
+			+ " order by s.entryId, s.seasonNumber")
+	List<SeriesSeason> findSeasonsOf(Collection<UUID> entryIds, boolean fullAccess);
+
+	/**
 	 * Replaces all seasons of one series the session may see. The caller has loaded the entry through
 	 * {@code EntryRepository.findLive(ctx, ...)} (or just created it), so it is the session's.
 	 * <p>

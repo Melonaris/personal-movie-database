@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,17 +62,24 @@ public class WatchthroughService {
 				rows.stream().map(s -> new SeasonInfo(s.getSeasonNumber(), s.getEpisodeCount())).toList());
 	}
 
-	/** Series with an IN_PROGRESS watchthrough, most recently started first. Only entries the session may see. */
+	/**
+	 * Series with an IN_PROGRESS watchthrough, most recently started first. Only entries the session may see. The
+	 * seasons of all of them come from one query.
+	 */
 	@Transactional(readOnly = true)
 	public List<ContinueWatching> continueWatching(SessionContext ctx) {
 		List<Watchthrough> running = watchthroughs.findAllRunning(ctx);
-		List<EntryWithStates> withStates = entries.withStates(ctx,
-				running.stream().map(Watchthrough::getEntry).toList());
+		List<Entry> series = running.stream().map(Watchthrough::getEntry).toList();
+		List<EntryWithStates> withStates = entries.withStates(ctx, series);
+		Map<UUID, List<SeriesSeason>> seasonsByEntry = seasons
+			.findForEntries(ctx, series.stream().map(Entry::getId).toList())
+			.stream()
+			.collect(Collectors.groupingBy(SeriesSeason::getEntryId));
 		List<ContinueWatching> result = new ArrayList<>();
 		for (int i = 0; i < running.size(); i++) {
 			Watchthrough w = running.get(i);
 			result.add(new ContinueWatching(withStates.get(i),
-					info(w, seasons.findForEntry(ctx, w.getEntry().getId()))));
+					info(w, seasonsByEntry.getOrDefault(w.getEntry().getId(), List.of()))));
 		}
 		return result;
 	}
