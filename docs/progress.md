@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 9, sub-task 9.3 (manual end-to-end check)
+- **Next:** Step 9, sub-task 9.5 (self-review), then 9.4 (ports and hosting, waiting for the user's decision)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -110,9 +110,10 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step 9: Polish (sonnet, medium)
 - [x] 9.1 Saved searches
 - [x] 9.2 Error format
-- [ ] 9.3 Manual end-to-end check
+- [x] 9.3 Manual end-to-end check
 - [ ] 9.4 Final ports and hosting (ask the user first)
-- [ ] Step 9 done criteria verified
+- [x] Step 9 done criteria verified (the manual end-to-end check passes, see Session 17; 9.4 is a separate decision)
+- [ ] 9.5 Self-review of step 9's code
 
 ### Step 10: Adult search switch for TMDB (opus, high)
 - [ ] 10.1 include_adult by mode, cache key per mode
@@ -154,6 +155,14 @@ Newest first. One entry per session or interruption: what was done, what is half
   3. Names: required, trimmed, at most 100 characters, **not unique**. No rename; delete and save again.
   4. 201 on create, 204 on delete.
 - **9.2 Error display** done (architecture.md → Frontend, "Errors"). New `utils/api-error.ts` (`causeOf`, `failureMessage`, `fieldErrorsOf`, `positionLabel`, `readableErrors`, with a spec); `errorsOf` now falls back to a status-specific sentence (backend unreachable, 401, 404, 429, 5xx, TMDB's 503 message) instead of the fixed "Saving failed."; the search, import, refresh, detail, watch log, watchthrough panel, entry form and TMDB preview show readable lines ("Condition 2 value must be a date", "Entry 4 title ...") instead of `key: message`; list, continue, tasks, export and a new trash error show their cause ("Could not load the list. Too many attempts. ..."); the trash page no longer swallows failed calls. `apiErrorLines` (import-file) is gone, replaced by `readableErrors`. Backend: nothing to change, the new saved-search endpoints use `FieldValidationException` / `NotFoundException` / the Jackson 400 (tested in `SavedSearchTest`). Frontend **216** tests (195 before).
+- **9.3 Manual end-to-end check** (plan.md → Verification), done in the built-in browser against `./mvnw spring-boot:test-run` (Testcontainers DB, WireMock TMDB) + `npm start`, never the dev DB. All steps passed, nothing needed a fix:
+  1. Password A: added the movie "Heat" (TMDB preview, status Watched, rating unknown) and the series "Breaking Bad" (Want to watch) through the add stepper; logged a viewing (Last watched = today); started a watchthrough at S1E3: shown as "S1E3 of 7 · 3/62 episodes" and the status switched to Watched.
+  2. Password B: the library showed "Only hidden"; marked Heat hidden (eye-off icon on the detail page); created a full-mode saved search on the `hidden` field.
+  3. Password A again: library 1 of 1; `GET` of the hidden entry 404; entries, tags, genres, trash, tasks, export, saved searches, continue-watching, fields and an empty search answered with no trace of "Heat" and no "hidden" text; the session cookie is not visible to JavaScript.
+  4. Rating tasks: two entries with the rating cleared gave 2 tasks (field `rating`); answering one with 8 and the other as unknown left none.
+  5. Saved search: saved "Bre search" (quick title search), Clear, loaded it again: the builder, sort and results came back.
+  6. Persistence (`docker compose down` then `up`): **not** run against the dev stack (its volume is not to be touched). Instead a throwaway postgres:17 container with its own named volume: data written, container removed, a new container with the same volume still had it; container and volume removed.
+  Servers stopped, Testcontainers DB gone, dev DB never used.
 
 ### Session 16: Step 8 Backup and export (sonnet)
 - 8.1 to 8.5 done, plus the done-criteria check and the 8.6 self-review (see below). Commits: 8.1; 8.2 and 8.3 together (shared DTOs, mapper pattern and tests); 8.4 (frontend and the 8.5 tests); done criteria; self-review. Backend **328** tests at the end of 8.5 (313 before: +14 `ExportImportTest`, +1 `FieldPlumbingTest`; `HiddenModeLeakTest` got `/api/export` in its checked GETs and both import endpoints in `WRITE_ENDPOINT_TESTS`), frontend **195** (176 before: export page, import page, `backup.service`, `utils/import-file`); `ng build` clean. The dev DB and its volume were never touched.
