@@ -1,4 +1,3 @@
-import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -17,6 +16,7 @@ import { LabelService } from '../../services/label.service';
 import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
 import { Season } from '../../models/tmdb.model';
+import { readableErrors } from '../../utils/api-error';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf, hasHiddenProperty } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
@@ -31,7 +31,6 @@ import { labelSuggestions } from '../../utils/label-suggestions';
 @Component({
   selector: 'app-detail-page',
   imports: [
-    KeyValuePipe,
     MatButtonModule,
     MatChipsModule,
     MatSlideToggleModule,
@@ -58,6 +57,10 @@ export class DetailPage implements OnInit {
   readonly editing = signal(false);
   readonly busy = signal(false);
   readonly errors = signal<FieldErrors>({});
+  /** The page's own errors (outside the form) as lines, the fields named by their labels. */
+  protected readonly errorLines = computed(() =>
+    readableErrors(this.errors(), (key) => this.fieldService.field(key)?.label),
+  );
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;

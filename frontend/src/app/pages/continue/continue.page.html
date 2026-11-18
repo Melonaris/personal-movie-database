@@ -1,6 +1,6 @@
 <h2>Continue watching</h2>
-@if (error()) {
-  <p class="error" role="alert">Could not load the list.</p>
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
 }
 <mat-nav-list>
   @for (item of items(); track item.watchthrough.id) {

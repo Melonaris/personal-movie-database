@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
 import { ContinueWatchingItem } from '../../models/watch.model';
 import { WatchService } from '../../services/watch.service';
+import { failureMessage } from '../../utils/api-error';
 import { formatProgress } from '../../utils/watch-format';
 
 /** "Continue watching": the series with a watchthrough in progress and where each one stands. */
@@ -19,7 +20,7 @@ export class ContinuePage implements OnInit {
 
   readonly items = signal<ContinueWatchingItem[]>([]);
   readonly loaded = signal(false);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
     this.watch.continueWatching().subscribe({
@@ -27,7 +28,7 @@ export class ContinuePage implements OnInit {
         this.items.set(items);
         this.loaded.set(true);
       },
-      error: () => this.error.set(true),
+      error: (err: unknown) => this.error.set(failureMessage(err, 'Could not load the list.')),
     });
   }
 

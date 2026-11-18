@@ -1,8 +1,8 @@
-import { KeyValuePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { FieldErrors } from '../../models/entry.model';
 import { WatchEvent, WatchEventRequest } from '../../models/watch.model';
+import { readableErrors } from '../../utils/api-error';
 
 /**
  * The watch log of a movie: its viewings, newest first, and a form to log another one (the date defaults to today).
@@ -10,7 +10,7 @@ import { WatchEvent, WatchEventRequest } from '../../models/watch.model';
  */
 @Component({
   selector: 'app-watch-log',
-  imports: [KeyValuePipe, MatButtonModule],
+  imports: [MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './watch-log.component.html',
   styleUrl: './watch-log.component.scss',
@@ -20,6 +20,7 @@ export class WatchLogComponent {
   readonly busy = input(false);
   /** Field errors of the last request (`watchedOn`, `note`). */
   readonly errors = input<FieldErrors>({});
+  protected readonly errorLines = computed(() => readableErrors(this.errors()));
   /** "Log a viewing": a date (never empty) and an optional note. */
   readonly logged = output<WatchEventRequest>();
   readonly removed = output<string>();

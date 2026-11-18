@@ -1,7 +1,7 @@
 @if (position() === null) {
   <h2>Tasks</h2>
-  @if (error()) {
-    <p class="error" role="alert">Could not load the tasks.</p>
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
   }
   @if (counts().length) {
     <mat-button-toggle-group class="field-filter" [value]="field()" (change)="setField($event.value)" aria-label="Missing field">
@@ -48,8 +48,8 @@
     <h2>Quick fill</h2>
     <button mat-button type="button" class="stop" (click)="stopQuickFill()">Back to the inbox</button>
   </div>
-  @if (error()) {
-    <p class="error" role="alert">Could not load the next task.</p>
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
   }
   @if (current(); as task) {
     <p class="position">Task {{ position()! + 1 }} of {{ fillTotal() }}</p>

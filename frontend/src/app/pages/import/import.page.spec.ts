@@ -107,7 +107,7 @@ describe('ImportPage', () => {
       .expectOne('/api/import/preview')
       .flush({ errors: { 'entries[0].title': 'Title is required' } }, { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
-    expect(q('.error').textContent).toContain('entries[0].title: Title is required');
+    expect(q('.error').textContent).toContain('Title is required');
     expect(q('.preview')).toBeNull();
   });
 

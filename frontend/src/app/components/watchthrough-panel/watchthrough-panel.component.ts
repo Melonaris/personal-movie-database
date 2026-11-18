@@ -1,9 +1,9 @@
-import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { FieldErrors } from '../../models/entry.model';
 import { Season } from '../../models/tmdb.model';
 import { StartWatchthroughRequest, Watchthrough, WatchthroughProgressRequest } from '../../models/watch.model';
+import { readableErrors } from '../../utils/api-error';
 import { formatProgress, progressProblem } from '../../utils/watch-format';
 
 /** A progress update for one watchthrough. */
@@ -19,7 +19,7 @@ export interface ProgressUpdate {
  */
 @Component({
   selector: 'app-watchthrough-panel',
-  imports: [KeyValuePipe, MatButtonModule],
+  imports: [MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './watchthrough-panel.component.html',
   styleUrl: './watchthrough-panel.component.scss',
@@ -30,6 +30,7 @@ export class WatchthroughPanelComponent {
   readonly busy = input(false);
   /** Field errors of the last request (`currentSeason`, `currentEpisode`, `status`, ...). */
   readonly errors = input<FieldErrors>({});
+  protected readonly errorLines = computed(() => readableErrors(this.errors()));
   readonly started = output<StartWatchthroughRequest>();
   readonly progressSet = output<ProgressUpdate>();
   readonly finished = output<string>();

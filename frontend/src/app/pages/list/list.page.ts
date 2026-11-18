@@ -13,6 +13,7 @@ import { Entry, ListFilter, ListQuery, ListSort } from '../../models/entry.model
 import { EntryType } from '../../models/field.model';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
+import { failureMessage } from '../../utils/api-error';
 import { describeEntry } from '../../utils/field-format';
 
 /** The library: quick filters (watchlist, watched, currently watching, status needs input), type, sort and paging. */
@@ -53,7 +54,7 @@ export class ListPage implements OnInit {
   readonly entries = signal<Entry[]>([]);
   readonly total = signal(0);
   readonly loaded = signal(false);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
   /** The hidden filter only exists for full-mode sessions. */
   protected readonly canHide = this.fieldService.canHide;
   private readonly statusField = computed(() => this.fieldService.field('status'));
@@ -66,8 +67,8 @@ export class ListPage implements OnInit {
       .pipe(
         switchMap((query) =>
           this.entryService.list(query).pipe(
-            catchError(() => {
-              this.error.set(true);
+            catchError((err: unknown) => {
+              this.error.set(failureMessage(err, 'Could not load the list.'));
               return EMPTY;
             }),
           ),
@@ -78,7 +79,7 @@ export class ListPage implements OnInit {
         this.entries.set(p.items);
         this.total.set(p.total);
         this.loaded.set(true);
-        this.error.set(false);
+        this.error.set(null);
       });
   }
 

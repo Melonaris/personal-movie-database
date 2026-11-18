@@ -1,6 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Entry, EntryRequest, FieldErrors } from '../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../models/field.model';
+import { failureMessage, fieldErrorsOf } from './api-error';
 
 /**
  * Converts between the API shape (typed properties plus `fieldStates`) and the per-field values the form and the
@@ -75,10 +75,7 @@ export function toEntryRequest(values: Record<string, FieldValue>): EntryRequest
   return request as EntryRequest;
 }
 
-/** The field errors of a 400 response, or a general error. */
-export function errorsOf(err: unknown): FieldErrors {
-  if (err instanceof HttpErrorResponse && err.status === 400 && err.error?.errors) {
-    return err.error.errors as FieldErrors;
-  }
-  return { request: 'Saving failed.' };
+/** The field errors of a 400 response, or one general error saying what went wrong (the status's cause, see api-error). */
+export function errorsOf(err: unknown, fallback = 'Saving failed.'): FieldErrors {
+  return fieldErrorsOf(err) ?? { request: failureMessage(err, fallback) };
 }

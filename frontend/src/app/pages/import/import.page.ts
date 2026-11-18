@@ -6,7 +6,8 @@ import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.co
 import { ExportFile, ImportPreview, ImportResult } from '../../models/backup.model';
 import { SimilarEntry } from '../../models/tmdb.model';
 import { BackupService } from '../../services/backup.service';
-import { apiErrorLines, parseExportFile } from '../../utils/import-file';
+import { failureMessage, fieldErrorsOf, readableErrors } from '../../utils/api-error';
+import { parseExportFile } from '../../utils/import-file';
 
 /**
  * Imports an export file in two steps: choose the file and look at the preview (counts and likely duplicates, which are
@@ -101,8 +102,8 @@ export class ImportPage {
   }
 
   private fail(error: unknown, fallback: string): void {
-    const lines = apiErrorLines(error);
-    this.problems.set(lines.length ? [fallback, ...lines] : [fallback]);
+    const errors = fieldErrorsOf(error);
+    this.problems.set(errors ? [fallback, ...readableErrors(errors)] : [failureMessage(error, fallback)]);
     this.busy.set(false);
   }
 }

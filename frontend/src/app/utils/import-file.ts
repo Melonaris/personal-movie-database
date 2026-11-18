@@ -17,11 +17,3 @@ export function parseExportFile(text: string): { file: ExportFile } | { error: s
   const { version, entries } = parsed as { version?: unknown; entries: unknown[] };
   return { file: typeof version === 'number' ? { version, entries } : { entries } };
 }
-
-/** The messages of an API error body `{ errors: { key: message } }`, as "key: message" lines (none if it has none). */
-export function apiErrorLines(error: unknown, limit = 10): string[] {
-  const errors = (error as { error?: { errors?: Record<string, string> } } | null)?.error?.errors;
-  if (!errors || typeof errors !== 'object') return [];
-  const lines = Object.entries(errors).map(([key, message]) => `${key}: ${message}`);
-  return lines.length > limit ? [...lines.slice(0, limit), `and ${lines.length - limit} more`] : lines;
-}

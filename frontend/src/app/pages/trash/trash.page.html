@@ -1,4 +1,7 @@
 <h2>Trash</h2>
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
 @if (entries().length) {
   <button mat-stroked-button type="button" class="empty-trash" (click)="emptyTrash()">Empty trash</button>
 }

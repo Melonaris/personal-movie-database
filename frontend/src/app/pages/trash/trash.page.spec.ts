@@ -80,4 +80,23 @@ describe('TrashPage', () => {
     await fixture.whenStable();
     expect(el().textContent).toContain('The trash is empty.');
   });
+
+  it('shows why a restore failed and reloads the list', async () => {
+    await render([deleted(normalEntry('1', 'Heat'))]);
+    (el().querySelector('button.restore') as HTMLButtonElement).click();
+    http.expectOne({ method: 'POST', url: '/api/trash/1/restore' }).flush(null, { status: 404, statusText: 'Not Found' });
+    reloadWith([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el().querySelector('.error')?.textContent).toContain('Could not restore the entry.');
+    expect(el().querySelectorAll('.trash-row').length).toBe(0);
+  });
+
+  it('shows an error when the trash cannot be loaded', () => {
+    fixture = TestBed.createComponent(TrashPage);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/trash').flush(null, { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+    expect(el().querySelector('.error')?.textContent).toContain('Could not load the trash. Too many attempts');
+  });
 });

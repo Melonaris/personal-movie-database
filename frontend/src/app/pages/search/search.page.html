@@ -50,12 +50,9 @@
 
 @if (errors().length) {
   <div class="error" role="alert">
-    <p>The search was rejected:</p>
-    <ul>
-      @for (e of errors(); track e) {
-        <li>{{ e }}</li>
-      }
-    </ul>
+    @for (e of errors(); track $index) {
+      <p>{{ e }}</p>
+    }
   </div>
 }
 

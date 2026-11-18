@@ -7,6 +7,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
 import { TmdbService } from '../../services/tmdb.service';
+import { readableErrors } from '../../utils/api-error';
 import { errorsOf } from '../../utils/field-values';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 
@@ -59,7 +60,7 @@ export class RefreshPage implements OnInit {
       next: () => void this.router.navigate(['/entries', this.id]),
       error: (err: unknown) => {
         this.busy.set(false);
-        this.error.set(Object.values(errorsOf(err)).join('; '));
+        this.error.set(readableErrors(errorsOf(err)).join(' '));
       },
     });
   }

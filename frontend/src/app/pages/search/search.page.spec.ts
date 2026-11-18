@@ -110,7 +110,7 @@ describe('SearchPage', () => {
       .expectOne('/api/entries/search')
       .flush({ errors: { 'filter.field': 'is not a known field' } }, { status: 400, statusText: 'Bad Request' });
     await fixture.whenStable();
-    expect(el().querySelector('.error')?.textContent).toContain('filter.field: is not a known field');
+    expect(el().querySelector('.error')?.textContent).toContain('Field is not a known field');
   });
 
   it('shows a condition error under the row it belongs to, even with an incomplete row before it', async () => {
@@ -130,7 +130,7 @@ describe('SearchPage', () => {
     expect(row(date.id).querySelector('.condition-error')?.textContent).toContain('must be a date');
     expect(row(incomplete.id).querySelector('.condition-error')).toBeNull();
     const pageErrors = el().querySelector('.error')?.textContent ?? '';
-    expect(pageErrors).toContain('sort[0].field: is not a known field');
+    expect(pageErrors).toContain('Sort 1 field is not a known field');
     expect(pageErrors).not.toContain('filter.children');
   });
 
@@ -220,7 +220,7 @@ describe('SearchPage', () => {
         .expectOne('/api/saved-searches')
         .flush({ errors: { name: 'is required' } }, { status: 400, statusText: 'Bad Request' });
       await fixture.whenStable();
-      expect(el().querySelector('.error')?.textContent).toContain('name: is required');
+      expect(el().querySelector('.error')?.textContent).toContain('Name is required');
     });
 
     it('deletes a saved search and reloads the list', async () => {

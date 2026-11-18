@@ -19,6 +19,7 @@ import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
+import { failureMessage, readableErrors } from '../../utils/api-error';
 import { describeEntry } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
@@ -112,7 +113,7 @@ export class SearchPage implements OnInit {
         switchMap(({ request, paths }) =>
           this.searchService.search(request).pipe(
             catchError((err: unknown) => {
-              this.showErrors(errorsOf(err), paths);
+              this.showErrors(errorsOf(err, 'The search failed.'), paths);
               return EMPTY;
             }),
           ),
@@ -165,7 +166,7 @@ export class SearchPage implements OnInit {
         this.errors.set([]);
         this.refreshSaved();
       },
-      error: (err: unknown) => this.showErrors(errorsOf(err), this.built().paths),
+      error: (err: unknown) => this.showErrors(errorsOf(err, 'The search could not be saved.'), this.built().paths),
     });
   }
 
@@ -180,7 +181,7 @@ export class SearchPage implements OnInit {
   removeSaved(saved: SavedSearch): void {
     this.savedSearchService.delete(saved.id).subscribe({
       next: () => this.refreshSaved(),
-      error: () => this.errors.set(['The saved search could not be deleted.']),
+      error: (err: unknown) => this.errors.set([failureMessage(err, 'The saved search could not be deleted.')]),
     });
   }
 
@@ -225,12 +226,12 @@ export class SearchPage implements OnInit {
   /** A condition's errors go under its row; the rest (sort, limits) is listed above the results. */
   private showErrors(errors: Record<string, string>, paths: Map<string, number>): void {
     if (errors['request']) {
-      this.errors.set(['The search failed.']);
+      this.errors.set([errors['request']]);
       this.conditionErrors.set({});
       return;
     }
     const { byCondition, rest } = splitSearchErrors(errors, paths);
     this.conditionErrors.set(byCondition);
-    this.errors.set(Object.entries(rest).map(([k, v]) => `${k}: ${v}`));
+    this.errors.set(readableErrors(rest));
   }
 }

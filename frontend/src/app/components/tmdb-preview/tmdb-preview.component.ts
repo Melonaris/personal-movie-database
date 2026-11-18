@@ -6,6 +6,7 @@ import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
 import { TmdbValues } from '../../models/tmdb.model';
+import { readableErrors } from '../../utils/api-error';
 import { formatFieldValue, validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
@@ -132,7 +133,7 @@ export class TmdbPreviewComponent {
   protected readonly generalError = computed(() => {
     const known = new Set(this.formFields().map((f) => f.key));
     const other = Object.entries(this.serverErrors()).filter(([k]) => !known.has(k));
-    return other.length ? other.map(([k, m]) => `${k}: ${m}`).join('; ') : null;
+    return other.length ? readableErrors(Object.fromEntries(other)).join(' ') : null;
   });
 
   constructor() {

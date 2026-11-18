@@ -65,6 +65,14 @@ describe('ContinuePage', () => {
     fixture.detectChanges();
     http.expectOne('/api/continue-watching').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
-    expect(el().querySelector('.error')).not.toBeNull();
+    expect(el().querySelector('.error')?.textContent).toContain('Could not load the list. The server had a problem');
+  });
+
+  it('says why when the server cannot be reached', async () => {
+    fixture = TestBed.createComponent(ContinuePage);
+    fixture.detectChanges();
+    http.expectOne('/api/continue-watching').error(new ProgressEvent('error'));
+    await fixture.whenStable();
+    expect(el().querySelector('.error')?.textContent).toContain('cannot be reached');
   });
 });

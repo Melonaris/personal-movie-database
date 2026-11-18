@@ -12,6 +12,7 @@ import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Task, TaskFieldCount, TaskQuery } from '../../models/task.model';
 import { FieldService } from '../../services/field.service';
 import { TaskService } from '../../services/task.service';
+import { failureMessage } from '../../utils/api-error';
 import { errorsOf, fieldValuesOf } from '../../utils/field-values';
 
 /**
@@ -51,7 +52,7 @@ export class TasksPage implements OnInit {
   readonly tasks = signal<Task[]>([]);
   readonly total = signal(0);
   readonly loaded = signal(false);
-  readonly error = signal(false);
+  readonly error = signal<string | null>(null);
 
   /** The quick-fill: null = showing the inbox. */
   readonly position = signal<number | null>(null);
@@ -95,8 +96,10 @@ export class TasksPage implements OnInit {
 
   private load(query: TaskQuery) {
     return this.taskService.list(query).pipe(
-      catchError(() => {
-        this.error.set(true);
+      catchError((err: unknown) => {
+        this.error.set(
+          failureMessage(err, this.position() === null ? 'Could not load the tasks.' : 'Could not load the next task.'),
+        );
         return EMPTY;
       }),
     );
@@ -108,7 +111,7 @@ export class TasksPage implements OnInit {
   }
 
   reload(): void {
-    this.error.set(false);
+    this.error.set(null);
     this.inboxRequests.next({ field: this.field(), page: this.page(), size: this.size() });
   }
 
@@ -143,7 +146,7 @@ export class TasksPage implements OnInit {
 
   private showTaskAt(position: number): void {
     this.position.set(position);
-    this.error.set(false);
+    this.error.set(null);
     this.fillRequests.next({ field: this.field(), page: position, size: 1 });
   }
 

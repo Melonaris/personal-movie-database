@@ -13,8 +13,8 @@
       Log a viewing
     </button>
   </div>
-  @for (message of errors() | keyvalue; track message.key) {
-    <p class="error" role="alert">{{ message.value }}</p>
+  @for (line of errorLines(); track $index) {
+    <p class="error" role="alert">{{ line }}</p>
   }
   <ul class="events">
     @for (e of events(); track e.id) {

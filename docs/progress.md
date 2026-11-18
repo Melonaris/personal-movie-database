@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 9, sub-task 9.2 (frontend error display)
+- **Next:** Step 9, sub-task 9.3 (manual end-to-end check)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -109,7 +109,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ### Step 9: Polish (sonnet, medium)
 - [x] 9.1 Saved searches
-- [ ] 9.2 Error format
+- [x] 9.2 Error format
 - [ ] 9.3 Manual end-to-end check
 - [ ] 9.4 Final ports and hosting (ask the user first)
 - [ ] Step 9 done criteria verified
@@ -153,6 +153,7 @@ Newest first. One entry per session or interruption: what was done, what is half
   2. The stored JSON is `{filter, sort}` as sent (no paging), kept as text; the controller's mapper (de)serializes it, so no DTO or `JsonNode` reaches the service.
   3. Names: required, trimmed, at most 100 characters, **not unique**. No rename; delete and save again.
   4. 201 on create, 204 on delete.
+- **9.2 Error display** done (architecture.md → Frontend, "Errors"). New `utils/api-error.ts` (`causeOf`, `failureMessage`, `fieldErrorsOf`, `positionLabel`, `readableErrors`, with a spec); `errorsOf` now falls back to a status-specific sentence (backend unreachable, 401, 404, 429, 5xx, TMDB's 503 message) instead of the fixed "Saving failed."; the search, import, refresh, detail, watch log, watchthrough panel, entry form and TMDB preview show readable lines ("Condition 2 value must be a date", "Entry 4 title ...") instead of `key: message`; list, continue, tasks, export and a new trash error show their cause ("Could not load the list. Too many attempts. ..."); the trash page no longer swallows failed calls. `apiErrorLines` (import-file) is gone, replaced by `readableErrors`. Backend: nothing to change, the new saved-search endpoints use `FieldValidationException` / `NotFoundException` / the Jackson 400 (tested in `SavedSearchTest`). Frontend **216** tests (195 before).
 
 ### Session 16: Step 8 Backup and export (sonnet)
 - 8.1 to 8.5 done, plus the done-criteria check and the 8.6 self-review (see below). Commits: 8.1; 8.2 and 8.3 together (shared DTOs, mapper pattern and tests); 8.4 (frontend and the 8.5 tests); done criteria; self-review. Backend **328** tests at the end of 8.5 (313 before: +14 `ExportImportTest`, +1 `FieldPlumbingTest`; `HiddenModeLeakTest` got `/api/export` in its checked GETs and both import endpoints in `WRITE_ENDPOINT_TESTS`), frontend **195** (176 before: export page, import page, `backup.service`, `utils/import-file`); `ng build` clean. The dev DB and its volume were never touched.

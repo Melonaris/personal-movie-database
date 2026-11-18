@@ -4,6 +4,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
 import { Label, LabelKind } from '../../models/label.model';
+import { readableErrors } from '../../utils/api-error';
 import { validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
@@ -79,7 +80,7 @@ export class EntryFormComponent {
     const errors = this.serverErrors();
     const known = new Set(this.formFields().map((f) => f.key));
     const other = Object.entries(errors).filter(([k]) => !known.has(k));
-    return other.length ? other.map(([k, v]) => `${k}: ${v}`).join('; ') : null;
+    return other.length ? readableErrors(Object.fromEntries(other)).join(' ') : null;
   });
 
   constructor() {

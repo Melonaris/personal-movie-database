@@ -46,8 +46,8 @@
   @if (problem(); as p) {
     <p class="error problem" role="alert">{{ p }}</p>
   }
-  @for (message of errors() | keyvalue; track message.key) {
-    <p class="error" role="alert">{{ message.value }}</p>
+  @for (line of errorLines(); track $index) {
+    <p class="error" role="alert">{{ line }}</p>
   }
   @if (earlier().length) {
     <h4>Earlier</h4>
