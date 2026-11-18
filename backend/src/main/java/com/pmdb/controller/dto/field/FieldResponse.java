@@ -21,13 +21,15 @@ import java.util.List;
  * @param max inclusive maximum (NUMBER / DURATION), or absent
  * @param options allowed values of ENUM fields, otherwise empty
  * @param operators search operators; empty if not searchable
+ * @param sortable whether a search can sort by it
  * @param widget input widget, e.g. text, textarea, number, date, duration, select, boolean, chips, readonly
  * @param unknownDisplay how an UNKNOWN value is shown, e.g. "unknown" or "–"
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FieldResponse(String key, String label, FieldType type, FieldType valueType, AppliesTo appliesTo,
 		boolean readOnly, boolean required, boolean needsInput, boolean supportsUnknown, boolean searchable, Long min,
-		Long max, List<Option> options, List<Operator> operators, String widget, String unknownDisplay) {
+		Long max, List<Option> options, List<Operator> operators, boolean sortable, String widget,
+		String unknownDisplay) {
 
 	/** An allowed ENUM value with its display label, e.g. WANT_TO_WATCH / "Want to watch". */
 	public record Option(String value, String label) {

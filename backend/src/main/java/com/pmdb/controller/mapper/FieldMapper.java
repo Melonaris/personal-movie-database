@@ -19,6 +19,7 @@ public interface FieldMapper {
 	@Mapping(target = "readOnly", expression = "java(field.readOnly())")
 	@Mapping(target = "supportsUnknown", expression = "java(field.supportsUnknown())")
 	@Mapping(target = "operators", expression = "java(field.operators())")
+	@Mapping(target = "sortable", expression = "java(field.sortable())")
 	@Mapping(target = "widget", expression = "java(field.widget())")
 	@Mapping(target = "unknownDisplay", expression = "java(field.unknownDisplay())")
 	FieldResponse toResponse(FieldMetadata field);

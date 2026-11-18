@@ -55,7 +55,11 @@ class FieldControllerTest {
 			.andExpect(jsonPath("$[?(@.key == 'tag')].needsInput").value(contains(false)))
 			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].type").value(contains("COMPUTED")))
 			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].valueType").value(contains("DATE")))
-			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].readOnly").value(contains(true)));
+			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].readOnly").value(contains(true)))
+			.andExpect(jsonPath("$[?(@.key == 'releaseDate')].sortable").value(contains(true)))
+			.andExpect(jsonPath("$[?(@.key == 'description')].sortable").value(contains(false)))
+			.andExpect(jsonPath("$[?(@.key == 'tag')].sortable").value(contains(false)))
+			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].sortable").value(contains(false)));
 	}
 
 	@Test

@@ -73,6 +73,14 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		return List.copyOf(ops);
 	}
 
+	/**
+	 * Whether a search can sort by this field: searchable columns with a single, orderable value (not LONG_TEXT).
+	 * Tags, genres and computed fields can't be sorted by.
+	 */
+	public boolean sortable() {
+		return searchable && kind == FieldKind.COLUMN && type != FieldType.LONG_TEXT;
+	}
+
 	public String widget() {
 		return type.widget();
 	}
