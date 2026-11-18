@@ -21,6 +21,7 @@
           (remove)="removeAt(i)"
           [fields]="fields()"
           [suggestions]="suggestions()"
+          [errors]="errors()"
           [depth]="depth() + 1"
           (labelSearch)="labelSearch.emit($event)"
         />
@@ -31,6 +32,7 @@
           (remove)="removeAt(i)"
           [fields]="fields()"
           [suggestions]="suggestionsFor(child)"
+          [error]="errors()[child.id]"
           (labelSearch)="searchLabels(child, $event)"
         />
       }

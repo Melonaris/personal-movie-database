@@ -31,6 +31,8 @@ export class QueryGroupComponent {
   readonly fields = input.required<FieldDef[]>();
   /** Field key → suggestions for tag / genre values. */
   readonly suggestions = input<Record<string, Label[]>>({});
+  /** Condition id → the backend's rejection of it in the last search (for the whole tree; passed down). */
+  readonly errors = input<Record<number, string>>({});
   /** 1 for the root group. */
   readonly depth = input(1);
   /** Only nested groups can be removed. */

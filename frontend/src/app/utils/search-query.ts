@@ -146,15 +146,62 @@ export function isComplete(c: QueryCondition, fields: Map<string, FieldDef>): bo
  * groups as no restriction anyway); null if nothing is left.
  */
 export function toFilter(node: QueryNode, fields: Map<string, FieldDef>): FilterNode | null {
+  return buildFilter(node, fields).filter;
+}
+
+/**
+ * The filter tree plus, for every condition in it, its position in the request (`filter.children[1]`, as the backend
+ * keys its errors) → the id of the condition on screen. The positions differ from the screen, because incomplete
+ * conditions and empty groups are left out of the request.
+ */
+export interface BuiltFilter {
+  filter: FilterNode | null;
+  paths: Map<string, number>;
+}
+
+export function buildFilter(node: QueryNode, fields: Map<string, FieldDef>): BuiltFilter {
+  const paths = new Map<string, number>();
+  return { filter: convert(node, fields, 'filter', paths), paths };
+}
+
+/** Registers a path only for a node that ends up in the request, so a left-out node never takes a position. */
+function convert(node: QueryNode, fields: Map<string, FieldDef>, path: string, paths: Map<string, number>): FilterNode | null {
   if (node.kind === 'condition') {
     const field = node.field ? fields.get(node.field) : undefined;
     if (!field || !node.cmp || !field.operators.includes(node.cmp)) return null;
     const value = conditionValue(field, node);
     if (value === undefined) return null;
+    paths.set(path, node.id);
     return value === null ? { field: field.key, cmp: node.cmp } : { field: field.key, cmp: node.cmp, value };
   }
-  const children = node.children.map((c) => toFilter(c, fields)).filter((c): c is FilterNode => c !== null);
+  const children: FilterNode[] = [];
+  for (const child of node.children) {
+    const converted = convert(child, fields, `${path}.children[${children.length}]`, paths);
+    if (converted !== null) children.push(converted);
+  }
   return children.length === 0 ? null : { op: node.op, children };
+}
+
+/**
+ * Splits the errors of a rejected search: `<path>.field|cmp|value` of a condition in `paths` goes to that condition's
+ * id (several messages joined), everything else (sort orders, limits, a group's operator) stays as it is.
+ */
+export function splitSearchErrors(
+  errors: Record<string, string>,
+  paths: Map<string, number>,
+): { byCondition: Record<number, string>; rest: Record<string, string> } {
+  const byCondition: Record<number, string> = {};
+  const rest: Record<string, string> = {};
+  for (const [key, message] of Object.entries(errors)) {
+    const match = /^(.*)\.(field|cmp|value)$/.exec(key);
+    const id = match ? paths.get(match[1]) : undefined;
+    if (id === undefined) {
+      rest[key] = message;
+    } else {
+      byCondition[id] = byCondition[id] ? `${byCondition[id]}; ${message}` : message;
+    }
+  }
+  return { byCondition, rest };
 }
 
 /** The number of incomplete conditions in the tree (shown as a hint; they are left out of the search). */

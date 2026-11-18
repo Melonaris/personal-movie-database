@@ -42,6 +42,8 @@ export class QueryConditionComponent {
   readonly fields = input.required<FieldDef[]>();
   /** Suggestions for a tag or genre value, for the last `labelSearch`. */
   readonly suggestions = input<Label[]>([]);
+  /** The backend's rejection of this condition in the last search, shown under the row. */
+  readonly error = input<string | undefined>(undefined);
   readonly remove = output<void>();
   /** The typed text of a tag or genre value, debounced. */
   readonly labelSearch = output<string>();

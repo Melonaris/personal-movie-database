@@ -20,7 +20,7 @@ import { SearchService } from '../../services/search.service';
 import { describeEntry } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
-import { incompleteCount, newGroup, titleContains, toFilter } from '../../utils/search-query';
+import { buildFilter, incompleteCount, newGroup, splitSearchErrors, titleContains } from '../../utils/search-query';
 
 /**
  * The dynamic search: a quick title search, the query builder (nested AND / OR groups of conditions, rendered from
@@ -65,8 +65,13 @@ export class SearchPage implements OnInit {
     tag: this.labels.tags(),
     genre: this.labels.genres(),
   }));
-  /** Every search goes through here; `switchMap` drops an older request, so the last one always wins. */
-  private readonly searches = new Subject<SearchRequest>();
+  /** Condition id → the backend's rejection of that condition in the last search, shown under the row. */
+  readonly conditionErrors = signal<Record<number, string>>({});
+  /**
+   * Every search goes through here, with the request positions of its conditions; `switchMap` drops an older
+   * request, so the last one always wins.
+   */
+  private readonly searches = new Subject<{ request: SearchRequest; paths: Map<string, number> }>();
 
   /** The fields the builder offers (normal mode never gets the hidden field). */
   protected readonly fields = this.fieldService.searchable;
@@ -74,9 +79,12 @@ export class SearchPage implements OnInit {
   protected readonly incomplete = computed(() => incompleteCount(this.query(), this.fieldService.byKey()));
   private readonly statusField = computed(() => this.fieldService.field('status'));
 
+  /** The filter of the current query and the request position of each of its conditions. */
+  private readonly built = computed(() => buildFilter(this.query(), this.fieldService.byKey()));
+
   /** The request body for the current query, sort and page. */
   readonly request = computed<SearchRequest>(() => {
-    const filter = toFilter(this.query(), this.fieldService.byKey());
+    const filter = this.built().filter;
     return {
       ...(filter ? { filter } : {}),
       sort: [{ field: this.sortField(), dir: this.sortDir() }],
@@ -88,13 +96,10 @@ export class SearchPage implements OnInit {
   constructor() {
     this.searches
       .pipe(
-        switchMap((request) =>
+        switchMap(({ request, paths }) =>
           this.searchService.search(request).pipe(
             catchError((err: unknown) => {
-              const errors = errorsOf(err);
-              this.errors.set(
-                errors['request'] ? ['The search failed.'] : Object.entries(errors).map(([k, v]) => `${k}: ${v}`),
-              );
+              this.showErrors(errorsOf(err), paths);
               return EMPTY;
             }),
           ),
@@ -106,6 +111,7 @@ export class SearchPage implements OnInit {
         this.total.set(p.total);
         this.searched.set(true);
         this.errors.set([]);
+        this.conditionErrors.set({});
       });
   }
 
@@ -134,6 +140,7 @@ export class SearchPage implements OnInit {
     this.total.set(0);
     this.searched.set(false);
     this.errors.set([]);
+    this.conditionErrors.set({});
   }
 
   setSortField(field: string): void {
@@ -167,6 +174,18 @@ export class SearchPage implements OnInit {
   }
 
   private run(): void {
-    this.searches.next(this.request());
+    this.searches.next({ request: this.request(), paths: this.built().paths });
+  }
+
+  /** A condition's errors go under its row; the rest (sort, limits) is listed above the results. */
+  private showErrors(errors: Record<string, string>, paths: Map<string, number>): void {
+    if (errors['request']) {
+      this.errors.set(['The search failed.']);
+      this.conditionErrors.set({});
+      return;
+    }
+    const { byCondition, rest } = splitSearchErrors(errors, paths);
+    this.conditionErrors.set(byCondition);
+    this.errors.set(Object.entries(rest).map(([k, v]) => `${k}: ${v}`));
   }
 }

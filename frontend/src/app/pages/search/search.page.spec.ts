@@ -111,6 +111,27 @@ describe('SearchPage', () => {
     expect(el().querySelector('.error')?.textContent).toContain('filter.field: is not a known field');
   });
 
+  it('shows a condition error under the row it belongs to, even with an incomplete row before it', async () => {
+    await render(NORMAL_FIELDS);
+    const incomplete = newCondition(STATUS, 'EQ', []);
+    const date = newCondition(RELEASE_DATE, 'GTE', ['2015-01-01']);
+    page_().query.set(newGroup('AND', [incomplete, date]));
+    page_().search();
+    http
+      .expectOne('/api/entries/search')
+      .flush(
+        { errors: { 'filter.children[0].value': 'must be a date', 'sort[0].field': 'is not a known field' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+    const row = (id: number) => el().querySelector(`.query-condition[data-id="${id}"]`)!;
+    expect(row(date.id).querySelector('.condition-error')?.textContent).toContain('must be a date');
+    expect(row(incomplete.id).querySelector('.condition-error')).toBeNull();
+    const pageErrors = el().querySelector('.error')?.textContent ?? '';
+    expect(pageErrors).toContain('sort[0].field: is not a known field');
+    expect(pageErrors).not.toContain('filter.children');
+  });
+
   it('shows the results of the last search when an earlier response arrives later', async () => {
     await render(NORMAL_FIELDS);
     page_().search();

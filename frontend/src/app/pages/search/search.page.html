@@ -13,6 +13,7 @@
     [(group)]="query"
     [fields]="fields()"
     [suggestions]="suggestions()"
+    [errors]="conditionErrors()"
     (labelSearch)="onLabelSearch($event)"
   />
   @if (incomplete() > 0) {

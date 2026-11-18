@@ -2,7 +2,9 @@ import { FieldDef } from '../models/field.model';
 import { HIDDEN_FIELD } from '../testing/test-entries';
 import { DESCRIPTION, LAST_WATCHED, RATING, RELEASE_DATE, RUNTIME, STATUS, TAGS, TITLE } from '../testing/test-fields';
 import {
+  buildFilter,
   convertValue,
+  splitSearchErrors,
   fieldLabel,
   incompleteCount,
   isComplete,
@@ -79,6 +81,51 @@ describe('search-query', () => {
     expect(incompleteCount(query, FIELDS)).toBe(5);
     expect(toFilter(newGroup('AND'), FIELDS)).toBeNull();
     expect(toFilter(newGroup('AND', [newCondition()]), FIELDS)).toBeNull();
+  });
+
+  it('maps request paths to the conditions on screen, skipping what the request leaves out', () => {
+    const incomplete = newCondition(TITLE, 'CONTAINS', ['']);
+    const status = newCondition(STATUS, 'EQ', ['WATCHED']);
+    const emptyGroup = newGroup('OR', [newCondition()]);
+    const date = newCondition(RELEASE_DATE, 'GTE', ['2015-01-01']);
+    const runtime = newCondition(RUNTIME, 'GT', ['90']);
+    const query = newGroup('AND', [incomplete, status, emptyGroup, newGroup('OR', [newCondition(), date, runtime])]);
+    const built = buildFilter(query, FIELDS);
+    expect(built.filter).toEqual(toFilter(query, FIELDS));
+    expect(built.paths.get('filter.children[0]')).toBe(status.id);
+    expect(built.paths.get('filter.children[1].children[0]')).toBe(date.id);
+    expect(built.paths.get('filter.children[1].children[1]')).toBe(runtime.id);
+    expect(built.paths.size).toBe(3);
+    expect(buildFilter(titleContains('heat'), FIELDS).paths.get('filter')).toBeDefined();
+  });
+
+  it('splits backend errors into errors per condition and the rest', () => {
+    const paths = new Map([
+      ['filter.children[0]', 7],
+      ['filter.children[1].children[0]', 9],
+    ]);
+    const split = splitSearchErrors(
+      {
+        'filter.children[0].value': 'must be a whole number',
+        'filter.children[0].cmp': 'Runtime does not support CONTAINS',
+        'filter.children[1].children[0].field': 'is not a known field',
+        'filter.children[5].value': 'is required',
+        'filter.children[1].op': 'must be AND or OR',
+        'sort[0].field': 'is not a known field',
+        filter: 'must have at most 100 conditions',
+      },
+      paths,
+    );
+    expect(split.byCondition).toEqual({
+      7: 'must be a whole number; Runtime does not support CONTAINS',
+      9: 'is not a known field',
+    });
+    expect(split.rest).toEqual({
+      'filter.children[5].value': 'is required',
+      'filter.children[1].op': 'must be AND or OR',
+      'sort[0].field': 'is not a known field',
+      filter: 'must have at most 100 conditions',
+    });
   });
 
   it('a field the session does not know is incomplete (normal mode has no hidden field)', () => {

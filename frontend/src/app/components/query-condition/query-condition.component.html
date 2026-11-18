@@ -73,6 +73,9 @@
   @if (!complete() && field()) {
     <span class="incomplete-hint">Incomplete: left out of the search</span>
   }
+  @if (error(); as message) {
+    <span class="condition-error" role="alert">{{ message }}</span>
+  }
 </div>
 
 <mat-autocomplete #auto="matAutocomplete" (optionSelected)="shape() === 'list' ? addValue($event.option.value) : setValue(0, $event.option.value)">
