@@ -174,17 +174,18 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 **Done when:** all search tests pass, including the hidden-mode cases.
 
 ## Step R: Review fixes
-**Source:** [review-2026-11-18.md](review-2026-11-18.md). The user approved waves 1–5; wave 6 (R24–R26) is not approved. One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
+**Source:** [review-2026-11-18.md](review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
 
 - R.1 Wave 1, rules and docs (sonnet, medium): R1, R2, R3, R4, R5, R6, R7 (docs part; user chose a separate TMDB cache per mode, implemented in wave 2), R8.
 - R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11. R9 is won't fix (user decision: `updatedAt` changes on any update).
 - R.3 Wave 3, foundations (opus, high): R12, R13, R14, R15.
 - R.4 Wave 4, upper layers (opus, high): R16, R17, R18, R19, R20, R21.
 - R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23.
+- R.6 Wave 6, large cross-cutting changes (opus, high), in this order: R26 (package cycle), R24 (one hidden-filter mechanism), R25 (case-insensitive label uniqueness). R25's migration is `V2__label_names_case_insensitive.sql`; step 7's rating demo moves to `V3__add_rating.sql` (coordinator decision so R25 doesn't have to wait for step 7; Flyway would reject a V2 added after V3 is applied).
 
 Per finding: test first where behavior changes, fix, run the affected tests, set its `Status:` in the review file, commit as `review R<n>: <what>`. Per wave: full backend and frontend test suites (incl. ArchitectureTest and every leak-checklist test), tick the wave in progress.md. A fix that is bigger than its size or needs a design decision not in the review file is noted in the review file, skipped and reported. No new features; applied migrations stay untouched.
 
-**Done when:** every finding of waves 1–5 is `done` or explicitly `won't fix`/skipped with a reason, all tests are green, and architecture.md matches any changed rules.
+**Done when:** every finding of waves 1–6 is `done` or explicitly `won't fix`/skipped with a reason, all tests are green, and architecture.md matches any changed rules.
 
 ## Step 7: Tasks
 **Model:** opus · **Effort:** medium · **Plan sections:** Feature 1 → "Tasks are computed, not stored"
@@ -192,10 +193,10 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - 7.1 `service/TaskService`: the missing-field query as a `SessionContext` repository method / Specification (`applies_to`, `needs_input`, `NOT EXISTS` on markers, trash and hidden excluded).
 - 7.2 `GET /api/tasks` (grouped counts per field, list of entries) and `PATCH /api/entries/{id}/fields` (same `EntryRequest` and PATCH semantics as `PATCH /api/entries/{id}`, can delegate to it).
 - 7.3 Frontend (`pages/tasks/`, `services/task.service.ts`): task inbox, quick-fill mode, the "Refresh from TMDB" button opening the comparison screen.
-- 7.4 Demo migration `V2__add_rating.sql` (`rating`, version 2), following the add-a-field checklist in architecture.md (entity, accessor, DTOs, frontend model), and the end-to-end check that tasks appear.
+- 7.4 Demo migration `V3__add_rating.sql` (`rating`, version 3; V2 is review finding R25's label migration), following the add-a-field checklist in architecture.md (entity, accessor, DTOs, frontend model), and the end-to-end check that tasks appear.
 - 7.5 Tests from the plan's tasks section.
 
-**Done when:** after the V2 migration, every existing entry shows a rating task; filling it in or marking it unknown removes it.
+**Done when:** after the V3 migration, every existing entry shows a rating task; filling it in or marking it unknown removes it.
 
 ## Step 8: Backup and export
 **Model:** sonnet · **Effort:** medium · **Plan sections:** Backup & export

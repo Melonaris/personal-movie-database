@@ -227,7 +227,7 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 4. **TMDB + add flow:** duplicate check, TMDB search, preview screen, comparison screen for refresh, series seasons and airing status.
 5. **Watch tracking:** watch events, watchthroughs (start, update progress with season checks, finish or abandon), automatic status change, "continue watching" view.
 6. **Dynamic search** endpoint + query builder UI.
-7. **Tasks:** task inbox and quick-fill. Demo it by adding a `rating` field with a migration (version 2).
+7. **Tasks:** task inbox and quick-fill. Demo it by adding a `rating` field with a migration (version 3; version 2 is the case-insensitive label-name migration from review finding R25).
 8. **Backup & export:** backup scripts, JSON export and import.
 9. **Polish:** saved searches, final ports and hosting setup for backend and frontend.
 
