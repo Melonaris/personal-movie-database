@@ -57,7 +57,7 @@ If the user picks a different model for a step (e.g. opus instead of fable), use
   An unfinished sub-task must always be committed with a note, never left only in the working tree.
 - **plan.md wins.** If something in plan.md is unclear or seems wrong, don't silently invent a different design. Pick the closest reading, note it in progress.md, and mention it in your final report. Real design changes need the user's agreement and then go into plan.md.
 - **Hidden mode is security-relevant.**
-  - Every endpoint and query that returns entries, tags, genres or counts must respect `SessionContext` and needs a normal-mode test with hidden data seeded.
+  - Every endpoint and query that returns entries, tags, genres or counts must respect `SessionContext` and needs a normal-mode test with hidden data seeded. `HiddenModeLeakTest` enforces it: GET endpoints are discovered and called automatically (a GET with required parameters needs a `SAMPLE_QUERY` entry), every non-GET endpoint must be listed in `WRITE_ENDPOINT_TESTS` with the test that covers it.
   - Never add a code path that tells normal mode something is hidden: no 403, no "already exists" errors, no `hidden` property.
 - **Secrets:** never commit `.env` or `backend/.env`. Only `.env.example` with empty values. Never print password hashes or the TMDB key in logs.
 - **Final report** (the subagent's last message): sub-tasks done, tests run and their result, anything deviating from plan.md, anything left open.

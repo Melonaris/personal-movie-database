@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -194,6 +196,69 @@ class HiddenModeLeakTest {
 			assertNoTrace(q, api.get(normal, "/api/entries?" + q));
 			assertNoTrace(q, api.get(normal, "/api/tags?" + q));
 			assertNoTrace(q, api.get(normal, "/api/genres?" + q));
+		}
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Every write endpoint (POST / PUT / PATCH / DELETE) must name the test that covers it in normal mode with hidden
+	// data seeded. A new endpoint fails this test until it is listed, so the leak test can't be forgotten.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private static final String ME = "com.pmdb.HiddenModeLeakTest#";
+
+	/** "METHOD pattern" of a write endpoint → "fully.qualified.TestClass#testMethod" that covers it in normal mode. */
+	static final Map<String, String> WRITE_ENDPOINT_TESTS = Map.ofEntries(
+			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty"),
+			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("PATCH /api/tags/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("PATCH /api/genres/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes"),
+			Map.entry("POST /api/entries/search", ME + "theSearchInNormalModeReturnsNoTraceOfHiddenData"),
+			Map.entry("POST /api/entries/{id}/watch-events",
+					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
+			Map.entry("PUT /api/entries/{id}/watch-events/{eventId}",
+					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
+			Map.entry("DELETE /api/entries/{id}/watch-events/{eventId}",
+					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
+			Map.entry("POST /api/entries/{id}/watchthroughs",
+					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
+			Map.entry("PUT /api/entries/{id}/watchthroughs/{wid}/progress",
+					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
+			Map.entry("POST /api/entries/{id}/watchthroughs/{wid}/finish",
+					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
+			Map.entry("POST /api/entries/{id}/watchthroughs/{wid}/abandon",
+					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
+			Map.entry("DELETE /api/entries/{id}/watchthroughs/{wid}",
+					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"));
+
+	@Test
+	void everyWriteEndpointHasANormalModeLeakTest() throws Exception {
+		Set<String> found = new TreeSet<>();
+		for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
+			for (String pattern : info.getDirectPaths().isEmpty() ? info.getPatternValues() : info.getDirectPaths()) {
+				if (!pattern.startsWith("/api/") || pattern.startsWith("/api/auth/")) {
+					continue;
+				}
+				for (RequestMethod method : info.getMethodsCondition().getMethods()) {
+					if (method != RequestMethod.GET) {
+						found.add(method + " " + pattern);
+					}
+				}
+			}
+		}
+		assertThat(found).as("write endpoints without an entry in WRITE_ENDPOINT_TESTS (add the normal-mode leak test "
+				+ "that covers them and list it)")
+			.isSubsetOf(WRITE_ENDPOINT_TESTS.keySet());
+		assertThat(WRITE_ENDPOINT_TESTS.keySet()).as("listed endpoints that no longer exist").isSubsetOf(found);
+		for (Map.Entry<String, String> e : WRITE_ENDPOINT_TESTS.entrySet()) {
+			String[] parts = e.getValue().split("#");
+			Class<?> type = Class.forName(parts[0]);
+			boolean exists = Arrays.stream(type.getDeclaredMethods())
+				.anyMatch(m -> m.getName().equals(parts[1]) && m.isAnnotationPresent(Test.class));
+			assertThat(exists).as(e.getKey() + " names the test " + e.getValue() + ", which doesn't exist").isTrue();
 		}
 	}
 
