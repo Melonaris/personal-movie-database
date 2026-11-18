@@ -4,7 +4,10 @@ import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.security.SessionContext;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 import java.util.Objects;
@@ -43,6 +46,19 @@ public final class VisibilitySpecs {
 	/** Genres the session may see. */
 	public static Specification<Genre> genreVisibleTo(SessionContext ctx) {
 		return labelVisibleTo(ctx, "genres");
+	}
+
+	/**
+	 * For a label joined from an entry the session may already see (e.g. in a search's {@code EXISTS} subquery): the
+	 * label counts only if the session may see it. Normal mode: not hidden itself (the entry is visible, so the label is
+	 * used by a visible entry); full mode: always. A hidden tag or genre therefore matches nothing in normal mode,
+	 * exactly like one that doesn't exist.
+	 */
+	public static Predicate linkedLabelVisibleTo(SessionContext ctx, From<?, ?> label, CriteriaBuilder cb) {
+		if (requireContext(ctx).fullAccess()) {
+			return cb.conjunction();
+		}
+		return cb.isFalse(label.get("hidden"));
 	}
 
 	/** {@code collection} is the attribute of {@link Entry} that holds the label ("tags" or "genres"). */

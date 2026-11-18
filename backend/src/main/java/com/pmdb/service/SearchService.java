@@ -2,6 +2,14 @@ package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryListQuery;
+import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.spec.SpecificationBuilder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.Operator;
 import com.pmdb.model.search.CheckedFilter;
@@ -64,8 +72,28 @@ public class SearchService {
 
 	private final FieldMetadataService metadata;
 
-	public SearchService(FieldMetadataService metadata) {
+	private final EntryRepository entries;
+
+	private final EntryService entryService;
+
+	public SearchService(FieldMetadataService metadata, EntryRepository entries, EntryService entryService) {
 		this.metadata = metadata;
+		this.entries = entries;
+		this.entryService = entryService;
+	}
+
+	/**
+	 * One page of the entries the session may see that match the query, with the same labels, computed values and
+	 * field states as the list. The tree becomes a Specification ({@link SpecificationBuilder}) that runs through
+	 * {@link EntryRepository#findLive(SessionContext, Specification, Pageable)}, which always adds the hidden filter
+	 * and the trash condition; the page's total counts the same entries, so hidden ones are never counted in normal
+	 * mode.
+	 */
+	public Page<EntryWithStates> search(SessionContext ctx, SearchQuery query) {
+		CheckedSearch checked = check(ctx, query);
+		Specification<Entry> filter = SpecificationBuilder.build(ctx, checked.filter());
+		Pageable pageable = PageRequest.of(checked.page(), checked.size(), SpecificationBuilder.sort(checked.sort()));
+		return entryService.withStates(ctx, entries.findLive(ctx, filter, pageable));
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class SearchServiceCheckTest {
 
 	private final SearchService search = new SearchService(
-			new FieldMetadataService(Entry.class, FieldMetadataServiceTest.v1Rows()));
+			new FieldMetadataService(Entry.class, FieldMetadataServiceTest.v1Rows()), null, null);
 
 	static SearchFilter.Condition cond(String field, Operator cmp, Object value) {
 		return new SearchFilter.Condition(field, cmp, value);

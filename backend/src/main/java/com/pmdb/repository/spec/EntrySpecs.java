@@ -6,8 +6,14 @@ import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.model.field.AppliesTo;
+import com.pmdb.security.SessionContext;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.util.Collection;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.domain.PredicateSpecification;
@@ -87,8 +93,51 @@ public final class EntrySpecs {
 
 	/** Status null without an unknown marker: the entry has a "status needs input" task. */
 	public static PredicateSpecification<Entry> statusIsMissing() {
-		return (from, cb) -> cb.and(cb.isNull(from.get("status")),
-				cb.isNotMember("status", from.get("unknownFields")));
+		return isMissing("status", "status");
+	}
+
+	/** Entries of the types a field applies to (ALL = no restriction). */
+	public static PredicateSpecification<Entry> appliesTo(AppliesTo appliesTo) {
+		return switch (appliesTo) {
+			case ALL -> PredicateSpecification.unrestricted();
+			case MOVIE -> ofType(EntryType.MOVIE);
+			case SERIES -> ofType(EntryType.SERIES);
+		};
+	}
+
+	/** The column has a value (KNOWN). */
+	public static PredicateSpecification<Entry> hasValue(String attribute) {
+		return (from, cb) -> cb.isNotNull(from.get(attribute));
+	}
+
+	/** The column is null and the field is marked unknown (UNKNOWN). */
+	public static PredicateSpecification<Entry> isUnknown(String fieldKey, String attribute) {
+		return (from, cb) -> cb.and(cb.isNull(from.get(attribute)), cb.isMember(fieldKey, from.get("unknownFields")));
+	}
+
+	/** The column is null and the field is not marked unknown (MISSING). */
+	public static PredicateSpecification<Entry> isMissing(String fieldKey, String attribute) {
+		return (from, cb) -> cb.and(cb.isNull(from.get(attribute)),
+				cb.isNotMember(fieldKey, from.get("unknownFields")));
+	}
+
+	/**
+	 * The entry carries at least one label of {@code collection} ("tags" or "genres") that the session may see and
+	 * whose name is one of {@code names} (ignoring case); {@code names} null = any visible label. An {@code EXISTS}
+	 * subquery, so there are no duplicate rows. In normal mode hidden labels never match
+	 * ({@link VisibilitySpecs#linkedLabelVisibleTo}).
+	 */
+	public static Specification<Entry> hasLabel(SessionContext ctx, String collection, Collection<String> names) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<Entry> entry = sq.correlate(root);
+			Join<Entry, ?> label = entry.join(collection);
+			Predicate visible = VisibilitySpecs.linkedLabelVisibleTo(ctx, label, cb);
+			Predicate named = names == null ? cb.conjunction()
+					: cb.lower(label.get("name")).in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
+			sq.select(cb.literal(1)).where(visible, named);
+			return cb.exists(sq);
+		};
 	}
 
 }
