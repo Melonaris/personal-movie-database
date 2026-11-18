@@ -1,0 +1,104 @@
+package com.pmdb.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.pmdb.controller.dto.entry.EntryRequest;
+import com.pmdb.controller.dto.entry.EntryResponse;
+import com.pmdb.controller.dto.entry.FullEntryResponse;
+import com.pmdb.model.EntryInput;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.field.FieldKind;
+import com.pmdb.model.field.FieldMetadata;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A field added to {@code Entry} must be carried through every typed layer. MapStruct's {@code unmappedTargetPolicy}
+ * only catches target properties without a source, so a field forgotten in a <i>response</i> DTO would silently be
+ * dropped while {@code fieldStates} still says KNOWN. This test reads the field metadata (the same list the app builds
+ * at startup) and checks the DTOs and the model input against it. Unit test, no Spring.
+ * <p>
+ * Checklist: docs/architecture.md, "Checklist: adding a new field".
+ */
+class FieldPlumbingTest {
+
+	/** Field keys whose JSON / record property is named differently. */
+	private static String property(String key) {
+		return switch (key) {
+			case "tag" -> "tags";
+			case "genre" -> "genres";
+			default -> key;
+		};
+	}
+
+	private static List<FieldMetadata> fields() {
+		List<FieldMetadata> all = new ArrayList<>(FieldMetadataService.scan(Entry.class));
+		all.addAll(FieldMetadataService.handRegistered());
+		return all;
+	}
+
+	private static Set<String> components(Class<? extends Record> type) {
+		return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).collect(java.util.stream.Collectors.toSet());
+	}
+
+	@Test
+	void everyColumnAndComputedFieldIsInBothEntryResponses() {
+		List<String> missing = new ArrayList<>();
+		for (FieldMetadata f : fields()) {
+			if (f.kind() == FieldKind.JOIN) {
+				continue;
+			}
+			String property = property(f.key());
+			if (!f.fullAccessOnly() && !components(EntryResponse.class).contains(property)) {
+				missing.add("EntryResponse." + property);
+			}
+			if (!components(FullEntryResponse.class).contains(property)) {
+				missing.add("FullEntryResponse." + property);
+			}
+		}
+		assertThat(missing).as("response properties missing for fields (see architecture.md checklist)").isEmpty();
+	}
+
+	@Test
+	void joinFieldsAreTagsAndGenresInBothEntryResponses() {
+		List<FieldMetadata> joins = fields().stream().filter(f -> f.kind() == FieldKind.JOIN).toList();
+		assertThat(joins).extracting(FieldMetadata::key).containsExactlyInAnyOrder("tag", "genre");
+		assertThat(components(EntryResponse.class)).contains("tags", "genres");
+		assertThat(components(FullEntryResponse.class)).contains("tags", "genres");
+	}
+
+	@Test
+	void fullAccessOnlyFieldsAreNotInTheNormalModeResponse() {
+		for (FieldMetadata f : fields()) {
+			if (f.fullAccessOnly()) {
+				assertThat(components(EntryResponse.class)).doesNotContain(property(f.key()));
+			}
+		}
+	}
+
+	@Test
+	void everyColumnFieldIsInTheInputAndHasARequestSetter() {
+		Set<String> requestMethods = Arrays.stream(EntryRequest.class.getMethods()).map(Method::getName)
+			.collect(java.util.stream.Collectors.toSet());
+		List<String> missing = new ArrayList<>();
+		for (FieldMetadata f : fields()) {
+			if (f.kind() != FieldKind.COLUMN || "hidden".equals(f.key())) {
+				continue;
+			}
+			if (!components(EntryInput.class).contains(f.key())) {
+				missing.add("EntryInput." + f.key());
+			}
+			String setter = "set" + Character.toUpperCase(f.key().charAt(0)) + f.key().substring(1);
+			if (!requestMethods.contains(setter)) {
+				missing.add("EntryRequest." + setter);
+			}
+		}
+		assertThat(missing).as("input / request members missing for fields (see architecture.md checklist)").isEmpty();
+	}
+
+}
