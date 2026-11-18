@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step R, sub-task R.5 (review wave 5)
+- **Next:** Step 7, sub-task 7.1 (TaskService)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -85,8 +85,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
 - [x] R.3 Wave 3, foundations (opus, high): R12–R15
 - [x] R.4 Wave 4, upper layers (opus, high): R16–R21
-- [ ] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
-- [ ] Step R done criteria verified
+- [x] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
+- [x] Step R done criteria verified
 
 ### Step 7: Tasks (opus, medium)
 - [ ] 7.1 TaskService
@@ -113,6 +113,11 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 13: Step R, wave 5 and step R as a whole
+- Wave 5 done: R22 (removed `LabelService.get`, `FieldService.editableFieldsFor` and its spec assertion) and R23 (`auth` field names, ordered imports, `PasswordHashStartupCheck` logger, plain imports in `LabelSpecs` / `HashPasswordCommand`, reflowed `EntryInput`). No behavior change, no new tests.
+- Step R as a whole: waves 1 to 5 done, R1 to R23 each `done` except R9 (won't fix, user decision 2026-11-18, documented as a residual risk). R24 to R26 (wave 6) are not approved and stay open. Nothing else was skipped.
+- Tests at the end: backend 284 (4 skipped live tests), frontend 169, `ng build` ok. Next: Step 7.1 (TaskService).
 
 ### Session 12: Step R, wave 4 (upper layers)
 - R16 to R21 done, one commit each, each with a test written first and confirmed failing for the right reason (R18 has no behavior change; the existing continue-watching tests cover it). Nothing skipped. Backend **284** tests (280 before: +1 `EntryControllerTest` hidden filter, +1 405 / 415 / unknown path, +2 new `controller/WatchthroughConflictTest`), 0 failures, 4 skipped live tests; frontend **169** (157 before: +3 `label-suggestions.spec`, +1 list, +3 search, +3 detail, +2 `search-query.spec`); `ng build` clean. ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green; no endpoint added, no migration added or touched, dev DB not used.
