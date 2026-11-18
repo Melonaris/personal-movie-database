@@ -26,6 +26,6 @@
   }
   <div class="actions">
     <button mat-flat-button type="submit" [disabled]="busy()">{{ creating() ? 'Create' : 'Save' }}</button>
-    <button mat-button type="button" (click)="cancelled.emit()">Cancel</button>
+    <button mat-button type="button" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
   </div>
 </form>

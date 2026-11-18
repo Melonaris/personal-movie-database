@@ -1,0 +1,25 @@
+.field-filter {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.summary,
+.fill-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.missing {
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.position {
+  color: var(--mat-sys-on-surface-variant, #555);
+  margin: 0;
+}
+
+.refresh {
+  margin-bottom: 16px;
+}

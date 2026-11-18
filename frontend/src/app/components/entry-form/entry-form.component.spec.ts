@@ -14,6 +14,7 @@ import { EntryFormComponent, LabelSearch } from './entry-form.component';
     [creating]="creating()"
     [initial]="initial()"
     [hidden]="hidden()"
+    [only]="only()"
     (saved)="saved.set($event)"
     (labelSearch)="searched.set($event)"
   />`,
@@ -23,6 +24,7 @@ class Host {
   readonly creating = signal(false);
   readonly initial = signal<Record<string, FieldValue>>({});
   readonly hidden = signal<boolean | undefined>(undefined);
+  readonly only = signal<string[] | null>(null);
   readonly saved = signal<EntryRequest | null>(null);
   readonly searched = signal<LabelSearch | null>(null);
 }
@@ -50,6 +52,12 @@ describe('EntryFormComponent', () => {
     expect(keys).toContain('tag');
     expect(keys).not.toContain('seriesStatus');
     expect(keys).not.toContain('lastWatched');
+  });
+
+  it('only renders the given fields, e.g. the missing fields of a task', async () => {
+    await render(NORMAL_FIELDS, (h) => h.only.set(['description', 'releaseDate']));
+    const keys = [...el().querySelectorAll('[data-field]')].map((e) => e.getAttribute('data-field'));
+    expect(new Set(keys)).toEqual(new Set(['description', 'releaseDate']));
   });
 
   it('create requires every field that needs input to be filled or unknown', async () => {

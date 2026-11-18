@@ -50,6 +50,9 @@ export class EntryFormComponent {
   readonly genreSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
+  /** Only these field keys (e.g. a task's missing fields in the quick-fill); null = every editable field. */
+  readonly only = input<string[] | null>(null);
+  readonly cancelLabel = input('Cancel');
 
   readonly saved = output<EntryRequest>();
   readonly cancelled = output<void>();
@@ -59,12 +62,18 @@ export class EntryFormComponent {
   protected readonly hiddenValue = signal(false);
   protected readonly localErrors = signal<FieldErrors>({});
 
-  /** Editable fields of the type, except `type` (fixed) and `hidden` (the toggle). */
-  readonly formFields = computed<FieldDef[]>(() =>
-    this.fields().filter(
-      (f) => appliesTo(f, this.type()) && !f.readOnly && f.key !== 'type' && f.key !== 'hidden',
-    ),
-  );
+  /** Editable fields of the type, except `type` (fixed) and `hidden` (the toggle); only `only` if given. */
+  readonly formFields = computed<FieldDef[]>(() => {
+    const only = this.only();
+    return this.fields().filter(
+      (f) =>
+        appliesTo(f, this.type()) &&
+        !f.readOnly &&
+        f.key !== 'type' &&
+        f.key !== 'hidden' &&
+        (only === null || only.includes(f.key)),
+    );
+  });
 
   protected readonly generalError = computed(() => {
     const errors = this.serverErrors();

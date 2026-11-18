@@ -1,2 +1,74 @@
-<h2>Tasks</h2>
-<p>Not implemented yet.</p>
+@if (position() === null) {
+  <h2>Tasks</h2>
+  @if (error()) {
+    <p class="error" role="alert">Could not load the tasks.</p>
+  }
+  @if (counts().length) {
+    <mat-button-toggle-group class="field-filter" [value]="field()" (change)="setField($event.value)" aria-label="Missing field">
+      <mat-button-toggle [value]="null" data-field="all">All</mat-button-toggle>
+      @for (c of counts(); track c.key) {
+        <mat-button-toggle [value]="c.key" [attr.data-field]="c.key">{{ label(c.key) }} · {{ c.count }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  }
+  @if (loaded()) {
+    @if (total()) {
+      <div class="summary">
+        <span class="total">{{ total() === 1 ? '1 entry needs input' : total() + ' entries need input' }}</span>
+        <button mat-flat-button type="button" class="quick-fill" (click)="startQuickFill()">Quick fill</button>
+      </div>
+    } @else {
+      <p class="empty">No open tasks.</p>
+    }
+  }
+  <mat-list>
+    @for (t of tasks(); track t.entry.id) {
+      <mat-list-item class="task-row" [attr.data-id]="t.entry.id">
+        <a matListItemTitle [routerLink]="['/entries', t.entry.id]">{{ t.entry.title }} <app-hidden-icon [item]="t.entry" /></a>
+        <span matListItemLine class="missing">Needs input: {{ missingText(t) }}</span>
+        @if (t.entry.tmdbId) {
+          <a matListItemMeta mat-stroked-button class="refresh" [routerLink]="['/entries', t.entry.id, 'refresh']"
+            >Refresh from TMDB</a
+          >
+        }
+      </mat-list-item>
+    }
+  </mat-list>
+  @if (total() > size()) {
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="page()"
+      [pageSize]="size()"
+      [pageSizeOptions]="[25, 50, 100]"
+      (page)="onPage($event)"
+    />
+  }
+} @else {
+  <div class="fill-header">
+    <h2>Quick fill</h2>
+    <button mat-button type="button" class="stop" (click)="stopQuickFill()">Back to the inbox</button>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">Could not load the next task.</p>
+  }
+  @if (current(); as task) {
+    <p class="position">Task {{ position()! + 1 }} of {{ remaining() }}</p>
+    <h3>{{ task.entry.title }} <app-hidden-icon [item]="task.entry" /></h3>
+    @if (task.entry.tmdbId) {
+      <a mat-stroked-button class="refresh" [routerLink]="['/entries', task.entry.id, 'refresh']">Refresh from TMDB</a>
+    }
+    <app-entry-form
+      [fields]="fields()"
+      [type]="task.entry.type"
+      [initial]="currentValues()"
+      [only]="task.missingFields"
+      [serverErrors]="errors()"
+      [busy]="busy()"
+      cancelLabel="Skip"
+      (saved)="save($event)"
+      (cancelled)="skip()"
+    />
+  } @else if (!error()) {
+    <p class="done">No more tasks to fill in.</p>
+  }
+}
