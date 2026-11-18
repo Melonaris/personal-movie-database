@@ -13,7 +13,11 @@ import com.pmdb.model.Task;
 import com.pmdb.model.TaskInbox;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.LabelKind;
+import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
+import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.spec.EntrySpecs;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,6 +47,15 @@ class TaskServiceTest {
 
 	@Autowired
 	TrashService trash;
+
+	@Autowired
+	LabelService labels;
+
+	@Autowired
+	FieldMetadataService metadata;
+
+	@Autowired
+	EntryRepository entryRepository;
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -205,6 +218,30 @@ class TaskServiceTest {
 						e -> assertThat(e.errors()).containsExactly(Map.entry("field",
 								TaskService.NO_TASK_FIELD)));
 		}
+	}
+
+	/**
+	 * Tags and genres need no input today, but the task query also covers a label field that would: MISSING means "no
+	 * label the session may see", so an entry whose only tag is hidden misses it in normal mode, exactly like one
+	 * without tags (the field-state rule for labels).
+	 */
+	@Test
+	void aLabelFieldIsMissingWhenTheSessionSeesNoLabel() {
+		UUID tagged = create(FULL, movie("Tagged").set("tag", List.of("secret")));
+		create(FULL, movie("Untagged"));
+		entryRepository.flush();
+		UUID secretTag = jdbc.queryForObject("select id from tag where name = 'secret'", UUID.class);
+		labels.update(FULL, LabelKind.TAG, secretTag, true);
+		FieldMetadata tag = metadata.find("tag", false).orElseThrow();
+
+		assertThat(entryRepository.countLive(NORMAL, EntrySpecs.fieldIsMissing(NORMAL, tag))).isEqualTo(2);
+		assertThat(entryRepository.countLive(FULL, EntrySpecs.fieldIsMissing(FULL, tag))).isEqualTo(1);
+		assertThat(entries.get(NORMAL, tagged).fieldStates()).containsEntry("tag", FieldState.MISSING);
+		// a field that applies to series only is never missing on a movie
+		FieldMetadata seriesStatus = metadata.find("seriesStatus", false).orElseThrow();
+		assertThat(entryRepository.countLive(FULL, EntrySpecs.fieldIsMissing(FULL, seriesStatus))).isZero();
+		// no fields, no tasks (not "everything")
+		assertThat(entryRepository.countLive(FULL, EntrySpecs.hasOpenTask(FULL, List.of()))).isZero();
 	}
 
 }

@@ -9,7 +9,8 @@ Package by layer, under `com.pmdb`:
 ```
 com.pmdb
   controller/            thin @RestControllers (HTTP only) + ApiExceptionHandler (@RestControllerAdvice, one error format)
-    dto/<resource>/      request and response records: entry, auth, label, field, tmdb (+ PageResponse, ErrorResponse)
+    dto/<resource>/      request and response records: entry, auth, label, field, tmdb, watch, search, task
+                         (+ PageResponse, ErrorResponse)
     mapper/              entity / model → response DTO, request DTO → service input (MapStruct)
   service/               plain @Service classes: all business rules
   model/
@@ -22,7 +23,7 @@ com.pmdb
     properties/          @ConfigurationProperties records: AuthProperties, TmdbProperties (plain values, read by services and security)
     (root)               plain model records passed between layers: SessionContext (who is asking: normal or full),
                          EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
-                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff
+                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff, Task, TaskInbox
   repository/            Spring Data JPA interfaces
     spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification)
   security/              session cookie, SessionAuthFilter, SessionContext argument resolver, session cleanup job,
@@ -55,7 +56,7 @@ Hidden mode is security-relevant (plan.md → Feature 3 and its leak checklist).
 - `VisibilitySpecs.visibleTo(ctx)`: `hidden = false` on `Entry` in normal mode, nothing in full mode. A `PredicateSpecification<Entry>`, so it composes into reads, counts, pages and deletes alike.
 - `VisibilitySpecs.ownerVisibleTo(ctx, entryPath, cb)`: the same predicate on the entry a row belongs to (a `Path<Entry>`, e.g. `root.get("entry")` of a watch event, watchthrough or season); `entryVisibleTo(ctx)` is it as a `Specification` on `root.get("entry")`. `visibleTo` uses it too.
 - `VisibilitySpecs.tagVisibleTo(ctx)` / `genreVisibleTo(ctx)`: in normal mode a label is visible only if it is not hidden itself **and** at least one visible, non-deleted entry carries it (an `EXISTS` subquery). Otherwise a tag created in full mode for a hidden entry would show up in normal mode. `genreHiddenFrom(ctx)` is the inverse question for the TMDB preview (`GenreRepository.tmdbGenreIdsHiddenFrom`: the hidden genres in normal mode, none in full mode).
-- Repository **default methods** take the `SessionContext` and always add the visibility spec, e.g. `EntryRepository.findLive(ctx, id)`, `findLive(ctx, filter, pageable)`, `findInTrash(...)`, `deletePermanently(ctx, id)`, `TagRepository.search(ctx, q, limit)`, `WatchEventRepository.findForEntry(ctx, id)`, `WatchthroughRepository.findAllRunning(ctx)` (the entry fetched, `ownerVisibleTo` on the fetch join), `SeriesSeasonRepository.findForEntries(ctx, ids)`.
+- Repository **default methods** take the `SessionContext` and always add the visibility spec, e.g. `EntryRepository.findLive(ctx, id)`, `findLive(ctx, filter, pageable)`, `countLive(ctx, filter)`, `findInTrash(...)`, `deletePermanently(ctx, id)`, `TagRepository.search(ctx, q, limit)`, `WatchEventRepository.findForEntry(ctx, id)`, `WatchthroughRepository.findAllRunning(ctx)` (the entry fetched, `ownerVisibleTo` on the fetch join), `SeriesSeasonRepository.findForEntries(ctx, ids)`.
 - **Aggregates** (computed values: `max(watched_on)`, season count and episode sum), which a Specification can't group, are Criteria queries in small Spring Data **fragments** inside `repository/` (`WatchEventAggregates` / `SeriesSeasonAggregates` and their `…Impl`), and they filter with `ownerVisibleTo` like everything else. The watchthrough statuses for the computed `watchthroughStatus` are a plain Specification query mapped to `StatusRow`.
 - **One documented exception:** the native pg_trgm query `EntryRepository.similarTitles` takes a `boolean fullAccess` and uses `(:fullAccess or e.hidden = false)`; it has a "Use X" Javadoc and is only reachable through `findSimilarTitles(ctx, ...)` (enforced by `ArchitectureTest.REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT`). `ArchitectureTest.NO_FULL_ACCESS_FLAG_IN_REPOSITORIES` makes sure no other repository method takes a `boolean fullAccess`. Deliberate non-filtering methods: `GenreRepository.findForLinking(ctx, ...)` (link-only, the result is never returned) and `remove(ctx, x)` (the caller got `x` through a `ctx` method, so `ctx` is only null-checked).
 - Services only call those `SessionContext` methods (ArchUnit checks it). A hidden entry in normal mode is simply not found: the service throws `NotFoundException`, which is a bare 404, identical to a nonexistent id. Never 403, never "already exists".
@@ -71,7 +72,7 @@ Hidden mode is security-relevant (plan.md → Feature 3 and its leak checklist).
 
 - `VisibilitySpecs`: `visibleTo(ctx)`, `ownerVisibleTo(ctx, entryPath, cb)` / `entryVisibleTo(ctx)` (rows reached through their entry), `tagVisibleTo(ctx)`, `genreVisibleTo(ctx)`, `genreHiddenFrom(ctx)`, `linkedLabelVisibleTo(ctx, label, cb)` (a label joined from an entry the session already sees: normal mode only if not hidden)
 - `WatchSpecs`: `ofEntry(id)`, `ofEntries(ids)`, `hasId(id)` for watch events, watchthroughs and seasons; `running()`, `ofLiveEntryVisibleTo(ctx)` (fetches the entry) for watchthroughs
-- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `appliesTo(appliesTo)`, `hiddenIs(flag)` (full mode only), `hasStatus(status)`, `statusIsMissing()`, `hasValue(attr)` / `isUnknown(key, attr)` / `isMissing(key, attr)` (field states of a column), `hasLabel(ctx, collection, names)` (EXISTS on a label the session may see), `quickFilter(filter)` (Watchlist / Watched / Currently watching / Status needs input), `currentlyWatching()` (EXISTS on an IN_PROGRESS watchthrough; a `Specification`, so `quickFilter` returns a `Specification` too)
+- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `appliesTo(appliesTo)`, `hiddenIs(flag)` (full mode only), `hasStatus(status)`, `statusIsMissing()`, `hasValue(attr)` / `isUnknown(key, attr)` / `isMissing(key, attr)` (field states of a column), `hasLabel(ctx, collection, names)` (EXISTS on a label the session may see), `quickFilter(filter)` (Watchlist / Watched / Currently watching / Status needs input), `currentlyWatching()` (EXISTS on an IN_PROGRESS watchthrough; a `Specification`, so `quickFilter` returns a `Specification` too), `fieldIsMissing(ctx, field)` (the field applies to the entry's type and is MISSING: a column null without marker, a label field without a label the session may see) and `hasOpenTask(ctx, fields)` (any of them missing; no fields = nothing) for the tasks
 - `SpecificationBuilder`: the dynamic search's tree → `Specification<Entry>` and its `Sort` (see "Dynamic search")
 - `LabelSpecs`: `nameContains(q)`, `hasId(id)`, the sort `BY_NAME`
 
@@ -112,13 +113,21 @@ A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.q
 - **Repository** `SpecificationBuilder.build(ctx, checkedFilter)` turns the checked tree into a `Specification<Entry>`; `SearchService.search` runs it through `EntryRepository.findLive(ctx, spec, pageable)`, so `visibleTo(ctx)` and `notDeleted()` are always added, and the page total counts the same entries. Rules: every condition is also restricted to the entry types its field applies to (`EntrySpecs.appliesTo`), so IS_MISSING on the runtime never matches a series. Columns: comparisons on the column (SQL null never matches, also not NEQ); text EQ / NEQ / IN ignore case, CONTAINS is a case-insensitive substring with LIKE wildcards escaped; HAS_VALUE / IS_UNKNOWN / IS_MISSING use the column and the unknown marker. Tags and genres: `EntrySpecs.hasLabel` (correlated EXISTS, no duplicate rows) on a label the session may see, names ignoring case: EQ = has it, NEQ = doesn't have it, IN = has any, HAS_VALUE = has any, IS_MISSING = has none; in normal mode a hidden label matches nothing, exactly like one that doesn't exist. Computed fields: correlated subqueries with the same definitions as `ComputedValuesService` (`max(watched_on)`; season count and episode sum, which have no value without season rows; the deciding watchthrough: the IN_PROGRESS one, else the most recently created). `SpecificationBuilder.COMPUTED_FIELDS` must list every computed field (a test checks it).
 - **Response**: `PageResponse<EntryView>` in the session's shape, exactly like `GET /api/entries` (the entries go through `EntryService.withStates`).
 
+### Tasks
+
+Tasks are computed, never stored (plan.md → Feature 1). The fields that make up a task are `FieldMetadata.createsTask()`: stored, `needs_input = true`, not required (type and title always have a value). `FieldStateService.missingInput` uses the same rule for an entry's own missing fields and for the create check.
+
+- **Service** `TaskService.inbox(ctx, field, page, size)`: one count per task field (`EntryRepository.countLive(ctx, EntrySpecs.fieldIsMissing(ctx, f))`, only fields with at least one) and one page of `EntryRepository.findLive(ctx, EntrySpecs.hasOpenTask(ctx, fields), ...)`, ordered by title (ignoring case), then id. Both repository methods add `visibleTo(ctx)` and `notDeleted()`, so hidden entries in normal mode and trashed ones never count. `field` restricts the page to entries missing it (blank = all); a field that has no tasks, or that the mode doesn't know (`hidden` in normal mode), is the same 400 `{"errors": {"field": "is not a field that needs input"}}`. Each `Task` is the entry (`EntryWithStates`) plus its `missingFields` (all of them, also when filtered by one field). `TaskService.complete(ctx, id, input)` is `EntryService.update` returning what is left of the task.
+- **Endpoints** (`TaskController`, `TaskMapper`): `GET /api/tasks?field=&page=&size=` → `TasksResponse {fields: [{key, count}], items: [{entry, missingFields}], total, page, size}` (the counts are never filtered by `field`); `PATCH /api/entries/{id}/fields` with an `EntryRequest` (PATCH semantics, validation and the hidden rules of `PATCH /api/entries/{id}`) → `TaskResponse {entry, missingFields}`. The entry has the session's shape; the task DTOs have no `hidden` property.
+- **Frontend** `pages/tasks/` (with `services/task.service.ts`, `models/task.model.ts`): the counts per field filter the list; "Quick fill" walks the tasks one by one with `EntryFormComponent` limited to the task's missing fields (input `only`), Save → next, Skip → next. It walks by position (`page = position, size = 1`): a finished task leaves the list, so the next one takes its position; a skipped or partly answered one stays, so the position moves on. Entries with a TMDB id link to the comparison screen ("Refresh from TMDB").
+
 ## Frontend
 
 By type, under `frontend/src/app/`:
 
 ```
-models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search); no logic
-services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search
+models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search, task); no logic
+services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search, task
 pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks
 components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon, similar-entries,
                tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel,
