@@ -1,11 +1,14 @@
 package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
+import com.pmdb.controller.dto.tmdb.FullTmdbPreviewResponse;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbGenreDto;
+import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
 import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
 import com.pmdb.model.SeasonInfo;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
@@ -14,7 +17,7 @@ import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-/** TMDB model values to response DTOs. */
+/** TMDB model values to response DTOs. The preview's shape is chosen by mode ({@link #toPreview}). */
 @Mapper
 public interface TmdbDtoMapper {
 
@@ -27,6 +30,20 @@ public interface TmdbDtoMapper {
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	TmdbValuesResponse toValues(TmdbValues values);
+
+	/**
+	 * The preview in the session's shape: full mode gets {@code hidden}, pre-ticked when TMDB flags the title adult or
+	 * softcore; normal mode gets {@link TmdbValuesResponse}, which has no such property.
+	 */
+	default TmdbPreviewView toPreview(SessionContext ctx, TmdbValues values) {
+		return ctx.fullAccess() ? toFullPreview(values) : toValues(values);
+	}
+
+	@Mapping(target = "genres", expression = "java(genres(values))")
+	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
+	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
+	@Mapping(target = "hidden", source = "adultOrSoftcore")
+	FullTmdbPreviewResponse toFullPreview(TmdbValues values);
 
 	SeasonDto toSeason(SeasonInfo season);
 

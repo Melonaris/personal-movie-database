@@ -62,7 +62,9 @@ public class TmdbService {
 
 	/**
 	 * The preview ("blueprint") of a new entry: TMDB's values mapped to the entry's fields, genres filtered for the
-	 * session. Saves nothing. 404 if TMDB doesn't know the id.
+	 * session. Saves nothing. 404 if TMDB doesn't know the id, and in normal mode also if TMDB flags it adult (see
+	 * {@link TmdbClient#movie}). {@link TmdbValues#adultOrSoftcore()} is what the full-mode preview pre-ticks
+	 * "hidden" from; the controller's mapper gives it to full sessions only.
 	 */
 	@Transactional(readOnly = true)
 	public TmdbValues preview(SessionContext ctx, EntryType type, Integer tmdbId) {
@@ -87,10 +89,11 @@ public class TmdbService {
 			throw new FieldValidationException("tmdbId", "The entry has no TMDB id");
 		}
 		boolean series = e.getType() == EntryType.SERIES;
+		// the entry's own values: TMDB's content flags don't apply (and the diff never shows them)
 		TmdbValues current = new TmdbValues(e.getType(), e.getTmdbId(), e.getTitle(), e.getOriginalTitle(),
 				e.getReleaseDate(), e.getDescription(), e.getPosterPath(), e.getRuntimeMinutes(), e.getSeriesStatus(),
 				loaded.genres().stream().map(g -> new GenreRef(g.getTmdbGenreId(), g.getName())).toList(),
-				series ? entries.seasons(ctx, entryId) : null);
+				series ? entries.seasons(ctx, entryId) : null, false);
 		TmdbValues tmdb;
 		try {
 			tmdb = forSession(ctx, fetch(ctx, e.getType(), e.getTmdbId()));

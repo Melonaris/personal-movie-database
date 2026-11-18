@@ -84,6 +84,10 @@ export class AddPage implements OnInit {
   protected readonly fields = this.fieldService.fields;
   /** The hide toggle exists only for full-mode sessions (the field list has `hidden`). */
   protected readonly hiddenDefault = computed(() => (this.fieldService.canHide() ? false : undefined));
+  /** The preview's toggle starts ticked when the full-mode preview says so (TMDB flags the title adult or softcore). */
+  protected readonly previewHidden = computed(() =>
+    this.fieldService.canHide() ? (this.preview()?.hidden ?? false) : undefined,
+  );
   protected readonly manualInitial = computed<Record<string, FieldValue>>(() => {
     const title = this.title().trim();
     const initial: Record<string, FieldValue> = {};

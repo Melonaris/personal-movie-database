@@ -74,7 +74,7 @@
       <app-tmdb-preview
         [fields]="fields()"
         [tmdb]="values"
-        [hidden]="hiddenDefault()"
+        [hidden]="previewHidden()"
         [serverErrors]="errors()"
         [busy]="busy()"
         [tagSuggestions]="tagSuggestions()"

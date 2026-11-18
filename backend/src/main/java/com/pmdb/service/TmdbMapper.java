@@ -34,13 +34,14 @@ public class TmdbMapper {
 
 	public TmdbValues movie(TmdbMovie m) {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
-				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null);
+				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
+				flagged(m.adult(), m.softcore()));
 	}
 
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
-				seasons(s.seasons()));
+				seasons(s.seasons()), flagged(s.adult(), s.softcore()));
 	}
 
 	public List<TmdbSearchHit> searchHits(EntryType type, TmdbSearchPage page) {
@@ -68,6 +69,11 @@ public class TmdbMapper {
 			case "in production", "planned", "pilot" -> SeriesStatus.IN_PRODUCTION;
 			default -> null;
 		};
+	}
+
+	/** TMDB flags the title adult or softcore (an absent flag counts as not flagged). */
+	private static boolean flagged(Boolean adult, Boolean softcore) {
+		return Boolean.TRUE.equals(adult) || Boolean.TRUE.equals(softcore);
 	}
 
 	private static List<GenreRef> genres(List<TmdbGenre> genres) {

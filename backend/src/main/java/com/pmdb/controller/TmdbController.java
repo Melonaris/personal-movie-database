@@ -2,7 +2,7 @@ package com.pmdb.controller;
 
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
-import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
+import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
 import com.pmdb.controller.mapper.TmdbDtoMapper;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.enums.EntryType;
@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
  * TMDB, proxied (the key never reaches the browser). Nothing here saves anything.
  * <ul>
  * <li>{@code GET /api/tmdb/search?query=&type=}: TMDB search results</li>
- * <li>{@code GET /api/tmdb/preview?tmdbId=&type=}: TMDB's values mapped to the entry's fields</li>
+ * <li>{@code GET /api/tmdb/preview?tmdbId=&type=}: TMDB's values mapped to the entry's fields (full mode: plus
+ * {@code hidden}, pre-ticked for a title TMDB flags adult or softcore)</li>
  * <li>{@code GET /api/entries/{id}/tmdb-diff}: the comparison screen of an entry with a TMDB id (only differing
  * fields); a hidden entry in normal mode is a bare 404 like any other id the session can't see</li>
  * </ul>
@@ -44,9 +45,9 @@ public class TmdbController {
 	}
 
 	@GetMapping("/api/tmdb/preview")
-	public TmdbValuesResponse preview(SessionContext ctx, @RequestParam(required = false) Integer tmdbId,
+	public TmdbPreviewView preview(SessionContext ctx, @RequestParam(required = false) Integer tmdbId,
 			@RequestParam(required = false) EntryType type) {
-		return mapper.toValues(tmdb.preview(ctx, type, tmdbId));
+		return mapper.toPreview(ctx, tmdb.preview(ctx, type, tmdbId));
 	}
 
 	@GetMapping("/api/entries/{id}/tmdb-diff")

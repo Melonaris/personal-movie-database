@@ -12,10 +12,11 @@ import java.util.List;
  * sides of the comparison screen). A property is absent when TMDB doesn't provide it. {@code genres} are
  * {@code {tmdbGenreId, name}} (genres the session must not see are left out); to apply them, the client sends their
  * ids as {@code EntryRequest.tmdbGenreIds}; {@code seasons} (series only) are what {@code seasonCount} and
- * {@code totalEpisodes} are computed from.
+ * {@code totalEpisodes} are computed from. The full-mode preview is {@link FullTmdbPreviewResponse}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TmdbValuesResponse(EntryType type, Integer tmdbId, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		List<TmdbGenreDto> genres, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes) {
+		List<TmdbGenreDto> genres, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes)
+		implements TmdbPreviewView {
 }

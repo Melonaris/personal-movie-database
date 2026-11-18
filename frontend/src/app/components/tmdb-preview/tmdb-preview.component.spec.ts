@@ -144,4 +144,25 @@ describe('TmdbPreviewComponent', () => {
     cmp().submit();
     expect(emitted[0].hidden).toBe(false);
   });
+
+  it('full mode: a pre-ticked toggle sends hidden, can be unticked, and a new title starts at its default again', async () => {
+    await render(HEAT_PREVIEW, [...TMDB_FIELDS, HIDDEN_FIELD], true);
+    const toggle = () => el().querySelector('.hide-toggle button') as HTMLButtonElement;
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().submit();
+    expect(emitted[0].hidden).toBe(true);
+
+    toggle().click();
+    fixture.detectChanges();
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    cmp().submit();
+    expect(emitted[1].hidden).toBe(false);
+
+    // another title with the same default: ticked again
+    fixture.componentRef.setInput('tmdb', { ...HEAT_PREVIEW, tmdbId: 950 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+  });
 });

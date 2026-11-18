@@ -5,7 +5,8 @@ import { Router, provideRouter } from '@angular/router';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { TmdbPreviewComponent } from '../../components/tmdb-preview/tmdb-preview.component';
 import { FieldDef } from '../../models/field.model';
-import { FULL_FIELDS, NORMAL_FIELDS, normalEntry } from '../../testing/test-entries';
+import { TmdbValues } from '../../models/tmdb.model';
+import { FULL_FIELDS, HIDDEN_FIELD, NORMAL_FIELDS, normalEntry } from '../../testing/test-entries';
 import { HEAT_PREVIEW, HEAT_RESULT, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known } from '../../utils/field-values';
 import { AddPage } from './add.page';
@@ -171,6 +172,47 @@ describe('AddPage', () => {
     page().skipTmdb();
     await stable();
     expect(el().querySelector('.hide-toggle')).not.toBeNull();
+  });
+
+  /** Title check → TMDB search → pick → preview, with the given preview response. */
+  async function toPreviewOf(preview: TmdbValues) {
+    page().setTitle('Heat');
+    page().checkTitle();
+    expectSimilar({ title: 'Heat', type: 'MOVIE' }).flush([]);
+    http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
+    page().pick(HEAT_RESULT);
+    expectSimilar({ type: 'MOVIE', tmdbId: '949' }).flush([]);
+    http.expectOne((r) => r.url === '/api/tmdb/preview').flush(preview);
+    await stable();
+  }
+
+  const toggleChecked = () => el().querySelector('.hide-toggle button')?.getAttribute('aria-checked');
+
+  it('full mode pre-ticks "hidden" when the preview says so, and creates the entry hidden', async () => {
+    await render([...TMDB_FIELDS, HIDDEN_FIELD]);
+    await toPreviewOf({ ...HEAT_PREVIEW, hidden: true });
+    expect(toggleChecked()).toBe('true');
+    const preview = component(TmdbPreviewComponent);
+    preview.setOwn('status', known('WANT_TO_WATCH'));
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(preview.submit()).toBe(true);
+    const create = http.expectOne('/api/entries');
+    expect(create.request.body).toMatchObject({ tmdbId: 949, hidden: true });
+    create.flush(normalEntry('e1', 'Heat'));
+  });
+
+  it('full mode starts unticked for an ordinary title', async () => {
+    await render([...TMDB_FIELDS, HIDDEN_FIELD]);
+    await toPreviewOf({ ...HEAT_PREVIEW, hidden: false });
+    expect(toggleChecked()).toBe('false');
+  });
+
+  it('normal mode shows no hide toggle in the preview', async () => {
+    await render(TMDB_FIELDS);
+    await toPreviewOf(HEAT_PREVIEW);
+    expect(page().step()).toBe('preview');
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+    expect(el().textContent).not.toMatch(/hidden/i);
   });
 
   it('asks the label service for suggestions', async () => {

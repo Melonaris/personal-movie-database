@@ -8,6 +8,8 @@ import com.pmdb.controller.dto.entry.FullEntryResponse;
 import com.pmdb.controller.dto.export.ExportEntry;
 import com.pmdb.controller.dto.export.FullExportEntry;
 import com.pmdb.controller.dto.export.ImportEntry;
+import com.pmdb.controller.dto.tmdb.FullTmdbPreviewResponse;
+import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.field.FieldKind;
@@ -124,6 +126,21 @@ class FieldPlumbingTest {
 			}
 		}
 		assertThat(missing).as("input / request members missing for fields (see architecture.md checklist)").isEmpty();
+	}
+
+	/**
+	 * Step 10: the full-mode preview is {@link TmdbValuesResponse} plus {@code hidden}, in the same order, so a TMDB
+	 * field added to one shape can't be forgotten in the other (architecture.md checklist, item 7).
+	 */
+	@Test
+	void theFullModePreviewIsTheTmdbValuesPlusHidden() {
+		List<String> values = Arrays.stream(TmdbValuesResponse.class.getRecordComponents())
+			.map(RecordComponent::getName)
+			.toList();
+		List<String> expected = new ArrayList<>(values);
+		expected.add("hidden");
+		assertThat(Arrays.stream(FullTmdbPreviewResponse.class.getRecordComponents()).map(RecordComponent::getName))
+			.containsExactlyElementsOf(expected);
 	}
 
 }

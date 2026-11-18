@@ -51,7 +51,7 @@ export class TmdbPreviewComponent {
   /** All fields from /api/fields. */
   readonly fields = input<FieldDef[]>([]);
   readonly tmdb = input.required<TmdbValues>();
-  /** Undefined (normal mode) means no hide toggle at all. */
+  /** Undefined (normal mode) means no hide toggle at all; otherwise the toggle's starting value. */
   readonly hidden = input<boolean | undefined>(undefined);
   readonly tagSuggestions = input<Label[]>([]);
   readonly genreSuggestions = input<Label[]>([]);
@@ -137,13 +137,14 @@ export class TmdbPreviewComponent {
   });
 
   constructor() {
-    // a new TMDB title starts over: everything applied, nothing of one's own
+    // a new TMDB title starts over: everything applied, nothing of one's own, the toggle at its default
     effect(() => {
       this.tmdb();
       untracked(() => {
         this.apply.set({});
         this.own.set({});
         this.applySeasons.set(true);
+        this.hiddenValue.set(this.hidden() ?? false);
         this.localErrors.set({});
       });
     });

@@ -47,6 +47,11 @@ export interface TmdbValues {
   seasons?: Season[];
   seasonCount?: number;
   totalEpisodes?: number;
+  /**
+   * Only in full-mode previews: the default of the hide toggle (true when TMDB flags the title adult or softcore).
+   * Normal-mode responses never have it.
+   */
+  hidden?: boolean;
 }
 
 /**

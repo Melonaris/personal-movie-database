@@ -23,9 +23,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Step 10: TMDB's adult titles exist only in full mode. Against fixtures derived from the recordings (no real adult
@@ -218,6 +223,89 @@ class TmdbAdultTest {
 		// full mode still answers from its own cache
 		ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990100"));
 		tmdb.verify(3, getRequestedFor(urlPathEqualTo("/3/movie/990100")));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// 10.3 full mode pre-ticks "hidden" for adult and softcore titles; normal mode never sees the pre-tick
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void theFullModePreviewPreTicksHiddenForAdultAndSoftcoreTitles() throws Exception {
+		for (String preview : List.of("type=MOVIE&tmdbId=990100", "type=MOVIE&tmdbId=990101",
+				"type=SERIES&tmdbId=990110")) {
+			assertThat(ok(api.get(full, "/api/tmdb/preview?" + preview)).get("hidden").asBoolean()).as(preview)
+				.isTrue();
+		}
+		for (String preview : List.of("type=MOVIE&tmdbId=949", "type=SERIES&tmdbId=1396")) {
+			JsonNode p = ok(api.get(full, "/api/tmdb/preview?" + preview));
+			assertThat(p.has("hidden")).as(preview + ": full mode always has the toggle's default").isTrue();
+			assertThat(p.get("hidden").asBoolean()).as(preview).isFalse();
+		}
+	}
+
+	@Test
+	void normalModeNeverSeesThePreTick() throws Exception {
+		// a softcore title is no adult one: normal mode may preview it, but nothing tells it the flag
+		JsonNode softcore = ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=990101"));
+		ObjectNode fullWithoutHidden = (ObjectNode) ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990101"));
+		fullWithoutHidden.remove("hidden");
+		assertThat(softcore).isEqualTo(fullWithoutHidden);
+		assertThat(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=990101").getContentAsString())
+			.doesNotContainIgnoringCase("hidden")
+			.doesNotContain("\"adult\"")
+			.doesNotContain("\"softcore\"");
+	}
+
+	/** The add flow in full mode: the preview's values, its {@code hidden} default (or the user's), a status. */
+	private JsonNode addFromFullPreview(String type, int tmdbId, Boolean overrideHidden) throws Exception {
+		ObjectNode request = (ObjectNode) ok(api.get(full, "/api/tmdb/preview?type=" + type + "&tmdbId=" + tmdbId));
+		request.remove("seasonCount");
+		request.remove("totalEpisodes");
+		ArrayNode ids = JsonNodeFactory.instance.arrayNode();
+		request.get("genres").forEach(g -> ids.add(g.get("tmdbGenreId").asInt()));
+		request.remove("genres");
+		request.set("tmdbGenreIds", ids);
+		if (overrideHidden != null) {
+			request.put("hidden", overrideHidden);
+		}
+		request.put("status", "WANT_TO_WATCH");
+		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));
+		MockHttpServletResponse created = mvc
+			.perform(MockMvcRequestBuilders.post("/api/entries")
+				.cookie(full)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(request.toString()))
+			.andReturn()
+			.getResponse();
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		return read(created);
+	}
+
+	@Test
+	void fullModeAddsAnAdultTitleHiddenUnlessUnticked() throws Exception {
+		JsonNode movie = addFromFullPreview("MOVIE", 990100, null);
+		assertThat(movie.get("hidden").asBoolean()).isTrue();
+		assertThat(movie.get("title").asString()).isEqualTo("Fake Adult Test Movie");
+		assertThat(movie.get("genres")).hasSize(3); // linked by TMDB genre id, like any TMDB title
+		JsonNode series = addFromFullPreview("SERIES", 990110, null);
+		assertThat(series.get("hidden").asBoolean()).isTrue();
+		assertThat(series.get("seasonCount").asInt()).isEqualTo(5);
+
+		// in normal mode they can be neither found nor opened, and the duplicate check doesn't see them
+		for (JsonNode e : List.of(movie, series)) {
+			assertThat(api.get(normal, "/api/entries/" + e.get("id").asString()).getStatus()).isEqualTo(404);
+		}
+		assertThat(ok(api.get(normal, "/api/entries/similar?type=MOVIE&tmdbId=990100"))).isEmpty();
+		assertThat(ok(api.get(normal, "/api/entries/similar?title=Fake Adult Test Movie"))).isEmpty();
+		assertThat(ok(api.get(normal, "/api/entries")).get("total").asInt()).isZero();
+		// full mode's duplicate check does see it
+		assertThat(ok(api.get(full, "/api/entries/similar?type=MOVIE&tmdbId=990100"))).singleElement()
+			.satisfies(n -> assertThat(n.get("hidden").asBoolean()).isTrue());
+
+		// the user can untick it
+		JsonNode visible = addFromFullPreview("MOVIE", 990101, false);
+		assertThat(visible.get("hidden").asBoolean()).isFalse();
+		assertThat(api.get(normal, "/api/entries/" + visible.get("id").asString()).getStatus()).isEqualTo(200);
 	}
 
 }
