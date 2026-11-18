@@ -316,6 +316,38 @@ class FieldStateServiceTest {
 			.toList();
 	}
 
+	// --- watch tracking: the automatic status change --------------------------------------------------------------
+
+	@Test
+	void markWatchedSetsWatchedFromWantToWatchFromNullAndFromUnknownAndRemovesTheMarker() {
+		for (EntryStatus before : new EntryStatus[] { EntryStatus.WANT_TO_WATCH, null }) {
+			Entry movie = persistedMovie();
+			movie.setStatus(before);
+			service.markWatched(movie);
+			assertThat(reload(movie).get("status")).isEqualTo(FieldState.KNOWN);
+			assertThat(em.find(Entry.class, movie.getId()).getStatus()).isEqualTo(EntryStatus.WATCHED);
+		}
+		Entry unknown = persistedMovie();
+		unknown.addUnknownMarker("status");
+		em.flush();
+		assertThat(markers(unknown)).containsExactly("status");
+		service.markWatched(unknown);
+		em.flush();
+		assertThat(markers(unknown)).isEmpty();
+		assertThat(reload(unknown).get("status")).isEqualTo(FieldState.KNOWN);
+	}
+
+	@Test
+	void markWatchedLeavesAnAlreadyWatchedEntryAlone() {
+		Entry movie = persistedMovie();
+		movie.setStatus(EntryStatus.WATCHED);
+		em.flush();
+		java.time.Instant updated = movie.getUpdatedAt();
+		service.markWatched(movie);
+		assertThat(movie.getUpdatedAt()).isEqualTo(updated);
+		assertThat(movie.getStatus()).isEqualTo(EntryStatus.WATCHED);
+	}
+
 	private Entry persistedMovie() {
 		Entry movie = new Entry(EntryType.MOVIE, "Heat");
 		em.persist(movie);

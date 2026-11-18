@@ -59,7 +59,7 @@ Hidden mode is security-relevant (plan.md â†’ Feature 3 and its leak checklist).
 `repository/spec/` holds small, reusable building blocks:
 
 - `VisibilitySpecs`: `visibleTo(ctx)`, `tagVisibleTo(ctx)`, `genreVisibleTo(ctx)`
-- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `hiddenIs(flag)` (full mode only), `hasStatus(status)`, `statusIsMissing()`, `quickFilter(filter)` (Watchlist / Watched / Status needs input)
+- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `hiddenIs(flag)` (full mode only), `hasStatus(status)`, `statusIsMissing()`, `quickFilter(filter)` (Watchlist / Watched / Currently watching / Status needs input), `currentlyWatching()` (EXISTS on an IN_PROGRESS watchthrough; a `Specification`, so `quickFilter` returns a `Specification` too)
 - `LabelSpecs`: `nameContains(q)`, `hasId(id)`, the sort `BY_NAME`
 
 Entry specs are `PredicateSpecification`s, so they also compose into counts and deletes (`DeleteSpecification`); label visibility needs a subquery and is a `Specification`. A null argument means "no restriction" (`unrestricted()`), so optional filters compose without `if`s. Sorting is a Spring Data `Sort` (case-insensitive title, `nullsLast` for the release date).
@@ -83,6 +83,12 @@ A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.q
 - **Responses:** `EntryResponse` has the typed fields (absent when empty), the computed fields (`lastWatched`, `seasonCount`, `totalEpisodes`, `watchthroughStatus`), `tags` and `genres` as `{id, name}` labels, timestamps and `fieldStates`. `FullEntryResponse` additionally has `hidden`, and its labels are `{id, name, hidden}`. Lists are `PageResponse {items, total, page, size}`.
 - Field keys are the property names, except that the field keys `tag` / `genre` are the properties `tags` / `genres`. `fieldStates`, `unknownFields`, `/api/fields` and error keys always use field keys.
 - **Errors** (`ApiExceptionHandler`, one format): 400 `{"errors": {fieldKey: message}}` for validation errors from the service, Bean Validation, unreadable or mistyped JSON and bad parameters; a missing required parameter is 400 `{"errors": {param: "is required"}}`; a bare 404 for anything the session can't see (also a TMDB id TMDB doesn't know in search/preview); 503 `{"errors": {"tmdb": message}}` when TMDB is not configured, rejects the key or can't be reached; bare 401 / 429 from security and login. Messages only ever describe what the client sent.
+
+### Watch tracking
+
+- `WatchEventService` (movies) and `WatchthroughService` (series) load the entry through `EntryService.load(ctx, id)`, so a hidden entry in normal mode, a trashed one and a nonexistent one are the same bare 404 for every watch call, including `GET /api/continue-watching` (`WatchthroughRepository.findAllRunning(ctx)` joins to the entry and filters on `hidden` and `deleted_at`). The watch repositories only take events and watchthroughs through methods with a `SessionContext` (`findForEntry`, `findOwned`, `findRunning`, `remove`, ...); an event or watchthrough is only reachable through its own entry's URL.
+- The status change is one method: `FieldStateService.markWatched(entry)` sets WATCHED from WANT_TO_WATCH or null and removes the unknown marker on `status`; it is called when a viewing is logged or a watchthrough is started, never reverted (deleting a viewing or abandoning leaves WATCHED).
+- Endpoints: `GET|POST /api/entries/{id}/watch-events`, `PUT|DELETE /api/entries/{id}/watch-events/{eventId}`; `GET|POST /api/entries/{id}/watchthroughs`, `PUT /api/entries/{id}/watchthroughs/{wid}/progress`, `POST .../{wid}/finish|abandon`, `DELETE .../{wid}`; `GET /api/continue-watching` (`[{entry, watchthrough}]`, the entry in the session's shape). The DTOs in `controller/dto/watch/` never have a `hidden` property. A watchthrough response carries `seasonEpisodes`, `episodesWatched` and `totalEpisodes` when the series has season data ("S2E5 of 8 · 13/24 episodes").
 
 ## Frontend
 

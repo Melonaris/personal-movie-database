@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 5, sub-task 5.3
+- **Next:** Step 5, sub-task 5.4
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -66,7 +66,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step 5: Watch tracking (sonnet, medium)
 - [x] 5.1 Watch events + lastWatched
 - [x] 5.2 Watchthroughs
-- [ ] 5.3 Automatic status change
+- [x] 5.3 Automatic status change
 - [ ] 5.4 Frontend
 - [ ] 5.5 Tests
 - [ ] Step 5 done criteria verified
