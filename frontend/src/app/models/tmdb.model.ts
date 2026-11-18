@@ -8,6 +8,15 @@ export interface Season {
   episodeCount: number;
 }
 
+/**
+ * A genre in TMDB values. To apply it, send its `tmdbGenreId` in `EntryRequest.tmdbGenreIds` (the backend links the
+ * genre with that TMDB id). The id is absent only for a genre of yours without one (the comparison screen's `current`).
+ */
+export interface TmdbGenre {
+  tmdbGenreId?: number;
+  name: string;
+}
+
 /** One result of GET /api/tmdb/search. `posterPath` is a path on TMDB's image CDN. */
 export interface TmdbSearchResult {
   tmdbId: number;
@@ -34,7 +43,7 @@ export interface TmdbValues {
   posterPath?: string;
   runtimeMinutes?: number;
   seriesStatus?: SeriesStatus;
-  genres?: string[];
+  genres?: TmdbGenre[];
   seasons?: Season[];
   seasonCount?: number;
   totalEpisodes?: number;

@@ -8,6 +8,7 @@ import com.pmdb.model.enums.SeriesStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -25,6 +26,9 @@ import java.util.Set;
  * <ul>
  * <li>{@code tags} / {@code genres}: lists of names (field keys {@code tag} / {@code genre}); null or empty removes
  * them</li>
+ * <li>{@code tmdbGenreIds}: TMDB genre ids (of the entry's TMDB title) to apply, resolved by the server to the genre
+ * with that {@code tmdb_genre_id} (created with it if there is none). Like {@code genres} it sets field
+ * {@code genre}; when both are present, the entry gets the union. Needs the entry's {@code tmdbId}.</li>
  * <li>{@code seasons}: series only; replaces all seasons of the series (null or empty removes them). Not a field:
  * {@code seasonCount} and {@code totalEpisodes} are computed from them.</li>
  * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
@@ -66,6 +70,8 @@ public class EntryRequest {
 	private List<String> tags;
 
 	private List<String> genres;
+
+	private List<@NotNull(message = "must only contain TMDB genre ids") @Min(value = 1, message = "must only contain TMDB genre ids") Integer> tmdbGenreIds;
 
 	private List<@Valid SeasonDto> seasons;
 
@@ -188,6 +194,16 @@ public class EntryRequest {
 
 	public void setGenres(List<String> genres) {
 		this.genres = genres;
+		present("genre");
+	}
+
+	public List<Integer> getTmdbGenreIds() {
+		return tmdbGenreIds;
+	}
+
+	/** Present (even as null or empty) means: apply these TMDB genres; null counts as an empty list. */
+	public void setTmdbGenreIds(List<Integer> tmdbGenreIds) {
+		this.tmdbGenreIds = tmdbGenreIds == null ? List.of() : tmdbGenreIds;
 		present("genre");
 	}
 

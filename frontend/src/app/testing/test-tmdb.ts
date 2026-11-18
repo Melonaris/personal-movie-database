@@ -51,7 +51,10 @@ export const HEAT_PREVIEW: TmdbValues = {
   description: 'A crime saga.',
   posterPath: '/heat.jpg',
   runtimeMinutes: 170,
-  genres: ['Action', 'Crime'],
+  genres: [
+    { tmdbGenreId: 28, name: 'Action' },
+    { tmdbGenreId: 80, name: 'Crime' },
+  ],
 };
 
 export const BREAKING_BAD_PREVIEW: TmdbValues = {
@@ -62,7 +65,7 @@ export const BREAKING_BAD_PREVIEW: TmdbValues = {
   releaseDate: '2008-01-20',
   description: 'A chemistry teacher turns to crime.',
   seriesStatus: 'ENDED',
-  genres: ['Drama'],
+  genres: [{ tmdbGenreId: 18, name: 'Drama' }],
   seasons: [
     { seasonNumber: 1, episodeCount: 7 },
     { seasonNumber: 2, episodeCount: 13 },

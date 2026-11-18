@@ -61,11 +61,21 @@ describe('TmdbPreviewComponent', () => {
         runtimeMinutes: 170,
         posterPath: '/heat.jpg',
         tmdbId: 949,
-        genres: ['Action', 'Crime'],
+        tmdbGenreIds: [28, 80],
         status: 'WATCHED',
       },
     ]);
     expect(emitted[0]).not.toHaveProperty('hidden');
+  });
+
+  it("sends TMDB's genres by TMDB id and own genres by name", async () => {
+    await render(HEAT_PREVIEW);
+    cmp().setApplied(row('genre'), false);
+    cmp().setOwn('genre', known(['Crime', 'Heist']));
+    cmp().setOwn('status', known('WATCHED'));
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0].genres).toEqual(['Heist']);
+    expect(emitted[0].tmdbGenreIds).toEqual([80]);
   });
 
   it('unticking a row overwrites it with an own value, or marks it unknown', async () => {

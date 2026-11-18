@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -75,7 +77,7 @@ class TmdbApiTest {
 
 	private static List<String> texts(JsonNode list) {
 		List<String> result = new ArrayList<>();
-		list.forEach(n -> result.add(n.asString()));
+		list.forEach(n -> result.add(n.isObject() ? n.get("name").asString() : n.asString())); // genres: {tmdbGenreId, name}
 		return result;
 	}
 
@@ -130,6 +132,7 @@ class TmdbApiTest {
 		assertThat(p.get("posterPath").asString()).isEqualTo("/umSVjVdbVwtx5ryCA2QXL44Durm.jpg");
 		assertThat(p.get("runtimeMinutes").asInt()).isEqualTo(170);
 		assertThat(texts(p.get("genres"))).containsExactly("Crime", "Drama", "Action");
+		assertThat(p.get("genres").get(0).get("tmdbGenreId").asInt()).isEqualTo(80);
 		assertThat(p.has("seasons")).isFalse();
 		assertThat(p.has("seriesStatus")).isFalse();
 		assertThat(p.has("status")).as("TMDB never provides the watch status").isFalse();
@@ -197,6 +200,11 @@ class TmdbApiTest {
 		ObjectNode request = (ObjectNode) ok(api.get(normal, "/api/tmdb/preview?type=" + type + "&tmdbId=" + tmdbId));
 		request.remove("seasonCount");
 		request.remove("totalEpisodes");
+		// applying TMDB's genres: their TMDB ids, resolved by the server
+		ArrayNode ids = JsonNodeFactory.instance.arrayNode();
+		request.get("genres").forEach(g -> ids.add(g.get("tmdbGenreId").asInt()));
+		request.remove("genres");
+		request.set("tmdbGenreIds", ids);
 		request.put("status", status);
 		MockHttpServletResponse created = mvc
 			.perform(MockMvcRequestBuilders.post("/api/entries")
@@ -224,8 +232,10 @@ class TmdbApiTest {
 		assertThat(bb.get("totalEpisodes").asInt()).isEqualTo(62);
 		assertThat(bb.get("status").asString()).isEqualTo("WANT_TO_WATCH");
 
-		// TMDB genres were created once and are shared ("Drama" and "Crime" are on both)
+		// TMDB genres were created once, with their TMDB ids, and are shared ("Drama" and "Crime" are on both)
 		assertThat(jdbc.queryForObject("select count(*) from genre", Integer.class)).isEqualTo(3);
+		assertThat(jdbc.queryForList("select tmdb_genre_id from genre order by tmdb_genre_id", Integer.class))
+			.containsExactly(18, 28, 80);
 		// right after adding, both are duplicates by TMDB id, and their comparison is clean
 		JsonNode same = ok(api.get(normal, "/api/entries/similar?type=SERIES&tmdbId=1396"));
 		assertThat(same).singleElement().satisfies(n -> assertThat(n.get("sameTmdbId").asBoolean()).isTrue());

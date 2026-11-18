@@ -6,7 +6,7 @@ import { FieldDef, FieldValue } from '../../models/field.model';
 import { TmdbDiff } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
 import { fieldValueOf, MISSING, toEntryRequest } from '../../utils/field-values';
-import { seasonsSummary, tmdbValueOf } from '../../utils/tmdb-values';
+import { seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 
 /** One differing field (or the seasons) of the comparison screen. */
 interface DiffRow {
@@ -97,6 +97,10 @@ export class TmdbDiffComponent {
       }
     }
     const request = toEntryRequest(values);
+    if (values['genre']) {
+      // TMDB's genres by their TMDB id
+      withTmdbGenreIds(request, this.diff().tmdb.genres);
+    }
     if (this.isSelected('seasons')) {
       request.seasons = (this.diff().tmdb.seasons ?? []).map((s) => ({ ...s }));
     }

@@ -72,6 +72,25 @@ describe('TmdbDiffComponent', () => {
     expect(emitted).toEqual([{ runtimeMinutes: 170, seasons: diff.tmdb.seasons }]);
   });
 
+  it("takes TMDB's genres over by their TMDB id", async () => {
+    await render({
+      ...diff,
+      differing: ['genre'],
+      current: { type: 'MOVIE', tmdbId: 949, genres: [{ name: 'Crime' }] },
+      tmdb: {
+        type: 'MOVIE',
+        tmdbId: 949,
+        genres: [
+          { tmdbGenreId: 80, name: 'Crime' },
+          { tmdbGenreId: 28, name: 'Action' },
+        ],
+      },
+    });
+    cmp().toggle('genre', true);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted).toEqual([{ tmdbGenreIds: [80, 28] }]);
+  });
+
   it('says so when nothing differs', async () => {
     await render({ ...diff, differing: [], current: { type: 'MOVIE', tmdbId: 949 }, tmdb: { type: 'MOVIE', tmdbId: 949 } });
     expect(el().textContent).toContain('matches your entry');

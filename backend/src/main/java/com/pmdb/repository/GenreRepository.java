@@ -44,6 +44,34 @@ public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecific
 	}
 
 	/**
+	 * <b>For linking only:</b> the genre with this TMDB genre id, <i>hidden or not</i>, so a TMDB import links the one
+	 * genre row of a TMDB genre instead of creating a visible duplicate of a hidden one ({@code tmdb_genre_id} is
+	 * unique). Callers link it to an entry and never return it: what a session is shown comes from
+	 * {@code LabelService.visibleGenres} / {@link #search}, which leave hidden genres out in normal mode.
+	 */
+	default Optional<Genre> findForLinking(SessionContext ctx, int tmdbGenreId) {
+		return findByTmdbGenreId(tmdbGenreId);
+	}
+
+	/**
+	 * Genres without a TMDB genre id whose name equals {@code name} ignoring case, for filling in the id when a TMDB
+	 * genre of that name is applied. A normal session only gets visible ones (it must never change a hidden genre).
+	 */
+	default List<Genre> findWithoutTmdbId(SessionContext ctx, String name) {
+		return ctx.fullAccess() ? findByTmdbGenreIdIsNullAndNameIgnoreCaseOrderByIdAsc(name)
+				: findByTmdbGenreIdIsNullAndNameIgnoreCaseAndHiddenFalseOrderByIdAsc(name);
+	}
+
+	/** Use {@link #findForLinking}. */
+	Optional<Genre> findByTmdbGenreId(Integer tmdbGenreId);
+
+	/** Use {@link #findWithoutTmdbId}. */
+	List<Genre> findByTmdbGenreIdIsNullAndNameIgnoreCaseOrderByIdAsc(String name);
+
+	/** Use {@link #findWithoutTmdbId}. */
+	List<Genre> findByTmdbGenreIdIsNullAndNameIgnoreCaseAndHiddenFalseOrderByIdAsc(String name);
+
+	/**
 	 * The TMDB genre ids among {@code tmdbGenreIds} whose genre is hidden and so must not be shown to the session: in
 	 * normal mode the hidden ones, in full mode none.
 	 */

@@ -9,12 +9,13 @@ import java.util.List;
 
 /**
  * TMDB's values for one movie or series, with the entry's property names ({@code GET /api/tmdb/preview}, and both
- * sides of the comparison screen). A property is absent when TMDB doesn't provide it. {@code genres} are names
- * (genres the session must not see are left out); {@code seasons} (series only) are what {@code seasonCount} and
+ * sides of the comparison screen). A property is absent when TMDB doesn't provide it. {@code genres} are
+ * {@code {tmdbGenreId, name}} (genres the session must not see are left out); to apply them, the client sends their
+ * ids as {@code EntryRequest.tmdbGenreIds}; {@code seasons} (series only) are what {@code seasonCount} and
  * {@code totalEpisodes} are computed from.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TmdbValuesResponse(EntryType type, Integer tmdbId, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		List<String> genres, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes) {
+		List<TmdbGenreDto> genres, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes) {
 }

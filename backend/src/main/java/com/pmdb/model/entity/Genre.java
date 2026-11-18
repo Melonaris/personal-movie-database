@@ -42,6 +42,11 @@ public class Genre implements Label {
 		return tmdbGenreId;
 	}
 
+	/** Fills the TMDB genre id of a genre that was created without one (see LabelService: backfill by name). */
+	public void setTmdbGenreId(Integer tmdbGenreId) {
+		this.tmdbGenreId = tmdbGenreId;
+	}
+
 	public String getName() {
 		return name;
 	}

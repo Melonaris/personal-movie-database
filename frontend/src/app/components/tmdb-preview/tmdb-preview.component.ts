@@ -8,7 +8,7 @@ import { Label } from '../../models/label.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { formatFieldValue, validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
-import { posterUrl, seasonsSummary, tmdbValueOf } from '../../utils/tmdb-values';
+import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { EntryCard, EntryCardComponent } from '../entry-card/entry-card.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
@@ -208,7 +208,8 @@ export class TmdbPreviewComponent {
       return false;
     }
     const chosen = Object.fromEntries(Object.entries(values).filter(([, v]) => v.state !== 'MISSING'));
-    const request = toEntryRequest(chosen);
+    // TMDB's genres go by their TMDB id, so the backend links TMDB's genre rather than one with the same name
+    const request = withTmdbGenreIds(toEntryRequest(chosen), this.tmdb().genres);
     request.type = this.type();
     if (this.seasons().length && this.applySeasons()) {
       request.seasons = this.seasons().map((s) => ({ ...s }));

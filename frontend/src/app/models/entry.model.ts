@@ -42,7 +42,8 @@ export interface Entry {
 /**
  * Create / update body. PATCH changes only the properties that are present: a property with `null` clears the field,
  * a key in `unknownFields` marks it unknown. `seasons` (series only) replaces all seasons of the series. `hidden` is
- * only sent from full mode.
+ * only sent from full mode. `tmdbGenreIds` applies TMDB genres of the entry's TMDB title by their TMDB id (resolved by
+ * the backend); together with `genres` (names) the entry gets both.
  */
 export interface EntryRequest {
   type?: EntryType;
@@ -57,6 +58,7 @@ export interface EntryRequest {
   seriesStatus?: SeriesStatus | null;
   tags?: string[] | null;
   genres?: string[] | null;
+  tmdbGenreIds?: number[];
   seasons?: Season[] | null;
   unknownFields?: string[];
   hidden?: boolean;

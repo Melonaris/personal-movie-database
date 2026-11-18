@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { HEAT_PREVIEW } from '../testing/test-tmdb';
 import { known } from './field-values';
-import { posterUrl, seasonsSummary, tmdbErrorOf, tmdbValueOf } from './tmdb-values';
+import { posterUrl, seasonsSummary, tmdbErrorOf, tmdbValueOf, withTmdbGenreIds } from './tmdb-values';
 
 describe('tmdb-values', () => {
   it('reads TMDB values by field key; absent or empty is undefined', () => {
@@ -14,6 +14,16 @@ describe('tmdb-values', () => {
     expect(tmdbValueOf(HEAT_PREVIEW, 'tag')).toBeUndefined();
     expect(tmdbValueOf({ ...HEAT_PREVIEW, genres: [] }, 'genre')).toBeUndefined();
     expect(tmdbValueOf(null, 'title')).toBeUndefined();
+  });
+
+  it("sends TMDB's genres by their TMDB id and keeps other names", () => {
+    const tmdb = HEAT_PREVIEW.genres;
+    expect(withTmdbGenreIds({ genres: ['Action', 'Crime'] }, tmdb)).toEqual({ tmdbGenreIds: [28, 80] });
+    expect(withTmdbGenreIds({ genres: ['crime', 'Heist'] }, tmdb)).toEqual({ genres: ['Heist'], tmdbGenreIds: [80] });
+    // no genres chosen: still marked as coming from this TMDB title
+    expect(withTmdbGenreIds({ title: 'Heat' }, tmdb)).toEqual({ title: 'Heat', tmdbGenreIds: [] });
+    // a genre of yours without TMDB id stays a name
+    expect(withTmdbGenreIds({ genres: ['Mine'] }, [{ name: 'Mine' }])).toEqual({ genres: ['Mine'], tmdbGenreIds: [] });
   });
 
   it('builds poster URLs on the TMDB image CDN', () => {

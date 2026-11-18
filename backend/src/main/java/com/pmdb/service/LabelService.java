@@ -1,18 +1,23 @@
 package com.pmdb.service;
 
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
 import com.pmdb.model.entity.Tag;
+import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.LabelKind;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.TagRepository;
 import com.pmdb.security.SessionContext;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -28,6 +33,13 @@ import org.springframework.transaction.annotation.Transactional;
  * this never conflicts and never reveals the hidden one).</li>
  * <li><b>Full mode</b> sees and sets all labels. A name keeps the label the entry already has with that name;
  * otherwise it takes the visible label, then the hidden one, then creates a visible one.</li>
+ * <li><b>TMDB genres</b> ({@code tmdbGenreIds}, plan.md: "a hidden genre is still linked (it's TMDB data), just not
+ * shown") are resolved by {@code tmdb_genre_id}, never by name: the genre with that id is linked whether it is hidden
+ * or not, so there is never a visible duplicate of a hidden genre. If there is none, a genre without a TMDB id with
+ * the same name (ignoring case) gets the id when exactly one such genre is a candidate (backfill; normal mode only
+ * considers visible ones); otherwise a new visible genre is created with the id. In normal mode the TMDB title's genres
+ * whose genre is hidden are linked too (the preview left them out, so the client could not choose them). Hidden
+ * genres are then left out of everything a normal session is shown, so it sees no difference.</li>
  * </ul>
  */
 @Service
@@ -41,9 +53,15 @@ public class LabelService {
 
 	private final GenreRepository genres;
 
-	public LabelService(TagRepository tags, GenreRepository genres) {
+	private final TmdbClient tmdb;
+
+	private final TmdbMapper tmdbMapper;
+
+	public LabelService(TagRepository tags, GenreRepository genres, TmdbClient tmdb, TmdbMapper tmdbMapper) {
 		this.tags = tags;
 		this.genres = genres;
+		this.tmdb = tmdb;
+		this.tmdbMapper = tmdbMapper;
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -116,7 +134,7 @@ public class LabelService {
 			setTags(ctx, entry, names(input.tags()));
 		}
 		if (input.present().contains("genre")) {
-			setGenres(ctx, entry, names(input.genres()));
+			setGenres(ctx, entry, names(input.genres()), input.tmdbGenreIds());
 		}
 	}
 
@@ -147,7 +165,9 @@ public class LabelService {
 		current.addAll(result);
 	}
 
-	private void setGenres(SessionContext ctx, Entry entry, Set<String> names) {
+	private void setGenres(SessionContext ctx, Entry entry, Set<String> names, List<Integer> tmdbGenreIds) {
+		// resolve TMDB genres first: it may fail (validation, TMDB unavailable) before anything changed
+		Set<Genre> fromTmdb = tmdbGenreIds == null ? Set.of() : tmdbGenres(ctx, entry, tmdbGenreIds);
 		Set<Genre> current = entry.getGenres();
 		Set<Genre> result = new LinkedHashSet<>();
 		if (!ctx.fullAccess()) {
@@ -162,8 +182,57 @@ public class LabelService {
 				.orElseGet(() -> genres.save(new Genre(null, name)));
 			result.add(genre);
 		}
+		result.addAll(fromTmdb);
 		current.retainAll(result);
 		current.addAll(result);
+	}
+
+	/**
+	 * The genres for the given TMDB genre ids of the entry's TMDB title, plus, in normal mode, the title's TMDB genres
+	 * whose genre is hidden. Each id must be one of the title's genres on TMDB.
+	 */
+	private Set<Genre> tmdbGenres(SessionContext ctx, Entry entry, List<Integer> ids) {
+		if (entry.getTmdbId() == null) {
+			throw new FieldValidationException("genre", "TMDB genres need the entry's TMDB id");
+		}
+		List<GenreRef> title;
+		try {
+			title = (entry.getType() == EntryType.MOVIE ? tmdbMapper.movie(tmdb.movie(entry.getTmdbId()))
+					: tmdbMapper.series(tmdb.series(entry.getTmdbId())))
+				.genres();
+		}
+		catch (NotFoundException unknownToTmdb) {
+			throw new FieldValidationException("tmdbId", "TMDB has no " + entry.getType() + " with this id");
+		}
+		Map<Integer, GenreRef> byId = new LinkedHashMap<>();
+		title.forEach(g -> byId.put(g.tmdbGenreId(), g));
+		Set<Genre> result = new LinkedHashSet<>();
+		for (Integer id : ids) {
+			GenreRef ref = byId.get(id);
+			if (ref == null) {
+				throw new FieldValidationException("genre", "TMDB genre " + id + " is not a genre of this title on TMDB");
+			}
+			result.add(genreFor(ctx, ref));
+		}
+		if (!ctx.fullAccess()) {
+			for (GenreRef ref : title) {
+				genres.findForLinking(ctx, ref.tmdbGenreId()).filter(Genre::isHidden).ifPresent(result::add);
+			}
+		}
+		return result;
+	}
+
+	/** The one genre of a TMDB genre: by its TMDB id (hidden or not), else backfilled by name, else a new one. */
+	private Genre genreFor(SessionContext ctx, GenreRef ref) {
+		return genres.findForLinking(ctx, ref.tmdbGenreId()).orElseGet(() -> {
+			List<Genre> sameName = genres.findWithoutTmdbId(ctx, ref.name());
+			if (sameName.size() == 1) {
+				Genre g = sameName.getFirst();
+				g.setTmdbGenreId(ref.tmdbGenreId());
+				return g;
+			}
+			return genres.save(new Genre(ref.tmdbGenreId(), ref.name()));
+		});
 	}
 
 }

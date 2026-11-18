@@ -107,7 +107,7 @@ Newest first. One entry per session or interruption: what was done, what is half
 
 ### Session 6: Step 4.7 follow-up (opus), in progress
 - Done so far (`step 4.7 (part)` commits): recorded TMDB fixtures (bearer-only client, stubs match `Authorization: Bearer .+`), `FixtureSecretsTest`, opt-in `TmdbLiveTest` + `TmdbFixtureRecorder` behind `TMDB_LIVE_TEST=true`.
-- **Docker Desktop is down** (it crashed at start on a stale socket file in `%LOCALAPPDATA%\Dockerun`, error dialog "Quit / Reset to factory defaults"; never reset, it would delete the `pmdb-pgdata` volume). Until it runs again, only the tests without Testcontainers could run (ArchitectureTest, FixtureSecretsTest, TmdbClientTest, TmdbMapperTest green; TmdbLiveTest green against the real TMDB). TmdbApiTest / TmdbDiffTest were updated to the recorded values but **not run yet**.
+- **Docker Desktop is down** (it crashed at start on a stale socket file in `%LOCALAPPDATA%\Docker\run`, error dialog "Quit / Reset to factory defaults"; never reset, it would delete the `pmdb-pgdata` volume). Until it runs again, only the tests without Testcontainers could run (ArchitectureTest, FixtureSecretsTest, TmdbClientTest, TmdbMapperTest green; TmdbLiveTest green against the real TMDB). TmdbApiTest / TmdbDiffTest were updated to the recorded values but **not run yet**.
 - Left: genre linking by `tmdb_genre_id`, the manual check against the real TMDB, docs, ticking 4.7.
 
 ### Session 5: Step 4 TMDB and add flow (opus)

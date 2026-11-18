@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FieldValue } from '../models/field.model';
-import { Season, TmdbValues } from '../models/tmdb.model';
+import { EntryRequest } from '../models/entry.model';
+import { Season, TmdbGenre, TmdbValues } from '../models/tmdb.model';
 import { known } from './field-values';
 
 /** TMDB's image CDN; `posterPath` values are paths on it. */
@@ -33,11 +34,44 @@ export function tmdbValueOf(values: TmdbValues | null | undefined, key: string):
   if (!values || !property) {
     return undefined;
   }
-  const v = values[property];
+  const v = property === 'genres' ? values.genres?.map((g) => g.name) : values[property];
   if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) {
     return undefined;
   }
   return known(Array.isArray(v) ? [...v] : v);
+}
+
+/**
+ * Sends TMDB's genres by their TMDB id: genre names in `request.genres` that are one of `tmdbGenres` (ignoring case)
+ * move to `request.tmdbGenreIds`, the rest stay names. `tmdbGenreIds` is always set (possibly empty), so the backend
+ * knows the genres come from this TMDB title. Returns the request.
+ */
+export function withTmdbGenreIds(request: EntryRequest, tmdbGenres: TmdbGenre[] | null | undefined): EntryRequest {
+  const byName = new Map<string, number>();
+  for (const g of tmdbGenres ?? []) {
+    if (g.tmdbGenreId !== undefined) {
+      byName.set(g.name.toLowerCase(), g.tmdbGenreId);
+    }
+  }
+  const ids: number[] = [];
+  const names: string[] = [];
+  for (const name of request.genres ?? []) {
+    const id = byName.get(name.toLowerCase());
+    if (id === undefined) {
+      names.push(name);
+    } else if (!ids.includes(id)) {
+      ids.push(id);
+    }
+  }
+  if (request.genres !== undefined) {
+    if (names.length) {
+      request.genres = names;
+    } else {
+      delete request.genres;
+    }
+  }
+  request.tmdbGenreIds = ids;
+  return request;
 }
 
 /** "5 seasons · 62 episodes", or "no seasons". */

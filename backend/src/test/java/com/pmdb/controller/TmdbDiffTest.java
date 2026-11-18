@@ -36,7 +36,9 @@ import tools.jackson.databind.JsonNode;
 class TmdbDiffTest {
 
 	static final String HEAT_OVERVIEW = "Obsessive master thief Neil McCauley leads a top-notch crew on various daring"
-			+ " heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest.";
+			+ " heists throughout Los Angeles while determined detective Vincent Hanna pursues him without rest. Each"
+			+ " man recognizes and respects the ability and the dedication of the other even though they are aware"
+			+ " their cat-and-mouse game may end in violence.";
 
 	static final List<Map<String, Integer>> BREAKING_BAD_SEASONS = List.of(season(1, 7), season(2, 13), season(3, 13),
 			season(4, 13), season(5, 16));
@@ -89,7 +91,7 @@ class TmdbDiffTest {
 
 	private static List<String> texts(JsonNode list) {
 		List<String> result = new ArrayList<>();
-		list.forEach(n -> result.add(n.asString()));
+		list.forEach(n -> result.add(n.isObject() ? n.get("name").asString() : n.asString())); // genres: {tmdbGenreId, name}
 		return result;
 	}
 

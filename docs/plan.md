@@ -160,7 +160,7 @@ private Integer rating;
   Rules that keep them from leaking in normal mode:
   - **Creating a tag** whose name matches a hidden tag creates a separate visible tag. The unique constraint is on (`name`, `hidden`), so there's no conflict error that would reveal it.
   - **Editing an entry's tags** only changes its visible tags. Hidden tag links stay untouched, exactly like the entry's `hidden` column.
-  - **TMDB import:** a hidden genre is still linked (it's TMDB data), just not shown.
+  - **TMDB import:** a hidden genre is still linked (it's TMDB data), just not shown. TMDB genres are matched by `tmdb_genre_id`, never by name, so this also holds in normal mode and never creates a visible duplicate (details in architecture.md).
 
   In full mode, hidden genres and tags carry the same icon as hidden entries.
 - **Full-mode indicator:** in full mode, hidden entries have a small icon (e.g. an eye-off) in lists and on the detail page. Normal mode has no such icon, so nothing hints at it.

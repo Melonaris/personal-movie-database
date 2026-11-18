@@ -2,6 +2,7 @@ package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
+import com.pmdb.controller.dto.tmdb.TmdbGenreDto;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
 import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
 import com.pmdb.model.SeasonInfo;
@@ -22,12 +23,18 @@ public interface TmdbDtoMapper {
 
 	List<TmdbSearchResultResponse> toResults(List<TmdbSearchHit> hits);
 
-	@Mapping(target = "genres", expression = "java(values.genreNames())")
+	@Mapping(target = "genres", expression = "java(genres(values))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	TmdbValuesResponse toValues(TmdbValues values);
 
 	SeasonDto toSeason(SeasonInfo season);
+
+	/** Null (absent) when the values carry no genres at all (a diff side without them). */
+	default List<TmdbGenreDto> genres(TmdbValues values) {
+		return values.genreNames() == null ? null
+				: values.genres().stream().map(g -> new TmdbGenreDto(g.tmdbGenreId(), g.name())).toList();
+	}
 
 	TmdbDiffResponse toDiff(TmdbDiff diff);
 
