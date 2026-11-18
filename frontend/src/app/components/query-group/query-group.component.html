@@ -1,0 +1,52 @@
+@let g = group();
+<div class="query-group" [class.root]="depth() === 1" [class.nested]="depth() > 1" [attr.data-id]="g.id" [attr.data-depth]="depth()">
+  <div class="group-head">
+    <mat-button-toggle-group [value]="g.op" (change)="setOp($event.value)" aria-label="Combine conditions" class="op-toggle">
+      <mat-button-toggle value="AND" data-op="AND">All of</mat-button-toggle>
+      <mat-button-toggle value="OR" data-op="OR">Any of</mat-button-toggle>
+    </mat-button-toggle-group>
+    @if (depth() > 1) {
+      <button mat-icon-button type="button" class="remove-group" aria-label="Remove group" (click)="remove.emit()">
+        <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
+      </button>
+    }
+  </div>
+
+  <div class="children">
+    @for (child of g.children; track child.id; let i = $index) {
+      @if (child.kind === 'group') {
+        <app-query-group
+          [group]="child"
+          (groupChange)="replace(i, $event)"
+          (remove)="removeAt(i)"
+          [fields]="fields()"
+          [suggestions]="suggestions()"
+          [depth]="depth() + 1"
+          (labelSearch)="labelSearch.emit($event)"
+        />
+      } @else {
+        <app-query-condition
+          [condition]="child"
+          (conditionChange)="replace(i, $event)"
+          (remove)="removeAt(i)"
+          [fields]="fields()"
+          [suggestions]="suggestionsFor(child)"
+          (labelSearch)="searchLabels(child, $event)"
+        />
+      }
+    } @empty {
+      <p class="empty-group">No conditions yet.</p>
+    }
+  </div>
+
+  <div class="group-actions">
+    <button mat-button type="button" class="add-condition" (click)="addCondition()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon> Condition
+    </button>
+    @if (canAddGroup()) {
+      <button mat-button type="button" class="add-group" (click)="addGroup()">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon> Group
+      </button>
+    }
+  </div>
+</div>

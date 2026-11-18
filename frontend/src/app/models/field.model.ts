@@ -64,6 +64,8 @@ export interface FieldDef {
   max?: number;
   options: FieldOption[];
   operators: Operator[];
+  /** Whether a search can sort by it. */
+  sortable: boolean;
   widget: Widget;
   /** How an UNKNOWN value is shown, e.g. "unknown" or "–". */
   unknownDisplay: string;

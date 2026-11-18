@@ -1,8 +1,154 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatListModule } from '@angular/material/list';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { RouterLink } from '@angular/router';
+import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
+import { Entry } from '../../models/entry.model';
+import { Label } from '../../models/label.model';
+import { QueryGroup, SearchRequest, SortDir } from '../../models/search.model';
+import { FieldService } from '../../services/field.service';
+import { LabelService } from '../../services/label.service';
+import { SearchService } from '../../services/search.service';
+import { describeEntry } from '../../utils/field-format';
+import { errorsOf } from '../../utils/field-values';
+import { incompleteCount, newGroup, titleContains, toFilter } from '../../utils/search-query';
 
+/**
+ * The dynamic search: a quick title search, the query builder (nested AND / OR groups of conditions, rendered from
+ * /api/fields), sort and the results with paging. The query is one signal; `request` is the JSON it sends.
+ */
 @Component({
   selector: 'app-search-page',
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatListModule,
+    MatPaginatorModule,
+    HiddenIconComponent,
+    QueryGroupComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './search.page.html',
   styleUrl: './search.page.scss',
 })
-export class SearchPage {}
+export class SearchPage implements OnInit {
+  private readonly fieldService = inject(FieldService);
+  private readonly searchService = inject(SearchService);
+  private readonly labelService = inject(LabelService);
+
+  readonly query = signal<QueryGroup>(newGroup('AND'));
+  readonly quickText = signal('');
+  readonly sortField = signal('title');
+  readonly sortDir = signal<SortDir>('ASC');
+  readonly page = signal(0);
+  readonly size = signal(50);
+  readonly results = signal<Entry[]>([]);
+  readonly total = signal(0);
+  readonly searched = signal(false);
+  readonly errors = signal<string[]>([]);
+  readonly suggestions = signal<Record<string, Label[]>>({});
+
+  /** The fields the builder offers (normal mode never gets the hidden field). */
+  protected readonly fields = this.fieldService.searchable;
+  protected readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
+  protected readonly incomplete = computed(() => incompleteCount(this.query(), this.fieldService.byKey()));
+  private readonly statusField = computed(() => this.fieldService.field('status'));
+
+  /** The request body for the current query, sort and page. */
+  readonly request = computed<SearchRequest>(() => {
+    const filter = toFilter(this.query(), this.fieldService.byKey());
+    return {
+      ...(filter ? { filter } : {}),
+      sort: [{ field: this.sortField(), dir: this.sortDir() }],
+      page: this.page(),
+      size: this.size(),
+    };
+  });
+
+  ngOnInit(): void {
+    this.fieldService.load().subscribe({ error: () => undefined });
+  }
+
+  /** Runs the search from the first page. */
+  search(): void {
+    this.page.set(0);
+    this.run();
+  }
+
+  /** The quick search box adds a "title contains" condition to the top-level group and searches. */
+  quickSearch(): void {
+    const text = this.quickText().trim();
+    if (text === '') return;
+    this.query.update((g) => ({ ...g, children: [...g.children, titleContains(text)] }));
+    this.quickText.set('');
+    this.search();
+  }
+
+  clear(): void {
+    this.query.set(newGroup('AND'));
+    this.results.set([]);
+    this.total.set(0);
+    this.searched.set(false);
+    this.errors.set([]);
+  }
+
+  setSortField(field: string): void {
+    this.sortField.set(field);
+    if (this.searched()) this.search();
+  }
+
+  setSortDir(dir: SortDir): void {
+    this.sortDir.set(dir);
+    if (this.searched()) this.search();
+  }
+
+  onPage(event: PageEvent): void {
+    this.page.set(event.pageIndex);
+    this.size.set(event.pageSize);
+    this.run();
+  }
+
+  onLabelSearch(event: LabelSearch): void {
+    const kind = event.field === 'tag' ? 'tag' : event.field === 'genre' ? 'genre' : null;
+    if (!kind) return;
+    this.labelService.search(kind, event.q).subscribe({
+      next: (labels) => this.suggestions.update((s) => ({ ...s, [event.field]: labels })),
+      error: () => undefined,
+    });
+  }
+
+  protected setQuickText(event: Event): void {
+    this.quickText.set((event.target as HTMLInputElement).value);
+  }
+
+  protected describe(e: Entry): string {
+    return describeEntry(e, this.statusField());
+  }
+
+  private run(): void {
+    this.searchService.search(this.request()).subscribe({
+      next: (p) => {
+        this.results.set(p.items);
+        this.total.set(p.total);
+        this.searched.set(true);
+        this.errors.set([]);
+      },
+      error: (err) => {
+        const errors = errorsOf(err);
+        this.errors.set(
+          errors['request'] ? ['The search failed.'] : Object.entries(errors).map(([k, v]) => `${k}: ${v}`),
+        );
+      },
+    });
+  }
+}

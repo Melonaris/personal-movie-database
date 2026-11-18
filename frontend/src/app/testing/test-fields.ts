@@ -1,4 +1,7 @@
-import { FieldDef } from '../models/field.model';
+import { FieldDef, Operator } from '../models/field.model';
+
+const DATE_OPS: Operator[] = ['EQ', 'NEQ', 'LT', 'LTE', 'GT', 'GTE', 'BETWEEN'];
+const STATE_OPS: Operator[] = ['HAS_VALUE', 'IS_UNKNOWN', 'IS_MISSING'];
 
 /** Field definitions shaped like GET /api/fields returns them, for tests. */
 function def(partial: Partial<FieldDef> & Pick<FieldDef, 'key' | 'label' | 'type' | 'widget'>): FieldDef {
@@ -12,6 +15,7 @@ function def(partial: Partial<FieldDef> & Pick<FieldDef, 'key' | 'label' | 'type
     searchable: true,
     options: [],
     operators: ['EQ', 'HAS_VALUE', 'IS_UNKNOWN', 'IS_MISSING'],
+    sortable: false,
     unknownDisplay: 'unknown',
     ...partial,
   };
@@ -24,15 +28,25 @@ export const TITLE = def({
   widget: 'text',
   required: true,
   supportsUnknown: false,
+  operators: ['EQ', 'NEQ', 'CONTAINS', 'IN'],
+  sortable: true,
 });
 export const ORIGINAL_TITLE = def({ key: 'originalTitle', label: 'Original title', type: 'TEXT', widget: 'text' });
-export const DESCRIPTION = def({ key: 'description', label: 'Description', type: 'LONG_TEXT', widget: 'textarea' });
+export const DESCRIPTION = def({
+  key: 'description',
+  label: 'Description',
+  type: 'LONG_TEXT',
+  widget: 'textarea',
+  operators: ['CONTAINS', ...STATE_OPS],
+});
 export const RELEASE_DATE = def({
   key: 'releaseDate',
   label: 'Release date',
   type: 'DATE',
   widget: 'date',
   unknownDisplay: '–',
+  operators: [...DATE_OPS, ...STATE_OPS],
+  sortable: true,
 });
 export const RUNTIME = def({
   key: 'runtimeMinutes',
@@ -42,6 +56,8 @@ export const RUNTIME = def({
   appliesTo: 'MOVIE',
   min: 1,
   unknownDisplay: '–',
+  operators: [...DATE_OPS, ...STATE_OPS],
+  sortable: true,
 });
 export const RATING = def({
   key: 'rating',
@@ -51,6 +67,8 @@ export const RATING = def({
   min: 1,
   max: 10,
   unknownDisplay: '–',
+  operators: [...DATE_OPS, 'IN', ...STATE_OPS],
+  sortable: true,
 });
 export const STATUS = def({
   key: 'status',
@@ -61,6 +79,8 @@ export const STATUS = def({
     { value: 'WANT_TO_WATCH', label: 'Want to watch' },
     { value: 'WATCHED', label: 'Watched' },
   ],
+  operators: ['EQ', 'NEQ', 'IN', ...STATE_OPS],
+  sortable: true,
 });
 export const SERIES_STATUS = def({
   key: 'seriesStatus',
@@ -90,6 +110,7 @@ export const TAGS = def({
   widget: 'chips',
   needsInput: false,
   supportsUnknown: false,
+  operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
 });
 export const LAST_WATCHED = def({
   key: 'lastWatched',
@@ -102,6 +123,7 @@ export const LAST_WATCHED = def({
   needsInput: false,
   supportsUnknown: false,
   unknownDisplay: '–',
+  operators: [...DATE_OPS, 'HAS_VALUE'],
 });
 
 export const ALL_FIELDS: FieldDef[] = [

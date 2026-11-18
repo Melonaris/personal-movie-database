@@ -1,0 +1,128 @@
+@let c = condition();
+<div class="query-condition" [class.incomplete]="!complete()" [attr.data-id]="c.id">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field-select">
+    <mat-label>Field</mat-label>
+    <select matNativeControl class="field-input" (change)="setField(inputValue($event))">
+      <option value="" [selected]="c.field === null">Choose a field</option>
+      @for (f of fields(); track f.key) {
+        <option [value]="f.key" [selected]="c.field === f.key">{{ fieldLabel(f) }}</option>
+      }
+    </select>
+  </mat-form-field>
+
+  @if (field(); as f) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="op-select">
+      <mat-label>Operator</mat-label>
+      <select matNativeControl class="op-input" (change)="setOperator($any(inputValue($event)))">
+        @for (op of f.operators; track op) {
+          <option [value]="op" [selected]="c.cmp === op">{{ operatorLabel(f, op) }}</option>
+        }
+      </select>
+    </mat-form-field>
+
+    @switch (shape()) {
+      @case ('single') {
+        <ng-container *ngTemplateOutlet="valueInput; context: { $implicit: 0, field: f, label: 'Value' }" />
+      }
+      @case ('range') {
+        <ng-container *ngTemplateOutlet="valueInput; context: { $implicit: 0, field: f, label: 'From' }" />
+        <span class="and">and</span>
+        <ng-container *ngTemplateOutlet="valueInput; context: { $implicit: 1, field: f, label: 'To' }" />
+      }
+      @case ('list') {
+        @if (f.valueType === 'ENUM') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value">
+            <mat-label>Values</mat-label>
+            <select matNativeControl multiple class="value-input" (change)="setValues(selectedValues($event))">
+              @for (o of f.options; track o.value) {
+                <option [value]="o.value" [selected]="c.values.includes(o.value)">{{ o.label }}</option>
+              }
+            </select>
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value list">
+            <mat-label>Values</mat-label>
+            <mat-chip-grid #grid aria-label="Values">
+              @for (v of c.values; track v; let i = $index) {
+                <mat-chip-row (removed)="removeValue(i)" [attr.data-value]="v">
+                  {{ v }}
+                  <button matChipRemove [attr.aria-label]="'Remove ' + v">
+                    <mat-icon fontSet="material-symbols-outlined">cancel</mat-icon>
+                  </button>
+                </mat-chip-row>
+              }
+              <input
+                class="value-input"
+                [type]="htmlType(f)"
+                [matChipInputFor]="grid"
+                [matChipInputSeparatorKeyCodes]="separators"
+                [matAutocomplete]="auto"
+                (input)="onType($event)"
+                (matChipInputTokenEnd)="onTokenEnd($event)"
+              />
+            </mat-chip-grid>
+          </mat-form-field>
+        }
+      }
+    }
+  }
+
+  <button mat-icon-button type="button" class="remove-condition" aria-label="Remove condition" (click)="remove.emit()">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+  @if (!complete() && field()) {
+    <span class="incomplete-hint">Incomplete: left out of the search</span>
+  }
+</div>
+
+<mat-autocomplete #auto="matAutocomplete" (optionSelected)="shape() === 'list' ? addValue($event.option.value) : setValue(0, $event.option.value)">
+  @if (isLabelField()) {
+    @for (s of suggestions(); track s.id) {
+      <mat-option [value]="s.name">{{ s.name }} <app-hidden-icon [item]="s" /></mat-option>
+    }
+  }
+</mat-autocomplete>
+
+<ng-template #valueInput let-index let-f="field" let-label="label">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value">
+    <mat-label>{{ label }}</mat-label>
+    @switch (f.valueType) {
+      @case ('ENUM') {
+        <select matNativeControl class="value-input" (change)="setValue(index, inputValue($event))">
+          <option value="" [selected]="!c.values[index]">Choose</option>
+          @for (o of f.options; track o.value) {
+            <option [value]="o.value" [selected]="c.values[index] === o.value">{{ o.label }}</option>
+          }
+        </select>
+      }
+      @case ('BOOLEAN') {
+        <select matNativeControl class="value-input" (change)="setValue(index, inputValue($event))">
+          <option value="" [selected]="!c.values[index]">Choose</option>
+          <option value="true" [selected]="c.values[index] === 'true'">Yes</option>
+          <option value="false" [selected]="c.values[index] === 'false'">No</option>
+        </select>
+      }
+      @case ('MULTI') {
+        <input
+          matInput
+          class="value-input"
+          [value]="c.values[index] ?? ''"
+          [matAutocomplete]="auto"
+          (input)="setValue(index, inputValue($event)); onType($event)"
+        />
+      }
+      @default {
+        <input
+          matInput
+          class="value-input"
+          [type]="htmlType(f)"
+          [value]="c.values[index] ?? ''"
+          (input)="setValue(index, inputValue($event))"
+        />
+        @if (f.valueType === 'DURATION') {
+          <span matTextSuffix>min</span>
+        }
+      }
+    }
+  </mat-form-field>
+</ng-template>

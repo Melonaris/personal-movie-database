@@ -1,0 +1,23 @@
+.query-group {
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.query-group.nested {
+  margin: 8px 0;
+  border-left: 3px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+}
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.empty-group {
+  color: var(--mat-sys-on-surface-variant);
+  margin: 4px 0;
+}
+.group-actions {
+  display: flex;
+  gap: 4px;
+}

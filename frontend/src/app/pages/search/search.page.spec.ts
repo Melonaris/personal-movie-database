@@ -1,10 +1,123 @@
-import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../testing/test-entries';
+import { newCondition, newGroup } from '../../utils/search-query';
+import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
 import { SearchPage } from './search.page';
 
 describe('SearchPage', () => {
-  it('renders the placeholder', async () => {
-    const fixture = TestBed.createComponent(SearchPage);
+  let fixture: ComponentFixture<SearchPage>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [SearchPage],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(fields: object[]) {
+    fixture = TestBed.createComponent(SearchPage);
+    fixture.detectChanges();
+    http.expectOne('/api/fields').flush(fields);
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Not implemented yet');
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const page_ = () => fixture.componentInstance;
+
+  function fieldOptions(): string[] {
+    page_().query.set(newGroup('AND', [newCondition()]));
+    fixture.detectChanges();
+    return [...el().querySelectorAll('.field-input option')].map((o) => (o as HTMLOptionElement).value);
+  }
+
+  it('normal mode offers no hidden field, renders no hidden icon and no trace of a hidden mode', async () => {
+    await render(NORMAL_FIELDS);
+    expect(fieldOptions()).not.toContain('hidden');
+    expect(fieldOptions()).not.toContain('posterPath');
+    page_().quickText.set('heat');
+    page_().quickSearch();
+    http.expectOne('/api/entries/search').flush(page([normalEntry('1', 'Heat')]));
+    await fixture.whenStable();
+    expect(el().querySelectorAll('.entry-row').length).toBe(1);
+    expect(el().querySelector('.hidden-icon')).toBeNull();
+    expect(el().textContent).not.toMatch(/hidden/i);
+    expect(el().textContent).toContain('Movie · 1995 · Watched');
+  });
+
+  it('full mode offers the hidden field and marks hidden results', async () => {
+    await render(FULL_FIELDS);
+    expect(fieldOptions()).toContain('hidden');
+    page_().search();
+    http.expectOne('/api/entries/search').flush(page([fullEntry('1', 'Heat', false), fullEntry('2', 'Secret', true)]));
+    await fixture.whenStable();
+    const rows = [...el().querySelectorAll('.entry-row')];
+    expect(rows[0].querySelector('.hidden-icon')).toBeNull();
+    expect(rows[1].querySelector('.hidden-icon')).not.toBeNull();
+  });
+
+  it('the quick search adds a title condition and sends the tree with sort and page', async () => {
+    await render(NORMAL_FIELDS);
+    page_().query.set(newGroup('AND', [newCondition(STATUS, 'EQ', ['WATCHED'])]));
+    page_().setSortDir('DESC');
+    page_().quickText.set('  heat ');
+    page_().quickSearch();
+    const req = http.expectOne('/api/entries/search');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      filter: {
+        op: 'AND',
+        children: [
+          { field: 'status', cmp: 'EQ', value: 'WATCHED' },
+          { field: 'title', cmp: 'CONTAINS', value: 'heat' },
+        ],
+      },
+      sort: [{ field: 'title', dir: 'DESC' }],
+      page: 0,
+      size: 50,
+    });
+    req.flush(page([]));
+    await fixture.whenStable();
+    expect(el().textContent).toContain('Nothing matches.');
+    expect(page_().quickText()).toBe('');
+  });
+
+  it('an empty query sends no filter; incomplete conditions are left out and counted', async () => {
+    await render(NORMAL_FIELDS);
+    page_().query.set(newGroup('AND', [newCondition(RELEASE_DATE, 'BETWEEN', ['2000-01-01', ''])]));
+    fixture.detectChanges();
+    expect(el().querySelector('.incomplete-count')?.textContent).toContain('1 condition is incomplete');
+    expect(page_().request().filter).toBeUndefined();
+    page_().setSortField('releaseDate');
+    page_().search();
+    const req = http.expectOne('/api/entries/search');
+    expect(req.request.body).toEqual({ sort: [{ field: 'releaseDate', dir: 'ASC' }], page: 0, size: 50 });
+    req.flush(page([]));
+  });
+
+  it('shows the errors of a rejected search', async () => {
+    await render(NORMAL_FIELDS);
+    page_().search();
+    http
+      .expectOne('/api/entries/search')
+      .flush({ errors: { 'filter.field': 'is not a known field' } }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+    expect(el().querySelector('.error')?.textContent).toContain('filter.field: is not a known field');
+  });
+
+  it('asks the label service for tag suggestions and passes them down', async () => {
+    await render(NORMAL_FIELDS);
+    page_().onLabelSearch({ field: 'tag', q: 'cri' });
+    const req = http.expectOne((r) => r.url === '/api/tags');
+    expect(req.request.params.get('q')).toBe('cri');
+    req.flush([{ id: 't1', name: 'crime' }]);
+    expect(page_().suggestions()['tag']).toEqual([{ id: 't1', name: 'crime' }]);
+    page_().onLabelSearch({ field: 'title', q: 'x' });
   });
 });

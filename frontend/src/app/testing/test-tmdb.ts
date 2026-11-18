@@ -14,6 +14,7 @@ const def = (partial: Partial<FieldDef> & Pick<FieldDef, 'key' | 'label' | 'type
   searchable: true,
   options: [],
   operators: [],
+  sortable: false,
   unknownDisplay: 'unknown',
   ...partial,
 });

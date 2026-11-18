@@ -1,5 +1,6 @@
 import { FieldDef, FieldValue } from '../models/field.model';
-import { MISSING, known } from './field-values';
+import { Entry } from '../models/entry.model';
+import { MISSING, fieldValueOf, known } from './field-values';
 
 /** Shown for a MISSING field that needs input (it is an open task). */
 export const NEEDS_INPUT = 'needs input';
@@ -129,4 +130,17 @@ export function validateFieldValue(field: FieldDef, value: FieldValue | null | u
     default:
       return null;
   }
+}
+
+/** The second line of an entry row in lists: "Movie · 1995 · Watched" (the status from its field definition). */
+export function describeEntry(e: Entry, statusField: FieldDef | undefined): string {
+  const parts: string[] = [e.type === 'MOVIE' ? 'Movie' : 'Series'];
+  if (e.releaseDate) {
+    parts.push(e.releaseDate.slice(0, 4));
+  }
+  const value = fieldValueOf(e, 'status');
+  if (statusField && value) {
+    parts.push(value.state === 'MISSING' ? 'status needs input' : formatFieldValue(statusField, value));
+  }
+  return parts.join(' · ');
 }

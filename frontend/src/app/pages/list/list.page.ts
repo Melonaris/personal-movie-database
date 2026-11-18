@@ -11,8 +11,7 @@ import { Entry, ListFilter, ListSort } from '../../models/entry.model';
 import { EntryType } from '../../models/field.model';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
-import { formatFieldValue } from '../../utils/field-format';
-import { fieldValueOf } from '../../utils/field-values';
+import { describeEntry } from '../../utils/field-format';
 
 /** The library: quick filters (watchlist, watched, currently watching, status needs input), type, sort and paging. */
 @Component({
@@ -113,15 +112,6 @@ export class ListPage implements OnInit {
   }
 
   protected describe(e: Entry): string {
-    const parts: string[] = [e.type === 'MOVIE' ? 'Movie' : 'Series'];
-    if (e.releaseDate) {
-      parts.push(e.releaseDate.slice(0, 4));
-    }
-    const status = this.statusField();
-    const value = fieldValueOf(e, 'status');
-    if (status && value) {
-      parts.push(value.state === 'MISSING' ? 'status needs input' : formatFieldValue(status, value));
-    }
-    return parts.join(' · ');
+    return describeEntry(e, this.statusField());
   }
 }

@@ -16,6 +16,7 @@ export const HIDDEN_FIELD: FieldDef = {
   searchable: true,
   options: [],
   operators: ['EQ'],
+  sortable: true,
   widget: 'boolean',
   unknownDisplay: 'unknown',
 };
