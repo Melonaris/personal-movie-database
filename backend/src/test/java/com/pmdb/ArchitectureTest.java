@@ -5,6 +5,7 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -20,6 +21,7 @@ import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -30,14 +32,15 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import java.lang.invoke.MethodHandle;
-import java.lang.reflect.Method;
-import org.springframework.beans.BeanWrapperImpl;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.BeanWrapperImpl;
 
 /**
  * The layer rules of docs/architecture.md, checked on the compiled main classes. The last test makes sure the custom
@@ -153,6 +156,42 @@ class ArchitectureTest {
 		.as("no class reads, writes or invokes entity values via reflection (Field, Method.invoke, MethodHandle, "
 				+ "BeanWrapper, DirectFieldAccessor, ReflectionUtils)");
 
+	/** The one repository method that may still take {@code boolean fullAccess}: the native pg_trgm query. */
+	static final String NATIVE_EXCEPTION = EntryRepository.class.getName() + ".similarTitles";
+
+	/**
+	 * The hidden filter is {@code VisibilitySpecs} (review R24): no repository method takes a {@code boolean fullAccess}
+	 * and filters on its own, except the documented native pg_trgm query {@code EntryRepository.similarTitles}. The
+	 * parameter names come from {@code -parameters}, which Spring Boot's parent POM turns on; without them the rule
+	 * fails instead of passing silently.
+	 */
+	static final ArchRule NO_FULL_ACCESS_FLAG_IN_REPOSITORIES = methods().that()
+		.areDeclaredInClassesThat()
+		.resideInAPackage("com.pmdb.repository..")
+		.should(new ArchCondition<JavaMethod>(
+				"take no boolean parameter named fullAccess (except " + NATIVE_EXCEPTION + ")") {
+			@Override
+			public void check(JavaMethod method, ConditionEvents events) {
+				if (method.getFullName().startsWith(NATIVE_EXCEPTION + "(")) {
+					return;
+				}
+				Method reflected = method.reflect();
+				if (reflected.isSynthetic()) {
+					return;
+				}
+				for (Parameter parameter : reflected.getParameters()) {
+					if (!parameter.isNamePresent()) {
+						events.add(SimpleConditionEvent.violated(method,
+								method.getFullName() + " was compiled without parameter names (-parameters)"));
+					}
+					else if (parameter.getType() == boolean.class && parameter.getName().equals("fullAccess")) {
+						events.add(SimpleConditionEvent.violated(method,
+								method.getFullName() + " takes boolean fullAccess; use VisibilitySpecs instead"));
+					}
+				}
+			}
+		});
+
 	/** The repositories whose reads must always carry the session's visibility. */
 	static final Set<String> GUARDED_REPOSITORIES = Stream
 		.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
@@ -239,6 +278,11 @@ class ArchitectureTest {
 	}
 
 	@Test
+	void repositoriesTakeNoFullAccessFlag() {
+		NO_FULL_ACCESS_FLAG_IN_REPOSITORIES.check(MAIN);
+	}
+
+	@Test
 	void hiddenFilteredRepositoriesAreOnlyCalledWithASessionContext() {
 		REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT.check(MAIN);
 	}
@@ -249,6 +293,7 @@ class ArchitectureTest {
 		JavaClasses bad = new ClassFileImporter().importClasses(BadService.class);
 		JavaClasses badController = new ClassFileImporter().importClasses(com.pmdb.controller.BadController.class);
 		JavaClasses badModel = new ClassFileImporter().importClasses(com.pmdb.model.BadModel.class);
+		JavaClasses badRepository = new ClassFileImporter().importClasses(com.pmdb.repository.BadRepository.class);
 		JavaClasses cyclic = new ClassFileImporter().importClasses(com.pmdb.cyca.CycleA.class, com.pmdb.cycb.CycleB.class);
 		assertThatThrownBy(() -> REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("findById");
@@ -266,6 +311,10 @@ class ArchitectureTest {
 			.hasMessageContaining("JsonNode");
 		assertThatThrownBy(() -> MODEL_DEPENDS_ON_NO_LAYER.check(badModel)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("SearchService");
+		assertThatThrownBy(() -> NO_FULL_ACCESS_FLAG_IN_REPOSITORIES.check(badRepository))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("BadRepository.findLeaky")
+			.hasMessageContaining("takes boolean fullAccess");
 		assertThatThrownBy(() -> NO_PACKAGE_CYCLES.check(cyclic)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("Cycle");
 	}

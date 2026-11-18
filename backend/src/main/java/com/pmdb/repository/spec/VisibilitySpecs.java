@@ -7,6 +7,7 @@ import com.pmdb.model.entity.Tag;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -18,7 +19,8 @@ import org.springframework.data.jpa.domain.Specification;
  * The hidden filter, the one mechanism that keeps hidden data out of normal mode. Every repository query that returns
  * entries, tags, genres or counts composes one of these with the session's {@link SessionContext}.
  * <ul>
- * <li>Entries: normal mode sees only {@code hidden = false}; full mode sees everything.</li>
+ * <li>Entries: normal mode sees only {@code hidden = false}; full mode sees everything. Rows reached through their
+ * entry (watch events, watchthroughs, seasons) follow their entry ({@link #ownerVisibleTo}).</li>
  * <li>Tags and genres: normal mode sees a label only if it is not hidden itself <b>and</b> at least one visible,
  * non-deleted entry carries it. Otherwise a tag created in full mode for a hidden entry would show up in normal
  * mode.</li>
@@ -35,7 +37,40 @@ public final class VisibilitySpecs {
 		if (requireContext(ctx).fullAccess()) {
 			return PredicateSpecification.unrestricted();
 		}
-		return (from, cb) -> cb.isFalse(from.get("hidden"));
+		return (from, cb) -> ownerVisibleTo(ctx, from, cb);
+	}
+
+	/**
+	 * For a row reached through its entry ({@code entry} is the path to it, e.g. {@code root.get("entry")} of a watch
+	 * event, watchthrough or season): the row counts only if the session may see the entry. Normal mode: the entry is
+	 * not hidden; full mode: always. The one normal-mode predicate for entries; {@link #visibleTo} uses it too
+	 * (review R24).
+	 */
+	public static Predicate ownerVisibleTo(SessionContext ctx, Path<Entry> entry, CriteriaBuilder cb) {
+		if (requireContext(ctx).fullAccess()) {
+			return cb.conjunction();
+		}
+		return cb.isFalse(entry.get("hidden"));
+	}
+
+	/**
+	 * Rows of an entity with an {@code entry} association (watch events, watchthroughs, seasons) whose entry the
+	 * session may see: {@link #ownerVisibleTo} on {@code root.get("entry")}.
+	 */
+	public static <T> Specification<T> entryVisibleTo(SessionContext ctx) {
+		requireContext(ctx);
+		return (root, query, cb) -> ownerVisibleTo(ctx, root.get("entry"), cb);
+	}
+
+	/**
+	 * Genres the session must not be shown although it may link them (TMDB genres whose genre is hidden, see
+	 * {@code GenreRepository.tmdbGenreIdsHiddenFrom}): in normal mode the hidden ones, in full mode none.
+	 */
+	public static Specification<Genre> genreHiddenFrom(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return (root, query, cb) -> cb.disjunction();
+		}
+		return (root, query, cb) -> cb.isTrue(root.get("hidden"));
 	}
 
 	/** Tags the session may see. */

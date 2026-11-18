@@ -54,30 +54,30 @@ public class ComputedValuesService {
 		}
 		List<UUID> ids = List.copyOf(entryIds);
 		Map<UUID, LocalDate> lastWatched = new HashMap<>();
-		watchEvents.lastWatched(ctx, ids).forEach(r -> lastWatched.put(r.getEntryId(), r.getLastWatched()));
+		watchEvents.lastWatched(ctx, ids).forEach(r -> lastWatched.put(r.entryId(), r.lastWatched()));
 		Map<UUID, int[]> totals = new HashMap<>();
 		seasons.totals(ctx, ids)
-			.forEach(r -> totals.put(r.getEntryId(),
-					new int[] { (int) r.getSeasonCount(), (int) r.getTotalEpisodes() }));
+			.forEach(r -> totals.put(r.entryId(),
+					new int[] { (int) r.seasonCount(), (int) r.totalEpisodes() }));
 		Map<UUID, StatusRow> latest = new LinkedHashMap<>();
-		watchthroughs.statuses(ctx, ids).forEach(r -> latest.merge(r.getEntryId(), r, ComputedValuesService::preferred));
+		watchthroughs.statuses(ctx, ids).forEach(r -> latest.merge(r.entryId(), r, ComputedValuesService::preferred));
 		for (UUID id : ids) {
 			int[] t = totals.get(id);
 			StatusRow w = latest.get(id);
 			result.put(id, new ComputedValues(lastWatched.get(id), t == null ? null : t[0], t == null ? null : t[1],
-					w == null ? null : w.getStatus()));
+					w == null ? null : w.status()));
 		}
 		return result;
 	}
 
 	/** IN_PROGRESS wins; otherwise the most recently created watchthrough. */
 	private static StatusRow preferred(StatusRow a, StatusRow b) {
-		boolean aRunning = a.getStatus() == WatchthroughStatus.IN_PROGRESS;
-		boolean bRunning = b.getStatus() == WatchthroughStatus.IN_PROGRESS;
+		boolean aRunning = a.status() == WatchthroughStatus.IN_PROGRESS;
+		boolean bRunning = b.status() == WatchthroughStatus.IN_PROGRESS;
 		if (aRunning != bRunning) {
 			return aRunning ? a : b;
 		}
-		return a.getCreatedAt().isAfter(b.getCreatedAt()) ? a : b;
+		return a.createdAt().isAfter(b.createdAt()) ? a : b;
 	}
 
 }

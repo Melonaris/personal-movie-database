@@ -1,6 +1,7 @@
 package com.pmdb.repository.spec;
 
 import com.pmdb.model.entity.Genre;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.data.domain.Sort;
@@ -36,6 +37,11 @@ public final class LabelSpecs {
 	/** A genre without a TMDB genre id. */
 	public static Specification<Genre> tmdbGenreIdIsNull() {
 		return (root, query, cb) -> cb.isNull(root.get("tmdbGenreId"));
+	}
+
+	/** A genre whose TMDB genre id is one of {@code tmdbGenreIds}. */
+	public static Specification<Genre> tmdbGenreIdIn(Collection<Integer> tmdbGenreIds) {
+		return (root, query, cb) -> root.get("tmdbGenreId").in(tmdbGenreIds);
 	}
 
 	private static String escapeLike(String s) {

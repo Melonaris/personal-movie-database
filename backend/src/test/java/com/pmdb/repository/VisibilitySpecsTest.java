@@ -7,6 +7,8 @@ import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Tag;
+import com.pmdb.model.entity.WatchEvent;
+import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.repository.spec.EntrySpecs;
 import com.pmdb.repository.spec.VisibilitySpecs;
 import java.util.List;
@@ -207,10 +209,112 @@ class VisibilitySpecsTest {
 			.satisfies(s -> assertThat(s.getEntryId()).isEqualTo(hidden));
 		assertThat(watchEvents.lastWatched(FULL, ids)).hasSize(1);
 		assertThat(seasons.totals(FULL, ids)).singleElement().satisfies(t -> {
-			assertThat(t.getSeasonCount()).isEqualTo(1);
-			assertThat(t.getTotalEpisodes()).isEqualTo(10);
+			assertThat(t.seasonCount()).isEqualTo(1);
+			assertThat(t.totalEpisodes()).isEqualTo(10);
 		});
 		assertThat(watchthroughs.statuses(FULL, ids)).hasSize(1);
+	}
+
+	/** Review R24: rows reached through their entry are filtered with the entry's normal-mode predicate. */
+	@Test
+	void ownerVisibleToHidesRowsOfHiddenEntriesInNormalModeOnly() {
+		UUID ofVisible = watchEvent(visible, "2026-01-01");
+		UUID ofHidden = watchEvent(hidden, "2026-01-02");
+		Specification<WatchEvent> normal = (root, query, cb) -> VisibilitySpecs.ownerVisibleTo(NORMAL,
+				root.get("entry"), cb);
+		Specification<WatchEvent> full = (root, query, cb) -> VisibilitySpecs.ownerVisibleTo(FULL, root.get("entry"),
+				cb);
+		assertThat(watchEvents.findAll(normal)).extracting(WatchEvent::getId).containsExactly(ofVisible);
+		assertThat(watchEvents.findAll(full)).extracting(WatchEvent::getId).containsExactlyInAnyOrder(ofVisible, ofHidden);
+		assertThat(watchEvents.count(normal)).isEqualTo(1);
+		Specification<WatchEvent> missing = (root, query, cb) -> VisibilitySpecs.ownerVisibleTo(null, root.get("entry"),
+				cb);
+		assertThatThrownBy(() -> watchEvents.findAll(missing)).isInstanceOf(NullPointerException.class);
+	}
+
+	@Test
+	void everyWatchDataMethodHidesTheRowsOfHiddenEntriesInNormalMode() {
+		UUID event = watchEvent(hidden, "2026-01-02");
+		UUID running = watchthrough(hidden, "IN_PROGRESS");
+		jdbc.update("insert into series_season values (?, 1, 10)", hidden);
+
+		assertThat(watchEvents.findForEntry(NORMAL, hidden)).isEmpty();
+		assertThat(watchEvents.findOwned(NORMAL, hidden, event)).isEmpty();
+		assertThat(watchthroughs.findForEntry(NORMAL, hidden)).isEmpty();
+		assertThat(watchthroughs.findOwned(NORMAL, hidden, running)).isEmpty();
+		assertThat(watchthroughs.findRunning(NORMAL, hidden)).isEmpty();
+		assertThat(watchthroughs.findAllRunning(NORMAL)).isEmpty();
+		assertThat(seasons.findForEntry(NORMAL, hidden)).isEmpty();
+
+		assertThat(watchEvents.findForEntry(FULL, hidden)).extracting(WatchEvent::getId).containsExactly(event);
+		assertThat(watchEvents.findOwned(FULL, hidden, event)).isPresent();
+		assertThat(watchthroughs.findForEntry(FULL, hidden)).extracting(Watchthrough::getId).containsExactly(running);
+		assertThat(watchthroughs.findOwned(FULL, hidden, running)).isPresent();
+		assertThat(watchthroughs.findRunning(FULL, hidden)).isPresent();
+		assertThat(watchthroughs.findAllRunning(FULL)).extracting(Watchthrough::getId).containsExactly(running);
+		assertThat(seasons.findForEntry(FULL, hidden)).hasSize(1);
+		// an event or watchthrough is only reachable through its own entry
+		assertThat(watchEvents.findOwned(FULL, visible, event)).isEmpty();
+		assertThat(watchthroughs.findOwned(FULL, visible, running)).isEmpty();
+	}
+
+	@Test
+	void watchDataQueriesKeepTheirOrderAndAggregates() {
+		UUID older = watchEvent(visible, "2026-01-01");
+		UUID newer = watchEvent(visible, "2026-03-01");
+		watchEvent(hidden, "2026-05-01");
+		UUID finished = watchthrough(visible, "FINISHED");
+		UUID abandoned = watchthrough(visible, "ABANDONED");
+		UUID visibleRunning = watchthrough(visible, "IN_PROGRESS");
+		jdbc.update("update watchthrough set created_at = now() - interval '2 days' where id = ?", finished);
+		jdbc.update("update watchthrough set created_at = now() - interval '1 day' where id = ?", abandoned);
+		jdbc.update("insert into series_season values (?, 2, 8), (?, 1, 10)", visible, visible);
+		UUID trashedRunning = watchthrough(visibleTrashed, "IN_PROGRESS");
+		jdbc.update("update watchthrough set created_at = now() + interval '1 day' where id = ?", trashedRunning);
+
+		assertThat(watchEvents.findForEntry(NORMAL, visible)).extracting(WatchEvent::getId).containsExactly(newer, older);
+		assertThat(watchEvents.lastWatched(NORMAL, List.of(visible, hidden))).singleElement().satisfies(r -> {
+			assertThat(r.entryId()).isEqualTo(visible);
+			assertThat(r.lastWatched()).isEqualTo(java.time.LocalDate.parse("2026-03-01"));
+		});
+		assertThat(watchthroughs.findForEntry(NORMAL, visible)).extracting(Watchthrough::getId)
+			.containsExactly(visibleRunning, abandoned, finished);
+		assertThat(watchthroughs.statuses(NORMAL, List.of(visible))).hasSize(3);
+		assertThat(watchthroughs.findRunning(NORMAL, visible)).map(Watchthrough::getId).contains(visibleRunning);
+		assertThat(watchthroughs.findAllRunning(FULL)).extracting(Watchthrough::getId)
+			.containsExactly(visibleRunning)
+			.doesNotContain(trashedRunning);
+		assertThat(seasons.findForEntry(NORMAL, visible)).extracting(s -> s.getSeasonNumber()).containsExactly(1, 2);
+		assertThat(seasons.totals(NORMAL, List.of(visible))).singleElement().satisfies(t -> {
+			assertThat(t.seasonCount()).isEqualTo(2);
+			assertThat(t.totalEpisodes()).isEqualTo(18);
+		});
+		assertThat(watchEvents.lastWatched(NORMAL, List.of())).isEmpty();
+		assertThat(seasons.totals(NORMAL, List.of())).isEmpty();
+		assertThat(watchthroughs.statuses(NORMAL, List.of())).isEmpty();
+	}
+
+	@Test
+	void hiddenTmdbGenreIdsAreOnlyReportedToNormalMode() {
+		jdbc.update("insert into genre (id, name, hidden, tmdb_genre_id) values (?, 'Crime', true, 80)", UUID.randomUUID());
+		jdbc.update("insert into genre (id, name, hidden, tmdb_genre_id) values (?, 'Drama', false, 18)",
+				UUID.randomUUID());
+		assertThat(genres.tmdbGenreIdsHiddenFrom(NORMAL, List.of(80, 18, 99))).containsExactly(80);
+		assertThat(genres.tmdbGenreIdsHiddenFrom(FULL, List.of(80, 18, 99))).isEmpty();
+		assertThat(genres.tmdbGenreIdsHiddenFrom(NORMAL, List.of())).isEmpty();
+	}
+
+	private UUID watchEvent(UUID entryId, String watchedOn) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into watch_event (id, entry_id, watched_on) values (?, ?, cast(? as date))", id, entryId,
+				watchedOn);
+		return id;
+	}
+
+	private UUID watchthrough(UUID entryId, String status) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into watchthrough (id, entry_id, status) values (?, ?, ?)", id, entryId, status);
+		return id;
 	}
 
 }
