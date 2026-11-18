@@ -89,20 +89,40 @@ public class TmdbClient {
 		return fullAccess ? page : page.withoutAdult();
 	}
 
-	/** {@code GET /movie/{id}}; {@code fullAccess} picks the mode's cache. */
+	/**
+	 * {@code GET /movie/{id}}; {@code fullAccess} picks the mode's cache. In normal mode a movie TMDB flags
+	 * {@code adult} doesn't exist (see {@link #notAdultUnlessFull}).
+	 */
 	@Caching(cacheable = {
 			@Cacheable(cacheNames = TMDB_MOVIE_NORMAL, key = "#id", condition = "!#fullAccess"),
 			@Cacheable(cacheNames = TMDB_MOVIE_FULL, key = "#id", condition = "#fullAccess") })
 	public TmdbMovie movie(boolean fullAccess, int id) {
-		return get(TmdbMovie.class, u -> u.path("/movie/" + id));
+		TmdbMovie movie = get(TmdbMovie.class, u -> u.path("/movie/" + id));
+		return notAdultUnlessFull(fullAccess, movie, movie.adult());
 	}
 
-	/** {@code GET /tv/{id}}, including its seasons and airing status; {@code fullAccess} picks the mode's cache. */
+	/**
+	 * {@code GET /tv/{id}}, including its seasons and airing status; {@code fullAccess} picks the mode's cache. In
+	 * normal mode a tv show TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}).
+	 */
 	@Caching(cacheable = {
 			@Cacheable(cacheNames = TMDB_SERIES_NORMAL, key = "#id", condition = "!#fullAccess"),
 			@Cacheable(cacheNames = TMDB_SERIES_FULL, key = "#id", condition = "#fullAccess") })
 	public TmdbSeries series(boolean fullAccess, int id) {
-		return get(TmdbSeries.class, u -> u.path("/tv/" + id));
+		TmdbSeries series = get(TmdbSeries.class, u -> u.path("/tv/" + id));
+		return notAdultUnlessFull(fullAccess, series, series.adult());
+	}
+
+	/**
+	 * In normal mode an adult title answers exactly like an id TMDB doesn't know: the same {@link NotFoundException}
+	 * (so the preview's bare 404, the diff's and the genre linking's 400 {@code tmdbId}), nothing logged, and nothing
+	 * cached, like TMDB's 404. Every TMDB title the app reads goes through here.
+	 */
+	private static <T> T notAdultUnlessFull(boolean fullAccess, T title, Boolean adult) {
+		if (!fullAccess && Boolean.TRUE.equals(adult)) {
+			throw new NotFoundException();
+		}
+		return title;
 	}
 
 	private <T> T get(Class<T> type, Function<UriBuilder, UriBuilder> uri) {

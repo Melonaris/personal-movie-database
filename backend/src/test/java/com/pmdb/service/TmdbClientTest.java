@@ -109,6 +109,20 @@ class TmdbClientTest {
 		assertThat(properties.toString()).doesNotContain(TmdbWireMockConfiguration.TEST_KEY);
 	}
 
+	/** Step 10: in normal mode an adult title is an id TMDB doesn't know; full mode reads it with its flags. */
+	@Test
+	void inNormalModeAnAdultTitleIsNotFound() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		assertThatThrownBy(() -> client.movie(false, 990100)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> client.series(false, 990110)).isInstanceOf(NotFoundException.class);
+		assertThat(client.movie(true, 990100).adult()).isTrue();
+		assertThat(client.series(true, 990110).adult()).isTrue();
+		TmdbMovie softcore = client.movie(false, 990101);
+		assertThat(softcore.softcore()).isTrue();
+		assertThat(softcore.adult()).isFalse();
+		assertThat(client.movie(false, 949).softcore()).as("recorded responses carry the flag").isFalse();
+	}
+
 	@Test
 	void anIdTmdbDoesNotKnowIsNotFound() {
 		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);

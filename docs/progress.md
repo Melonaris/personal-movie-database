@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 10, sub-task 10.2
+- **Next:** Step 10, sub-task 10.3
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -117,7 +117,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ### Step 10: Adult search switch for TMDB (opus, high)
 - [x] 10.1 include_adult by mode, cache key per mode (the per-mode caches already existed since review R7/2; added the `include_adult` switch)
-- [ ] 10.2 Adult ids answer like nonexistent ids in normal mode
+- [x] 10.2 Adult ids answer like nonexistent ids in normal mode
 - [ ] 10.3 Full mode: pre-tick hidden for adult / softcore titles
 - [ ] 10.4 Docs
 - [ ] 10.5 Tests

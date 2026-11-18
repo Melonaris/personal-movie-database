@@ -13,6 +13,7 @@ import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -121,6 +122,102 @@ class TmdbAdultTest {
 		assertThat(ids(ok(api.get(full, "/api/tmdb/search?type=MOVIE&query=fake adult")))).containsExactly(990100,
 				990101);
 		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/search/movie")));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// 10.2 preview, diff and genre linking: in normal mode an adult id is an id TMDB doesn't know
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** An id TMDB has no movie or tv show for (the fixtures' 404). */
+	static final int NONEXISTENT = 1;
+
+	/** Status, every header and the body of a response. */
+	private static List<Object> whole(MockHttpServletResponse r) throws Exception {
+		List<Object> result = new ArrayList<>();
+		result.add(r.getStatus());
+		for (String name : r.getHeaderNames().stream().sorted().toList()) {
+			result.add(name + ": " + r.getHeaders(name));
+		}
+		result.add(r.getContentAsString());
+		return result;
+	}
+
+	private void assertSameAnswer(MockHttpServletResponse adult, MockHttpServletResponse nonexistent)
+			throws Exception {
+		assertThat(whole(adult)).isEqualTo(whole(nonexistent));
+	}
+
+	@Test
+	void aNormalModePreviewOfAnAdultIdIsExactlyTheAnswerForANonexistentId() throws Exception {
+		for (String type : List.of("MOVIE", "SERIES")) {
+			int adult = type.equals("MOVIE") ? 990100 : 990110;
+			MockHttpServletResponse nonexistent = api.get(normal,
+					"/api/tmdb/preview?type=" + type + "&tmdbId=" + NONEXISTENT);
+			assertThat(nonexistent.getStatus()).isEqualTo(404);
+			assertSameAnswer(api.get(normal, "/api/tmdb/preview?type=" + type + "&tmdbId=" + adult), nonexistent);
+			// full mode sees the title
+			assertThat(ok(api.get(full, "/api/tmdb/preview?type=" + type + "&tmdbId=" + adult)).get("title").asString())
+				.startsWith("Fake Adult Test");
+		}
+		// a softcore title that isn't flagged adult is an ordinary title in normal mode
+		assertThat(ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=990101")).get("title").asString())
+			.isEqualTo("Fake Softcore Test Movie");
+	}
+
+	@Test
+	void aNormalModeDiffOfAnAdultIdIsExactlyTheAnswerForANonexistentId() throws Exception {
+		// visible entries made in full mode: normal mode sees them, but not their TMDB title
+		UUID adultMovie = api.createId(full, EntryApi.movie("A").known("tmdbId", 990100));
+		UUID unknownMovie = api.createId(full, EntryApi.movie("B").known("tmdbId", NONEXISTENT));
+		UUID adultSeries = api.createId(full, EntryApi.series("C").known("tmdbId", 990110));
+		UUID unknownSeries = api.createId(full, EntryApi.series("D").known("tmdbId", NONEXISTENT));
+		MockHttpServletResponse nonexistent = api.get(normal, "/api/entries/" + unknownMovie + "/tmdb-diff");
+		assertThat(nonexistent.getStatus()).isEqualTo(400);
+		assertThat(read(nonexistent).get("errors").has("tmdbId")).isTrue();
+		assertSameAnswer(api.get(normal, "/api/entries/" + adultMovie + "/tmdb-diff"), nonexistent);
+		assertSameAnswer(api.get(normal, "/api/entries/" + adultSeries + "/tmdb-diff"),
+				api.get(normal, "/api/entries/" + unknownSeries + "/tmdb-diff"));
+		// full mode compares them
+		assertThat(ok(api.get(full, "/api/entries/" + adultMovie + "/tmdb-diff")).get("differing").toString())
+			.contains("title");
+	}
+
+	@Test
+	void normalModeCanNotLinkTheGenresOfAnAdultTitle() throws Exception {
+		List<Integer> before = List.of(jdbc.queryForObject("select count(*) from entry", Integer.class),
+				jdbc.queryForObject("select count(*) from genre", Integer.class));
+		MockHttpServletResponse adult = api.create(normal,
+				EntryApi.movie("A").known("tmdbId", 990100).with("tmdbGenreIds", List.of(80)));
+		MockHttpServletResponse nonexistent = api.create(normal,
+				EntryApi.movie("A").known("tmdbId", NONEXISTENT).with("tmdbGenreIds", List.of(80)));
+		assertThat(adult.getStatus()).isEqualTo(400);
+		assertSameAnswer(adult, nonexistent);
+		assertThat(List.of(jdbc.queryForObject("select count(*) from entry", Integer.class),
+				jdbc.queryForObject("select count(*) from genre", Integer.class)))
+			.isEqualTo(before);
+		// taking TMDB's genres over on the comparison screen: the same
+		UUID entry = api.createId(full, EntryApi.movie("A").known("tmdbId", 990100));
+		UUID other = api.createId(full, EntryApi.movie("B").known("tmdbId", NONEXISTENT));
+		assertSameAnswer(api.update(normal, entry, EntryApi.body().with("tmdbGenreIds", List.of(80))),
+				api.update(normal, other, EntryApi.body().with("tmdbGenreIds", List.of(80))));
+	}
+
+	@Test
+	void normalModeCachesNoAdultTitleAndFullModeKeepsItsOwn() throws Exception {
+		ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990100"));
+		ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990100"));
+		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/movie/990100")));
+		// normal mode: asked every time, like an id TMDB doesn't know (errors are never cached)
+		for (int i = 0; i < 2; i++) {
+			assertThat(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=990100").getStatus()).isEqualTo(404);
+			assertThat(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=" + NONEXISTENT).getStatus())
+				.isEqualTo(404);
+		}
+		tmdb.verify(3, getRequestedFor(urlPathEqualTo("/3/movie/990100")));
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/movie/" + NONEXISTENT)));
+		// full mode still answers from its own cache
+		ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990100"));
+		tmdb.verify(3, getRequestedFor(urlPathEqualTo("/3/movie/990100")));
 	}
 
 }
