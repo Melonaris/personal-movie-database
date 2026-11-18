@@ -24,6 +24,9 @@ dd {
   display: block;
   margin: 16px 0;
 }
+.page-error {
+  color: var(--mat-sys-error);
+}
 .actions {
   display: flex;
   gap: 8px;

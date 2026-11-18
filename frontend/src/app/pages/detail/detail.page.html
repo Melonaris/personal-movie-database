@@ -66,6 +66,9 @@
         >Hidden</mat-slide-toggle
       >
     }
+    @for (message of errors() | keyvalue; track message.key) {
+      <p class="page-error" role="alert">{{ message.value }}</p>
+    }
     <div class="actions">
       <button mat-flat-button type="button" (click)="editing.set(true)">Edit</button>
       @if (e.tmdbId) {

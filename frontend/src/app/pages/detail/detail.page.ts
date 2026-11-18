@@ -1,3 +1,4 @@
+import { KeyValuePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
@@ -30,6 +31,7 @@ import { labelSuggestions } from '../../utils/label-suggestions';
 @Component({
   selector: 'app-detail-page',
   imports: [
+    KeyValuePipe,
     MatButtonModule,
     MatChipsModule,
     MatSlideToggleModule,
@@ -143,7 +145,10 @@ export class DetailPage implements OnInit {
       next: () => {
         this.watchErrors.set({});
         this.watchBusy.set(false);
-        this.entries.get(e.id).subscribe((fresh) => this.entry.set(fresh));
+        this.entries.get(e.id).subscribe({
+          next: (fresh) => this.entry.set(fresh),
+          error: (err: unknown) => this.watchErrors.set(errorsOf(err)),
+        });
         this.loadWatchData(e);
       },
       error: (err: unknown) => {
@@ -208,10 +213,24 @@ export class DetailPage implements OnInit {
     });
   }
 
+  /**
+   * The toggle shows the new value right away; if saving fails the entry is set back, so the toggle springs back to
+   * what is actually saved.
+   */
   setHidden(hidden: boolean): void {
     const e = this.entry();
     if (e) {
-      this.entries.update(e.id, { hidden }).subscribe((updated) => this.entry.set(updated));
+      this.entry.set({ ...e, hidden });
+      this.entries.update(e.id, { hidden }).subscribe({
+        next: (updated) => {
+          this.entry.set(updated);
+          this.errors.set({});
+        },
+        error: (err: unknown) => {
+          this.entry.set(e);
+          this.errors.set(errorsOf(err));
+        },
+      });
     }
   }
 
@@ -222,7 +241,10 @@ export class DetailPage implements OnInit {
   moveToTrash(): void {
     const e = this.entry();
     if (e) {
-      this.entries.delete(e.id).subscribe(() => void this.router.navigateByUrl('/'));
+      this.entries.delete(e.id).subscribe({
+        next: () => void this.router.navigateByUrl('/'),
+        error: (err: unknown) => this.errors.set(errorsOf(err)),
+      });
     }
   }
 }

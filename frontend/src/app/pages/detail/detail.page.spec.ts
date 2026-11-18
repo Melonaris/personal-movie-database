@@ -95,6 +95,31 @@ describe('DetailPage', () => {
     req.flush(fullEntry('e1', 'Secret', false));
   });
 
+  it('a failing hide toggle shows an error and springs back to the old value', async () => {
+    await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
+    const toggle = () => el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    toggle().click();
+    await fixture.whenStable();
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    const req = http.expectOne('/api/entries/e1');
+    expect(req.request.body).toEqual({ hidden: false });
+    req.flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    expect(el().querySelector('.page-error')?.textContent).toContain('failed');
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(fixture.componentInstance.hiddenFlag()).toBe(true);
+  });
+
+  it('a failing move to the trash shows an error and stays on the entry', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    (el().querySelector('button.delete') as HTMLButtonElement).click();
+    http.expectOne('/api/entries/e1').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    expect(el().querySelector('.page-error')?.textContent).toContain('failed');
+    expect(el().querySelector('h2')?.textContent).toContain('Heat');
+  });
+
   it('a 404 shows "not found" (hidden and missing entries look the same)', async () => {
     await render(NORMAL_FIELDS, null);
     expect(el().textContent).toContain('Not found');
@@ -157,6 +182,16 @@ describe('DetailPage', () => {
         .flush({ errors: { note: 'must be at most 2000 characters' } }, { status: 400, statusText: 'Bad Request' });
       await fixture.whenStable();
       expect(el().querySelector('.watch-log .error')?.textContent).toContain('at most 2000');
+    });
+
+    it('a failing reload after a watch change shows an error', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      http.expectOne('/api/entries/e1/watch-events').flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: 'x' });
+      http.expectOne('/api/entries/e1').flush(null, { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/entries/e1/watch-events').flush([]);
+      await fixture.whenStable();
+      expect(el().querySelector('.watch-log .error')?.textContent).toContain('failed');
     });
 
     it('removing a viewing calls DELETE', async () => {
