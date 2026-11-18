@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step R, sub-task R.1 (review wave 1), then Step 7, sub-task 7.1 (TaskService)
+- **Next:** Step R, sub-task R.2 (review wave 2), then Step 7, sub-task 7.1 (TaskService)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -81,7 +81,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] Step 6 done criteria verified
 
 ### Step R: Review fixes (review-2026-11-18, waves 1–5)
-- [ ] R.1 Wave 1, rules and docs (sonnet, medium): R1–R8 (R7 docs part)
+- [x] R.1 Wave 1, rules and docs (sonnet, medium): R1–R8 (R7 docs part)
 - [ ] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
 - [ ] R.3 Wave 3, foundations (opus, high): R12–R15
 - [ ] R.4 Wave 4, upper layers (opus, high): R16–R21
@@ -113,6 +113,11 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 9: Step R, wave 1 (rules and docs)
+- R1 to R8 all done, one commit each (`review R<n>: ...`); nothing skipped. Backend **272** tests (263 before: +4 ArchitectureTest, +4 `FieldPlumbingTest`, +1 `everyWriteEndpointHasANormalModeLeakTest`), 0 failures, 4 skipped live tests; frontend **155** green. No application code behavior changed (only the `EntryField` Javadoc); no migration touched.
+- **New checks:** `ArchitectureTest`: Criteria API only in `repository/`, no `JsonNode` in controllers, `model/` depends on no layer, no package cycles, reflection rule extended (`Method.invoke`, `MethodHandle.invoke*`, `BeanWrapper`, `DirectFieldAccessor`, `ReflectionUtils`); each has a violation in `theRulesCatchViolations` (fixtures `BadController`, `BadModel`, `CycleA`/`CycleB` in the test sources). `FieldPlumbingTest` (in `com.pmdb.service` for package access). `HiddenModeLeakTest`: `SAMPLE_QUERY` for GETs with required parameters (now imports the TMDB WireMock; the hidden genre carries TMDB id 80) and `WRITE_ENDPOINT_TESTS` for every non-GET endpoint.
+- **Decisions:** the cycle rule ignores the supporting packages `security`, `config` and `exception`, because they have real cycles with `service` today (filter and handler call services, services read properties from `config`); drop the ignores if review R26 removes them. R7: plan.md Feature 3 has a "Residual risks" note (genre omission inherent; per-mode TMDB cache documented as decided, implemented in wave 2, so `TmdbApiTest.tmdbResponsesAreCached` changes there; `updatedAt` accepted). `LoginTest.bothLoginsHaveSimilarTiming` now compares normal vs full only.
 
 ### Session 8: Step 6 Dynamic search (opus instead of fable)
 - 6.1 to 6.5 done in five commits; done criteria verified. Backend **263** tests (0 failures, 4 skipped live tests; `LoginTest.bothLoginsHaveSimilarTiming` passed), frontend **155** green, `ng build` clean. No migration was added or changed; the dev DB was not used.
