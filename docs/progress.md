@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 9, sub-task 9.5 (self-review), then 9.4 (ports and hosting, waiting for the user's decision)
+- **Next:** Step 9, sub-task 9.4 (ports and hosting, waiting for the user's decision)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -113,7 +113,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 9.3 Manual end-to-end check
 - [ ] 9.4 Final ports and hosting (ask the user first)
 - [x] Step 9 done criteria verified (the manual end-to-end check passes, see Session 17; 9.4 is a separate decision)
-- [ ] 9.5 Self-review of step 9's code
+- [x] 9.5 Self-review of step 9's code
 
 ### Step 10: Adult search switch for TMDB (opus, high)
 - [ ] 10.1 include_adult by mode, cache key per mode
@@ -133,6 +133,10 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
 
+- **Step 9 (self-review 9.5):**
+  1. Saved searches can't be renamed or edited (save again, delete the old one), and the stored `{filter, sort}` is only checked when saved: a field removed by a later migration would make an old saved search fail with the search's 400 when run. Fine for a personal app; a rename endpoint or a "repair" hint would be a feature decision.
+  2. `HiddenModeLeakTest` and `SavedSearchTest` both cover "normal mode can't see a full-mode saved search"; the leak test is the checklist copy, `SavedSearchTest` the behaviour. Merging them would mean moving the saved-search seed into the shared leak seed (outside this step's code).
+  3. Pages that load data keep a `string | null` error each (list, continue, tasks, trash, export); a small shared "load error" signal helper would remove the repetition but touches pages of steps 3, 5, 7 and 8.
 - **Step 8 (self-review 8.6):**
   1. `ExportService` and `EntryService.sortOf` / `TaskService` each define a title or creation-time `Sort` for "all live entries"; with the three of them a shared `EntrySorts` constant in `repository/spec` would do (touches `EntryService` and `TaskService`).
   2. `ImportService.preview` runs one `EntryService.similar` call (a trigram query, plus a TMDB-id query) per file entry, so a very large file makes a slow preview. Fine for a personal library; a batched check would need a new repository query.
@@ -163,6 +167,8 @@ Newest first. One entry per session or interruption: what was done, what is half
   5. Saved search: saved "Bre search" (quick title search), Clear, loaded it again: the builder, sort and results came back.
   6. Persistence (`docker compose down` then `up`): **not** run against the dev stack (its volume is not to be touched). Instead a throwaway postgres:17 container with its own named volume: data written, container removed, a new container with the same volume still had it; container and volume removed.
   Servers stopped, Testcontainers DB gone, dev DB never used.
+- **9.5 Self-review** fixed: `positionLabel` simplified, `HttpMethod` imported instead of fully qualified in `HiddenModeLeakTest`, the `VisibilitySpecs` class comment mentions saved searches. Three items listed under "Review notes" (no rename / stale saved searches, overlapping leak tests, repeated load-error signals). Final: backend **336** tests (4 skipped live), frontend **216**, `ng build` clean.
+- **Not done:** 9.4 (final ports and hosting) waits for the user's decision. The coordinator's edits to build-steps.md / progress.md (steps 10 and 11) were uncommitted in the working tree and went into the step 9.1 commit together with its docs.
 
 ### Session 16: Step 8 Backup and export (sonnet)
 - 8.1 to 8.5 done, plus the done-criteria check and the 8.6 self-review (see below). Commits: 8.1; 8.2 and 8.3 together (shared DTOs, mapper pattern and tests); 8.4 (frontend and the 8.5 tests); done criteria; self-review. Backend **328** tests at the end of 8.5 (313 before: +14 `ExportImportTest`, +1 `FieldPlumbingTest`; `HiddenModeLeakTest` got `/api/export` in its checked GETs and both import endpoints in `WRITE_ENDPOINT_TESTS`), frontend **195** (176 before: export page, import page, `backup.service`, `utils/import-file`); `ng build` clean. The dev DB and its volume were never touched.

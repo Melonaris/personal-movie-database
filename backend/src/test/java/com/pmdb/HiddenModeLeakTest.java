@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -381,7 +382,7 @@ class HiddenModeLeakTest {
 	}
 
 	private MockHttpServletResponse completeTask(Cookie session, UUID id) throws Exception {
-		return api.send(session, org.springframework.http.HttpMethod.PATCH, "/api/entries/" + id + "/fields",
+		return api.send(session, HttpMethod.PATCH, "/api/entries/" + id + "/fields",
 				body().known("description", "x").json());
 	}
 
@@ -467,7 +468,7 @@ class HiddenModeLeakTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	private MockHttpServletResponse search(Cookie session, String filter) throws Exception {
-		return api.send(session, org.springframework.http.HttpMethod.POST, "/api/entries/search",
+		return api.send(session, HttpMethod.POST, "/api/entries/search",
 				filter == null ? "{}" : "{\"filter\":" + filter + "}");
 	}
 
@@ -519,7 +520,7 @@ class HiddenModeLeakTest {
 			assertThat(r.getContentAsString())
 				.isEqualTo(search(normal, cond("nonexistent", cmp, "true")).getContentAsString());
 		}
-		MockHttpServletResponse sort = api.send(normal, org.springframework.http.HttpMethod.POST,
+		MockHttpServletResponse sort = api.send(normal, HttpMethod.POST,
 				"/api/entries/search", "{\"sort\":[{\"field\":\"hidden\",\"dir\":\"DESC\"}]}");
 		assertThat(sort.getStatus()).isEqualTo(400);
 		assertNoTrace("sort by hidden", sort);
@@ -542,11 +543,11 @@ class HiddenModeLeakTest {
 	void savedSearchesMadeInFullModeNeverShowUpInNormalMode() throws Exception {
 		String onHidden = "{\"name\":\"" + SECRET + " saved\",\"filter\":{\"op\":\"OR\",\"children\":["
 				+ cond("hidden", "EQ", "true") + "," + cond("tag", "EQ", "\"" + SECRET + " tag\"") + "]}}";
-		MockHttpServletResponse made = api.send(full, org.springframework.http.HttpMethod.POST, "/api/saved-searches",
+		MockHttpServletResponse made = api.send(full, HttpMethod.POST, "/api/saved-searches",
 				onHidden);
 		assertThat(made.getStatus()).isEqualTo(201);
 		UUID fullOnly = UUID.fromString(read(made).get("id").asString());
-		assertThat(api.send(normal, org.springframework.http.HttpMethod.POST, "/api/saved-searches",
+		assertThat(api.send(normal, HttpMethod.POST, "/api/saved-searches",
 				"{\"name\":\"plain\"}").getStatus()).isEqualTo(201);
 
 		MockHttpServletResponse list = api.get(normal, "/api/saved-searches");
@@ -562,7 +563,7 @@ class HiddenModeLeakTest {
 		assertThat(read(api.get(full, "/api/saved-searches"))).hasSize(2);
 
 		// normal mode can't save one that uses the hidden field, with the error of a field that doesn't exist
-		MockHttpServletResponse refused = api.send(normal, org.springframework.http.HttpMethod.POST,
+		MockHttpServletResponse refused = api.send(normal, HttpMethod.POST,
 				"/api/saved-searches", onHidden);
 		assertThat(refused.getStatus()).isEqualTo(400);
 		assertThat(refused.getContentAsString()).contains("filter.children[0].field");

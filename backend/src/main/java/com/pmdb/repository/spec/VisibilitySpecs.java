@@ -25,6 +25,7 @@ import org.springframework.data.jpa.domain.Specification;
  * <li>Tags and genres: normal mode sees a label only if it is not hidden itself <b>and</b> at least one visible,
  * non-deleted entry carries it. Otherwise a tag created in full mode for a hidden entry would show up in normal
  * mode.</li>
+ * <li>Saved searches: normal mode sees only the ones created in normal mode ({@link #savedSearchVisibleTo}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */

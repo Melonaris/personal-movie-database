@@ -62,16 +62,17 @@ const SEGMENT_NAMES: Record<string, string> = {
  * title". Indexes count from 1, the leading `filter` is left out, and a plain key is just its words.
  */
 export function positionLabel(key: string): string {
-  const parts = key
-    .split('.')
-    .filter((p, i) => !(i === 0 && p === 'filter' && key.includes('.')))
+  const segments = key.split('.');
+  // "filter.children[1].value": the "filter" only says where the conditions are
+  const shown = segments.length > 1 && segments[0] === 'filter' ? segments.slice(1) : segments;
+  const text = shown
     .map((segment) => {
       const m = /^([^[]+)\[(\d+)\]$/.exec(segment);
       if (!m) return words(segment);
       const name = SEGMENT_NAMES[m[1]] ?? words(m[1]);
       return `${name} ${Number(m[2]) + 1}`;
-    });
-  const text = parts.join(' ');
+    })
+    .join(' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
