@@ -160,7 +160,7 @@ public class WatchthroughService {
 	 * Season and episode go together. With season data the season must exist and the episode must not exceed its
 	 * episode count (S2E5 needs a season 2 with at least 5 episodes); without season data any values are accepted.
 	 */
-	private static void checkProgress(List<SeriesSeason> rows, Integer season, Integer episode) {
+	static void checkProgress(List<SeriesSeason> rows, Integer season, Integer episode) {
 		if (season == null && episode == null) {
 			return;
 		}

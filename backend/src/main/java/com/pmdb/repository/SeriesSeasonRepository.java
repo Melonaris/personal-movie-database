@@ -28,6 +28,11 @@ public interface SeriesSeasonRepository extends JpaRepository<SeriesSeason, Seri
 				Sort.by("seasonNumber"));
 	}
 
+	/** Every season of a series the session may see, by entry id and season number (the export). */
+	default List<SeriesSeason> findAllVisible(SessionContext ctx) {
+		return findAll(Specification.<SeriesSeason>where(entryVisibleTo(ctx)), Sort.by("entryId", "seasonNumber"));
+	}
+
 	/**
 	 * The seasons of each given series the session may see, by entry id and season number, in one query (none for a
 	 * series it can't see).

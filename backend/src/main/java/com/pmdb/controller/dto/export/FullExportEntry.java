@@ -1,0 +1,21 @@
+package com.pmdb.controller.dto.export;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.pmdb.controller.dto.entry.SeasonDto;
+import com.pmdb.model.enums.EntryStatus;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+/** An entry in the full-mode export: like {@link ExportEntry} plus {@code hidden}, with all labels and their flags. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record FullExportEntry(EntryType type, EntryStatus status, String title, boolean hidden,
+		String originalTitle, LocalDate releaseDate, String description, String posterPath, Integer tmdbId,
+		Integer runtimeMinutes, SeriesStatus seriesStatus, Integer rating, Instant createdAt,
+		List<FullExportLabel> tags, List<FullExportLabel> genres, Set<String> unknownFields,
+		List<SeasonDto> seasons, List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs)
+		implements ExportEntryView {
+}

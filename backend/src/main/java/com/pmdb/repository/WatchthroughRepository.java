@@ -50,6 +50,12 @@ public interface WatchthroughRepository
 				NEWEST_FIRST);
 	}
 
+	/** Every watchthrough of an entry the session may see, oldest first (the export). */
+	default List<Watchthrough> findAllVisible(SessionContext ctx) {
+		return findAll(Specification.<Watchthrough>where(entryVisibleTo(ctx)),
+				Sort.by(Sort.Order.asc("startedOn"), Sort.Order.asc("createdAt"), Sort.Order.asc("id")));
+	}
+
 	/** One watchthrough of the given entry, if the session may see the entry. */
 	default Optional<Watchthrough> findOwned(SessionContext ctx, UUID entryId, UUID id) {
 		return findOne(Specification.<Watchthrough>where(entryVisibleTo(ctx))

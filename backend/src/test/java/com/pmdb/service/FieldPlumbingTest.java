@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.pmdb.controller.dto.entry.EntryRequest;
 import com.pmdb.controller.dto.entry.EntryResponse;
 import com.pmdb.controller.dto.entry.FullEntryResponse;
+import com.pmdb.controller.dto.export.ExportEntry;
+import com.pmdb.controller.dto.export.FullExportEntry;
+import com.pmdb.controller.dto.export.ImportEntry;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.field.FieldKind;
@@ -79,6 +82,28 @@ class FieldPlumbingTest {
 				assertThat(components(EntryResponse.class)).doesNotContain(property(f.key()));
 			}
 		}
+	}
+
+	/** Checklist item 8 (step 8): the export and import DTOs carry every column field (the round trip test checks the values). */
+	@Test
+	void everyColumnFieldIsInTheExportAndImportDtos() {
+		List<String> missing = new ArrayList<>();
+		for (FieldMetadata f : fields()) {
+			if (f.kind() != FieldKind.COLUMN) {
+				continue;
+			}
+			if (!f.fullAccessOnly() && !components(ExportEntry.class).contains(f.key())) {
+				missing.add("ExportEntry." + f.key());
+			}
+			if (!components(FullExportEntry.class).contains(f.key())) {
+				missing.add("FullExportEntry." + f.key());
+			}
+			if (!components(ImportEntry.class).contains(f.key())) {
+				missing.add("ImportEntry." + f.key());
+			}
+		}
+		assertThat(missing).as("export / import properties missing for fields (see architecture.md checklist)").isEmpty();
+		assertThat(components(ExportEntry.class)).doesNotContain("hidden");
 	}
 
 	@Test

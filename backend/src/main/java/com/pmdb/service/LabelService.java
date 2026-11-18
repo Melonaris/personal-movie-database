@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.Entry;
@@ -241,6 +242,42 @@ public class LabelService {
 				return g;
 			}
 			return genres.save(new Genre(ref.tmdbGenreId(), ref.name()));
+		});
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Import
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Links the tags and genres of an import file to a new entry, by name ignoring case like everywhere else. Only a
+	 * full session's {@code hidden} flags count: a label that has to be created is created hidden then; in normal mode
+	 * every label is visible, and a name is linked to the visible label of that name (never to a hidden one, never a
+	 * "name already exists"). Existing labels keep their own flag. A genre with a TMDB genre id is linked like a TMDB
+	 * genre ({@link #genreFor}), so there is no duplicate of it.
+	 */
+	public void link(SessionContext ctx, Entry entry, List<ImportedEntry.Label> tagList,
+			List<ImportedEntry.Label> genreList) {
+		for (ImportedEntry.Label l : tagList) {
+			boolean hidden = ctx.fullAccess() && l.hidden();
+			entry.getTags().add(tags.findNamed(ctx, l.name(), hidden).orElseGet(() -> tags.save(new Tag(l.name(), hidden))));
+		}
+		for (ImportedEntry.Label l : genreList) {
+			entry.getGenres().add(importedGenre(ctx, l));
+		}
+	}
+
+	private Genre importedGenre(SessionContext ctx, ImportedEntry.Label l) {
+		boolean hidden = ctx.fullAccess() && l.hidden();
+		if (l.tmdbGenreId() != null && !hidden) {
+			return genreFor(ctx, new GenreRef(l.tmdbGenreId(), l.name()));
+		}
+		Optional<Genre> existing = l.tmdbGenreId() != null ? genres.findForLinking(ctx, l.tmdbGenreId())
+				: genres.findNamed(ctx, l.name(), hidden);
+		return existing.orElseGet(() -> {
+			Genre genre = genres.save(new Genre(l.tmdbGenreId(), l.name()));
+			genre.setHidden(hidden);
+			return genre;
 		});
 	}
 

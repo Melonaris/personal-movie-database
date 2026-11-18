@@ -9,7 +9,7 @@ Package by layer, under `com.pmdb`:
 ```
 com.pmdb
   controller/            thin @RestControllers (HTTP only) + ApiExceptionHandler (@RestControllerAdvice, one error format)
-    dto/<resource>/      request and response records: entry, auth, label, field, tmdb, watch, search, task
+    dto/<resource>/      request and response records: entry, auth, label, field, tmdb, watch, search, task, export (export + import)
                          (+ PageResponse, ErrorResponse)
     mapper/              entity / model → response DTO, request DTO → service input (MapStruct)
   service/               plain @Service classes: all business rules
@@ -23,7 +23,8 @@ com.pmdb
     properties/          @ConfigurationProperties records: AuthProperties, TmdbProperties (plain values, read by services and security)
     (root)               plain model records passed between layers: SessionContext (who is asking: normal or full),
                          EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
-                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff, Task, TaskInbox
+                         SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff, Task, TaskInbox,
+                         ExportedEntry, ImportedEntry, ImportPreview, ImportResult
   repository/            Spring Data JPA interfaces
     spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification)
   security/              session cookie, SessionAuthFilter, SessionContext argument resolver, session cleanup job,
@@ -121,14 +122,24 @@ Tasks are computed, never stored (plan.md → Feature 1). The fields that make u
 - **Endpoints** (`TaskController`, `TaskMapper`): `GET /api/tasks?field=&page=&size=` → `TasksResponse {fields: [{key, count}], items: [{entry, missingFields}], total, page, size}` (the counts are never filtered by `field`); `PATCH /api/entries/{id}/fields` with an `EntryRequest` (PATCH semantics, validation and the hidden rules of `PATCH /api/entries/{id}`) → `TaskResponse {entry, missingFields}`. The entry has the session's shape; the task DTOs have no `hidden` property.
 - **Frontend** `pages/tasks/` (with `services/task.service.ts`, `models/task.model.ts`): the counts per field filter the list; "Quick fill" walks the tasks one by one with `EntryFormComponent` limited to the task's missing fields (input `only`), Save → next, Skip → next. It walks by position (`page = position, size = 1`): a finished task leaves the list, so the next one takes its position; a skipped or partly answered one stays, so the position moves on. Entries with a TMDB id link to the comparison screen ("Refresh from TMDB").
 
+### Export and import
+
+plan.md → Backup & export. The database backup is `scripts/backup.sh` / `restore.sh`; this is the in-app JSON file.
+
+- **Export** `GET /api/export` (`ExportController`, `ExportService`, `ExportMapper`) → `ExportResponse {version, exportedAt, entries}`, sent as a download (`Content-Disposition: attachment`). `ExportService.export(ctx)` returns `ExportedEntry` records (the entity, its sorted unknown markers, the labels the session may see via `LabelService.visibleTags` / `visibleGenres`, seasons, watch events, watchthroughs). Entries come from `EntryRepository.findAllLive(ctx, ...)` (live entries only: the trash is not exported); seasons, watch events and watchthroughs from `findAllVisible(ctx)` of their repositories (`entryVisibleTo`), grouped by entry. Oldest first. Everything an entity lazily loads is read **inside the service's transaction** (the mapper runs outside it), which is why `unknownFields` is a record component.
+- **Shape by mode**, chosen in the mapper like the entry responses: `FullExportEntry` / `FullExportLabel` (with `hidden`) for full sessions, `ExportEntry` / `ExportLabel` (no `hidden` property at all) for normal ones. Empty fields are left out (a field with no value and no marker is MISSING again after an import). The mapper maps `tags`, `genres` and `unknownFields` **explicitly** from the `ExportedEntry`: the `target = "."` spread of the entity would otherwise read the entity's own unfiltered sets (a normal-mode leak the test caught).
+- **Import**, two calls with the same body (an export file, optionally `skip: [positions]`): `POST /api/import/preview` (`ImportService.preview`: validates, counts, reports likely duplicates, writes nothing) and `POST /api/import` (`ImportService.importEntries`: all or none, 400 keyed by position `entries[3].title`). `ImportMapper` turns `ImportEntry` into `ImportedEntry`; **`hidden` of an entry or a label is read raw and only for a full session** (like `EntryRequest`), so in normal mode any value, even a malformed one, is ignored and everything comes in visible. Entries are created as new ones with the field rules of a create (`FieldStateService.prepare`, creating) except that `needs_input` is not demanded, so empty fields become tasks. Watch events (movies only), watchthroughs (series only, one in progress, progress checked against the file's seasons) and seasons follow their services' rules. Tags and genres are linked by `LabelService.link` ignoring case and never to a hidden label in normal mode (a genre with a TMDB id like any TMDB genre: by id, backfilled by name, never duplicated).
+- **Duplicates** in the preview are `EntryService.similar(ctx, ...)` per file entry (the add flow's check: same TMDB id or similar title), so a normal session is never told about a hidden entry and importing a duplicate of one works normally. A duplicate is a warning; `skip` lets the user leave those out. Nothing existing is ever changed or merged.
+- **Frontend** `pages/export/` and `pages/import/` with `services/backup.service.ts` and `models/backup.model.ts`; the import page only parses the file as JSON (needs an `entries` list), sends it back unchanged and shows the preview; it never interprets entries.
+
 ## Frontend
 
 By type, under `frontend/src/app/`:
 
 ```
-models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search, task); no logic
-services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search, task
-pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks
+models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search, task, backup); no logic
+services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search, task, backup
+pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks, export, import
 components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon, similar-entries,
                tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel,
                query-group (recursive AND / OR group), query-condition (field, operator, value widgets)
@@ -160,5 +171,5 @@ Example: a `rating` (NUMBER, 1 to 10, all types, needs input).
 5. **Frontend model:** the property in `Entry` and `EntryRequest` (`models/entry.model.ts`). The form, the detail page, `utils/field-values.ts` / `field-format.ts` and the query builder render from `/api/fields`, so they need no change unless the field needs a special widget. The search and sort need nothing either for a column field (operators come from its type); a new **computed** field also needs a rule in `SpecificationBuilder.computed` and its key in `COMPUTED_FIELDS`.
 6. **Test fixtures**, if specs should cover the field: `frontend/src/app/testing/test-fields.ts` and `test-entries.ts`.
 7. **If TMDB provides the field:** `TmdbMapper`, `model/TmdbValues`, `controller/dto/tmdb/TmdbValuesResponse`, one entry in the field table `TmdbService.FIELDS` (key, value, the types it applies to; the diff loops over it), the record component in `TmdbValues` plus one `keys.contains` in `TmdbValues.only`, frontend `utils/tmdb-values.ts` (`TMDB_PROPERTY`), `models/tmdb.model.ts`, and the card in `components/tmdb-preview` if it should show the field.
-8. **From step 8 on (export / import):** the export and import DTOs.
+8. **Export / import (step 8):** the property in `ExportEntry`, `FullExportEntry` and `ImportEntry` (`controller/dto/export/`), the key in `ImportMapper.toImported` (the `present` set; an import silently drops a forgotten field), and a value for it in `ExportImportTest.seed()`, so the round trip test compares it. `FieldPlumbingTest.everyColumnFieldIsInTheExportAndImportDtos` checks the DTOs.
 9. **Tests:** the startup checks (metadata vs `field_definition`, accessor table vs metadata), `EntryRequestValidationTest` (Bean Validation vs `@EntryField` min/max) and `FieldPlumbingTest` (every column and computed field is a component of `EntryResponse` / `FullEntryResponse`; every column field is in `EntryInput` and has a setter on `EntryRequest`) catch most omissions. Add a test for the new field's own rules.

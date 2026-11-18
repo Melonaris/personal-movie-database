@@ -1,0 +1,31 @@
+package com.pmdb.model;
+
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Tag;
+import com.pmdb.model.entity.WatchEvent;
+import com.pmdb.model.entity.Watchthrough;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * An entry with everything the export carries, already filtered for the session: {@code tags} and {@code genres} are
+ * the labels the session may see (normal mode: no hidden ones), {@code unknownFields} the keys marked unknown (sorted, so
+ * two exports of the same data are identical; read inside the transaction), and the watch data and seasons were read through the
+ * entry's visibility.
+ */
+public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres, List<SeasonInfo> seasons,
+		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs) {
+
+	public ExportedEntry {
+		unknownFields = Collections.unmodifiableSet(new TreeSet<>(unknownFields));
+		tags = List.copyOf(tags);
+		genres = List.copyOf(genres);
+		seasons = List.copyOf(seasons);
+		watchEvents = List.copyOf(watchEvents);
+		watchthroughs = List.copyOf(watchthroughs);
+	}
+
+}

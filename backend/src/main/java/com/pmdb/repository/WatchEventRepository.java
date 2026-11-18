@@ -28,6 +28,12 @@ public interface WatchEventRepository
 				Sort.by(Sort.Order.desc("watchedOn"), Sort.Order.desc("createdAt"), Sort.Order.asc("id")));
 	}
 
+	/** Every viewing of an entry the session may see, oldest first (the export). */
+	default List<WatchEvent> findAllVisible(SessionContext ctx) {
+		return findAll(Specification.<WatchEvent>where(entryVisibleTo(ctx)),
+				Sort.by(Sort.Order.asc("watchedOn"), Sort.Order.asc("createdAt"), Sort.Order.asc("id")));
+	}
+
 	/** One viewing of the given entry, if the session may see the entry. */
 	default Optional<WatchEvent> findOwned(SessionContext ctx, UUID entryId, UUID eventId) {
 		return findOne(Specification.<WatchEvent>where(entryVisibleTo(ctx))

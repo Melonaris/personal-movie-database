@@ -1,0 +1,243 @@
+package com.pmdb.service;
+
+import com.pmdb.exception.FieldValidationException;
+import com.pmdb.model.EntryInput;
+import com.pmdb.model.ImportPreview;
+import com.pmdb.model.ImportResult;
+import com.pmdb.model.ImportedEntry;
+import com.pmdb.model.SeasonInfo;
+import com.pmdb.model.SessionContext;
+import com.pmdb.model.SimilarEntry;
+import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.SeriesSeason;
+import com.pmdb.model.entity.WatchEvent;
+import com.pmdb.model.entity.Watchthrough;
+import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.SeriesSeasonRepository;
+import com.pmdb.repository.WatchEventRepository;
+import com.pmdb.repository.WatchthroughRepository;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The JSON import (plan.md: Backup &amp; export), in two steps: {@link #preview} reports what the file contains and which
+ * entries look like ones that exist already, and changes nothing; {@link #importEntries} creates the entries, all or
+ * none.
+ * <p>
+ * Entries are created from the file's values with the field rules of an ordinary create, except that a field the file
+ * leaves empty stays MISSING, so it becomes a task ({@code needs_input} is not demanded of imported data). Watch events
+ * (movies), watchthroughs (series) and seasons follow the rules of their own services. A file is always imported as new
+ * entries: nothing existing is changed, and a duplicate is only reported (a warning, like in the add flow), never
+ * merged.
+ * <p>
+ * <b>Hidden mode:</b> {@code hidden} (of an entry or a label) only counts for a full session; the service ignores it for
+ * a normal one, so everything imported in normal mode is visible. The duplicate check only sees what the session may
+ * see ({@link EntryService#similar}), so a duplicate of a hidden entry is never reported in normal mode and creating it
+ * works normally.
+ */
+@Service
+@Transactional
+public class ImportService {
+
+	private final EntryService entryService;
+
+	private final EntryRepository entries;
+
+	private final FieldStateService fieldStates;
+
+	private final LabelService labels;
+
+	private final SeriesSeasonRepository seasons;
+
+	private final WatchEventRepository watchEvents;
+
+	private final WatchthroughRepository watchthroughs;
+
+	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
+			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
+			WatchthroughRepository watchthroughs) {
+		this.entryService = entryService;
+		this.entries = entries;
+		this.fieldStates = fieldStates;
+		this.labels = labels;
+		this.seasons = seasons;
+		this.watchEvents = watchEvents;
+		this.watchthroughs = watchthroughs;
+	}
+
+	/** Checks the file and reports its counts and the likely duplicates. Nothing is written. */
+	@Transactional(readOnly = true)
+	public ImportPreview preview(SessionContext ctx, List<ImportedEntry> file) {
+		validate(ctx, file, Set.of());
+		List<ImportPreview.Duplicate> duplicates = new ArrayList<>();
+		for (int i = 0; i < file.size(); i++) {
+			EntryInput in = file.get(i).input();
+			List<SimilarEntry> matches = entryService.similar(ctx, in.title(), in.type(), in.tmdbId());
+			if (!matches.isEmpty()) {
+				duplicates.add(new ImportPreview.Duplicate(i, in.title().strip(), matches));
+			}
+		}
+		int movies = (int) file.stream().filter(e -> e.input().type() == EntryType.MOVIE).count();
+		return new ImportPreview(file.size(), movies, file.size() - movies,
+				file.stream().mapToInt(e -> e.watchEvents().size()).sum(),
+				file.stream().mapToInt(e -> e.watchthroughs().size()).sum(), duplicates);
+	}
+
+	/**
+	 * Creates the entries of the file except those at the positions in {@code skip} (the duplicates the user chose not
+	 * to import). Any invalid entry stops the whole import before anything is written.
+	 */
+	public ImportResult importEntries(SessionContext ctx, List<ImportedEntry> file, Set<Integer> skip) {
+		validate(ctx, file, skip);
+		int imported = 0;
+		for (int i = 0; i < file.size(); i++) {
+			if (!skip.contains(i)) {
+				create(ctx, file.get(i));
+				imported++;
+			}
+		}
+		return new ImportResult(imported, file.size() - imported);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Validation
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** Validates every entry not skipped; the errors are keyed by position: {@code entries[3].title}. */
+	private void validate(SessionContext ctx, List<ImportedEntry> file, Set<Integer> skip) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		for (int i = 0; i < file.size(); i++) {
+			if (!skip.contains(i)) {
+				String prefix = "entries[" + i + "].";
+				validate(ctx, file.get(i)).forEach((key, message) -> errors.put(prefix + key, message));
+			}
+		}
+		for (int index : skip) {
+			if (index < 0 || index >= file.size()) {
+				errors.put("skip", "Position " + index + " is not an entry of the file");
+			}
+		}
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
+		}
+	}
+
+	private Map<String, String> validate(SessionContext ctx, ImportedEntry e) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		EntryInput input = e.input();
+		if (input.type() == null) {
+			errors.put("type", "Type is required");
+			return errors;
+		}
+		Entry scratch = new Entry(input.type(), null);
+		fieldStates.prepare(scratch, input, ctx.fullAccess(), true, errors);
+		EntryService.validateSeasons(scratch, input, errors);
+		validateLabels(e, errors);
+		validateWatchData(e, errors);
+		return errors;
+	}
+
+	private static void validateLabels(ImportedEntry e, Map<String, String> errors) {
+		if (e.tags().stream().anyMatch(t -> t.name() == null || t.name().isBlank())) {
+			errors.put("tags", "must be a list of names");
+		}
+		if (e.genres().stream().anyMatch(g -> g.name() == null || g.name().isBlank())) {
+			errors.put("genres", "must be a list of names");
+		}
+		else if (e.genres().stream().anyMatch(g -> g.tmdbGenreId() != null && g.tmdbGenreId() < 1)) {
+			errors.put("genres", "TMDB genre ids must be at least 1");
+		}
+	}
+
+	/** The rules of {@code WatchEventService} (movies only, a date) and {@code WatchthroughService} (series only). */
+	private static void validateWatchData(ImportedEntry e, Map<String, String> errors) {
+		EntryType type = e.input().type();
+		if (type != EntryType.MOVIE && !e.watchEvents().isEmpty()) {
+			errors.put("watchEvents", "Watch events are for movies only");
+		}
+		else if (e.watchEvents().stream().anyMatch(w -> w.watchedOn() == null)) {
+			errors.put("watchEvents", "every viewing needs a watchedOn date");
+		}
+		if (type != EntryType.SERIES && !e.watchthroughs().isEmpty()) {
+			errors.put("watchthroughs", "Watchthroughs are for series only");
+		}
+		else if (e.watchthroughs().stream().anyMatch(w -> w.status() == null)) {
+			errors.put("watchthroughs", "every watchthrough needs a status");
+		}
+		else if (e.watchthroughs().stream().filter(w -> w.status() == WatchthroughStatus.IN_PROGRESS).count() > 1) {
+			errors.put("watchthroughs", "There can only be one watchthrough in progress");
+		}
+		else {
+			checkProgress(e, errors);
+		}
+	}
+
+	/** Progress against the file's seasons, and the dates, of every watchthrough. */
+	private static void checkProgress(ImportedEntry e, Map<String, String> errors) {
+		List<SeasonInfo> seasonInfos = e.input().seasons() == null ? List.of() : e.input().seasons();
+		List<SeriesSeason> rows = seasonInfos.stream()
+			.map(s -> new SeriesSeason(null, s.seasonNumber(), s.episodeCount()))
+			.toList();
+		List<ImportedEntry.Watchthrough> list = e.watchthroughs();
+		for (int i = 0; i < list.size(); i++) {
+			ImportedEntry.Watchthrough w = list.get(i);
+			String prefix = "watchthroughs[" + i + "].";
+			try {
+				WatchthroughService.checkProgress(rows, w.currentSeason(), w.currentEpisode());
+			}
+			catch (FieldValidationException ex) {
+				ex.errors().forEach((key, message) -> errors.put(prefix + key, message));
+			}
+			if (w.startedOn() != null && w.finishedOn() != null && w.finishedOn().isBefore(w.startedOn())) {
+				errors.put(prefix + "finishedOn", "must not be before the start date");
+			}
+		}
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Creating
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** Creates one validated entry with its labels, seasons and watch data. */
+	private void create(SessionContext ctx, ImportedEntry e) {
+		EntryInput input = e.input();
+		Entry entry = new Entry(input.type(), null);
+		fieldStates.prepare(entry, input, ctx.fullAccess(), true, new LinkedHashMap<>()).run();
+		entry.setHidden(ctx.fullAccess() && Boolean.TRUE.equals(input.hidden()));
+		if (e.createdAt() != null) {
+			entry.setCreatedAt(e.createdAt());
+		}
+		labels.link(ctx, entry, e.tags(), e.genres());
+		entries.save(entry);
+		if (input.seasons() != null && !input.seasons().isEmpty()) {
+			seasons.replace(ctx, entry.getId(), input.seasons()
+				.stream()
+				.map(s -> new SeriesSeason(entry.getId(), s.seasonNumber(), s.episodeCount()))
+				.toList());
+		}
+		for (ImportedEntry.WatchEvent w : e.watchEvents()) {
+			watchEvents.save(new WatchEvent(entry, w.watchedOn(), clean(w.note())));
+		}
+		for (ImportedEntry.Watchthrough w : e.watchthroughs()) {
+			Watchthrough through = new Watchthrough(entry, w.startedOn());
+			through.setStatus(w.status());
+			through.setFinishedOn(w.finishedOn());
+			through.setCurrentSeason(w.currentSeason());
+			through.setCurrentEpisode(w.currentEpisode());
+			watchthroughs.save(through);
+		}
+	}
+
+	/** Trimmed; blank counts as no note (like {@code WatchEventService}). */
+	private static String clean(String note) {
+		return note == null || note.isBlank() ? null : note.strip();
+	}
+
+}

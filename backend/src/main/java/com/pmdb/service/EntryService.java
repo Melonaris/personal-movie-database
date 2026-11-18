@@ -188,7 +188,7 @@ public class EntryService {
 	}
 
 	/** Seasons are for series only, with unique season numbers. */
-	private static void validateSeasons(Entry entry, EntryInput input, Map<String, String> errors) {
+	static void validateSeasons(Entry entry, EntryInput input, Map<String, String> errors) {
 		if (!input.present().contains(EntryInput.SEASONS) || input.seasons() == null || input.seasons().isEmpty()) {
 			return;
 		}
