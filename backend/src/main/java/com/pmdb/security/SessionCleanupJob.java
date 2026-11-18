@@ -12,15 +12,15 @@ public class SessionCleanupJob {
 
 	private static final Logger log = LoggerFactory.getLogger(SessionCleanupJob.class);
 
-	private final AuthService login;
+	private final AuthService auth;
 
-	public SessionCleanupJob(AuthService login) {
-		this.login = login;
+	public SessionCleanupJob(AuthService auth) {
+		this.auth = auth;
 	}
 
 	@Scheduled(fixedDelayString = "${app.auth.session-cleanup-interval:PT1H}", initialDelayString = "PT1M")
 	public void deleteExpiredSessions() {
-		int deleted = login.deleteExpired();
+		int deleted = auth.deleteExpired();
 		if (deleted > 0) {
 			log.debug("Deleted {} expired sessions", deleted);
 		}

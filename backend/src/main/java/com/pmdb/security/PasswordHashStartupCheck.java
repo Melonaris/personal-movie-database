@@ -2,6 +2,8 @@ package com.pmdb.security;
 
 import com.pmdb.config.AuthProperties;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Refuses to start when a password hash is missing, is not valid BCrypt, or both hashes are identical. */
@@ -9,14 +11,14 @@ import org.springframework.stereotype.Component;
 public class PasswordHashStartupCheck {
 
 	private static final Pattern BCRYPT = Pattern.compile("^[$]2[aby][$][0-9]{2}[$][./A-Za-z0-9]{53}$");
+	private static final Logger log = LoggerFactory.getLogger(PasswordHashStartupCheck.class);
 
 	public PasswordHashStartupCheck(AuthProperties props) {
 		validate(props.passwordHashNormal(), props.passwordHashFull());
 		if (!cost(props.passwordHashNormal()).equals(cost(props.passwordHashFull()))) {
 			// login checks both hashes every time; different costs would make the two logins take different times
-			org.slf4j.LoggerFactory.getLogger(PasswordHashStartupCheck.class)
-				.warn("APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL use different BCrypt costs:"
-						+ " create both with the same hash-password command so both logins take the same time.");
+			log.warn("APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL use different BCrypt costs:"
+					+ " create both with the same hash-password command so both logins take the same time.");
 		}
 	}
 

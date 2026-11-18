@@ -2,6 +2,7 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.entity.Genre;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -23,7 +24,7 @@ public final class LabelSpecs {
 		return (root, query, cb) -> cb.like(cb.lower(root.get("name")), "%" + escapeLike(needle) + "%", '!');
 	}
 
-	public static <L> Specification<L> hasId(java.util.UUID id) {
+	public static <L> Specification<L> hasId(UUID id) {
 		return (root, query, cb) -> cb.equal(root.get("id"), id);
 	}
 

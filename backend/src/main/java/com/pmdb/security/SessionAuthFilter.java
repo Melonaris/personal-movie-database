@@ -20,18 +20,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class SessionAuthFilter extends OncePerRequestFilter {
 
-	private final AuthService login;
+	private final AuthService auth;
 
 	private final SecurityContextHolderStrategy holder = SecurityContextHolder.getContextHolderStrategy();
 
-	public SessionAuthFilter(AuthService login) {
-		this.login = login;
+	public SessionAuthFilter(AuthService auth) {
+		this.auth = auth;
 	}
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		SessionCookie.read(request).flatMap(login::find).ifPresent(session -> {
+		SessionCookie.read(request).flatMap(auth::find).ifPresent(session -> {
 			SecurityContext context = holder.createEmptyContext();
 			context.setAuthentication(new SessionAuthentication(new SessionContext(session.isFullAccess())));
 			holder.setContext(context);

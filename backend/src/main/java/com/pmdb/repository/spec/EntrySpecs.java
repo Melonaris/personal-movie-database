@@ -1,10 +1,10 @@
 package com.pmdb.repository.spec;
 
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryListFilter;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
-import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.AppliesTo;
 import com.pmdb.security.SessionContext;
@@ -15,8 +15,8 @@ import jakarta.persistence.criteria.Subquery;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.UUID;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.domain.PredicateSpecification;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * Building blocks for entry queries. They compose with each other and with {@link VisibilitySpecs}; the repository's

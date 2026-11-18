@@ -2,9 +2,11 @@ package com.pmdb.security;
 
 import java.io.BufferedReader;
 import java.io.Console;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.util.Arrays;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
@@ -25,7 +27,7 @@ public final class HashPasswordCommand {
 			if (console != null) {
 				char[] first = console.readPassword("Password: ");
 				char[] second = console.readPassword("Repeat password: ");
-				if (first == null || second == null || !java.util.Arrays.equals(first, second)) {
+				if (first == null || second == null || !Arrays.equals(first, second)) {
 					err.println("Passwords do not match.");
 					return 1;
 				}
@@ -42,7 +44,7 @@ public final class HashPasswordCommand {
 			out.println(new BCryptPasswordEncoder().encode(password));
 			return 0;
 		}
-		catch (java.io.IOException e) {
+		catch (IOException e) {
 			err.println("Could not read the password: " + e.getMessage());
 			return 1;
 		}
