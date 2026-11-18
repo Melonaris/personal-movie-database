@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 7, sub-task 7.1 (TaskService)
+- **Next:** Step R, sub-task R.1 (review wave 1), then Step 7, sub-task 7.1 (TaskService)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -79,6 +79,14 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 6.4 Frontend query builder
 - [x] 6.5 Tests
 - [x] Step 6 done criteria verified
+
+### Step R: Review fixes (review-2026-11-18, waves 1–5)
+- [ ] R.1 Wave 1, rules and docs (sonnet, medium): R1–R8 (R7 docs part)
+- [ ] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
+- [ ] R.3 Wave 3, foundations (opus, high): R12–R15
+- [ ] R.4 Wave 4, upper layers (opus, high): R16–R21
+- [ ] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
+- [ ] Step R done criteria verified
 
 ### Step 7: Tasks (opus, medium)
 - [ ] 7.1 TaskService

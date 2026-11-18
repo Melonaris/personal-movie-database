@@ -13,6 +13,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 4 | TMDB and add flow | opus | high |
 | 5 | Watch tracking | sonnet | medium |
 | 6 | Dynamic search | fable | high |
+| R | Review fixes (waves 1–5 of review-2026-11-18) | per wave | per wave |
 | 7 | Tasks | opus | medium |
 | 8 | Backup and export | sonnet | medium |
 | 9 | Polish | sonnet | medium |
@@ -171,6 +172,19 @@ Target: a normal, readable Spring and Angular application: package by layer, typ
 - 6.5 Tests: every operator, nested AND/OR, rejected input, the hidden and trash cases, and component tests for the query builder.
 
 **Done when:** all search tests pass, including the hidden-mode cases.
+
+## Step R: Review fixes
+**Source:** [review-2026-11-18.md](review-2026-11-18.md). The user approved waves 1–5; wave 6 (R24–R26) is not approved. One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
+
+- R.1 Wave 1, rules and docs (sonnet, medium): R1, R2, R3, R4, R5, R6, R7 (docs part; user chose a separate TMDB cache per mode, implemented in wave 2), R8.
+- R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11. R9 is won't fix (user decision: `updatedAt` changes on any update).
+- R.3 Wave 3, foundations (opus, high): R12, R13, R14, R15.
+- R.4 Wave 4, upper layers (opus, high): R16, R17, R18, R19, R20, R21.
+- R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23.
+
+Per finding: test first where behavior changes, fix, run the affected tests, set its `Status:` in the review file, commit as `review R<n>: <what>`. Per wave: full backend and frontend test suites (incl. ArchitectureTest and every leak-checklist test), tick the wave in progress.md. A fix that is bigger than its size or needs a design decision not in the review file is noted in the review file, skipped and reported. No new features; applied migrations stay untouched.
+
+**Done when:** every finding of waves 1–5 is `done` or explicitly `won't fix`/skipped with a reason, all tests are green, and architecture.md matches any changed rules.
 
 ## Step 7: Tasks
 **Model:** opus · **Effort:** medium · **Plan sections:** Feature 1 → "Tasks are computed, not stored"
