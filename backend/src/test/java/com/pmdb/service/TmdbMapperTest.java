@@ -17,7 +17,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 
-/** TMDB responses (the WireMock fixtures) to field values. */
+/** TMDB responses (the recorded WireMock fixtures and the edge cases derived from them) to field values. */
 class TmdbMapperTest {
 
 	static WireMockServer tmdb;
@@ -49,8 +49,8 @@ class TmdbMapperTest {
 		assertThat(v.description()).startsWith("Obsessive master thief");
 		assertThat(v.posterPath()).isEqualTo("/umSVjVdbVwtx5ryCA2QXL44Durm.jpg");
 		assertThat(v.runtimeMinutes()).isEqualTo(170);
-		assertThat(v.genres()).containsExactly(new GenreRef(28, "Action"), new GenreRef(80, "Crime"),
-				new GenreRef(18, "Drama"), new GenreRef(53, "Thriller"));
+		assertThat(v.genres()).containsExactly(new GenreRef(80, "Crime"), new GenreRef(18, "Drama"),
+				new GenreRef(28, "Action"));
 		assertThat(v.seriesStatus()).isNull();
 		assertThat(v.seasons()).isNull();
 	}
@@ -70,8 +70,19 @@ class TmdbMapperTest {
 
 		TmdbValues tlou = mapper.series(client.series(100088));
 		assertThat(tlou.seriesStatus()).isEqualTo(SeriesStatus.RETURNING);
-		// season 3 is announced without episodes yet
 		assertThat(tlou.seasons()).containsExactly(new SeasonInfo(1, 9), new SeasonInfo(2, 7));
+		// derived: the same with a season 3 announced without episodes yet
+		assertThat(mapper.series(client.series(990002)).seasons()).containsExactly(new SeasonInfo(1, 9),
+				new SeasonInfo(2, 7));
+	}
+
+	@Test
+	void aSeriesWithoutSeasonDataHasNoSeasonsAndNoStatus() {
+		TmdbValues v = mapper.series(client.series(990001));
+		assertThat(v.title()).isEqualTo("Breaking Bad (no season data)");
+		assertThat(v.seasons()).isNull();
+		assertThat(v.seriesStatus()).isNull();
+		assertThat(v.genreNames()).containsExactly("Drama", "Crime");
 	}
 
 	@Test
@@ -101,12 +112,17 @@ class TmdbMapperTest {
 	@Test
 	void searchResultsOfBothTypes() {
 		List<TmdbSearchHit> movies = mapper.searchHits(EntryType.MOVIE, client.search(EntryType.MOVIE, "heat"));
-		assertThat(movies).extracting(TmdbSearchHit::tmdbId).containsExactly(949, 47088, 550000);
+		assertThat(movies).hasSize(20);
+		assertThat(movies.getFirst().tmdbId()).isEqualTo(949);
 		assertThat(movies.getFirst().releaseDate()).isEqualTo(LocalDate.of(1995, 12, 15));
-		assertThat(movies.getLast().releaseDate()).isNull();
+		// TMDB sends "" for an unknown release date
+		List<TmdbSearchHit> lotr = mapper.searchHits(EntryType.MOVIE,
+				client.search(EntryType.MOVIE, "The Lord of the Rings"));
+		assertThat(lotr.getFirst().tmdbId()).isEqualTo(120);
+		assertThat(lotr).anySatisfy(h -> assertThat(h.releaseDate()).isNull());
 		List<TmdbSearchHit> shows = mapper.searchHits(EntryType.SERIES,
 				client.search(EntryType.SERIES, "breaking bad"));
-		assertThat(shows).singleElement().satisfies(h -> {
+		assertThat(shows).hasSize(5).first().satisfies(h -> {
 			assertThat(h.title()).isEqualTo("Breaking Bad");
 			assertThat(h.type()).isEqualTo(EntryType.SERIES);
 			assertThat(h.releaseDate()).isEqualTo(LocalDate.of(2008, 1, 20));

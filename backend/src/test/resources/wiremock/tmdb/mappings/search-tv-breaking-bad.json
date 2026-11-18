@@ -3,25 +3,27 @@
   "priority": 5,
   "request": {
     "method": "GET",
+    "urlPath": "/3/search/tv",
     "queryParameters": {
       "language": {
         "equalTo": "en-US"
-      },
-      "api_key": {
-        "matches": ".+"
       },
       "query": {
         "equalTo": "breaking bad",
         "caseInsensitive": true
       }
     },
-    "urlPath": "/3/search/tv"
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
   },
   "response": {
     "status": 200,
     "headers": {
       "Content-Type": "application/json;charset=utf-8"
     },
-    "bodyFileName": "search-tv-breaking-bad.json"
+    "bodyFileName": "recorded/search-tv-breaking-bad.json"
   }
 }

@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * TMDB search and preview through the API, against the WireMock fixtures (hand-written TMDB v3 responses). The
+ * TMDB search and preview through the API, against the WireMock fixtures (recorded TMDB responses). The
  * preview saves nothing; in normal mode it never shows a hidden genre.
  */
 @Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
@@ -92,17 +92,19 @@ class TmdbApiTest {
 	@Test
 	void searchFindsMoviesAndSeries() throws Exception {
 		JsonNode movies = ok(api.get(normal, "/api/tmdb/search?type=MOVIE&query=Heat"));
-		assertThat(movies).hasSize(3);
+		assertThat(movies).hasSize(20);
 		JsonNode heat = movies.get(0);
 		assertThat(heat.get("tmdbId").asInt()).isEqualTo(949);
 		assertThat(heat.get("type").asString()).isEqualTo("MOVIE");
 		assertThat(heat.get("title").asString()).isEqualTo("Heat");
 		assertThat(heat.get("year").asInt()).isEqualTo(1995);
 		assertThat(heat.get("posterPath").asString()).startsWith("/");
-		assertThat(movies.get(2).has("year")).isFalse();
+		JsonNode lotr = ok(api.get(normal, "/api/tmdb/search?type=MOVIE&query=The Lord of the Rings"));
+		assertThat(lotr).anySatisfy(m -> assertThat(m.has("year")).as("no release date yet").isFalse());
 
 		JsonNode shows = ok(api.get(normal, "/api/tmdb/search?type=SERIES&query=breaking bad"));
-		assertThat(shows).singleElement().satisfies(s -> assertThat(s.get("tmdbId").asInt()).isEqualTo(1396));
+		assertThat(shows).hasSize(5);
+		assertThat(shows.get(0).get("tmdbId").asInt()).isEqualTo(1396);
 		assertThat(ok(api.get(normal, "/api/tmdb/search?type=MOVIE&query=nothing at all"))).isEmpty();
 	}
 
@@ -127,7 +129,7 @@ class TmdbApiTest {
 		assertThat(p.get("description").asString()).startsWith("Obsessive master thief");
 		assertThat(p.get("posterPath").asString()).isEqualTo("/umSVjVdbVwtx5ryCA2QXL44Durm.jpg");
 		assertThat(p.get("runtimeMinutes").asInt()).isEqualTo(170);
-		assertThat(texts(p.get("genres"))).containsExactly("Action", "Crime", "Drama", "Thriller");
+		assertThat(texts(p.get("genres"))).containsExactly("Crime", "Drama", "Action");
 		assertThat(p.has("seasons")).isFalse();
 		assertThat(p.has("seriesStatus")).isFalse();
 		assertThat(p.has("status")).as("TMDB never provides the watch status").isFalse();
@@ -213,7 +215,7 @@ class TmdbApiTest {
 		assertThat(heat.get("title").asString()).isEqualTo("Heat");
 		assertThat(heat.get("tmdbId").asInt()).isEqualTo(949);
 		assertThat(heat.get("runtimeMinutes").asInt()).isEqualTo(170);
-		assertThat(heat.get("genres")).hasSize(4);
+		assertThat(heat.get("genres")).hasSize(3);
 		assertThat(heat.get("fieldStates").get("description").asString()).isEqualTo("KNOWN");
 
 		JsonNode bb = addFromPreview("SERIES", 1396, "WANT_TO_WATCH");
@@ -223,7 +225,7 @@ class TmdbApiTest {
 		assertThat(bb.get("status").asString()).isEqualTo("WANT_TO_WATCH");
 
 		// TMDB genres were created once and are shared ("Drama" and "Crime" are on both)
-		assertThat(jdbc.queryForObject("select count(*) from genre", Integer.class)).isEqualTo(4);
+		assertThat(jdbc.queryForObject("select count(*) from genre", Integer.class)).isEqualTo(3);
 		// right after adding, both are duplicates by TMDB id, and their comparison is clean
 		JsonNode same = ok(api.get(normal, "/api/entries/similar?type=SERIES&tmdbId=1396"));
 		assertThat(same).singleElement().satisfies(n -> assertThat(n.get("sameTmdbId").asBoolean()).isTrue());
@@ -238,15 +240,15 @@ class TmdbApiTest {
 	void inNormalModeThePreviewLeavesOutHiddenGenres() throws Exception {
 		jdbc.update("insert into genre (id, tmdb_genre_id, name, hidden) values (?, 18, ?, true)", UUID.randomUUID(),
 				"Drama");
-		jdbc.update("insert into genre (id, tmdb_genre_id, name, hidden) values (?, 53, ?, true)", UUID.randomUUID(),
-				SECRET + " thriller");
+		jdbc.update("insert into genre (id, tmdb_genre_id, name, hidden) values (?, 28, ?, true)", UUID.randomUUID(),
+				SECRET + " action");
 		MockHttpServletResponse r = api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949");
-		assertThat(texts(ok(r).get("genres"))).containsExactly("Action", "Crime");
+		assertThat(texts(ok(r).get("genres"))).containsExactly("Crime");
 		assertThat(r.getContentAsString()).doesNotContainIgnoringCase("hidden").doesNotContain(SECRET);
 		assertThat(texts(ok(api.get(normal, "/api/tmdb/preview?type=SERIES&tmdbId=1396")).get("genres")))
 			.containsExactly("Crime");
 		assertThat(texts(ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres")))
-			.containsExactly("Action", "Crime", "Drama", "Thriller");
+			.containsExactly("Crime", "Drama", "Action");
 	}
 
 	/** POST-free, but parameterised: the generic GET leak test calls these without parameters only. */

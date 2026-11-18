@@ -26,8 +26,8 @@ import org.springframework.web.util.UriBuilder;
  * are cached (Caffeine, see CacheConfig), errors are not.
  * <p>
  * Errors: an id TMDB doesn't know is a {@link NotFoundException} (a bare 404); no key, a rejected key, a TMDB outage or
- * a timeout is a {@link TmdbUnavailableException} (503). Log lines and messages never contain the key or a request URL
- * (a v3 key travels in the URL).
+ * a timeout is a {@link TmdbUnavailableException} (503). The token travels only in the {@code Authorization: Bearer}
+ * header; log lines and messages never contain it (nor a request URL).
  */
 @Service
 public class TmdbClient {
@@ -44,7 +44,7 @@ public class TmdbClient {
 				HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
 		requests.setReadTimeout(properties.readTimeout());
 		RestClient.Builder b = builder.clone().baseUrl(properties.baseUrl()).requestFactory(requests);
-		if (properties.bearerToken()) {
+		if (properties.configured()) {
 			b.defaultHeader("Authorization", "Bearer " + properties.apiKey().strip());
 		}
 		this.http = b.build();
@@ -79,13 +79,10 @@ public class TmdbClient {
 			throw new TmdbUnavailableException("TMDB is not configured (no API key). Add the entry by hand.");
 		}
 		try {
-			T body = http.get().uri(u -> {
-				UriBuilder b = uri.apply(u).queryParam("language", properties.language());
-				if (!properties.bearerToken()) {
-					b.queryParam("api_key", properties.apiKey().strip());
-				}
-				return b.build();
-			}).retrieve().body(type);
+			T body = http.get()
+				.uri(u -> uri.apply(u).queryParam("language", properties.language()).build())
+				.retrieve()
+				.body(type);
 			if (body == null) {
 				throw new TmdbUnavailableException("TMDB sent an empty answer");
 			}
@@ -104,7 +101,7 @@ public class TmdbClient {
 			throw new TmdbUnavailableException("TMDB answered with an error (" + e.getStatusCode().value() + ")");
 		}
 		catch (RestClientException e) {
-			// the message of an I/O error contains the URL (and with it a v3 key): log the type only
+			// the message of an I/O error may contain the URL: log the type only
 			log.warn("TMDB request failed: {}", e.getClass().getSimpleName());
 			throw new TmdbUnavailableException("TMDB is not reachable right now");
 		}

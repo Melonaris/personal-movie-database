@@ -14,14 +14,23 @@ import org.springframework.context.annotation.Primary;
  * pointing at it (with a dummy key). Import it next to {@link TestcontainersConfiguration}; {@code TestBackendApplication}
  * uses it too, so {@code ./mvnw spring-boot:test-run} runs the app against the fixtures.
  * <p>
- * <b>The fixtures are hand-written</b> following TMDB v3's documented response shapes (no API key was available when
- * they were made). Re-record them once a key exists.
+ * The fixtures are <b>recorded</b> TMDB responses ({@code __files/recorded/}, bodies only, no headers), plus edge cases
+ * derived from them ({@code __files/edge/}) and WireMock settings for a 5xx, a dropped connection and a timeout
+ * ({@code mappings/edge-*}). Every stub matches {@code Authorization: Bearer .+}, never a literal token. Re-record with
+ * {@link TmdbFixtureRecorder}; {@code FixtureSecretsTest} makes sure no token ever lands in the folder.
+ * <p>
+ * Ids with a special answer: movie {@code 550000} (TMDB knows nothing but the title), tv {@code 990001} (no season
+ * data), tv {@code 990002} (an announced season without episodes), movie {@code 999500} (500), {@code 999502}
+ * (connection reset), {@code 999504} (3 s delay); any other id is TMDB's 404.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TmdbWireMockConfiguration {
 
-	/** The dummy key the app sends to the fixtures; {@code rejected-key} gets a 401. */
-	public static final String TEST_KEY = "wiremock-test-key";
+	/** The dummy token the app sends to the fixtures. */
+	public static final String TEST_KEY = "wiremock-test-token";
+
+	/** A token the fixtures reject with TMDB's 401. */
+	public static final String REJECTED_KEY = "rejected-token";
 
 	public static WireMockServer startServer() {
 		WireMockServer server = new WireMockServer(options().dynamicPort().usingFilesUnderClasspath("wiremock/tmdb"));

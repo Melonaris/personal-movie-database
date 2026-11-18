@@ -1,0 +1,26 @@
+{
+  "name": "edge-timeout",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/movie/999504",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "recorded/movie-949.json",
+    "fixedDelayMilliseconds": 3000
+  }
+}

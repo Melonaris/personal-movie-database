@@ -1,0 +1,103 @@
+package com.pmdb.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.pmdb.TmdbLive;
+import com.pmdb.exception.NotFoundException;
+import com.pmdb.model.SeasonInfo;
+import com.pmdb.model.TmdbSearchHit;
+import com.pmdb.model.TmdbValues;
+import com.pmdb.model.enums.EntryType;
+import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Opt-in checks against the <b>real</b> TMDB, through {@link TmdbClient} and {@link TmdbMapper}: they only run with
+ * {@code TMDB_LIVE_TEST=true} (the token comes from {@code TMDB_API_KEY} or {@code backend/.env}, see {@link TmdbLive}):
+ *
+ * <pre>
+ * TMDB_LIVE_TEST=true ./mvnw test -Dtest=TmdbLiveTest
+ * </pre>
+ *
+ * They check the structure TMDB sends (what the mapper relies on), not exact values, which change over time. When they
+ * fail, TMDB changed something: fix the mapper, then re-record the fixtures ({@code TmdbFixtureRecorder}).
+ */
+@EnabledIfEnvironmentVariable(named = TmdbLive.FLAG, matches = "true")
+class TmdbLiveTest {
+
+	static TmdbClient client;
+
+	final TmdbMapper mapper = new TmdbMapper();
+
+	@BeforeAll
+	static void connect() {
+		client = new TmdbClient(TmdbLive.properties(), RestClient.builder());
+	}
+
+	@Test
+	void searchFindsMoviesAndSeries() {
+		List<TmdbSearchHit> movies = mapper.searchHits(EntryType.MOVIE, client.search(EntryType.MOVIE, "Heat"));
+		assertThat(movies).isNotEmpty().allSatisfy(h -> {
+			assertThat(h.tmdbId()).isPositive();
+			assertThat(h.type()).isEqualTo(EntryType.MOVIE);
+			assertThat(h.title()).isNotBlank();
+		});
+		assertThat(movies).anySatisfy(h -> assertThat(h.tmdbId()).isEqualTo(949));
+		assertThat(movies).anySatisfy(h -> assertThat(h.releaseDate()).isNotNull());
+
+		List<TmdbSearchHit> shows = mapper.searchHits(EntryType.SERIES,
+				client.search(EntryType.SERIES, "Breaking Bad"));
+		assertThat(shows).anySatisfy(h -> {
+			assertThat(h.tmdbId()).isEqualTo(1396);
+			assertThat(h.type()).isEqualTo(EntryType.SERIES);
+			assertThat(h.title()).isNotBlank();
+			assertThat(h.releaseDate()).isNotNull();
+		});
+	}
+
+	@Test
+	void aMovieHasEveryFieldTheMapperReads() {
+		TmdbValues heat = mapper.movie(client.movie(949));
+		assertThat(heat.type()).isEqualTo(EntryType.MOVIE);
+		assertThat(heat.tmdbId()).isEqualTo(949);
+		assertThat(heat.title()).isNotBlank();
+		assertThat(heat.originalTitle()).isNotBlank();
+		assertThat(heat.releaseDate()).isNotNull();
+		assertThat(heat.description()).isNotBlank();
+		assertThat(heat.posterPath()).startsWith("/");
+		assertThat(heat.runtimeMinutes()).isPositive();
+		assertThat(heat.genres()).isNotEmpty().allSatisfy(g -> {
+			assertThat(g.tmdbGenreId()).isPositive();
+			assertThat(g.name()).isNotBlank();
+		});
+		assertThat(heat.seasons()).isNull();
+		assertThat(heat.seriesStatus()).isNull();
+	}
+
+	@Test
+	void aSeriesHasSeasonsAndAnAiringStatus() {
+		TmdbValues bb = mapper.series(client.series(1396));
+		assertThat(bb.type()).isEqualTo(EntryType.SERIES);
+		assertThat(bb.title()).isNotBlank();
+		assertThat(bb.releaseDate()).isNotNull();
+		assertThat(bb.posterPath()).startsWith("/");
+		assertThat(bb.seriesStatus()).as("a known airing status").isNotNull();
+		assertThat(bb.genres()).isNotEmpty();
+		assertThat(bb.runtimeMinutes()).isNull();
+		assertThat(bb.seasons()).hasSizeGreaterThan(1).allSatisfy(s -> {
+			assertThat(s.seasonNumber()).isPositive();
+			assertThat(s.episodeCount()).isPositive();
+		});
+		assertThat(bb.seasons()).extracting(SeasonInfo::seasonNumber).isSorted().doesNotHaveDuplicates();
+	}
+
+	@Test
+	void anIdTmdbDoesNotKnowIsNotFound() {
+		assertThatThrownBy(() -> client.movie(999999999)).isInstanceOf(NotFoundException.class);
+	}
+
+}

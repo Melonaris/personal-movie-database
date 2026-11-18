@@ -60,7 +60,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 4.4 Frontend add stepper
 - [x] 4.5 Frontend comparison screen
 - [x] 4.6 Tests
-- [ ] 4.7 Follow-up (user request): recorded TMDB fixtures (Bearer), opt-in live tests + re-record behind TMDB_LIVE_TEST, genre linking by TMDB genre id per plan.md, docs
+- [~] 4.7 Follow-up (user request): recorded TMDB fixtures (Bearer), opt-in live tests + re-record behind TMDB_LIVE_TEST, genre linking by TMDB genre id per plan.md, docs
 - [ ] Step 4 done criteria verified (WireMock end to end done; user's manual check against real TMDB passed 2026-11-17; re-tick after 4.7)
 
 ### Step 5: Watch tracking (sonnet, medium)
@@ -104,6 +104,11 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 6: Step 4.7 follow-up (opus), in progress
+- Done so far (`step 4.7 (part)` commits): recorded TMDB fixtures (bearer-only client, stubs match `Authorization: Bearer .+`), `FixtureSecretsTest`, opt-in `TmdbLiveTest` + `TmdbFixtureRecorder` behind `TMDB_LIVE_TEST=true`.
+- **Docker Desktop is down** (it crashed at start on a stale socket file in `%LOCALAPPDATA%\Dockerun`, error dialog "Quit / Reset to factory defaults"; never reset, it would delete the `pmdb-pgdata` volume). Until it runs again, only the tests without Testcontainers could run (ArchitectureTest, FixtureSecretsTest, TmdbClientTest, TmdbMapperTest green; TmdbLiveTest green against the real TMDB). TmdbApiTest / TmdbDiffTest were updated to the recorded values but **not run yet**.
+- Left: genre linking by `tmdb_genre_id`, the manual check against the real TMDB, docs, ticking 4.7.
 
 ### Session 5: Step 4 TMDB and add flow (opus)
 - All of 4.1 to 4.6 done and committed; done criteria verified. Backend **185** tests green (was 144), frontend **102** green (was 71). One full backend run had `LoginTest.bothLoginsHaveSimilarTiming` fail once (ratio 1.84 > 1.5 under load, unrelated to step 4); it passed on the rerun and in the final full run.

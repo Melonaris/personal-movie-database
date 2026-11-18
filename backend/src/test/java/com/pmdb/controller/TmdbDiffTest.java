@@ -78,7 +78,7 @@ class TmdbDiffTest {
 			.known("description", HEAT_OVERVIEW)
 			.known("posterPath", "/umSVjVdbVwtx5ryCA2QXL44Durm.jpg")
 			.known("runtimeMinutes", 170)
-			.known("genre", List.of("Action", "Crime", "Drama", "Thriller"));
+			.known("genre", List.of("Crime", "Drama", "Action"));
 	}
 
 	private JsonNode diff(Cookie session, UUID id) throws Exception {
@@ -129,7 +129,7 @@ class TmdbDiffTest {
 		assertThat(current.get("runtimeMinutes").asInt()).isEqualTo(160);
 		assertThat(tmdb.get("runtimeMinutes").asInt()).isEqualTo(170);
 		assertThat(texts(current.get("genres"))).containsExactly("Crime", "drama");
-		assertThat(texts(tmdb.get("genres"))).containsExactly("Action", "Crime", "Drama", "Thriller");
+		assertThat(texts(tmdb.get("genres"))).containsExactly("Crime", "Drama", "Action");
 		// the same fields only
 		for (JsonNode side : List.of(current, tmdb)) {
 			assertThat(side.has("description")).isFalse();
@@ -249,9 +249,9 @@ class TmdbDiffTest {
 		assertThat(d.getContentAsString()).doesNotContain("Drama").doesNotContainIgnoringCase("hidden");
 		assertThat(diff(full, visible).get("differing")).isEmpty();
 		// taking TMDB's genres over in normal mode keeps the hidden link
-		api.update(normal, visible, body().known("genre", List.of("Action", "Crime", "Thriller")));
+		api.update(normal, visible, body().known("genre", List.of("Crime", "Action")));
 		assertThat(jdbc.queryForObject("select count(*) from entry_genre where entry_id = ?", Integer.class, visible))
-			.isEqualTo(4);
+			.isEqualTo(3);
 	}
 
 }

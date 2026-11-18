@@ -1,0 +1,25 @@
+{
+  "name": "edge-tv-990001",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/tv/990001",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/tv-990001.json"
+  }
+}

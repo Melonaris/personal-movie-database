@@ -1,0 +1,29 @@
+{
+  "name": "edge-server-error",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/movie/999500",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "jsonBody": {
+      "success": false,
+      "status_code": 11,
+      "status_message": "Internal error: Something went wrong, contact TMDb."
+    }
+  }
+}

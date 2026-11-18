@@ -3,21 +3,23 @@
   "priority": 5,
   "request": {
     "method": "GET",
+    "urlPath": "/3/movie/949",
     "queryParameters": {
       "language": {
         "equalTo": "en-US"
-      },
-      "api_key": {
-        "matches": ".+"
       }
     },
-    "urlPath": "/3/movie/949"
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
   },
   "response": {
     "status": 200,
     "headers": {
       "Content-Type": "application/json;charset=utf-8"
     },
-    "bodyFileName": "movie-949.json"
+    "bodyFileName": "recorded/movie-949.json"
   }
 }

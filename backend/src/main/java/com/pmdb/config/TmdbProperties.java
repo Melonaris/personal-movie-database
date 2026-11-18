@@ -5,8 +5,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * TMDB access. {@code apiKey} is either a v3 API key (sent as the {@code api_key} parameter) or a v4 read access token
- * (a JWT, sent as a bearer token). It never reaches the browser and is never logged. Without a key the app still runs:
+ * TMDB access. {@code apiKey} is TMDB's "API Read Access Token" (a JWT), sent as {@code Authorization: Bearer}; it
+ * never goes into a URL, never reaches the browser and is never logged. (The shorter v3 "API Key" is not supported:
+ * TMDB answers 401 and the app reports "TMDB rejected the API key".) Without a key the app still runs:
  * every TMDB call answers "TMDB is not configured" and entries can be added by hand.
  */
 @ConfigurationProperties(prefix = "app.tmdb")
@@ -16,11 +17,6 @@ public record TmdbProperties(String apiKey, @DefaultValue("https://api.themovied
 
 	public boolean configured() {
 		return apiKey != null && !apiKey.isBlank();
-	}
-
-	/** v4 read access tokens are JWTs; v3 API keys are 32 hex characters. */
-	public boolean bearerToken() {
-		return configured() && apiKey.strip().startsWith("eyJ");
 	}
 
 	@Override

@@ -1,0 +1,21 @@
+{
+  "name": "edge-connection-reset",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/movie/999502",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "fault": "CONNECTION_RESET_BY_PEER"
+  }
+}

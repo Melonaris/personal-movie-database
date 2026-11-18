@@ -4,9 +4,9 @@
   "request": {
     "method": "GET",
     "urlPathPattern": "/3/.*",
-    "queryParameters": {
-      "api_key": {
-        "equalTo": "rejected-key"
+    "headers": {
+      "Authorization": {
+        "equalTo": "Bearer rejected-token"
       }
     }
   },
@@ -15,6 +15,6 @@
     "headers": {
       "Content-Type": "application/json;charset=utf-8"
     },
-    "bodyFileName": "error-401.json"
+    "bodyFileName": "recorded/error-401.json"
   }
 }
