@@ -1,12 +1,12 @@
 package com.pmdb.service;
 
 import com.pmdb.model.ComputedValues;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository.StatusRow;
 import com.pmdb.repository.WatchthroughRepository;
-import com.pmdb.security.SessionContext;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;

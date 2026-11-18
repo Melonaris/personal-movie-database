@@ -5,10 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.pmdb.config.AuthProperties;
+import com.pmdb.model.properties.AuthProperties;
 import com.pmdb.repository.AuthSessionRepository;
-import com.pmdb.security.LoginRateLimiter;
-import com.pmdb.security.SessionTokens;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

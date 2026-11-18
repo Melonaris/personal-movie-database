@@ -5,8 +5,8 @@ import static com.pmdb.repository.spec.EntrySpecs.inTrash;
 import static com.pmdb.repository.spec.EntrySpecs.notDeleted;
 import static com.pmdb.repository.spec.VisibilitySpecs.visibleTo;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.security.SessionContext;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;

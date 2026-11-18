@@ -1,5 +1,9 @@
-package com.pmdb.exception;
+package com.pmdb.controller;
 
+import com.pmdb.controller.dto.ErrorResponse;
+import com.pmdb.exception.FieldValidationException;
+import com.pmdb.exception.NotFoundException;
+import com.pmdb.exception.TmdbUnavailableException;
 import com.pmdb.service.FieldMetadataService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDate;

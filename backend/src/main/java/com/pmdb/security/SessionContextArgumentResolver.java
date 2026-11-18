@@ -1,5 +1,6 @@
 package com.pmdb.security;
 
+import com.pmdb.model.SessionContext;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;

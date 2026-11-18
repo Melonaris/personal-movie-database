@@ -10,8 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.controller.dto.field.FieldResponse;
+import com.pmdb.model.SessionContext;
 import com.pmdb.security.AuthTestSupport;
-import com.pmdb.security.SessionContext;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -3,7 +3,7 @@ package com.pmdb.controller;
 import com.pmdb.controller.dto.watch.WatchEventRequest;
 import com.pmdb.controller.dto.watch.WatchEventResponse;
 import com.pmdb.controller.mapper.WatchMapper;
-import com.pmdb.security.SessionContext;
+import com.pmdb.model.SessionContext;
 import com.pmdb.service.WatchEventService;
 import jakarta.validation.Valid;
 import java.util.List;

@@ -4,8 +4,8 @@ import com.pmdb.controller.dto.label.FullLabelResponse;
 import com.pmdb.controller.dto.label.LabelResponse;
 import com.pmdb.controller.dto.label.LabelUpdateRequest;
 import com.pmdb.controller.dto.label.LabelView;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Label;
-import com.pmdb.security.SessionContext;
 import java.util.List;
 import org.mapstruct.Mapper;
 

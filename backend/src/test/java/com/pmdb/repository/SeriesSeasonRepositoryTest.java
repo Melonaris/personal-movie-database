@@ -3,8 +3,8 @@ package com.pmdb.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.SeriesSeason;
-import com.pmdb.security.SessionContext;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

@@ -239,7 +239,7 @@ Layout and rules: [architecture.md](architecture.md). Backend under `backend/src
 - `service/FieldMetadataService.java`, `FieldStateService.java`, `EntryService.java`, `LabelService.java`, `TrashService.java`, `AuthService.java`, `ComputedValuesService.java`
 - `repository/EntryRepository.java`, `TagRepository.java`, `GenreRepository.java`, the watch-data repositories; `repository/spec/VisibilitySpecs.java`, `EntrySpecs.java`, `LabelSpecs.java`
 - `controller/EntryController.java`, `TrashController.java`, `LabelController.java`, `FieldController.java`, `AuthController.java`; `controller/dto/<resource>/`, `controller/mapper/` (MapStruct)
-- `security/SessionAuthFilter.java`, `SessionContext.java`, `SessionContextArgumentResolver.java`, `LoginRateLimiter.java`, `HashPasswordCommand.java`, `PasswordHashStartupCheck.java`; `exception/ApiExceptionHandler.java`
+- `security/SessionAuthFilter.java`, `SessionContextArgumentResolver.java`, `HashPasswordCommand.java`, `PasswordHashStartupCheck.java`; `model/SessionContext.java`; `service/LoginRateLimiter.java`, `SessionTokens.java`; `controller/ApiExceptionHandler.java` (moved by review R26 to remove package cycles)
 - *(step 4)* `service/TmdbClient.java`, `TmdbMapper.java`, `controller/TmdbController.java`
 - *(step 5)* `service/WatchEventService.java`, `WatchthroughService.java`
 - *(step 6)* `controller/dto/search/` (`FilterNode`), `repository/spec/SpecificationBuilder.java`, `service/SearchService.java`, `controller/SearchController.java`

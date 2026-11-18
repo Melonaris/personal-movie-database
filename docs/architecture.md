@@ -8,8 +8,8 @@ Package by layer, under `com.pmdb`:
 
 ```
 com.pmdb
-  controller/            thin @RestControllers (HTTP only)
-    dto/<resource>/      request and response records: entry, auth, label, field, tmdb (+ PageResponse)
+  controller/            thin @RestControllers (HTTP only) + ApiExceptionHandler (@RestControllerAdvice, one error format)
+    dto/<resource>/      request and response records: entry, auth, label, field, tmdb (+ PageResponse, ErrorResponse)
     mapper/              entity / model → response DTO, request DTO → service input (MapStruct)
   service/               plain @Service classes: all business rules
   model/
@@ -19,19 +19,23 @@ com.pmdb
     tmdb/                TMDB v3 response records (service-internal; only TmdbClient / TmdbMapper read them)
     search/              the search tree: SearchQuery / SearchFilter (as sent, unchecked), CheckedSearch / CheckedFilter
                          (checked by SearchService), GroupOperator, SortDirection
-    (root)               plain model records passed between layers: EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
+    properties/          @ConfigurationProperties records: AuthProperties, TmdbProperties (plain values, read by services and security)
+    (root)               plain model records passed between layers: SessionContext (who is asking: normal or full),
+                         EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
                          SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff
   repository/            Spring Data JPA interfaces
     spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification)
-  security/              session cookie, SessionAuthFilter, SessionContext + argument resolver, rate limiter,
-                         session cleanup job, hash-password command, password-hash startup check
-  config/                Spring configuration only (security chain, MVC, cache, properties incl. TmdbProperties)
+  security/              session cookie, SessionAuthFilter, SessionContext argument resolver, session cleanup job,
+                         hash-password command, password-hash startup check (the login rules, LoginRateLimiter and
+                         SessionTokens, are in service/ next to AuthService)
+  config/                Spring configuration only (security chain, MVC, cache)
                          (CacheConfig: one TMDB cache per kind and mode, -normal / -full, picked by the
-                         fullAccess argument services pass to TmdbClient, so full mode never warms normal mode's cache)
-  exception/             exception types + ApiExceptionHandler (@RestControllerAdvice, one error format)
+                         fullAccess argument services pass to TmdbClient, so full mode never warms normal mode's cache;
+                         the cache names are constants on TmdbClient)
+  exception/             exception types (FieldValidationException, NotFoundException, ...); depends on nothing
 ```
 
-There are no feature packages (`entry/`, `auth/`, `tags/`, ...). `security/`, `config/` and `exception/` are supporting packages, not layers.
+There are no feature packages (`entry/`, `auth/`, `tags/`, ...). `security/`, `config/` and `exception/` are supporting packages, not layers. The package graph has **no cycles**, supporting packages included (review R26): `security/` depends only on `service/` and `model/`; `config/` wires `security/` and `service/`, and nothing depends on `config/`; `exception/` depends on nothing.
 
 ### Layer rules
 
@@ -42,7 +46,7 @@ There are no feature packages (`entry/`, `auth/`, `tags/`, ...). `security/`, `c
 - **Services** hold every business rule: field states and unknown markers, "create needs every applicable field confirmed", hidden-link rules for tags and genres, "`hidden` is only writable in full mode", the trash rules, login. They take and return model types (entities, enums, model records) and never import `controller/`. No interfaces, just classes.
 - **Repositories** are Spring Data interfaces (`JpaRepository` + `JpaSpecificationExecutor`). Queries are Specifications or `@Query`; nothing outside `repository/` builds JPQL or touches the `EntityManager`.
 - `SessionContext` is passed **explicitly** from the controller (it is a controller method parameter, resolved by `SessionContextArgumentResolver`) into every service and repository call that returns entries, tags, genres or counts. There is no static "current session" lookup.
-- An ArchUnit test (`ArchitectureTest`) enforces this: no feature packages; controller → service → repository; nothing outside `controller/` uses `controller.dto`; controllers don't depend on entities or repositories; no `EntityManager` and no Criteria API (`jakarta.persistence.criteria`) outside `repository/`; no `JsonNode` in controllers; `model/` depends on no other layer; no package cycles between the top-level packages (`security`, `config` and `exception` are ignored for now: known cycles with `service`, see review R26); no reflection on entity values (`java.lang.reflect.Field` get/set, `Method.invoke`, `MethodHandle.invoke*`, Spring's `BeanWrapper`, `DirectFieldAccessor`, `ReflectionUtils`); outside `repository/`, the repositories of entries, labels and watch data are only called through methods that take a `SessionContext` (plus `save` / `flush`).
+- An ArchUnit test (`ArchitectureTest`) enforces this: no feature packages; controller → service → repository; nothing outside `controller/` uses `controller.dto`; controllers don't depend on entities or repositories; no `EntityManager` and no Criteria API (`jakarta.persistence.criteria`) outside `repository/`; no `JsonNode` in controllers; `model/` depends on no other layer; no package cycles between the top-level packages, without exceptions; no reflection on entity values (`java.lang.reflect.Field` get/set, `Method.invoke`, `MethodHandle.invoke*`, Spring's `BeanWrapper`, `DirectFieldAccessor`, `ReflectionUtils`); outside `repository/`, the repositories of entries, labels and watch data are only called through methods that take a `SessionContext` (plus `save` / `flush`).
 
 ### Hidden filtering: Specifications, plus one raw-query pattern
 

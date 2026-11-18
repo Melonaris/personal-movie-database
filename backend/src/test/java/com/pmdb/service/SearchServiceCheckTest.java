@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import com.pmdb.exception.FieldValidationException;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.field.Operator;
 import com.pmdb.model.search.CheckedFilter;
@@ -13,7 +14,6 @@ import com.pmdb.model.search.GroupOperator;
 import com.pmdb.model.search.SearchFilter;
 import com.pmdb.model.search.SearchQuery;
 import com.pmdb.model.search.SortDirection;
-import com.pmdb.security.SessionContext;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;

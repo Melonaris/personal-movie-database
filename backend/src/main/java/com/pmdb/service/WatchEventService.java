@@ -2,11 +2,11 @@ package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.repository.WatchEventRepository;
-import com.pmdb.security.SessionContext;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;

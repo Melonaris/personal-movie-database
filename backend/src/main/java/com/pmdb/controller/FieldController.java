@@ -2,7 +2,7 @@ package com.pmdb.controller;
 
 import com.pmdb.controller.dto.field.FieldResponse;
 import com.pmdb.controller.mapper.FieldMapper;
-import com.pmdb.security.SessionContext;
+import com.pmdb.model.SessionContext;
 import com.pmdb.service.FieldMetadataService;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;

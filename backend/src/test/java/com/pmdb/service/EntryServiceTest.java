@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryWithStates;
-import com.pmdb.security.SessionContext;
+import com.pmdb.model.SessionContext;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,5 +1,6 @@
 package com.pmdb.repository.spec;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
@@ -12,7 +13,6 @@ import com.pmdb.model.search.CheckedFilter;
 import com.pmdb.model.search.CheckedSearch;
 import com.pmdb.model.search.GroupOperator;
 import com.pmdb.model.search.SortDirection;
-import com.pmdb.security.SessionContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Predicate;

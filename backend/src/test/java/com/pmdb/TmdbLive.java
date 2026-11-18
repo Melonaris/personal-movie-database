@@ -1,6 +1,6 @@
 package com.pmdb;
 
-import com.pmdb.config.TmdbProperties;
+import com.pmdb.model.properties.TmdbProperties;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;

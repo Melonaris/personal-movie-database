@@ -2,9 +2,9 @@ package com.pmdb.repository;
 
 import static com.pmdb.repository.spec.VisibilitySpecs.tagVisibleTo;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.repository.spec.LabelSpecs;
-import com.pmdb.security.SessionContext;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

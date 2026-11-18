@@ -1,4 +1,4 @@
-package com.pmdb.config;
+package com.pmdb.model.properties;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

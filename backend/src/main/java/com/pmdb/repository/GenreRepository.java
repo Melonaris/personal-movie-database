@@ -2,9 +2,9 @@ package com.pmdb.repository;
 
 import static com.pmdb.repository.spec.VisibilitySpecs.genreVisibleTo;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.repository.spec.LabelSpecs;
-import com.pmdb.security.SessionContext;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;

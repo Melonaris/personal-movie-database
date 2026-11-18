@@ -8,10 +8,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.pmdb.TmdbWireMockConfiguration;
-import com.pmdb.config.TmdbProperties;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.exception.TmdbUnavailableException;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.properties.TmdbProperties;
 import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSearchPage;
 import com.pmdb.model.tmdb.TmdbSeries;

@@ -1,5 +1,6 @@
 package com.pmdb.repository.spec;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryListFilter;
@@ -7,7 +8,6 @@ import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.AppliesTo;
-import com.pmdb.security.SessionContext;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;

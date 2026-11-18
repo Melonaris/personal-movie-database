@@ -1,5 +1,6 @@
 package com.pmdb.security;
 
+import com.pmdb.model.SessionContext;
 import java.util.List;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 

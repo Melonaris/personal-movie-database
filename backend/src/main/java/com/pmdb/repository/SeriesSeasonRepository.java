@@ -1,7 +1,7 @@
 package com.pmdb.repository;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.SeriesSeason;
-import com.pmdb.security.SessionContext;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;

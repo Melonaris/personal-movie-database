@@ -10,6 +10,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.GenreRepository;
@@ -17,8 +18,6 @@ import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.TagRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
-import com.pmdb.security.SessionContext;
-import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
@@ -129,17 +128,11 @@ class ArchitectureTest {
 		.resideInAnyPackage("com.pmdb.service..", "com.pmdb.repository..", "com.pmdb.controller..", "com.pmdb.config..");
 
 	/**
-	 * No package cycles between the top-level packages. The supporting packages {@code security}, {@code config} and {@code exception} are
-	 * left out: they know the service layer (the filter calls {@code AuthService}) and the services read their
-	 * properties from {@code config}, the exception handler asks {@code FieldMetadataService}: known cycles that review item R26 may remove (then drop the ignores).
+	 * No package cycles between the top-level packages, supporting packages included (review R26): {@code security}
+	 * depends on {@code service} and {@code model} only, {@code config} wires {@code security} and {@code service},
+	 * {@code exception} depends on nothing, and nobody depends back on {@code config}.
 	 */
-	static final ArchRule NO_PACKAGE_CYCLES = slices().matching("com.pmdb.(*)..")
-		.should()
-		.beFreeOfCycles()
-		.ignoreDependency(JavaClass.Predicates.resideInAnyPackage("com.pmdb.security..", "com.pmdb.config..", "com.pmdb.exception.."),
-				DescribedPredicate.alwaysTrue())
-		.ignoreDependency(DescribedPredicate.alwaysTrue(),
-				JavaClass.Predicates.resideInAnyPackage("com.pmdb.security..", "com.pmdb.config..", "com.pmdb.exception.."));
+	static final ArchRule NO_PACKAGE_CYCLES = slices().matching("com.pmdb.(*)..").should().beFreeOfCycles();
 
 	/**
 	 * No reflection reads, writes or invocations on entity values (reading annotations and declarations is fine):

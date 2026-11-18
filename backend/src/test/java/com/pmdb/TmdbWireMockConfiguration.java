@@ -3,7 +3,7 @@ package com.pmdb;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
-import com.pmdb.config.TmdbProperties;
+import com.pmdb.model.properties.TmdbProperties;
 import java.time.Duration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;

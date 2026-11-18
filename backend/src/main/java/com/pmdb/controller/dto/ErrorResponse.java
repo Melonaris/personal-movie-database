@@ -1,4 +1,4 @@
-package com.pmdb.exception;
+package com.pmdb.controller.dto;
 
 import java.util.Map;
 

@@ -213,7 +213,7 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 **Model:** sonnet · **Effort:** medium
 
 - 9.1 Saved searches (store the filter JSON).
-- 9.2 Frontend error display for the API error format (`exception/ApiExceptionHandler`: 400 `{errors}`, bare 404 / 401 / 429; check new endpoints use it).
+- 9.2 Frontend error display for the API error format (`controller/ApiExceptionHandler`: 400 `{errors}`, bare 404 / 401 / 429; check new endpoints use it).
 - 9.3 Run the full manual end-to-end check from plan.md → Verification and fix what it finds.
 - 9.4 Final ports and hosting setup for backend and frontend, as the user decides at that point. Ask before choosing.
 

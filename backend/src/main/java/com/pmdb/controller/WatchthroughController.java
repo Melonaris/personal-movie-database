@@ -7,7 +7,7 @@ import com.pmdb.controller.dto.watch.WatchthroughProgressRequest;
 import com.pmdb.controller.dto.watch.WatchthroughResponse;
 import com.pmdb.controller.dto.watch.WatchthroughsResponse;
 import com.pmdb.controller.mapper.WatchMapper;
-import com.pmdb.security.SessionContext;
+import com.pmdb.model.SessionContext;
 import com.pmdb.service.WatchthroughService;
 import jakarta.validation.Valid;
 import java.util.List;

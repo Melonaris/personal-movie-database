@@ -1,4 +1,4 @@
-package com.pmdb.config;
+package com.pmdb.model.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
