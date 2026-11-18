@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
 /**
  * Declares a user-facing field on {@code Entry}. This is the one place a stored column field is declared.
  * Every annotated field needs a {@code field_definition} row (same key and appliesTo), or the app refuses to
- * start. Adding a field = one Flyway migration (column + row) + the annotated entity field.
+ * start. For everything else a new field needs, see docs/architecture.md, "Checklist: adding a new field".
  *
  * <pre>
  * &#64;EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, appliesTo = AppliesTo.ALL, min = 1, max = 10)

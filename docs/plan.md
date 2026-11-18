@@ -84,7 +84,7 @@ private Integer rating;
 - At startup, `FieldMetadataService` reads the `@EntryField` annotations of `Entry` (metadata only, never entity values) and builds the list of fields: key, label, type, rules, allowed operators, JPA path. Computed and joined fields such as `lastWatched`, `genre`, `seasonCount`, `totalEpisodes` and `watchthroughStatus` are registered by hand in the same service.
 - `GET /api/fields` returns the field metadata. The Angular edit form, the preview screen and the query builder all render from it, so a new field appears in the UI with no frontend change (unless it needs a special widget).
 - **Validation:** the backend checks the annotation rules. The frontend uses the same rules from `/api/fields` for instant feedback.
-- **Adding a field is a developer task:** one Flyway migration plus the entity field with its annotation, and the typed code that carries it (accessor in `FieldStateService`, request / response DTOs, frontend model; see the checklist in [architecture.md](architecture.md)), then restart. There is no runtime field editor. The migration:
+- **Adding a field is a developer task:** follow the checklist in [architecture.md](architecture.md) ("Checklist: adding a new field"), then restart. There is no runtime field editor. The migration (plus a matching `CHECK`, see the checklist):
   ```sql
   ALTER TABLE entry ADD COLUMN rating int;
   INSERT INTO field_definition (field_key, applies_to, needs_input, added_in_version) VALUES ('rating', 'ALL', true, 2);
