@@ -47,8 +47,8 @@ describe('AddPage', () => {
     );
   }
 
-  /** Title check with no duplicates → TMDB search → pick Heat → TMDB id check clean → preview. */
-  async function toPreview() {
+  /** Title check with no duplicates → TMDB search → pick Heat → TMDB id check clean → preview (with this answer). */
+  async function toPreview(preview: TmdbValues = HEAT_PREVIEW) {
     page().setTitle('Heat');
     page().checkTitle();
     expectSimilar({ title: 'Heat', type: 'MOVIE' }).flush([]);
@@ -61,7 +61,7 @@ describe('AddPage', () => {
     expect(el().querySelector('[data-tmdb-id="949"]')).not.toBeNull();
     page().pick(HEAT_RESULT);
     expectSimilar({ type: 'MOVIE', tmdbId: '949' }).flush([]);
-    http.expectOne((r) => r.url === '/api/tmdb/preview' && r.params.get('tmdbId') === '949').flush(HEAT_PREVIEW);
+    http.expectOne((r) => r.url === '/api/tmdb/preview' && r.params.get('tmdbId') === '949').flush(preview);
     await stable();
   }
 
@@ -174,23 +174,11 @@ describe('AddPage', () => {
     expect(el().querySelector('.hide-toggle')).not.toBeNull();
   });
 
-  /** Title check → TMDB search → pick → preview, with the given preview response. */
-  async function toPreviewOf(preview: TmdbValues) {
-    page().setTitle('Heat');
-    page().checkTitle();
-    expectSimilar({ title: 'Heat', type: 'MOVIE' }).flush([]);
-    http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
-    page().pick(HEAT_RESULT);
-    expectSimilar({ type: 'MOVIE', tmdbId: '949' }).flush([]);
-    http.expectOne((r) => r.url === '/api/tmdb/preview').flush(preview);
-    await stable();
-  }
-
   const toggleChecked = () => el().querySelector('.hide-toggle button')?.getAttribute('aria-checked');
 
   it('full mode pre-ticks "hidden" when the preview says so, and creates the entry hidden', async () => {
     await render([...TMDB_FIELDS, HIDDEN_FIELD]);
-    await toPreviewOf({ ...HEAT_PREVIEW, hidden: true });
+    await toPreview({ ...HEAT_PREVIEW, hidden: true });
     expect(toggleChecked()).toBe('true');
     const preview = component(TmdbPreviewComponent);
     preview.setOwn('status', known('WANT_TO_WATCH'));
@@ -203,13 +191,13 @@ describe('AddPage', () => {
 
   it('full mode starts unticked for an ordinary title', async () => {
     await render([...TMDB_FIELDS, HIDDEN_FIELD]);
-    await toPreviewOf({ ...HEAT_PREVIEW, hidden: false });
+    await toPreview({ ...HEAT_PREVIEW, hidden: false });
     expect(toggleChecked()).toBe('false');
   });
 
   it('normal mode shows no hide toggle in the preview', async () => {
     await render(TMDB_FIELDS);
-    await toPreviewOf(HEAT_PREVIEW);
+    await toPreview();
     expect(page().step()).toBe('preview');
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);

@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 10, sub-task 10.6
+- **Next:** Step 10, done criteria (manual check)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -121,7 +121,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 10.3 Full mode: pre-tick hidden for adult / softcore titles
 - [x] 10.4 Docs (plan.md Feature 3 leak checklist, Feature 4 "Adult titles", build order, verification; architecture.md hidden filtering, errors, frontend, field checklist; README fixtures)
 - [x] 10.5 Tests (written with each sub-task: `TmdbAdultTest`, `TmdbClientTest`, `TmdbMapperTest`, `FieldPlumbingTest`, frontend `tmdb-preview` / `add.page` specs; here the leak-checklist cases in `HiddenModeLeakTest` and the shared `EntryApi.whole`)
-- [ ] 10.6 Self-review of step 10's code
+- [x] 10.6 Self-review of step 10's code
 - [ ] Step 10 done criteria verified
 
 ### Step 11: Final review and fixes (fable or opus, high; fixes per wave)
@@ -133,6 +133,11 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
 
+- **Step 10 (self-review 10.6):**
+  1. `TmdbSearchPage.totalResults` is never read (since step 4); after `withoutAdult` it still carries TMDB's count. Remove it, or adjust it if it is ever shown.
+  2. `TmdbAdultTest.addFromFullPreview` and `TmdbApiTest.addFromPreview` build the same create request from a preview (genres → `tmdbGenreIds`, drop the computed counts, a status, `rating` unknown), and both classes have the same `ok()` helper. A shared helper in `EntryApi` would remove it; it touches step 4's `TmdbApiTest`.
+  3. The adult / softcore fixtures are static copies derived from the recordings: re-recording (`TmdbFixtureRecorder`) doesn't regenerate them, and no live test checks that the real TMDB still sends `softcore` (`TmdbLiveTest` could assert the flags are present). The derivation script lived in the session scratchpad only; regenerating by hand is copy, change id / title / flags, drop the poster.
+  4. `HiddenModeLeakTest.tmdbAdultTitlesDoNotExistInNormalMode` and `TmdbAdultTest` overlap on purpose (checklist copy and behaviour, like the saved searches in step 9, note 2).
 - **Step 9 (self-review 9.5):**
   1. Saved searches can't be renamed or edited (save again, delete the old one), and the stored `{filter, sort}` is only checked when saved: a field removed by a later migration would make an old saved search fail with the search's 400 when run. Fine for a personal app; a rename endpoint or a "repair" hint would be a feature decision.
   2. `HiddenModeLeakTest` and `SavedSearchTest` both cover "normal mode can't see a full-mode saved search"; the leak test is the checklist copy, `SavedSearchTest` the behaviour. Merging them would mean moving the saved-search seed into the shared leak seed (outside this step's code).

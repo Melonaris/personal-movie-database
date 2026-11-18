@@ -600,7 +600,7 @@ class HiddenModeLeakTest {
 
 	@Test
 	void tmdbAdultTitlesDoNotExistInNormalMode() throws Exception {
-		// full mode adds one hidden (the pre-tick) and keeps one visible (unticked)
+		// full mode adds the adult title once hidden (as pre-ticked) and once visible (unticked)
 		assertThat(read(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990100")).get("hidden").asBoolean())
 			.isTrue();
 		api.createId(full, movie(SECRET + " adult").with("hidden", true).known("tmdbId", 990100));
