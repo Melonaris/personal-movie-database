@@ -13,6 +13,7 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ import org.springframework.web.util.UriBuilder;
 
 /**
  * The TMDB v3 API, proxied so the key never reaches the browser. Asks in English ({@code language=en-US}); responses
- * are cached (Caffeine, see CacheConfig), errors are not.
+ * are cached (Caffeine, see CacheConfig), one cache per mode, errors are not.
  * <p>
  * Errors: an id TMDB doesn't know is a {@link NotFoundException} (a bare 404); no key, a rejected key, a TMDB outage or
  * a timeout is a {@link TmdbUnavailableException} (503). The token travels only in the {@code Authorization: Bearer}
@@ -55,22 +56,33 @@ public class TmdbClient {
 		return properties.configured();
 	}
 
-	/** TMDB search for movies or tv shows, first page only. */
-	@Cacheable(cacheNames = CacheConfig.TMDB_SEARCH, key = "#type.name() + ':' + #query")
-	public TmdbSearchPage search(EntryType type, String query) {
+	/**
+	 * TMDB search for movies or tv shows, first page only. {@code fullAccess} picks the session's mode's cache (see
+	 * CacheConfig); it doesn't change the request.
+	 */
+	@Caching(cacheable = {
+			@Cacheable(cacheNames = CacheConfig.TMDB_SEARCH_NORMAL, key = "#type.name() + ':' + #query",
+					condition = "!#fullAccess"),
+			@Cacheable(cacheNames = CacheConfig.TMDB_SEARCH_FULL, key = "#type.name() + ':' + #query",
+					condition = "#fullAccess") })
+	public TmdbSearchPage search(boolean fullAccess, EntryType type, String query) {
 		String path = type == EntryType.MOVIE ? "/search/movie" : "/search/tv";
 		return get(TmdbSearchPage.class, u -> u.path(path).queryParam("query", query).queryParam("include_adult", false));
 	}
 
-	/** {@code GET /movie/{id}}. */
-	@Cacheable(cacheNames = CacheConfig.TMDB_MOVIE, key = "#id")
-	public TmdbMovie movie(int id) {
+	/** {@code GET /movie/{id}}; {@code fullAccess} picks the mode's cache. */
+	@Caching(cacheable = {
+			@Cacheable(cacheNames = CacheConfig.TMDB_MOVIE_NORMAL, key = "#id", condition = "!#fullAccess"),
+			@Cacheable(cacheNames = CacheConfig.TMDB_MOVIE_FULL, key = "#id", condition = "#fullAccess") })
+	public TmdbMovie movie(boolean fullAccess, int id) {
 		return get(TmdbMovie.class, u -> u.path("/movie/" + id));
 	}
 
-	/** {@code GET /tv/{id}}, including its seasons and airing status. */
-	@Cacheable(cacheNames = CacheConfig.TMDB_SERIES, key = "#id")
-	public TmdbSeries series(int id) {
+	/** {@code GET /tv/{id}}, including its seasons and airing status; {@code fullAccess} picks the mode's cache. */
+	@Caching(cacheable = {
+			@Cacheable(cacheNames = CacheConfig.TMDB_SERIES_NORMAL, key = "#id", condition = "!#fullAccess"),
+			@Cacheable(cacheNames = CacheConfig.TMDB_SERIES_FULL, key = "#id", condition = "#fullAccess") })
+	public TmdbSeries series(boolean fullAccess, int id) {
 		return get(TmdbSeries.class, u -> u.path("/tv/" + id));
 	}
 

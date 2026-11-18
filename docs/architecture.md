@@ -26,6 +26,8 @@ com.pmdb
   security/              session cookie, SessionAuthFilter, SessionContext + argument resolver, rate limiter,
                          session cleanup job, hash-password command, password-hash startup check
   config/                Spring configuration only (security chain, MVC, cache, properties incl. TmdbProperties)
+                         (CacheConfig: one TMDB cache per kind and mode, -normal / -full, picked by the
+                         fullAccess argument services pass to TmdbClient, so full mode never warms normal mode's cache)
   exception/             exception types + ApiExceptionHandler (@RestControllerAdvice, one error format)
 ```
 

@@ -40,7 +40,7 @@ class TmdbMapperTest {
 
 	@Test
 	void aMovieMapsToTheCommonFieldsPlusRuntime() {
-		TmdbValues v = mapper.movie(client.movie(949));
+		TmdbValues v = mapper.movie(client.movie(false,949));
 		assertThat(v.type()).isEqualTo(EntryType.MOVIE);
 		assertThat(v.tmdbId()).isEqualTo(949);
 		assertThat(v.title()).isEqualTo("Heat");
@@ -57,7 +57,7 @@ class TmdbMapperTest {
 
 	@Test
 	void aSeriesMapsSeasonsWithoutSpecialsAndTheAiringStatus() {
-		TmdbValues bb = mapper.series(client.series(1396));
+		TmdbValues bb = mapper.series(client.series(false,1396));
 		assertThat(bb.type()).isEqualTo(EntryType.SERIES);
 		assertThat(bb.title()).isEqualTo("Breaking Bad");
 		assertThat(bb.releaseDate()).isEqualTo(LocalDate.of(2008, 1, 20));
@@ -68,17 +68,17 @@ class TmdbMapperTest {
 		assertThat(bb.seasons().stream().mapToInt(SeasonInfo::episodeCount).sum()).isEqualTo(62);
 		assertThat(bb.genreNames()).containsExactly("Drama", "Crime");
 
-		TmdbValues tlou = mapper.series(client.series(100088));
+		TmdbValues tlou = mapper.series(client.series(false,100088));
 		assertThat(tlou.seriesStatus()).isEqualTo(SeriesStatus.RETURNING);
 		assertThat(tlou.seasons()).containsExactly(new SeasonInfo(1, 9), new SeasonInfo(2, 7));
 		// derived: the same with a season 3 announced without episodes yet
-		assertThat(mapper.series(client.series(990002)).seasons()).containsExactly(new SeasonInfo(1, 9),
+		assertThat(mapper.series(client.series(false,990002)).seasons()).containsExactly(new SeasonInfo(1, 9),
 				new SeasonInfo(2, 7));
 	}
 
 	@Test
 	void aSeriesWithoutSeasonDataHasNoSeasonsAndNoStatus() {
-		TmdbValues v = mapper.series(client.series(990001));
+		TmdbValues v = mapper.series(client.series(false,990001));
 		assertThat(v.title()).isEqualTo("Breaking Bad (no season data)");
 		assertThat(v.seasons()).isNull();
 		assertThat(v.seriesStatus()).isNull();
@@ -87,7 +87,7 @@ class TmdbMapperTest {
 
 	@Test
 	void whatTmdbDoesNotKnowIsNull() {
-		TmdbValues v = mapper.movie(client.movie(550000));
+		TmdbValues v = mapper.movie(client.movie(false,550000));
 		assertThat(v.title()).isEqualTo("Untitled Short");
 		assertThat(v.releaseDate()).isNull();
 		assertThat(v.description()).isNull();
@@ -111,17 +111,17 @@ class TmdbMapperTest {
 
 	@Test
 	void searchResultsOfBothTypes() {
-		List<TmdbSearchHit> movies = mapper.searchHits(EntryType.MOVIE, client.search(EntryType.MOVIE, "heat"));
+		List<TmdbSearchHit> movies = mapper.searchHits(EntryType.MOVIE, client.search(false, EntryType.MOVIE, "heat"));
 		assertThat(movies).hasSize(20);
 		assertThat(movies.getFirst().tmdbId()).isEqualTo(949);
 		assertThat(movies.getFirst().releaseDate()).isEqualTo(LocalDate.of(1995, 12, 15));
 		// TMDB sends "" for an unknown release date
 		List<TmdbSearchHit> lotr = mapper.searchHits(EntryType.MOVIE,
-				client.search(EntryType.MOVIE, "The Lord of the Rings"));
+				client.search(false, EntryType.MOVIE, "The Lord of the Rings"));
 		assertThat(lotr.getFirst().tmdbId()).isEqualTo(120);
 		assertThat(lotr).anySatisfy(h -> assertThat(h.releaseDate()).isNull());
 		List<TmdbSearchHit> shows = mapper.searchHits(EntryType.SERIES,
-				client.search(EntryType.SERIES, "breaking bad"));
+				client.search(false, EntryType.SERIES, "breaking bad"));
 		assertThat(shows).hasSize(5).first().satisfies(h -> {
 			assertThat(h.title()).isEqualTo("Breaking Bad");
 			assertThat(h.type()).isEqualTo(EntryType.SERIES);

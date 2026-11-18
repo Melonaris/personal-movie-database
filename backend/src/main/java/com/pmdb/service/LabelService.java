@@ -197,8 +197,8 @@ public class LabelService {
 		}
 		List<GenreRef> title;
 		try {
-			title = (entry.getType() == EntryType.MOVIE ? tmdbMapper.movie(tmdb.movie(entry.getTmdbId()))
-					: tmdbMapper.series(tmdb.series(entry.getTmdbId())))
+			title = (entry.getType() == EntryType.MOVIE ? tmdbMapper.movie(tmdb.movie(ctx.fullAccess(), entry.getTmdbId()))
+					: tmdbMapper.series(tmdb.series(ctx.fullAccess(), entry.getTmdbId())))
 				.genres();
 		}
 		catch (NotFoundException unknownToTmdb) {

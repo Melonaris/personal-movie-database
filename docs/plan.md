@@ -177,13 +177,13 @@ private Integer rating;
 - Integration test: every GET or search endpoint, called in normal mode with hidden rows seeded, must return none of them.
 - **Residual risks** (known, accepted or handled, not closed by the checklist; a normal-mode user can learn them only by comparing with knowledge from outside the app):
   1. **TMDB genres of a hidden genre are left out.** The TMDB preview and the comparison screen omit TMDB genres whose local genre is hidden. Anyone who knows a title's TMDB genres (from the TMDB website) sees one missing; if a visible, hand-typed genre of the same name without a TMDB id exists, the diff even lists `genre` as differing. This is inherent to "hidden genres don't appear in the TMDB preview", and accepted.
-  2. **TMDB response caching and timing.** The TMDB caches (`tmdb-movie`, `tmdb-series`, 1 h) were shared by both modes, so a full-mode preview made the same title answer faster in normal mode for an hour. Decision (2026-11-18): **a separate cache per mode**, so a full-mode call never populates the normal-mode cache. Implemented in review wave 2 (item R7/2); until then this is an open, low-impact timing hint.
+  2. **TMDB response caching and timing.** The TMDB caches (search, movie, series, 1 h) were shared by both modes, so a full-mode preview made the same title answer faster in normal mode for an hour. Decision (2026-11-18): **a separate cache per mode**, so a full-mode call never populates the normal-mode cache. Implemented in review wave 2 (R7/2): every kind has a `-normal` and a `-full` cache (`CacheConfig`), selected by the `fullAccess` argument the services pass to `TmdbClient`; `TmdbApiTest.aFullModePreviewDoesNotPopulateTheNormalModeCache` checks it with a WireMock request count. Closed; the cost is that a title handled in both modes is fetched from TMDB twice.
   3. **`updatedAt` changes on any update.** A full-mode edit that only touches hidden data (a hidden tag or genre on a visible entry, or unchanged visible values) still sets the visible entry's `updatedAt`, so normal mode sees a newer timestamp and a changed `sort=UPDATED` order. Accepted (2026-11-18, review R9 won't fix): nothing records *what* changed, so the hint is negligible.
 
 ## Feature 4: TMDB
 TMDB never writes to an entry directly. You always see what it would change and choose.
 
-- The backend proxies TMDB so the API key never reaches the browser. It uses Spring `RestClient` with responses cached via `@Cacheable` (Caffeine) and requests TMDB data in **English** (`language=en-US`).
+- The backend proxies TMDB so the API key never reaches the browser. It uses Spring `RestClient` with responses cached via `@Cacheable` (Caffeine, one cache per mode, see Feature 3 "Residual risks") and requests TMDB data in **English** (`language=en-US`).
 - Posters load from TMDB's image CDN using `poster_path`. Show the TMDB attribution their terms require.
 - `TmdbMapper` turns a TMDB response into field values:
   - **both types:** title, original title, release or first-air date, description (from TMDB's overview), poster, genres

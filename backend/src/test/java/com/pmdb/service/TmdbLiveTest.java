@@ -40,7 +40,7 @@ class TmdbLiveTest {
 
 	@Test
 	void searchFindsMoviesAndSeries() {
-		List<TmdbSearchHit> movies = mapper.searchHits(EntryType.MOVIE, client.search(EntryType.MOVIE, "Heat"));
+		List<TmdbSearchHit> movies = mapper.searchHits(EntryType.MOVIE, client.search(false, EntryType.MOVIE, "Heat"));
 		assertThat(movies).isNotEmpty().allSatisfy(h -> {
 			assertThat(h.tmdbId()).isPositive();
 			assertThat(h.type()).isEqualTo(EntryType.MOVIE);
@@ -50,7 +50,7 @@ class TmdbLiveTest {
 		assertThat(movies).anySatisfy(h -> assertThat(h.releaseDate()).isNotNull());
 
 		List<TmdbSearchHit> shows = mapper.searchHits(EntryType.SERIES,
-				client.search(EntryType.SERIES, "Breaking Bad"));
+				client.search(false, EntryType.SERIES, "Breaking Bad"));
 		assertThat(shows).anySatisfy(h -> {
 			assertThat(h.tmdbId()).isEqualTo(1396);
 			assertThat(h.type()).isEqualTo(EntryType.SERIES);
@@ -61,7 +61,7 @@ class TmdbLiveTest {
 
 	@Test
 	void aMovieHasEveryFieldTheMapperReads() {
-		TmdbValues heat = mapper.movie(client.movie(949));
+		TmdbValues heat = mapper.movie(client.movie(false,949));
 		assertThat(heat.type()).isEqualTo(EntryType.MOVIE);
 		assertThat(heat.tmdbId()).isEqualTo(949);
 		assertThat(heat.title()).isNotBlank();
@@ -80,7 +80,7 @@ class TmdbLiveTest {
 
 	@Test
 	void aSeriesHasSeasonsAndAnAiringStatus() {
-		TmdbValues bb = mapper.series(client.series(1396));
+		TmdbValues bb = mapper.series(client.series(false,1396));
 		assertThat(bb.type()).isEqualTo(EntryType.SERIES);
 		assertThat(bb.title()).isNotBlank();
 		assertThat(bb.releaseDate()).isNotNull();
@@ -97,7 +97,7 @@ class TmdbLiveTest {
 
 	@Test
 	void anIdTmdbDoesNotKnowIsNotFound() {
-		assertThatThrownBy(() -> client.movie(999999999)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> client.movie(false,999999999)).isInstanceOf(NotFoundException.class);
 	}
 
 }

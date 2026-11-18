@@ -38,9 +38,9 @@ public class TmdbController {
 	}
 
 	@GetMapping("/api/tmdb/search")
-	public List<TmdbSearchResultResponse> search(@RequestParam(required = false) String query,
+	public List<TmdbSearchResultResponse> search(SessionContext ctx, @RequestParam(required = false) String query,
 			@RequestParam(required = false) EntryType type) {
-		return mapper.toResults(tmdb.search(type, query));
+		return mapper.toResults(tmdb.search(ctx, type, query));
 	}
 
 	@GetMapping("/api/tmdb/preview")

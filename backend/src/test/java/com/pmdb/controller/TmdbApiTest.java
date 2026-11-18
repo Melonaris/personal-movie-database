@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -50,6 +51,9 @@ class TmdbApiTest {
 
 	@Autowired
 	WireMockServer tmdb;
+
+	@Autowired
+	CacheManager caches;
 
 	EntryApi api;
 
@@ -184,15 +188,42 @@ class TmdbApiTest {
 		assertThat(counts()).isEqualTo(before);
 	}
 
-	@Test
-	void tmdbResponsesAreCached() throws Exception {
+	/** Empties every TMDB cache and the WireMock request log, so request counts start at zero. */
+	private void freshCaches() {
+		caches.getCacheNames().forEach(name -> caches.getCache(name).clear());
 		tmdb.resetRequests();
-		ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=120"));
+	}
+
+	@Test
+	void tmdbResponsesAreCachedWithinAMode() throws Exception {
+		freshCaches();
+		for (Cookie session : List.of(normal, full)) {
+			ok(api.get(session, "/api/tmdb/preview?type=MOVIE&tmdbId=120"));
+			ok(api.get(session, "/api/tmdb/preview?type=MOVIE&tmdbId=120"));
+			ok(api.get(session, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
+			ok(api.get(session, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
+		}
+		// once per mode
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/movie/120")));
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/search/tv")));
+	}
+
+	/**
+	 * Review R7, item 2: a TMDB answer cached in full mode would make the same title answer faster in normal mode,
+	 * a timing hint about titles handled in full mode. Each mode has its own caches.
+	 */
+	@Test
+	void aFullModePreviewDoesNotPopulateTheNormalModeCache() throws Exception {
+		freshCaches();
 		ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=120"));
-		ok(api.get(normal, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
-		ok(api.get(normal, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
+		ok(api.get(full, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
 		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/movie/120")));
 		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/search/tv")));
+
+		ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=120"));
+		ok(api.get(normal, "/api/tmdb/search?type=SERIES&query=The Last of Us"));
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/movie/120")));
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/search/tv")));
 	}
 
 	/** The add flow end to end: the preview's values, plus the status the user chooses, are a valid create. */

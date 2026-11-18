@@ -50,22 +50,22 @@ class TmdbClientTest {
 	@Test
 	void readsMoviesSeriesAndSearchResultsInEnglish() {
 		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
-		TmdbMovie heat = client.movie(949);
+		TmdbMovie heat = client.movie(false,949);
 		assertThat(heat.title()).isEqualTo("Heat");
 		assertThat(heat.runtime()).isEqualTo(170);
 		assertThat(heat.genres()).extracting("name").containsExactly("Crime", "Drama", "Action");
 
-		TmdbSeries bb = client.series(1396);
+		TmdbSeries bb = client.series(false,1396);
 		assertThat(bb.name()).isEqualTo("Breaking Bad");
 		assertThat(bb.status()).isEqualTo("Ended");
 		assertThat(bb.seasons()).hasSize(6); // incl. the specials
 
-		TmdbSearchPage page = client.search(EntryType.MOVIE, "Heat");
+		TmdbSearchPage page = client.search(false, EntryType.MOVIE, "Heat");
 		assertThat(page.results()).hasSize(20);
 		assertThat(page.results().getFirst().id()).isEqualTo(949);
-		assertThat(client.search(EntryType.SERIES, "breaking bad").results().getFirst().name())
+		assertThat(client.search(false, EntryType.SERIES, "breaking bad").results().getFirst().name())
 			.isEqualTo("Breaking Bad");
-		assertThat(client.search(EntryType.MOVIE, "nothing like this").results()).isEmpty();
+		assertThat(client.search(false, EntryType.MOVIE, "nothing like this").results()).isEmpty();
 
 		tmdb.verify(getRequestedFor(urlPathEqualTo("/3/movie/949")).withQueryParam("language", equalTo("en-US")));
 	}
@@ -73,7 +73,7 @@ class TmdbClientTest {
 	@Test
 	void theTokenIsSentAsABearerHeaderNeverInTheUrl() {
 		tmdb.resetRequests();
-		client(TmdbWireMockConfiguration.TEST_KEY).movie(120);
+		client(TmdbWireMockConfiguration.TEST_KEY).movie(false,120);
 		tmdb.verify(getRequestedFor(urlPathEqualTo("/3/movie/120"))
 			.withHeader("Authorization", equalTo("Bearer " + TmdbWireMockConfiguration.TEST_KEY))
 			.withoutQueryParam("api_key"));
@@ -86,23 +86,23 @@ class TmdbClientTest {
 	@Test
 	void anIdTmdbDoesNotKnowIsNotFound() {
 		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
-		assertThatThrownBy(() -> client.movie(1)).isInstanceOf(NotFoundException.class);
-		assertThatThrownBy(() -> client.series(1)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> client.movie(false,1)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> client.series(false,1)).isInstanceOf(NotFoundException.class);
 	}
 
 	@Test
 	void withoutAKeyNothingIsSentAndTheAnswerSaysSo() {
 		int before = tmdb.getAllServeEvents().size();
-		assertThatThrownBy(() -> client("").search(EntryType.MOVIE, "Heat")).isInstanceOf(TmdbUnavailableException.class)
+		assertThatThrownBy(() -> client("").search(false, EntryType.MOVIE, "Heat")).isInstanceOf(TmdbUnavailableException.class)
 			.hasMessageContaining("not configured");
-		assertThatThrownBy(() -> client(null).movie(949)).isInstanceOf(TmdbUnavailableException.class);
+		assertThatThrownBy(() -> client(null).movie(false,949)).isInstanceOf(TmdbUnavailableException.class);
 		assertThat(tmdb.getAllServeEvents()).hasSize(before);
 		assertThat(client(" ").configured()).isFalse();
 	}
 
 	@Test
 	void aRejectedKeyIsReportedWithoutTheKey(CapturedOutput output) {
-		assertThatThrownBy(() -> client(TmdbWireMockConfiguration.REJECTED_KEY).movie(949))
+		assertThatThrownBy(() -> client(TmdbWireMockConfiguration.REJECTED_KEY).movie(false,949))
 			.isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB rejected the API key");
 		assertThat(output.getAll()).doesNotContain(TmdbWireMockConfiguration.REJECTED_KEY);
@@ -110,7 +110,7 @@ class TmdbClientTest {
 
 	@Test
 	void aServerErrorIsReportedWithItsStatusOnly(CapturedOutput output) {
-		assertThatThrownBy(() -> client(TmdbWireMockConfiguration.TEST_KEY).movie(999500))
+		assertThatThrownBy(() -> client(TmdbWireMockConfiguration.TEST_KEY).movie(false,999500))
 			.isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB answered with an error (500)");
 		assertThat(output.getAll()).doesNotContain(TmdbWireMockConfiguration.TEST_KEY).doesNotContain("999500");
@@ -121,9 +121,9 @@ class TmdbClientTest {
 		TmdbProperties impatient = new TmdbProperties(TmdbWireMockConfiguration.TEST_KEY, tmdb.baseUrl() + "/3",
 				"en-US", Duration.ofMillis(500), Duration.ofMillis(500));
 		TmdbClient client = new TmdbClient(impatient, RestClient.builder());
-		assertThatThrownBy(() -> client.movie(999502)).isInstanceOf(TmdbUnavailableException.class)
+		assertThatThrownBy(() -> client.movie(false,999502)).isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB is not reachable right now");
-		assertThatThrownBy(() -> client.movie(999504)).isInstanceOf(TmdbUnavailableException.class)
+		assertThatThrownBy(() -> client.movie(false,999504)).isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB is not reachable right now");
 		assertThat(output.getAll()).doesNotContain(TmdbWireMockConfiguration.TEST_KEY).doesNotContain("/3/movie");
 	}
@@ -132,7 +132,7 @@ class TmdbClientTest {
 	void anUnreachableTmdbIsReportedWithoutTheUrlOrKey(CapturedOutput output) {
 		TmdbProperties down = new TmdbProperties("secret-key-123", "http://localhost:1/3", "en-US",
 				Duration.ofMillis(500), Duration.ofMillis(500));
-		assertThatThrownBy(() -> new TmdbClient(down, RestClient.builder()).movie(949))
+		assertThatThrownBy(() -> new TmdbClient(down, RestClient.builder()).movie(false,949))
 			.isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB is not reachable right now");
 		assertThat(output.getAll()).doesNotContain("secret-key-123").doesNotContain("localhost:1");

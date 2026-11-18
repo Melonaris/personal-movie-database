@@ -48,14 +48,14 @@ public class TmdbService {
 		this.entries = entries;
 	}
 
-	/** TMDB search, first page. Needs a type and a non-blank query. */
-	public List<TmdbSearchHit> search(EntryType type, String query) {
+	/** TMDB search, first page. Needs a type and a non-blank query. The session only picks the mode's cache. */
+	public List<TmdbSearchHit> search(SessionContext ctx, EntryType type, String query) {
 		String q = query == null ? "" : query.strip();
 		requireType(type);
 		if (q.isEmpty()) {
 			throw new FieldValidationException("query", "Search text is required");
 		}
-		return mapper.searchHits(type, client.search(type, q));
+		return mapper.searchHits(type, client.search(ctx.fullAccess(), type, q));
 	}
 
 	/**
@@ -68,7 +68,7 @@ public class TmdbService {
 		if (tmdbId == null || tmdbId < 1) {
 			throw new FieldValidationException("tmdbId", "TMDB id is required");
 		}
-		return forSession(ctx, fetch(type, tmdbId));
+		return forSession(ctx, fetch(ctx, type, tmdbId));
 	}
 
 	/**
@@ -91,7 +91,7 @@ public class TmdbService {
 				series ? entries.seasons(ctx, entryId) : null);
 		TmdbValues tmdb;
 		try {
-			tmdb = forSession(ctx, fetch(e.getType(), e.getTmdbId()));
+			tmdb = forSession(ctx, fetch(ctx, e.getType(), e.getTmdbId()));
 		}
 		catch (NotFoundException unknownToTmdb) {
 			// the entry exists; it's its TMDB id that TMDB doesn't know
@@ -148,9 +148,11 @@ public class TmdbService {
 				keys.contains("seasons") ? sorted(v.seasons()) : null);
 	}
 
-	/** TMDB's current values for one movie or series, unfiltered. */
-	TmdbValues fetch(EntryType type, int tmdbId) {
-		return type == EntryType.MOVIE ? mapper.movie(client.movie(tmdbId)) : mapper.series(client.series(tmdbId));
+	/** TMDB's current values for one movie or series, unfiltered (from the session's mode's cache). */
+	TmdbValues fetch(SessionContext ctx, EntryType type, int tmdbId) {
+		boolean full = ctx.fullAccess();
+		return type == EntryType.MOVIE ? mapper.movie(client.movie(full, tmdbId))
+				: mapper.series(client.series(full, tmdbId));
 	}
 
 	/** Leaves out the genres the session must not see (normal mode: the hidden ones). */

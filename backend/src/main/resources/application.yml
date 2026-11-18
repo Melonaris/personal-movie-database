@@ -18,7 +18,8 @@ spring:
     enabled: true
   cache:
     type: caffeine
-    cache-names: tmdb-search,tmdb-movie,tmdb-series
+    # one cache per kind and mode (see CacheConfig)
+    cache-names: tmdb-search-normal,tmdb-search-full,tmdb-movie-normal,tmdb-movie-full,tmdb-series-normal,tmdb-series-full
     caffeine:
       spec: maximumSize=500,expireAfterWrite=1h
 
