@@ -185,7 +185,7 @@ class HiddenModeLeakTest {
 		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
-				"/api/continue-watching");
+				"/api/continue-watching", "/api/tasks");
 		// the preview really ran and left out the hidden genre (TMDB's Crime, linked to the hidden genre row)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres").toString())
 			.contains("Drama")
@@ -217,6 +217,7 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes"),
 			Map.entry("POST /api/entries/search", ME + "theSearchInNormalModeReturnsNoTraceOfHiddenData"),
+			Map.entry("PATCH /api/entries/{id}/fields", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/entries/{id}/watch-events",
 					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
 			Map.entry("PUT /api/entries/{id}/watch-events/{eventId}",
@@ -351,6 +352,7 @@ class HiddenModeLeakTest {
 				new Call("get", api.entry(normal, hiddenMovie), api.entry(normal, none)),
 				new Call("update", api.update(normal, hiddenMovie, body().known("title", "x")),
 						api.update(normal, none, body().known("title", "x"))),
+				new Call("complete a task", completeTask(normal, hiddenMovie), completeTask(normal, none)),
 				new Call("delete", api.delete(normal, "/api/entries/" + hiddenMovie),
 						api.delete(normal, "/api/entries/" + none)),
 				new Call("restore", api.post(normal, "/api/trash/" + hiddenTrashed + "/restore"),
@@ -370,6 +372,35 @@ class HiddenModeLeakTest {
 		assertThat(jdbc.queryForObject("select count(*) from entry where title like ?", Integer.class, SECRET + "%"))
 			.isEqualTo(3);
 		assertThat(jdbc.queryForObject("select deleted_at from entry where id = ?", Object.class, hiddenMovie)).isNull();
+	}
+
+	private MockHttpServletResponse completeTask(Cookie session, UUID id) throws Exception {
+		return api.send(session, org.springframework.http.HttpMethod.PATCH, "/api/entries/" + id + "/fields",
+				body().known("description", "x").json());
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Tasks (plan.md: "Hidden filtering applies to tasks automatically"; the verification list: "this includes tasks")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void tasksInNormalModeShowNoTraceOfHiddenData() throws Exception {
+		// every entry gets a task: the hidden ones and the visible one miss their description
+		for (UUID id : List.of(visibleMovie, hiddenMovie, hiddenSeries)) {
+			assertThat(api.update(full, id, body().missing("description")).getStatus()).isEqualTo(200);
+		}
+		for (String q : List.of("", "?field=description", "?field=status", "?page=1&size=1", "?field=hidden")) {
+			assertNoTrace("tasks" + q, api.get(normal, "/api/tasks" + q));
+		}
+		var inbox = read(api.get(normal, "/api/tasks"));
+		assertThat(inbox.get("total").asLong()).isEqualTo(1);
+		assertThat(inbox.get("fields").toString()).isEqualTo("[{\"key\":\"description\",\"count\":1}]");
+		assertThat(read(api.get(normal, "/api/tasks?page=1&size=1")).get("items")).isEmpty();
+		// "hidden" as a field filter is rejected exactly like a field that doesn't exist
+		assertThat(api.get(normal, "/api/tasks?field=hidden").getContentAsString())
+			.isEqualTo(api.get(normal, "/api/tasks?field=nope").getContentAsString());
+		// full mode sees all three (the trashed one never)
+		assertThat(read(api.get(full, "/api/tasks")).get("total").asLong()).isEqualTo(3);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

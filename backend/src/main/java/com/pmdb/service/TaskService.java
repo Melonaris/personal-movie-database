@@ -59,12 +59,12 @@ public class TaskService {
 	}
 
 	/**
-	 * The counts per field and one page of tasks. {@code field} null = all tasks, otherwise only entries missing that
+	 * The counts per field and one page of tasks. {@code field} null or blank = all tasks, otherwise only entries missing that
 	 * field (a field that has no tasks, or that the mode doesn't know, is a 400 {@code field}).
 	 */
 	public TaskInbox inbox(SessionContext ctx, String field, int page, int size) {
 		List<FieldMetadata> fields = taskFields(ctx);
-		List<FieldMetadata> selected = field == null ? fields : List.of(taskField(ctx, field));
+		List<FieldMetadata> selected = field == null || field.isBlank() ? fields : List.of(taskField(ctx, field));
 		List<TaskInbox.FieldCount> counts = fields.stream()
 			.map(f -> new TaskInbox.FieldCount(f.key(), entries.countLive(ctx, EntrySpecs.fieldIsMissing(ctx, f))))
 			.filter(c -> c.count() > 0)
