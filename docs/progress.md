@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 8, sub-task 8.4 (frontend export and import pages)
+- **Next:** Step 8, done criteria check, then 8.6 (self-review)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -102,8 +102,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 8.1 Backup / restore scripts
 - [x] 8.2 Export (committed together with 8.3: they share the DTOs, the mapper pattern and the tests)
 - [x] 8.3 Import
-- [ ] 8.4 Frontend
-- [~] 8.5 Tests (backend done in 8.2/8.3: `ExportImportTest`, leak test entries, `FieldPlumbingTest`; frontend specs come with 8.4)
+- [x] 8.4 Frontend (`pages/export`, `pages/import`, `services/backup.service.ts`, `utils/import-file.ts`, nav links)
+- [x] 8.5 Tests (backend in 8.2/8.3: `ExportImportTest` with the round trips, leak test write entries, `FieldPlumbingTest`; frontend specs in 8.4)
 - [ ] Step 8 done criteria verified
 
 ### Step 9: Polish (sonnet, medium)

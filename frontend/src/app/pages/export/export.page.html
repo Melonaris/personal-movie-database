@@ -1,0 +1,9 @@
+<h2>Export</h2>
+<p>
+  Downloads your entries with their viewings, progress, seasons, tags and genres as one JSON file. You can import it
+  again on the Import page. This is not a database backup: for that use <code>scripts/backup.sh</code>.
+</p>
+@if (error()) {
+  <p class="error" role="alert">Could not create the export.</p>
+}
+<button mat-flat-button type="button" class="download" [disabled]="busy()" (click)="download()">Download export</button>

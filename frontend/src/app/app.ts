@@ -22,6 +22,8 @@ export class App {
     { path: '/search', label: 'Search', exact: false },
     { path: '/tasks', label: 'Tasks', exact: false },
     { path: '/trash', label: 'Trash', exact: false },
+    { path: '/export', label: 'Export', exact: false },
+    { path: '/import', label: 'Import', exact: false },
   ];
 
   protected async logout(): Promise<void> {

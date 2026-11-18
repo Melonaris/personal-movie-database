@@ -1,0 +1,70 @@
+<h2>Import</h2>
+<p>
+  Choose an export file. You see what it contains first; nothing is imported until you confirm. Entries are added as new
+  ones and nothing you already have is changed.
+</p>
+
+@if (problems().length) {
+  <div class="error" role="alert">
+    @for (line of problems(); track $index) {
+      <p>{{ line }}</p>
+    }
+  </div>
+}
+
+@if (result(); as r) {
+  <p class="done" role="status">
+    {{ summary(r) }}
+  </p>
+  <a mat-stroked-button routerLink="/tasks" class="to-tasks">Open tasks</a>
+  <button mat-button type="button" class="another" (click)="reset()">Import another file</button>
+}
+
+@if (!preview() && !result()) {
+  <input #picker type="file" accept=".json,application/json" hidden (change)="choose($event)" />
+  <button mat-flat-button type="button" class="choose" [disabled]="busy()" (click)="picker.click()">Choose file</button>
+  @if (filename()) {
+    <span class="filename">{{ filename() }}</span>
+  }
+}
+
+@if (preview(); as p) {
+  <section class="preview">
+    <h3>{{ filename() }}</h3>
+    <p class="counts">
+      {{ p.entries }} {{ p.entries === 1 ? 'entry' : 'entries' }} ({{ p.movies }} movies, {{ p.series }} series),
+      {{ p.watchEvents }} viewings, {{ p.watchthroughs }} watchthroughs.
+    </p>
+
+    @if (p.duplicates.length) {
+      <p class="warning" role="status">
+        These entries may already be in your library. Ticked ones are left out; untick one to import it anyway.
+      </p>
+      <ul class="duplicates">
+        @for (d of p.duplicates; track d.index) {
+          <li class="duplicate" [attr.data-index]="d.index">
+            <mat-checkbox [checked]="skipped().has(d.index)" (change)="toggleSkip(d.index, $event.checked)">
+              Skip <strong>{{ d.title }}</strong>
+            </mat-checkbox>
+            <ul class="matches">
+              @for (m of d.matches; track m.id) {
+                <li>
+                  <a [routerLink]="['/entries', m.id]">{{ m.title }}</a>
+                  <app-hidden-icon [item]="m" />
+                  <span class="meta">{{ describe(m) }}{{ m.sameTmdbId ? ' · same TMDB id' : '' }}</span>
+                </li>
+              }
+            </ul>
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="actions">
+      <button mat-flat-button type="button" class="confirm" [disabled]="busy() || toImport() === 0" (click)="confirm()">
+        Import {{ toImport() }} {{ toImport() === 1 ? 'entry' : 'entries' }}
+      </button>
+      <button mat-button type="button" class="cancel" [disabled]="busy()" (click)="reset()">Cancel</button>
+    </div>
+  </section>
+}

@@ -1,0 +1,33 @@
+/** Mirrors the backend export and import DTOs (GET /api/export, POST /api/import/preview, POST /api/import). */
+import { SimilarEntry } from './tmdb.model';
+
+/**
+ * An export file as the import takes it. The page never looks into the entries (they are in the backend's shape and
+ * the session's mode); it only checks that the file has a list of them and sends it back as it is.
+ */
+export interface ExportFile {
+  version?: number;
+  entries: unknown[];
+}
+
+/** The entry of the file at `index` and the existing entries it resembles (same TMDB id or similar title). */
+export interface ImportDuplicate {
+  index: number;
+  title: string;
+  matches: SimilarEntry[];
+}
+
+/** What an import would do: the counts of the file and its likely duplicates. */
+export interface ImportPreview {
+  entries: number;
+  movies: number;
+  series: number;
+  watchEvents: number;
+  watchthroughs: number;
+  duplicates: ImportDuplicate[];
+}
+
+export interface ImportResult {
+  imported: number;
+  skipped: number;
+}

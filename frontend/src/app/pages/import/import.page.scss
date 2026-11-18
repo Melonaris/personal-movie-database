@@ -1,0 +1,36 @@
+.error {
+  color: var(--mat-sys-error, #b3261e);
+}
+
+.error p {
+  margin: 0 0 4px;
+}
+
+.filename {
+  margin-left: 12px;
+}
+
+.duplicates,
+.matches {
+  list-style: none;
+  padding-left: 0;
+}
+
+.duplicate {
+  margin-bottom: 12px;
+}
+
+.matches {
+  padding-left: 40px;
+}
+
+.meta {
+  color: var(--mat-sys-on-surface-variant, #555);
+  margin-left: 8px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}

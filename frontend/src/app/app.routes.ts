@@ -52,6 +52,18 @@ export const routes: Routes = [
     title: 'Trash',
     canActivate: [authGuard],
   },
+  {
+    path: 'export',
+    loadComponent: () => import('./pages/export/export.page').then((m) => m.ExportPage),
+    title: 'Export',
+    canActivate: [authGuard],
+  },
+  {
+    path: 'import',
+    loadComponent: () => import('./pages/import/import.page').then((m) => m.ImportPage),
+    title: 'Import',
+    canActivate: [authGuard],
+  },
   { path: 'login', loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage), title: 'Login' },
   { path: '**', redirectTo: '' },
 ];
