@@ -188,6 +188,13 @@ class HiddenModeLeakTest {
 		UUID trashed = api.createId(normal, movie("Bye"));
 		api.delete(normal, "/api/entries/" + trashed);
 		assertNoTrace("restore", api.post(normal, "/api/trash/" + trashed + "/restore"));
+		// watch tracking writes (the watch DTOs have no hidden property either)
+		assertNoTrace("log a viewing", api.post(normal, "/api/entries/" + visibleMovie + "/watch-events"));
+		assertNoTrace("watch events", api.get(normal, "/api/entries/" + visibleMovie + "/watch-events"));
+		UUID visibleSeries = api.createId(normal, series("Lost"));
+		assertNoTrace("start a watchthrough", api.post(normal, "/api/entries/" + visibleSeries + "/watchthroughs"));
+		assertNoTrace("watchthroughs", api.get(normal, "/api/entries/" + visibleSeries + "/watchthroughs"));
+		assertNoTrace("continue watching", api.get(normal, "/api/continue-watching"));
 		assertThat(jdbc.queryForObject("select count(*) from entry where hidden and title not like ?", Integer.class,
 				SECRET + "%")).as("nothing became hidden").isZero();
 		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isEqualTo(1);
