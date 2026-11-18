@@ -220,11 +220,39 @@ class TmdbGenreLinkingTest {
 		assertThat(count("select count(*) from genre where name = 'crime' and tmdb_genre_id = 80")).isEqualTo(1);
 	}
 
+	/**
+	 * Review R10: in normal mode only genres the session can see (not hidden <i>and</i> carried by a visible live entry)
+	 * are backfill candidates. A not-hidden "drama" carried only by a hidden entry must not make the visible "Drama"
+	 * ambiguous: normal mode sees exactly what it sees without the hidden entry.
+	 */
+	@Test
+	void inNormalModeAGenreOnlyOnHiddenEntriesIsNoBackfillCandidate() throws Exception {
+		List<String> withHidden = backfillDramaInNormalMode(true);
+		TestData.wipe(jdbc);
+		normal = AuthTestSupport.normal(mvc); // the wipe ends the sessions
+		full = AuthTestSupport.full(mvc);
+		List<String> without = backfillDramaInNormalMode(false);
+
+		assertThat(without).containsExactly("genres: [Drama]", "heat: [Drama]");
+		assertThat(withHidden).isEqualTo(without);
+	}
+
+	/** Visible "Drama" (no TMDB id), then Heat with TMDB's Drama (18): normal mode's genre list and Heat's genres. */
+	private List<String> backfillDramaInNormalMode(boolean hiddenEntryWithDrama) throws Exception {
+		if (hiddenEntryWithDrama) {
+			created(full, movie("Secret").with("hidden", true).known("genre", List.of("drama")));
+		}
+		created(normal, movie("Some drama").known("genre", List.of("Drama")));
+		JsonNode heat = created(normal, heat(List.of(18)));
+		return List.of("genres: " + names(read(api.get(normal, "/api/genres"))),
+				"heat: " + names(heat.get("genres")));
+	}
+
 	@Test
 	void anAmbiguousNameIsNotBackfilledAndANormalSessionNeverBackfillsAHiddenGenre() throws Exception {
-		// two genres called Action without TMDB id: which one is TMDB's is unclear, so a new one is created
-		jdbc.update("insert into genre (id, name, hidden) values (?, 'Action', false), (?, 'action', false)",
-				UUID.randomUUID(), UUID.randomUUID());
+		// two visible genres called Action without TMDB id: which one is TMDB's is unclear, so a new one is created
+		created(normal, movie("Action one").known("genre", List.of("Action")));
+		created(normal, movie("Action two").known("genre", List.of("action")));
 		// a hidden Crime without TMDB id: normal mode must not touch it
 		UUID hiddenCrime = UUID.randomUUID();
 		jdbc.update("insert into genre (id, name, hidden) values (?, 'Crime', true)", hiddenCrime);

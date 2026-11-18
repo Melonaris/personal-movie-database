@@ -1,5 +1,6 @@
 package com.pmdb.repository.spec;
 
+import com.pmdb.model.entity.Genre;
 import java.util.Locale;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -24,6 +25,16 @@ public final class LabelSpecs {
 
 	public static <L> Specification<L> hasId(java.util.UUID id) {
 		return (root, query, cb) -> cb.equal(root.get("id"), id);
+	}
+
+	/** Name equals {@code name} ignoring case (upper-cased on both sides in the database, like Spring's IgnoreCase). */
+	public static <L> Specification<L> nameEqualsIgnoreCase(String name) {
+		return (root, query, cb) -> cb.equal(cb.upper(root.get("name")), cb.upper(cb.literal(name)));
+	}
+
+	/** A genre without a TMDB genre id. */
+	public static Specification<Genre> tmdbGenreIdIsNull() {
+		return (root, query, cb) -> cb.isNull(root.get("tmdbGenreId"));
 	}
 
 	private static String escapeLike(String s) {

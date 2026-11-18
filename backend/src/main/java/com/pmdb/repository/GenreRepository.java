@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -55,21 +56,18 @@ public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecific
 
 	/**
 	 * Genres without a TMDB genre id whose name equals {@code name} ignoring case, for filling in the id when a TMDB
-	 * genre of that name is applied. A normal session only gets visible ones (it must never change a hidden genre).
+	 * genre of that name is applied. Normal mode only considers genres it can see ({@code genreVisibleTo}: not hidden
+	 * and carried by a visible live entry), so it never changes a hidden genre and a genre only hidden or trashed
+	 * entries carry never makes a visible name ambiguous (review R10). Full mode considers all of them.
 	 */
 	default List<Genre> findWithoutTmdbId(SessionContext ctx, String name) {
-		return ctx.fullAccess() ? findByTmdbGenreIdIsNullAndNameIgnoreCaseOrderByIdAsc(name)
-				: findByTmdbGenreIdIsNullAndNameIgnoreCaseAndHiddenFalseOrderByIdAsc(name);
+		return findAll(Specification.where(genreVisibleTo(ctx))
+			.and(LabelSpecs.tmdbGenreIdIsNull())
+			.and(LabelSpecs.nameEqualsIgnoreCase(name)), Sort.by("id"));
 	}
 
 	/** Use {@link #findForLinking}. */
 	Optional<Genre> findByTmdbGenreId(Integer tmdbGenreId);
-
-	/** Use {@link #findWithoutTmdbId}. */
-	List<Genre> findByTmdbGenreIdIsNullAndNameIgnoreCaseOrderByIdAsc(String name);
-
-	/** Use {@link #findWithoutTmdbId}. */
-	List<Genre> findByTmdbGenreIdIsNullAndNameIgnoreCaseAndHiddenFalseOrderByIdAsc(String name);
 
 	/**
 	 * The TMDB genre ids among {@code tmdbGenreIds} whose genre is hidden and so must not be shown to the session: in
