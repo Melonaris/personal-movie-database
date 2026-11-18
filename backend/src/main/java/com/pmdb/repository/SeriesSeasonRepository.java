@@ -6,7 +6,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 /** Seasons of series. Queries join to the entry and filter on {@code hidden} from the {@link SessionContext}. */
@@ -36,17 +35,17 @@ public interface SeriesSeasonRepository extends JpaRepository<SeriesSeason, Seri
 	/**
 	 * Replaces all seasons of one series the session may see. The caller has loaded the entry through
 	 * {@code EntryRepository.findLive(ctx, ...)} (or just created it), so it is the session's.
+	 * <p>
+	 * The old seasons are removed through their entity instances and flushed, so instances loaded earlier in the same
+	 * transaction leave the persistence context, and the new ones are persisted ({@code SeriesSeason} is
+	 * {@code Persistable}). A bulk delete would leave them managed, and saving a season with the same number would then
+	 * update a deleted row (review R13).
 	 */
 	default void replace(SessionContext ctx, UUID entryId, List<SeriesSeason> seasons) {
-		deleteSeasons(entryId, ctx.fullAccess());
+		deleteAll(findSeasons(entryId, ctx.fullAccess()));
+		flush();
 		saveAll(seasons);
 	}
-
-	/** Use {@link #replace}. */
-	@Modifying(flushAutomatically = true)
-	@Query("delete from SeriesSeason s where s.entryId = :entryId"
-			+ " and (:fullAccess = true or s.entryId in (select e.id from Entry e where e.hidden = false))")
-	int deleteSeasons(UUID entryId, boolean fullAccess);
 
 	/** Season and episode totals of each given entry the session may see; entries without seasons are left out. */
 	default List<SeasonTotals> totals(SessionContext ctx, Collection<UUID> entryIds) {
