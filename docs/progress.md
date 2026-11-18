@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step R, sub-task R.6 (review wave 6), then Step 7, sub-task 7.1 (TaskService)
+- **Next:** Step 7, sub-task 7.1 (TaskService)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -86,14 +86,14 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] R.3 Wave 3, foundations (opus, high): R12–R15
 - [x] R.4 Wave 4, upper layers (opus, high): R16–R21
 - [x] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
-- [ ] R.6 Wave 6, large changes (opus, high; user approved 2026-11-18): R26, R24, R25 (R25 = V2 migration; step 7's rating moves to V3)
-- [ ] Step R done criteria verified (waves 1–5 verified; re-tick after wave 6)
+- [x] R.6 Wave 6, large changes (opus, high; user approved 2026-11-18): R26, R24, R25 (R25 = V2 migration; step 7's rating moves to V3)
+- [x] Step R done criteria verified (R1–R26 all done except R9, won't fix by user decision)
 
 ### Step 7: Tasks (opus, medium)
 - [ ] 7.1 TaskService
 - [ ] 7.2 Task endpoints
 - [ ] 7.3 Frontend inbox + quick-fill
-- [ ] 7.4 V2 rating demo migration
+- [ ] 7.4 V3 rating demo migration (V2 is review R25's label migration)
 - [ ] 7.5 Tests
 - [ ] Step 7 done criteria verified
 
@@ -114,6 +114,13 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 14: Step R, wave 6 (large cross-cutting changes)
+- R26, R24, R25 done, one commit each, tests first where behavior changed. Step R is complete: R1 to R26 all `done`, except R9 (won't fix). Backend **293** tests (284 before: +4 `VisibilitySpecsTest`, +1 `ArchitectureTest`, +3 new `LabelNameMigrationTest`, +1 `SchemaTest`), 0 failures, 4 skipped live tests; frontend **169**; `ng build` ok. ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green. Dev DB not used.
+- **R26:** `SessionContext` → `model/`, `LoginRateLimiter` / `SessionTokens` → `service/`. To make `beFreeOfCycles()` pass **without any ignore**, also (mechanical): `AuthProperties` / `TmdbProperties` → `model/properties/` (services and the startup check read them; `config/` depended back on `service/` and `security/`), the TMDB cache names → constants on `TmdbClient` (`CacheConfig` keeps only `@EnableCaching`), `ApiExceptionHandler` → `controller/` and `ErrorResponse` → `controller/dto/` (the handler uses `FieldMetadataService`, so `exception/` ↔ `service/` was a cycle). `exception/` now holds only exception types. No ArchUnit ignore is left. architecture.md package tree, CLAUDE.md, plan.md file list updated.
+- **R24:** `VisibilitySpecs.ownerVisibleTo(ctx, Path<Entry>, cb)` (the one normal-mode entry predicate; `visibleTo` uses it), `entryVisibleTo(ctx)`, `genreHiddenFrom(ctx)`; `spec/WatchSpecs`. The twelve `fullAccess` `@Query` methods are gone: Specification queries, plus the Criteria aggregates in the fragments `WatchEventAggregates(Impl)` (`lastWatched`) and `SeriesSeasonAggregates(Impl)` (`totals`); the projections are records now (`LastWatched`, `SeasonTotals`, `StatusRow`). Decision: `statuses` is a Specification query over the watchthroughs mapped to `StatusRow` (not `findBy(...).as(...)`: the projection's `entryId` is no attribute of `Watchthrough`). New `ArchitectureTest.NO_FULL_ACCESS_FLAG_IN_REPOSITORIES` (names via `-parameters`, reflection in the test; fixture `repository/BadRepository`), the native `EntryRepository.similarTitles` is the one exception. R1's text in architecture.md / CLAUDE.md shortened.
+- **R25:** `V2__label_names_case_insensitive.sql` (V2 per the coordinator; step 7.4's rating demo is V3). Merges case variants per (lower(name), hidden): tags into the lowest id, genres without TMDB id into the TMDB genre (lowest `tmdb_genre_id`) or the lowest id; a genre with a TMDB id is never deleted; hidden and visible labels are never merged. The tag constraint `tag_name_hidden_key` became the unique index `tag_lower_name_hidden_key` on (lower(name), hidden). **Decision (closest reading of "possibly"):** no index for genres, because a TMDB genre may share its name with one normal mode couldn't backfill (R10) and hiding a genre doesn't merge it like a tag, so an index would turn that into a 400 conflict. R12's ignore-case fallbacks stay (still needed for genres and visible / hidden pairs). `LabelNameMigrationTest` runs its own Postgres: Flyway `target("1")`, seed, `target("2")`.
+- **The dev DB runs V2 on the next backend start.** Back it up first: `docker compose up -d`, then `docker exec pmdb-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/pmdb-before-v2.dump'` and `docker cp pmdb-db:/tmp/pmdb-before-v2.dump ./pmdb-before-v2.dump` (dumped inside the container and copied, so no shell redirect can mangle the binary file; restore with `pg_restore --clean`). Optional preview of what V2 will merge: `docker exec pmdb-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select lower(name), hidden, count(*) from tag group by 1, 2 having count(*) > 1"'` (same for `genre`, where only rows without `tmdb_genre_id` are merged away).
 
 ### Session 13: Step R, wave 5 and step R as a whole
 - Wave 5 done: R22 (removed `LabelService.get`, `FieldService.editableFieldsFor` and its spec assertion) and R23 (`auth` field names, ordered imports, `PasswordHashStartupCheck` logger, plain imports in `LabelSpecs` / `HashPasswordCommand`, reflowed `EntryInput`). No behavior change, no new tests.
