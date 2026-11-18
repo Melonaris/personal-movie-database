@@ -176,6 +176,7 @@ private Integer rating;
   - the duplicate check (title similarity and TMDB id) only sees visible entries, and creating a duplicate of a hidden entry succeeds normally (there is no unique constraint that could fail)
   - the trash and JSON export only contain visible entries
   - `/api/fields` leaves out the `hidden` field
+  - TMDB titles flagged `adult` don't exist: the search never asks for them (`include_adult=false`) nor returns them, and their preview, comparison screen and genre linking answer exactly like an id TMDB doesn't know; the preview never carries the full-mode `hidden` pre-tick (Feature 4, step 10)
 - Integration test: every GET or search endpoint, called in normal mode with hidden rows seeded, must return none of them.
 - **Residual risks** (known, accepted or handled, not closed by the checklist; a normal-mode user can learn them only by comparing with knowledge from outside the app):
   1. **TMDB genres of a hidden genre are left out.** The TMDB preview and the comparison screen omit TMDB genres whose local genre is hidden. Anyone who knows a title's TMDB genres (from the TMDB website) sees one missing; if a visible, hand-typed genre of the same name without a TMDB id exists, the diff even lists `genre` as differing. This is inherent to "hidden genres don't appear in the TMDB preview", and accepted.
@@ -187,6 +188,11 @@ TMDB never writes to an entry directly. You always see what it would change and 
 
 - The backend proxies TMDB so the API key never reaches the browser. It uses Spring `RestClient` with responses cached via `@Cacheable` (Caffeine, one cache per mode, see Feature 3 "Residual risks") and requests TMDB data in **English** (`language=en-US`).
 - Posters load from TMDB's image CDN using `poster_path`. Show the TMDB attribution their terms require.
+- **Adult titles (step 10) exist only in full mode.** TMDB flags titles `adult` (and, in the v3 responses as recorded 2026-11-18, `softcore`, on every search result and every movie and tv detail).
+  - **Search:** `include_adult=true` in full mode, `false` in normal mode, taken from the `SessionContext`. Normal mode also drops any result TMDB flags `adult` should TMDB still send one. The cache is per mode (Feature 3 "Residual risks", item 2), so results never cross modes.
+  - **Preview, comparison screen and genre linking:** in normal mode a title TMDB flags `adult` answers exactly like an id TMDB doesn't know: the preview's bare 404, the diff's and `tmdbGenreIds`' 400 `tmdbId` (same status, headers and body). Like TMDB's 404 it is never cached, so it costs the same TMDB request each time.
+  - **Pre-tick "hidden":** in full mode the preview carries `hidden` (true when TMDB flags the title `adult` or `softcore`), and the add flow starts the hide toggle from it; the user can untick it. Normal-mode previews have no such property, also for a softcore title.
+  - `softcore` alone doesn't make a title adult: a softcore title TMDB doesn't flag `adult` is an ordinary title in normal mode (search, preview), only full mode pre-ticks it. A visible entry with an adult title's TMDB id (made in full mode with the toggle unticked) is visible in normal mode like any other entry; only its comparison screen says TMDB doesn't know the id.
 - `TmdbMapper` turns a TMDB response into field values:
   - **both types:** title, original title, release or first-air date, description (from TMDB's overview), poster, genres
   - **movies:** runtime
@@ -201,6 +207,7 @@ TMDB never writes to an entry directly. You always see what it would change and 
    - The status (Want to watch or Watched) is one of these rows. TMDB doesn't provide it, so you always choose it.
    - Fields TMDB doesn't provide (e.g. tags, or a missing runtime) must be filled in or ticked "unknown", as with any create.
    - A live preview card shows the finished entry.
+   - In full mode the hide toggle starts ticked when TMDB flags the title `adult` or `softcore` (see "Adult titles" above).
 5. **Save:** a normal `POST /api/entries` with the values you chose.
 
 Both duplicate checks are **warnings, never blocks**, and in normal mode they only look at visible entries.
@@ -234,6 +241,7 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 7. **Tasks:** task inbox and quick-fill. Demo it by adding a `rating` field with a migration (version 3; version 2 is the case-insensitive label-name migration from review finding R25).
 8. **Backup & export:** backup scripts, JSON export and import.
 9. **Polish:** saved searches, final ports and hosting setup for backend and frontend.
+10. **Adult search switch for TMDB:** adult titles only in full mode (Feature 4, "Adult titles").
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.
@@ -267,6 +275,7 @@ Layout and rules: [architecture.md](architecture.md). Backend under `backend/src
   - watch tracking: a watch event or watchthrough sets the status to WATCHED (from WANT_TO_WATCH or null); an entry with a null status and no marker shows up as a task; progress beyond a season's episode count is rejected
   - trash: deleted entries vanish everywhere, restore brings them back, permanent delete cascades
   - TMDB mapping, using WireMock with recorded responses (movie and series with seasons); the preview endpoint saves nothing; the diff only lists differing fields
+  - adult titles (fixtures derived from the recordings, never recorded): normal-mode search never sends `include_adult=true` nor returns an adult title, full mode does; a normal-mode preview, diff or genre link of an adult id equals the nonexistent-id answer; full mode pre-ticks `hidden`; the caches stay per mode
   - duplicate check: "lord of the ring" finds "The Lord of the Rings"; a hidden entry is never returned in normal mode; creating a second entry with the same TMDB id succeeds
   - export and import round trip: export, wipe, import → same data
 - **Frontend:** component tests for the query builder (the tree it produces → JSON), the "value or unknown" input, and the dynamic form.

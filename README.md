@@ -45,7 +45,8 @@ and remove it with `docker compose -p pmdb-test down -v`.
 Tests: `./mvnw test` in `backend/` (needs Docker), `npm test -- --watch=false` in `frontend/`.
 The normal tests never call the real TMDB: they use WireMock with recorded TMDB responses in
 `backend/src/test/resources/wiremock/tmdb/` (`__files/recorded/`, plus edge cases in `__files/edge/` and
-`mappings/edge-*`). `FixtureSecretsTest` fails if a token ever ends up in a source or fixture file.
+`mappings/edge-*`; the adult / softcore cases there are derived from the recordings with made-up titles, never
+recorded). `FixtureSecretsTest` fails if a token ever ends up in a source or fixture file.
 
 ## TMDB: live tests and re-recording the fixtures
 Opt-in only, behind `TMDB_LIVE_TEST=true`. The token comes from `TMDB_API_KEY` in the environment or else from
