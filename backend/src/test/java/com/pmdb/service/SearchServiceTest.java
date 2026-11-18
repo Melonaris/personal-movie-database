@@ -12,6 +12,7 @@ import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.controller.EntryApi;
 import com.pmdb.controller.TestData;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.Operator;
 import com.pmdb.model.search.SearchFilter;
 import com.pmdb.model.search.SearchQuery;
@@ -284,6 +285,32 @@ class SearchServiceTest {
 		EntryWithStates l = run(NORMAL, cond("watchthroughStatus", Operator.EQ, "IN_PROGRESS")).getContent().getFirst();
 		assertThat(l.entry().getId()).isEqualTo(lost);
 		assertThat(l.computed().watchthroughStatus()).hasToString("IN_PROGRESS");
+	}
+
+	/** Every operator of every field (as /api/fields offers them) builds a query the database accepts. */
+	@Test
+	void everyFieldAndOperatorRuns() {
+		for (SessionContext ctx : List.of(NORMAL, FULL)) {
+			for (FieldMetadata f : metadata.fields(ctx.fullAccess())) {
+				Object sample = switch (f.valueType()) {
+					case NUMBER, DURATION -> 1;
+					case DATE -> "2000-01-01";
+					case ENUM -> f.enumValues().getFirst();
+					case BOOLEAN -> true;
+					default -> "x";
+				};
+				for (Operator op : f.operators()) {
+					Object value = switch (op) {
+						case HAS_VALUE, IS_UNKNOWN, IS_MISSING -> null;
+						case BETWEEN -> List.of(sample, sample);
+						case IN -> List.of(sample);
+						default -> sample;
+					};
+					Page<EntryWithStates> page = run(ctx, and(cond(f.key(), op, value), cond("title", Operator.NEQ, "-")));
+					assertThat(page.getTotalElements()).as(f.key() + " " + op).isEqualTo(page.getContent().size());
+				}
+			}
+		}
 	}
 
 	@Test

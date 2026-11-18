@@ -1,0 +1,156 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FieldDef } from '../../models/field.model';
+import { Label } from '../../models/label.model';
+import { QueryGroup } from '../../models/search.model';
+import { FULL_FIELDS, NORMAL_FIELDS } from '../../testing/test-entries';
+import { newGroup, toFilter } from '../../utils/search-query';
+import { LabelSearch, QueryGroupComponent } from './query-group.component';
+
+@Component({
+  imports: [QueryGroupComponent],
+  template: `<app-query-group
+    [(group)]="query"
+    [fields]="fields()"
+    [suggestions]="suggestions()"
+    (labelSearch)="searched.set($event)"
+  />`,
+})
+class Host {
+  readonly query = signal<QueryGroup>(newGroup('AND'));
+  readonly fields = signal<FieldDef[]>(NORMAL_FIELDS.filter((f) => f.operators.length > 0));
+  readonly suggestions = signal<Record<string, Label[]>>({});
+  readonly searched = signal<LabelSearch | null>(null);
+}
+
+describe('QueryGroupComponent', () => {
+  let fixture: ComponentFixture<Host>;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const host = () => fixture.componentInstance;
+  const json = () => toFilter(host().query(), new Map(host().fields().map((f) => [f.key, f])));
+
+  async function click(selector: string, root: ParentNode = el()) {
+    (root.querySelector(selector) as HTMLElement).click();
+    await fixture.whenStable();
+  }
+
+  /** Sets a native select or input in the n-th condition (document order) and fires its event. */
+  async function set(conditionIndex: number, selector: string, value: string, event = 'change') {
+    const condition = el().querySelectorAll('.query-condition')[conditionIndex];
+    const input = condition.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
+    input.value = value;
+    input.dispatchEvent(new Event(event));
+    await fixture.whenStable();
+  }
+
+  it('builds a nested AND / OR tree from clicks and produces the request JSON', async () => {
+    await click('.add-condition');
+    await set(0, '.field-input', 'status');
+    await set(0, '.value-input', 'WATCHED');
+    await click('.add-group');
+    // the new group combines with OR and already has an empty condition
+    const nested = el().querySelector('.query-group.nested') as HTMLElement;
+    expect(nested.getAttribute('data-depth')).toBe('2');
+    await set(1, '.field-input', 'releaseDate');
+    await set(1, '.op-input', 'GTE');
+    await set(1, '.value-input', '2015-01-01', 'input');
+    await click('.add-condition', nested);
+    await set(2, '.field-input', 'title');
+    await set(2, '.op-input', 'CONTAINS');
+    await set(2, '.value-input', 'heat', 'input');
+
+    expect(json()).toEqual({
+      op: 'AND',
+      children: [
+        { field: 'status', cmp: 'EQ', value: 'WATCHED' },
+        {
+          op: 'OR',
+          children: [
+            { field: 'releaseDate', cmp: 'GTE', value: '2015-01-01' },
+            { field: 'title', cmp: 'CONTAINS', value: 'heat' },
+          ],
+        },
+      ],
+    });
+
+    // switch the root to OR, then remove the nested group
+    await click('.op-toggle [data-op=OR] button');
+    expect(host().query().op).toBe('OR');
+    await click('.remove-group', nested);
+    expect(json()).toEqual({ op: 'OR', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] });
+    await click('.remove-condition');
+    expect(json()).toBeNull();
+    expect(el().textContent).toContain('No conditions yet.');
+  });
+
+  it('the root group cannot be removed and nesting stops at the depth limit', async () => {
+    expect(el().querySelector('.remove-group')).toBeNull();
+    for (let depth = 1; depth <= 4; depth++) {
+      const groups = el().querySelectorAll('.query-group');
+      await click('.add-group', groups[groups.length - 1]);
+    }
+    // root + 4 nested groups = 5 levels; their conditions are level 6, the backend's limit
+    const groups = el().querySelectorAll('.query-group');
+    expect(groups.length).toBe(5);
+    expect(groups[4].querySelector(':scope > .group-actions .add-group')).toBeNull();
+    expect(groups[3].querySelector(':scope > .group-actions .add-group')).not.toBeNull();
+  });
+
+  it('BETWEEN, IN and the field-state operators get the right value inputs', async () => {
+    await click('.add-condition');
+    await set(0, '.field-input', 'releaseDate');
+    await set(0, '.op-input', 'BETWEEN');
+    expect(el().querySelectorAll('.query-condition .value-input').length).toBe(2);
+    expect((el().querySelector('.value-input') as HTMLInputElement).type).toBe('date');
+    await set(0, '.op-input', 'IS_UNKNOWN');
+    expect(el().querySelectorAll('.query-condition .value-input').length).toBe(0);
+    expect(json()).toEqual({ op: 'AND', children: [{ field: 'releaseDate', cmp: 'IS_UNKNOWN' }] });
+    await set(0, '.field-input', 'status');
+    await set(0, '.op-input', 'IN');
+    const multi = el().querySelector('select.value-input') as HTMLSelectElement;
+    expect(multi.multiple).toBe(true);
+    multi.options[0].selected = true;
+    multi.options[1].selected = true;
+    multi.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(json()).toEqual({
+      op: 'AND',
+      children: [{ field: 'status', cmp: 'IN', value: ['WANT_TO_WATCH', 'WATCHED'] }],
+    });
+  });
+
+  it('a tag condition asks for suggestions through an output and shows them', async () => {
+    await click('.add-condition');
+    await set(0, '.field-input', 'tag');
+    expect([...el().querySelectorAll('.op-input option')].map((o) => o.textContent?.trim())).toEqual([
+      'has',
+      "doesn't have",
+      'has any of',
+      'has any',
+      'has none',
+    ]);
+    await set(0, '.value-input', 'cri', 'input');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(host().searched()).toEqual({ field: 'tag', q: 'cri' });
+    expect(json()).toEqual({ op: 'AND', children: [{ field: 'tag', cmp: 'EQ', value: 'cri' }] });
+  });
+
+  it('normal mode never offers the hidden field; full mode does', async () => {
+    await click('.add-condition');
+    const options = () => [...el().querySelectorAll('.field-input option')].map((o) => (o as HTMLOptionElement).value);
+    expect(options()).not.toContain('hidden');
+    expect(el().textContent).not.toMatch(/hidden/i);
+    host().fields.set(FULL_FIELDS.filter((f) => f.operators.length > 0));
+    await fixture.whenStable();
+    expect(options()).toContain('hidden');
+    await set(0, '.field-input', 'hidden');
+    await set(0, '.value-input', 'true');
+    expect(json()).toEqual({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
+  });
+});

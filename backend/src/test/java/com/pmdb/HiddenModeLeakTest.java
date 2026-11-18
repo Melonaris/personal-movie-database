@@ -12,6 +12,7 @@ import com.pmdb.controller.TestData;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -315,7 +316,7 @@ class HiddenModeLeakTest {
 
 	// -----------------------------------------------------------------------------------------------------------------
 	// Checklist: "hidden genres and tags never appear in entries, lists, search results or the preview; creating a tag
-	// with the same name as a hidden one succeeds normally" (search: step 6, preview: step 4; more in LabelTest)
+	// with the same name as a hidden one succeeds normally" (search: theSearchInNormalMode..., preview: TmdbApiTest; more in LabelTest)
 	// -----------------------------------------------------------------------------------------------------------------
 
 	@Test
@@ -333,6 +334,78 @@ class HiddenModeLeakTest {
 				Integer.class, visibleMovie, hiddenTag)).isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from entry_genre where entry_id = ? and genre_id = ?",
 				Integer.class, visibleMovie, hiddenGenre)).isEqualTo(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// "Integration test: every GET or search endpoint, called in normal mode with hidden rows seeded, must return none
+	// of them" and "hidden genres and tags never appear in ... search results": the search is a POST, so the generic
+	// GET test above doesn't reach it. More cases in SearchServiceTest and SearchControllerTest.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private MockHttpServletResponse search(Cookie session, String filter) throws Exception {
+		return api.send(session, org.springframework.http.HttpMethod.POST, "/api/entries/search",
+				filter == null ? "{}" : "{\"filter\":" + filter + "}");
+	}
+
+	private static String cond(String field, String cmp, String value) {
+		return "{\"field\":\"" + field + "\",\"cmp\":\"" + cmp + "\"" + (value == null ? "" : ",\"value\":" + value)
+				+ "}";
+	}
+
+	@Test
+	void theSearchInNormalModeReturnsNoTraceOfHiddenData() throws Exception {
+		String secretTag = "\"" + SECRET + " tag\"";
+		String secretGenre = "\"" + SECRET + " genre\"";
+		List<String> filters = new ArrayList<>(Arrays.asList(null, cond("title", "CONTAINS", "\"" + SECRET + "\""),
+				cond("title", "CONTAINS", "\"e\""), cond("tag", "EQ", secretTag),
+				cond("tag", "IN", "[" + secretTag + ",\"" + SECRET + " only-hidden-entry\"]"),
+				cond("tag", "NEQ", secretTag), cond("tag", "HAS_VALUE", null), cond("tag", "IS_MISSING", null),
+				cond("genre", "EQ", secretGenre), cond("genre", "IN", "[" + secretGenre + ",\"Drama\"]"),
+				cond("genre", "HAS_VALUE", null), cond("tmdbId", "EQ", "4242"), cond("lastWatched", "HAS_VALUE", null),
+				cond("seasonCount", "HAS_VALUE", null), cond("totalEpisodes", "GTE", "1"),
+				cond("watchthroughStatus", "EQ", "\"IN_PROGRESS\""), cond("type", "EQ", "\"SERIES\""),
+				cond("status", "EQ", "\"WATCHED\""), cond("releaseDate", "IS_UNKNOWN", null),
+				"{\"op\":\"OR\",\"children\":[" + cond("tag", "EQ", secretTag) + "," + cond("genre", "EQ", secretGenre)
+						+ "," + cond("title", "CONTAINS", "\"" + SECRET + "\"") + "]}"));
+		for (String filter : filters) {
+			MockHttpServletResponse r = search(normal, filter);
+			assertThat(r.getStatus()).as(filter + ": " + r.getContentAsString()).isEqualTo(200);
+			assertNoTrace("search " + filter, r);
+			var page = read(r);
+			assertThat(EntryControllerTestAccess.titles(page)).as(filter).isSubsetOf("Heat");
+			assertThat(page.get("total").asLong()).as("total of " + filter).isEqualTo(page.get("items").size());
+		}
+		// everything visible and live: one entry, counted once
+		assertThat(read(search(normal, null)).get("total").asLong()).isEqualTo(1);
+		// a hidden tag's or genre's name matches nothing, exactly like a name that doesn't exist
+		for (String field : List.of("tag", "genre")) {
+			String name = field.equals("tag") ? secretTag : secretGenre;
+			for (String cmp : List.of("EQ", "NEQ", "IN")) {
+				String value = cmp.equals("IN") ? "[" + name + "]" : name;
+				String none = cmp.equals("IN") ? "[\"nonexistent\"]" : "\"nonexistent\"";
+				assertThat(search(normal, cond(field, cmp, value)).getContentAsString()).as(field + " " + cmp)
+					.isEqualTo(search(normal, cond(field, cmp, none)).getContentAsString());
+			}
+		}
+		// the hidden field is unknown, with the error of a field that doesn't exist
+		for (String cmp : List.of("EQ", "NEQ", "HAS_VALUE")) {
+			MockHttpServletResponse r = search(normal, cond("hidden", cmp, "true"));
+			assertThat(r.getStatus()).isEqualTo(400);
+			assertNoTrace("hidden " + cmp, r);
+			assertThat(r.getContentAsString())
+				.isEqualTo(search(normal, cond("nonexistent", cmp, "true")).getContentAsString());
+		}
+		MockHttpServletResponse sort = api.send(normal, org.springframework.http.HttpMethod.POST,
+				"/api/entries/search", "{\"sort\":[{\"field\":\"hidden\",\"dir\":\"DESC\"}]}");
+		assertThat(sort.getStatus()).isEqualTo(400);
+		assertNoTrace("sort by hidden", sort);
+		// full mode finds the hidden data (never the trash)
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("tag", "EQ", secretTag)))))
+			.containsExactly("Heat");
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("title", "CONTAINS", "\"" + SECRET + "\"")))))
+			.containsExactlyInAnyOrder(SECRET + " movie", SECRET + " series");
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("hidden", "EQ", "true")))))
+			.containsExactlyInAnyOrder(SECRET + " movie", SECRET + " series");
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

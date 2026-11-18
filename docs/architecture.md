@@ -17,10 +17,12 @@ com.pmdb
     enums/               enums
     field/               field domain types: FieldMetadata, FieldType, FieldKind, Operator, AppliesTo, FieldState, @EntryField
     tmdb/                TMDB v3 response records (service-internal; only TmdbClient / TmdbMapper read them)
+    search/              the search tree: SearchQuery / SearchFilter (as sent, unchecked), CheckedSearch / CheckedFilter
+                         (checked by SearchService), GroupOperator, SortDirection
     (root)               plain model records passed between layers: EntryInput, EntryWithStates, ComputedValues, EntryListQuery, LoginResult,
                          SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff
   repository/            Spring Data JPA interfaces
-    spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs
+    spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification)
   security/              session cookie, SessionAuthFilter, SessionContext + argument resolver, rate limiter,
                          session cleanup job, hash-password command, password-hash startup check
   config/                Spring configuration only (security chain, MVC, cache, properties incl. TmdbProperties)
@@ -58,8 +60,9 @@ Hidden mode is security-relevant (plan.md → Feature 3 and its leak checklist).
 
 `repository/spec/` holds small, reusable building blocks:
 
-- `VisibilitySpecs`: `visibleTo(ctx)`, `tagVisibleTo(ctx)`, `genreVisibleTo(ctx)`
-- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `hiddenIs(flag)` (full mode only), `hasStatus(status)`, `statusIsMissing()`, `quickFilter(filter)` (Watchlist / Watched / Currently watching / Status needs input), `currentlyWatching()` (EXISTS on an IN_PROGRESS watchthrough; a `Specification`, so `quickFilter` returns a `Specification` too)
+- `VisibilitySpecs`: `visibleTo(ctx)`, `tagVisibleTo(ctx)`, `genreVisibleTo(ctx)`, `linkedLabelVisibleTo(ctx, label, cb)` (a label joined from an entry the session already sees: normal mode only if not hidden)
+- `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `appliesTo(appliesTo)`, `hiddenIs(flag)` (full mode only), `hasStatus(status)`, `statusIsMissing()`, `hasValue(attr)` / `isUnknown(key, attr)` / `isMissing(key, attr)` (field states of a column), `hasLabel(ctx, collection, names)` (EXISTS on a label the session may see), `quickFilter(filter)` (Watchlist / Watched / Currently watching / Status needs input), `currentlyWatching()` (EXISTS on an IN_PROGRESS watchthrough; a `Specification`, so `quickFilter` returns a `Specification` too)
+- `SpecificationBuilder`: the dynamic search's tree → `Specification<Entry>` and its `Sort` (see "Dynamic search")
 - `LabelSpecs`: `nameContains(q)`, `hasId(id)`, the sort `BY_NAME`
 
 Entry specs are `PredicateSpecification`s, so they also compose into counts and deletes (`DeleteSpecification`); label visibility needs a subquery and is a `Specification`. A null argument means "no restriction" (`unrestricted()`), so optional filters compose without `if`s. Sorting is a Spring Data `Sort` (case-insensitive title, `nullsLast` for the release date).
@@ -90,19 +93,30 @@ A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.q
 - The status change is one method: `FieldStateService.markWatched(entry)` sets WATCHED from WANT_TO_WATCH or null and removes the unknown marker on `status`; it is called when a viewing is logged or a watchthrough is started, never reverted (deleting a viewing or abandoning leaves WATCHED).
 - Endpoints: `GET|POST /api/entries/{id}/watch-events`, `PUT|DELETE /api/entries/{id}/watch-events/{eventId}`; `GET|POST /api/entries/{id}/watchthroughs`, `PUT /api/entries/{id}/watchthroughs/{wid}/progress`, `POST .../{wid}/finish|abandon`, `DELETE .../{wid}`; `GET /api/continue-watching` (`[{entry, watchthrough}]`, the entry in the session's shape). The DTOs in `controller/dto/watch/` never have a `hidden` property. A watchthrough response carries `seasonEpisodes`, `episodesWatched` and `totalEpisodes` when the series has season data ("S2E5 of 8 · 13/24 episodes").
 
+### Dynamic search
+
+`POST /api/entries/search` (plan.md → Feature 2). The layers:
+
+- **DTO** `controller/dto/search/FilterNode`: a sealed interface, `Group {op, children}` | `Condition {field, cmp, value}`, deserialized by Jackson with `DEDUCTION` (the properties decide the type; an unreadable node is the usual 400). `SearchRequest {filter, sort, page, size}`, all optional. `SearchMapper` maps it to the unchecked model tree `SearchQuery` / `SearchFilter` (shape only; `value` stays a raw JSON value).
+- **Service** `SearchService.check(ctx, query)` checks everything against `FieldMetadataService.find(key, ctx.fullAccess())`: a field the mode doesn't know (in normal mode also `hidden`) is `is not a known field`, exactly like a nonexistent key, for conditions and sort orders; the operator must be one of the field's `operators()`; values are converted to the value type (one value; `[from, to]` for BETWEEN with from ≤ to; a non-empty list of at most 100 for IN; no value for HAS_VALUE / IS_UNKNOWN / IS_MISSING; text at most 200 characters; numbers whole). Limits: 6 levels (root = 1) and 100 nodes. Empty groups place no restriction and are dropped; single-child groups collapse. Sort: at most 3 orders over `FieldMetadata.sortable()` fields (searchable columns except LONG_TEXT; `sortable` is also in `/api/fields`), then title and id as tie-breakers, entries without a value last, text ignoring case. Page and size are clamped like the list (size 1 to 200, default 50). Errors are one `FieldValidationException` keyed by the position in the request (`filter.children[1].value`, `sort[0].field`); messages never echo a field key.
+- **Repository** `SpecificationBuilder.build(ctx, checkedFilter)` turns the checked tree into a `Specification<Entry>`; `SearchService.search` runs it through `EntryRepository.findLive(ctx, spec, pageable)`, so `visibleTo(ctx)` and `notDeleted()` are always added, and the page total counts the same entries. Rules: every condition is also restricted to the entry types its field applies to (`EntrySpecs.appliesTo`), so IS_MISSING on the runtime never matches a series. Columns: comparisons on the column (SQL null never matches, also not NEQ); text EQ / NEQ / IN ignore case, CONTAINS is a case-insensitive substring with LIKE wildcards escaped; HAS_VALUE / IS_UNKNOWN / IS_MISSING use the column and the unknown marker. Tags and genres: `EntrySpecs.hasLabel` (correlated EXISTS, no duplicate rows) on a label the session may see, names ignoring case: EQ = has it, NEQ = doesn't have it, IN = has any, HAS_VALUE = has any, IS_MISSING = has none; in normal mode a hidden label matches nothing, exactly like one that doesn't exist. Computed fields: correlated subqueries with the same definitions as `ComputedValuesService` (`max(watched_on)`; season count and episode sum, which have no value without season rows; the deciding watchthrough: the IN_PROGRESS one, else the most recently created). `SpecificationBuilder.COMPUTED_FIELDS` must list every computed field (a test checks it).
+- **Response**: `PageResponse<EntryView>` in the session's shape, exactly like `GET /api/entries` (the entries go through `EntryService.withStates`).
+
 ## Frontend
 
 By type, under `frontend/src/app/`:
 
 ```
-models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch); no logic
-services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch
+models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search); no logic
+services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch, search
 pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks
 components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon, similar-entries,
-               tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel
+               tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel,
+               query-group (recursive AND / OR group), query-condition (field, operator, value widgets)
 guards/        auth.guard
 interceptors/  auth.interceptor
-utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors)
+utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors),
+               search-query (editable query ↔ filter tree JSON, operator labels, value shapes)
 testing/       test fixtures only, never imported by application code
 ```
 
@@ -111,6 +125,7 @@ testing/       test fixtures only, never imported by application code
 - Every page and non-trivial component has separate `.ts`, `.html` and `.scss` files and a `.spec.ts`.
 - Models mirror the backend DTOs. The form works with per-field values (`FieldValue`: `{state, value}`); `utils/field-values.ts` converts an entry response into form values and form values into an `EntryRequest`.
 - Full mode is only ever recognised from the data: the `hidden` property on entries and labels, and the `hidden` field in `/api/fields`.
+- The query builder edits a `QueryGroup` (models/search.model.ts; values as input text) held in one signal by the search page; every change produces a new object (`model()` two-way binding, `withChild`). `utils/search-query.ts` `toFilter` converts it to the request: values to the field's type, incomplete conditions and empty groups left out. Fields, operators, widgets and enum options come from `/api/fields`, so the builder offers the `hidden` field only in full mode. Tag and genre suggestions follow the component rule: the condition emits the typed text, the page asks `LabelService` and passes the suggestions down.
 - No feature folders (`auth/`, `entries/`, `fields/`).
 
 ## Checklist: adding a new field
@@ -122,5 +137,5 @@ Example: a `rating` (NUMBER, 1 to 10, all types, needs input).
 3. **Service:** one line in the accessor table of `FieldStateService` (`column("rating", Entry::getRating, Entry::setRating, EntryInput::rating)`) and the component in `EntryInput`.
 4. **DTOs:** the property in `EntryRequest` (setter records presence; Bean Validation `@Min(1) @Max(10)` matching the annotation) and in `EntryResponse` / `FullEntryResponse`.
 5. **Mapper:** nothing for same-named properties; MapStruct fails the build if a target property is not mapped.
-6. **Frontend model:** the property in `Entry` and `EntryRequest` (`models/entry.model.ts`). The form, the detail page and the query builder render from `/api/fields`, so they need no change unless the field needs a special widget.
+6. **Frontend model:** the property in `Entry` and `EntryRequest` (`models/entry.model.ts`). The form, the detail page and the query builder render from `/api/fields`, so they need no change unless the field needs a special widget. The search needs nothing either for a column field (operators come from its type); a new **computed** field also needs a rule in `SpecificationBuilder.computed` and its key in `COMPUTED_FIELDS`.
 7. **Tests:** the startup checks (metadata vs `field_definition`, accessor table vs metadata) and `EntryRequestValidationTest` (Bean Validation vs `@EntryField` min/max) catch most omissions.

@@ -241,7 +241,7 @@ Layout and rules: [architecture.md](architecture.md). Backend under `backend/src
 - *(step 6)* `controller/dto/search/` (`FilterNode`), `repository/spec/SpecificationBuilder.java`, `service/SearchService.java`, `controller/SearchController.java`
 - *(step 7)* `service/TaskService.java` (missing-field query), `controller/TaskController.java`
 - *(step 8)* `controller/ExportController.java`, `service/ImportService.java`
-- Frontend: `models/` (entry, field, label), `services/` (auth, entry, field, label, trash), `utils/field-format.ts`, `utils/field-values.ts`, `components/value-or-unknown/`, `entry-form/`, `label-chips/`, `hidden-icon/`, `pages/list|detail|add|trash|login|search|tasks/`, `guards/`, `interceptors/`, `testing/`; later the add stepper in `pages/add/` *(step 4)*, `components/query-group/` *(step 6)*, watch components *(step 5)*
+- Frontend: `models/` (entry, field, label), `services/` (auth, entry, field, label, trash), `utils/field-format.ts`, `utils/field-values.ts`, `components/value-or-unknown/`, `entry-form/`, `label-chips/`, `hidden-icon/`, `pages/list|detail|add|trash|login|search|tasks/`, `guards/`, `interceptors/`, `testing/`; later the add stepper in `pages/add/` *(step 4)*, `components/query-group/` and `query-condition/`, `services/search.service.ts`, `utils/search-query.ts` *(step 6)*, watch components *(step 5)*
 
 ## Verification
 - **Backend:** Testcontainers (real Postgres) integration tests for
