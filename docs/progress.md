@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 8, done criteria check, then 8.6 (self-review)
+- **Next:** Step 9, sub-task 9.1 (saved searches)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -105,7 +105,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 8.4 Frontend (`pages/export`, `pages/import`, `services/backup.service.ts`, `utils/import-file.ts`, nav links)
 - [x] 8.5 Tests (backend in 8.2/8.3: `ExportImportTest` with the round trips, leak test write entries, `FieldPlumbingTest`; frontend specs in 8.4)
 - [x] Step 8 done criteria verified (round trip tests green; a dump restored into a fresh Postgres 17 container with its own volume, see Session 16)
-- [ ] 8.6 Self-review of step 8's code
+- [x] 8.6 Self-review of step 8's code
 
 ### Step 9: Polish (sonnet, medium)
 - [ ] 9.1 Saved searches
@@ -117,6 +117,11 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
 
+- **Step 8 (self-review 8.6):**
+  1. `ExportService` and `EntryService.sortOf` / `TaskService` each define a title or creation-time `Sort` for "all live entries"; with the three of them a shared `EntrySorts` constant in `repository/spec` would do (touches `EntryService` and `TaskService`).
+  2. `ImportService.preview` runs one `EntryService.similar` call (a trigram query, plus a TMDB-id query) per file entry, so a very large file makes a slow preview. Fine for a personal library; a batched check would need a new repository query.
+  3. Export and import read the whole library into memory (no streaming). Fine at this size; the 20000-entry limit of the import request bounds the other direction.
+  4. `WatchthroughService.checkProgress` and `EntryService.validateSeasons` became package-private so the import reuses them; the import builds throwaway `SeriesSeason` rows for the first. A small `SeasonRules` helper on `SeasonInfo` lists would avoid that, and touches steps 4 and 5.
 - **Step 7 (self-review 7.6):**
   1. `EntrySpecs.fieldIsMissing` and `SpecificationBuilder.label` both derive the label collection from the field path (`"tags.name"` → `"tags"`) with the same `substring`. A small shared helper (e.g. on `FieldMetadata` or `EntrySpecs`) would remove the duplication; it touches step 6's `SpecificationBuilder`.
   2. `GET /api/tasks` always runs one count query per task field (7 today) besides the page query, also for every quick-fill step (`size=1`), which never shows the counts. Fine for a personal database; if it ever matters, a `counts=false` parameter or one grouped query (`count(*) filter (where ...)` per field) would do. Needs an API decision.
@@ -138,6 +143,7 @@ Newest first. One entry per session or interruption: what was done, what is half
   5. `hidden` of an entry or a label counts for full sessions only (raw value, like `EntryRequest`). In full mode a label created by the import gets the file's flag; an existing label keeps its own flag. A TMDB genre is linked by `tmdb_genre_id` (as in the TMDB flow), so normal mode may link an existing hidden genre without ever showing it.
   6. Watch events (movies) and watchthroughs (series) are exported and imported; import does **not** change the entry's status (the file's value is taken as it is).
   7. Limits: at most 20000 entries per import request.
+- **Self-review (8.6)** fixed: the `ExportMapper` comment now says why the explicit mappings exist, the import mapper's imports are ordered, two long lines wrapped, the export / import test uses a shared `JsonMapper` and imported `Map` instead of fully qualified names, and the import page spec checks the checkbox through its CSS class. Four items listed under "Review notes" (shared sort, per-entry duplicate query, no streaming, season helper).
 - **Not done / for later:** no browser check of the two pages (specs and the full round trip test cover them); the frontend shows API errors as plain "key: message" lines until step 9.2.
 
 ### Session 15: Step 7 Tasks (opus)

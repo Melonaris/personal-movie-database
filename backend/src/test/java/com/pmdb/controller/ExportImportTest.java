@@ -11,6 +11,7 @@ import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -38,6 +40,8 @@ class ExportImportTest {
 
 	/** Every hidden thing carries this marker in its name, so a leak shows up in any response body. */
 	static final String SECRET = "zzsecret";
+
+	private static final JsonMapper JSON = JsonMapper.builder().build();
 
 	@Autowired
 	MockMvc mvc;
@@ -88,8 +92,8 @@ class ExportImportTest {
 				UUID.randomUUID(), heat);
 
 		UUID lost = api.createId(full, series("Lost").known("seriesStatus", "ENDED")
-			.known("seasons", List.of(java.util.Map.of("seasonNumber", 1, "episodeCount", 25),
-					java.util.Map.of("seasonNumber", 2, "episodeCount", 24))));
+			.known("seasons", List.of(Map.of("seasonNumber", 1, "episodeCount", 25),
+					Map.of("seasonNumber", 2, "episodeCount", 24))));
 		jdbc.update("insert into watchthrough (id, entry_id, status, started_on, finished_on, created_at) "
 				+ "values (?, ?, 'ABANDONED', '2019-01-01', '2019-02-01', now() - interval '3 day')", UUID.randomUUID(), lost);
 		jdbc.update("insert into watchthrough (id, entry_id, status, started_on, current_season, current_episode) "
@@ -101,7 +105,7 @@ class ExportImportTest {
 		jdbc.update("insert into watch_event (id, entry_id, watched_on) values (?, ?, '2022-02-02')", UUID.randomUUID(),
 				secretMovie);
 		UUID secretSeries = api.createId(full, series(SECRET + " series").with("hidden", true)
-			.known("seasons", List.of(java.util.Map.of("seasonNumber", 1, "episodeCount", 10))));
+			.known("seasons", List.of(Map.of("seasonNumber", 1, "episodeCount", 10))));
 		jdbc.update("insert into watchthrough (id, entry_id, status, started_on) values (?, ?, 'IN_PROGRESS', "
 				+ "'2022-02-02')", UUID.randomUUID(), secretSeries);
 
@@ -422,9 +426,7 @@ class ExportImportTest {
 	}
 
 	private static JsonNode fileOf(String... entries) {
-		return tools.jackson.databind.json.JsonMapper.builder()
-			.build()
-			.readTree("{\"version\":1,\"entries\":[" + String.join(",", entries) + "]}");
+		return JSON.readTree("{\"version\":1,\"entries\":[" + String.join(",", entries) + "]}");
 	}
 
 }

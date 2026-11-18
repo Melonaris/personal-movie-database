@@ -66,7 +66,7 @@ describe('ImportPage', () => {
     expect(q('.counts').textContent).toContain('4 viewings, 1 watchthroughs');
     expect(q('.duplicate .matches').textContent).toContain('Heat');
     expect(q('.duplicate .matches').textContent).toContain('same TMDB id');
-    expect(q('.duplicates mat-checkbox input').hasAttribute('checked') || (q('.duplicates mat-checkbox input') as HTMLInputElement).checked).toBe(true);
+    expect(q('.duplicates mat-checkbox').classList).toContain('mat-mdc-checkbox-checked');
     expect(q('.confirm').textContent).toContain('Import 2 entries');
     expect(q('.hidden-icon')).toBeNull();
   });

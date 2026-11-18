@@ -260,7 +260,8 @@ public class LabelService {
 			List<ImportedEntry.Label> genreList) {
 		for (ImportedEntry.Label l : tagList) {
 			boolean hidden = ctx.fullAccess() && l.hidden();
-			entry.getTags().add(tags.findNamed(ctx, l.name(), hidden).orElseGet(() -> tags.save(new Tag(l.name(), hidden))));
+			entry.getTags()
+				.add(tags.findNamed(ctx, l.name(), hidden).orElseGet(() -> tags.save(new Tag(l.name(), hidden))));
 		}
 		for (ImportedEntry.Label l : genreList) {
 			entry.getGenres().add(importedGenre(ctx, l));

@@ -24,8 +24,9 @@ import org.mapstruct.Mapping;
 /**
  * Exported entries → the export file. The shape is chosen by mode: {@link FullExportEntry} (with {@code hidden}, and
  * label flags) for full sessions, {@link ExportEntry} (no such property at all) for normal ones. The labels come
- * already filtered for the session ({@link ExportedEntry}); the entity's own tag and genre sets are never read here. The explicit mappings of tags,
- * genres and unknownFields matter: without them the spread of the entry would read the entity's own (unfiltered) sets.
+ * already filtered for the session ({@link ExportedEntry}); the entity's own tag and genre sets are never read here.
+ * The explicit mappings of {@code tags}, {@code genres} and {@code unknownFields} matter: without them the spread of
+ * the entry ({@code target = "."}) would read the entity's own, unfiltered sets (and outside the transaction).
  */
 @Mapper
 public interface ExportMapper {

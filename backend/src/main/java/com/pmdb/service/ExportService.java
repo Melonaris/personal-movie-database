@@ -60,8 +60,8 @@ public class ExportService {
 				w -> w.getEntry().getId());
 		return live.stream()
 			.map(e -> new ExportedEntry(e, e.getUnknownFields(), labels.visibleTags(ctx, e), labels.visibleGenres(ctx, e),
-					seasonInfos(seasonsByEntry.getOrDefault(e.getId(), List.of())), eventsByEntry.getOrDefault(e.getId(), List.of()),
-					throughsByEntry.getOrDefault(e.getId(), List.of())))
+					seasonInfos(seasonsByEntry.getOrDefault(e.getId(), List.of())),
+					eventsByEntry.getOrDefault(e.getId(), List.of()), throughsByEntry.getOrDefault(e.getId(), List.of())))
 			.toList();
 	}
 
