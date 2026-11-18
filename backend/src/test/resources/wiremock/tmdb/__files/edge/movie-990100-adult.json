@@ -1,0 +1,60 @@
+{
+  "adult": true,
+  "backdrop_path": null,
+  "belongs_to_collection": null,
+  "budget": 60000000,
+  "genres": [
+    {
+      "id": 80,
+      "name": "Crime"
+    },
+    {
+      "id": 18,
+      "name": "Drama"
+    },
+    {
+      "id": 28,
+      "name": "Action"
+    }
+  ],
+  "homepage": "",
+  "id": 990100,
+  "imdb_id": "",
+  "origin_country": [
+    "US"
+  ],
+  "original_language": "en",
+  "original_title": "Fake Adult Test Movie",
+  "overview": "A made-up title for the tests, derived from a recorded TMDB response; not a real TMDB title.",
+  "popularity": 16.5289,
+  "poster_path": null,
+  "production_companies": [],
+  "production_countries": [
+    {
+      "iso_3166_1": "US",
+      "name": "United States of America"
+    }
+  ],
+  "release_date": "1995-12-15",
+  "revenue": 187400000,
+  "runtime": 170,
+  "softcore": false,
+  "spoken_languages": [
+    {
+      "english_name": "English",
+      "iso_639_1": "en",
+      "name": "English"
+    },
+    {
+      "english_name": "Spanish",
+      "iso_639_1": "es",
+      "name": "Español"
+    }
+  ],
+  "status": "Released",
+  "tagline": "",
+  "title": "Fake Adult Test Movie",
+  "video": false,
+  "vote_average": 7.949,
+  "vote_count": 8908
+}

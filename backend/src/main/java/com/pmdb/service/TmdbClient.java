@@ -74,7 +74,8 @@ public class TmdbClient {
 
 	/**
 	 * TMDB search for movies or tv shows, first page only. {@code fullAccess} picks the session's mode's cache (see
-	 * CacheConfig); it doesn't change the request.
+	 * CacheConfig) and TMDB's {@code include_adult}: only full mode asks for adult titles. In normal mode a result
+	 * TMDB flags {@code adult} is dropped even if TMDB sends one, so normal mode never sees an adult title.
 	 */
 	@Caching(cacheable = {
 			@Cacheable(cacheNames = TMDB_SEARCH_NORMAL, key = "#type.name() + ':' + #query",
@@ -83,7 +84,9 @@ public class TmdbClient {
 					condition = "#fullAccess") })
 	public TmdbSearchPage search(boolean fullAccess, EntryType type, String query) {
 		String path = type == EntryType.MOVIE ? "/search/movie" : "/search/tv";
-		return get(TmdbSearchPage.class, u -> u.path(path).queryParam("query", query).queryParam("include_adult", false));
+		TmdbSearchPage page = get(TmdbSearchPage.class,
+				u -> u.path(path).queryParam("query", query).queryParam("include_adult", fullAccess));
+		return fullAccess ? page : page.withoutAdult();
 	}
 
 	/** {@code GET /movie/{id}}; {@code fullAccess} picks the mode's cache. */

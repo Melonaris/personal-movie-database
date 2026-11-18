@@ -1,0 +1,25 @@
+{
+  "name": "edge-movie-990100-adult",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/movie/990100",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/movie-990100-adult.json"
+  }
+}

@@ -47,7 +47,10 @@ public class TmdbService {
 		this.entries = entries;
 	}
 
-	/** TMDB search, first page. Needs a type and a non-blank query. The session only picks the mode's cache. */
+	/**
+	 * TMDB search, first page. Needs a type and a non-blank query. The session picks the mode's cache and whether adult
+	 * titles are included (full mode only, see {@link TmdbClient#search}).
+	 */
 	public List<TmdbSearchHit> search(SessionContext ctx, EntryType type, String query) {
 		String q = query == null ? "" : query.strip();
 		requireType(type);

@@ -1,0 +1,32 @@
+{
+  "name": "edge-search-tv-fake-adult",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/search/tv",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "query": {
+        "equalTo": "fake adult",
+        "caseInsensitive": true
+      },
+      "include_adult": {
+        "matches": "true|false"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/search-tv-fake-adult.json"
+  }
+}

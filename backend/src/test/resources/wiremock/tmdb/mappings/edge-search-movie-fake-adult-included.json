@@ -1,0 +1,32 @@
+{
+  "name": "edge-search-movie-fake-adult-included",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/search/movie",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "query": {
+        "equalTo": "fake adult",
+        "caseInsensitive": true
+      },
+      "include_adult": {
+        "equalTo": "true"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/search-movie-fake-adult-included.json"
+  }
+}

@@ -22,6 +22,12 @@ import org.springframework.context.annotation.Primary;
  * Ids with a special answer: movie {@code 550000} (TMDB knows nothing but the title), tv {@code 990001} (no season
  * data), tv {@code 990002} (an announced season without episodes), movie {@code 999500} (500), {@code 999502}
  * (connection reset), {@code 999504} (3 s delay); any other id is TMDB's 404.
+ * <p>
+ * Adult content (step 10) is never recorded: these fixtures are <b>derived</b> from the recordings (a copy of Heat or
+ * Breaking Bad with a made-up title, no poster, the flag set): movie {@code 990100} "Fake Adult Test Movie"
+ * ({@code adult}), movie {@code 990101} "Fake Softcore Test Movie" ({@code softcore}), tv {@code 990110} "Fake Adult
+ * Test Series" ({@code adult}). The search "fake adult" is keyed on {@code include_adult}: movies {@code true} → 990100
+ * and 990101, {@code false} → 990101 only; tv answers 990110 for both values, as if TMDB ignored the flag.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TmdbWireMockConfiguration {

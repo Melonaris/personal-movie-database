@@ -3,6 +3,7 @@ package com.pmdb.service;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -68,6 +69,31 @@ class TmdbClientTest {
 		assertThat(client.search(false, EntryType.MOVIE, "nothing like this").results()).isEmpty();
 
 		tmdb.verify(getRequestedFor(urlPathEqualTo("/3/movie/949")).withQueryParam("language", equalTo("en-US")));
+	}
+
+	/**
+	 * Step 10: only full mode asks TMDB for adult titles; normal mode drops any TMDB still sends (the tv fixture
+	 * answers both values of {@code include_adult} with an adult title). Fixtures derived from recordings, see
+	 * {@code TmdbWireMockConfiguration}.
+	 */
+	@Test
+	void onlyFullModeSearchesIncludeAdultTitles() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		tmdb.resetRequests();
+		assertThat(client.search(false, EntryType.MOVIE, "fake adult").results()).extracting("id")
+			.containsExactly(990101);
+		assertThat(client.search(false, EntryType.SERIES, "fake adult").results()).isEmpty();
+		tmdb.verify(2, getRequestedFor(urlPathMatching("/3/search/(movie|tv)")));
+		tmdb.verify(0, getRequestedFor(urlPathMatching("/3/search/.*")).withQueryParam("include_adult", equalTo("true")));
+
+		assertThat(client.search(true, EntryType.MOVIE, "fake adult").results()).extracting("id")
+			.containsExactly(990100, 990101);
+		assertThat(client.search(true, EntryType.SERIES, "fake adult").results()).extracting("id")
+			.containsExactly(990110);
+		tmdb.verify(2, getRequestedFor(urlPathMatching("/3/search/(movie|tv)")).withQueryParam("include_adult",
+				equalTo("true")));
+		tmdb.verify(2, getRequestedFor(urlPathMatching("/3/search/(movie|tv)")).withQueryParam("include_adult",
+				equalTo("false")));
 	}
 
 	@Test
