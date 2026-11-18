@@ -43,3 +43,16 @@ data changes over time, so after re-recording, tests that check exact values (`T
 `TmdbApiTest`, `TmdbDiffTest`, `TmdbGenreLinkingTest`) may need updating. Check `git diff` before committing.
 
 Never run `docker compose down -v`: it deletes the database volume.
+
+## Backup and restore
+```
+scripts/backup.sh                          # dump of container pmdb-db into backups/pmdb-<timestamp>.dump
+scripts/backup.sh --container NAME --out-dir DIR
+scripts/restore.sh backups/pmdb-<timestamp>.dump   # asks for confirmation; --yes skips it; --container NAME
+```
+The scripts need Docker and run from Git Bash, WSL, Linux or macOS. `backup.sh` runs `pg_dump -Fc` inside the container and
+copies the file out (no shell redirect, so the binary dump stays intact); credentials come from the container's own
+environment and are never printed. `restore.sh` uses `pg_restore --clean --if-exists`, so it **replaces** the database
+contents: stop the backend first. To restore into a fresh volume, start an empty database (`docker compose up -d` on a new
+volume), then run `restore.sh`. `*.dump` files and `backups/` are git-ignored. The in-app JSON export / import (plan.md →
+Backup & export) is separate and not a substitute for a database backup.
