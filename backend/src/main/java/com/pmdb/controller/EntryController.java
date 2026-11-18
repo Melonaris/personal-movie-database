@@ -62,10 +62,9 @@ public class EntryController {
 			@RequestParam(required = false) EntryType type, @RequestParam(required = false) EntrySort sort,
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size,
 			@RequestParam(required = false) String hidden) {
-		// The hidden filter only exists in full mode. It is read as a plain string and parsed only there, so normal mode
-		// ignores it exactly like any unknown parameter (even an invalid value makes no difference).
-		Boolean hiddenFilter = ctx.fullAccess() && hidden != null ? Boolean.valueOf(hidden) : null;
-		return mapper.toPage(ctx, entries.list(ctx, new EntryListQuery(filter, type, sort, page, size, hiddenFilter)));
+		// hidden is read as a plain string: normal mode ignores any value (see EntryMapper.hiddenFilterOf)
+		return mapper.toPage(ctx, entries.list(ctx,
+				new EntryListQuery(filter, type, sort, page, size, mapper.hiddenFilterOf(ctx, hidden))));
 	}
 
 	@GetMapping("/similar")

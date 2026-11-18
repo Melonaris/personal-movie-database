@@ -16,7 +16,23 @@ final class HiddenFlag {
 		if (raw == null || raw instanceof Boolean) {
 			return (Boolean) raw;
 		}
-		throw new FieldValidationException("hidden", "Hidden must be true or false");
+		throw invalid();
+	}
+
+	/** A query parameter: {@code null} = absent, {@code "true"} / {@code "false"}, anything else is a 400. */
+	static Boolean parseParameter(String raw) {
+		if (raw == null) {
+			return null;
+		}
+		return switch (raw) {
+			case "true" -> Boolean.TRUE;
+			case "false" -> Boolean.FALSE;
+			default -> throw invalid();
+		};
+	}
+
+	private static FieldValidationException invalid() {
+		return new FieldValidationException("hidden", "Hidden must be true or false");
 	}
 
 }

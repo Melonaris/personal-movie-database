@@ -329,7 +329,7 @@ class HiddenModeLeakTest {
 	@Test
 	void theHiddenListFilterIsIgnoredInNormalMode() throws Exception {
 		String plain = api.get(normal, "/api/entries").getContentAsString();
-		for (String value : List.of("true", "false", "garbage", "")) {
+		for (String value : List.of("true", "false", "yes", "garbage", "")) {
 			MockHttpServletResponse r = api.get(normal, "/api/entries?hidden=" + value);
 			assertThat(r.getStatus()).isEqualTo(200);
 			assertThat(r.getContentAsString()).isEqualTo(plain);

@@ -60,6 +60,15 @@ public interface EntryMapper {
 		return toInput(request, ctx.fullAccess() ? HiddenFlag.parse(request.getHidden()) : null);
 	}
 
+	/**
+	 * The list's {@code hidden} filter. It only exists in full mode, so a normal session's value is ignored whatever
+	 * it is, exactly like an unknown parameter. In full mode: absent = no filter, {@code true} / {@code false}, anything
+	 * else is a 400 {@code hidden}.
+	 */
+	default Boolean hiddenFilterOf(SessionContext ctx, String raw) {
+		return ctx.fullAccess() ? HiddenFlag.parseParameter(raw) : null;
+	}
+
 	@Mapping(target = "present", source = "request.presentFields")
 	@Mapping(target = "hidden", source = "hiddenFlag")
 	EntryInput toInput(EntryRequest request, Boolean hiddenFlag);

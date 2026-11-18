@@ -281,6 +281,21 @@ class EntryControllerTest {
 	}
 
 	@Test
+	void fullModeHiddenListFilterAcceptsOnlyTrueOrFalse() throws Exception {
+		api.createId(full, movie("Visible"));
+		api.createId(full, movie("Secret").with("hidden", true));
+		assertThat(titles(read(api.get(full, "/api/entries?hidden=true")))).containsExactly("Secret");
+		assertThat(titles(read(api.get(full, "/api/entries?hidden=false")))).containsExactly("Visible");
+		assertThat(titles(read(api.get(full, "/api/entries")))).containsExactly("Secret", "Visible");
+		for (String value : List.of("yes", "", "TRUE1")) {
+			MockHttpServletResponse r = api.get(full, "/api/entries?hidden=" + value);
+			assertThat(r.getStatus()).as("hidden=%s", value).isEqualTo(400);
+			assertThat(read(r).get("errors").propertyNames()).containsExactly("hidden");
+			assertThat(read(r).at("/errors/hidden").asString()).isEqualTo("Hidden must be true or false");
+		}
+	}
+
+	@Test
 	void listPagesAndSorts() throws Exception {
 		for (String t : List.of("c", "A", "b", "d", "E")) {
 			api.createId(normal, movie(t));
