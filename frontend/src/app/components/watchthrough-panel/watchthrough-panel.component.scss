@@ -1,0 +1,37 @@
+.progress {
+  font: var(--mat-sys-title-medium);
+  margin: 4px 0;
+}
+.since {
+  color: var(--mat-sys-on-surface-variant);
+  margin: 0 0 8px;
+}
+.progress-form,
+.start-form,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 8px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+input[type='number'] {
+  width: 5em;
+}
+.error {
+  color: var(--mat-sys-error);
+}
+.earlier {
+  list-style: none;
+  padding: 0;
+}
+.past {
+  margin: 4px 0;
+  color: var(--mat-sys-on-surface-variant);
+}

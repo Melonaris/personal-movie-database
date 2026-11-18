@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Entry } from '../../models/entry.model';
+import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
 import { DetailPage } from './detail.page';
 
@@ -25,13 +26,24 @@ describe('DetailPage', () => {
 
   afterEach(() => http.verify());
 
-  async function render(fields: object[], entry: Entry | null) {
+  const noWatchthroughs: Watchthroughs = { items: [], seasons: [] };
+
+  async function render(
+    fields: object[],
+    entry: Entry | null,
+    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs } = {},
+  ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
     http.expectOne('/api/fields').flush(fields);
     const req = http.expectOne('/api/entries/e1');
     if (entry) {
       req.flush(entry);
+      if (entry.type === 'MOVIE') {
+        http.expectOne(`/api/entries/${entry.id}/watch-events`).flush(watch.events ?? []);
+      } else {
+        http.expectOne(`/api/entries/${entry.id}/watchthroughs`).flush(watch.watchthroughs ?? noWatchthroughs);
+      }
     } else {
       req.flush(null, { status: 404, statusText: 'Not Found' });
     }
@@ -94,5 +106,159 @@ describe('DetailPage', () => {
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
+  });
+
+  describe('watch tracking', () => {
+    const seasons = [
+      { seasonNumber: 1, episodeCount: 8 },
+      { seasonNumber: 2, episodeCount: 8 },
+      { seasonNumber: 3, episodeCount: 8 },
+    ];
+    const lost = (): Entry => ({ ...normalEntry('e1', 'Lost'), type: 'SERIES', status: 'WANT_TO_WATCH' });
+
+    it('a movie shows its watch log, newest first', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
+        events: [
+          { id: 'w2', watchedOn: '2024-05-01', note: 'again', createdAt: '2024-05-01T10:00:00Z' },
+          { id: 'w1', watchedOn: '2023-01-01', createdAt: '2023-01-01T10:00:00Z' },
+        ],
+      });
+      expect(el().querySelector('app-watch-log')).not.toBeNull();
+      expect(el().querySelector('app-watchthrough-panel')).toBeNull();
+      const rows = Array.from(el().querySelectorAll('.event')).map((r) => r.textContent);
+      expect(rows[0]).toContain('2024-05-01');
+      expect(rows[0]).toContain('again');
+      expect(rows[1]).toContain('2023-01-01');
+    });
+
+    it('logging a viewing posts it and reloads the entry and the log', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      (el().querySelector('.log-date') as HTMLInputElement).value = '2024-06-01';
+      (el().querySelector('.log-note') as HTMLInputElement).value = ' with friends ';
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      const post = http.expectOne('/api/entries/e1/watch-events');
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body).toEqual({ watchedOn: '2024-06-01', note: 'with friends' });
+      post.flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: '2024-06-01T10:00:00Z' });
+      // the entry (status and last watched changed) and the log are loaded again
+      http.expectOne('/api/entries/e1').flush({ ...normalEntry('e1', 'Heat'), lastWatched: '2024-06-01' });
+      http
+        .expectOne('/api/entries/e1/watch-events')
+        .flush([{ id: 'w1', watchedOn: '2024-06-01', createdAt: '2024-06-01T10:00:00Z' }]);
+      await fixture.whenStable();
+      expect(el().querySelectorAll('.event').length).toBe(1);
+    });
+
+    it('shows a rejected viewing as an error and changes nothing', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      http
+        .expectOne('/api/entries/e1/watch-events')
+        .flush({ errors: { note: 'must be at most 2000 characters' } }, { status: 400, statusText: 'Bad Request' });
+      await fixture.whenStable();
+      expect(el().querySelector('.watch-log .error')?.textContent).toContain('at most 2000');
+    });
+
+    it('removing a viewing calls DELETE', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
+        events: [{ id: 'w1', watchedOn: '2023-01-01', createdAt: '2023-01-01T10:00:00Z' }],
+      });
+      (el().querySelector('.event .remove') as HTMLButtonElement).click();
+      const req = http.expectOne('/api/entries/e1/watch-events/w1');
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null);
+      http.expectOne('/api/entries/e1').flush(normalEntry('e1', 'Heat'));
+      http.expectOne('/api/entries/e1/watch-events').flush([]);
+    });
+
+    it('a series shows the progress of its watchthrough as "S2E5 of 8 · 13/24 episodes"', async () => {
+      await render(NORMAL_FIELDS, lost(), {
+        watchthroughs: {
+          seasons,
+          items: [
+            {
+              id: 'p1',
+              status: 'IN_PROGRESS',
+              startedOn: '2024-01-01',
+              currentSeason: 2,
+              currentEpisode: 5,
+              seasonEpisodes: 8,
+              episodesWatched: 13,
+              totalEpisodes: 24,
+              createdAt: '2024-01-01T10:00:00Z',
+            },
+          ],
+        },
+      });
+      expect(el().querySelector('app-watch-log')).toBeNull();
+      expect(el().querySelector('.running .progress')?.textContent).toBe('S2E5 of 8 · 13/24 episodes');
+      expect(el().querySelector('button.start')).toBeNull();
+    });
+
+    it('starting a watchthrough posts it, with a progress checked against the seasons first', async () => {
+      await render(NORMAL_FIELDS, lost(), { watchthroughs: { seasons, items: [] } });
+      const season = el().querySelector('.season') as HTMLInputElement;
+      const episode = el().querySelector('.episode') as HTMLInputElement;
+      season.value = '2';
+      episode.value = '9';
+      (el().querySelector('button.start') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(el().querySelector('.problem')?.textContent).toContain('only 8 episodes');
+      http.expectNone('/api/entries/e1/watchthroughs');
+
+      episode.value = '5';
+      (el().querySelector('button.start') as HTMLButtonElement).click();
+      const post = http.expectOne('/api/entries/e1/watchthroughs');
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body).toEqual({ currentSeason: 2, currentEpisode: 5 });
+      post.flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
+      http.expectOne('/api/entries/e1').flush({ ...lost(), status: 'WATCHED', watchthroughStatus: 'IN_PROGRESS' });
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
+    });
+
+    it('updates progress and finishes through the watch service', async () => {
+      const running = {
+        id: 'p1',
+        status: 'IN_PROGRESS' as const,
+        currentSeason: 1,
+        currentEpisode: 2,
+        createdAt: '2024-01-01T10:00:00Z',
+      };
+      await render(NORMAL_FIELDS, lost(), { watchthroughs: { seasons, items: [running] } });
+      (el().querySelector('.season') as HTMLInputElement).value = '3';
+      (el().querySelector('.episode') as HTMLInputElement).value = '1';
+      (el().querySelector('button.update') as HTMLButtonElement).click();
+      const put = http.expectOne('/api/entries/e1/watchthroughs/p1/progress');
+      expect(put.request.method).toBe('PUT');
+      expect(put.request.body).toEqual({ currentSeason: 3, currentEpisode: 1 });
+      put.flush(running);
+      http.expectOne('/api/entries/e1').flush(lost());
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [running] });
+      await fixture.whenStable();
+
+      (el().querySelector('button.finish') as HTMLButtonElement).click();
+      const finish = http.expectOne('/api/entries/e1/watchthroughs/p1/finish');
+      expect(finish.request.method).toBe('POST');
+      finish.flush({ ...running, status: 'FINISHED' });
+      http.expectOne('/api/entries/e1').flush(lost());
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [{ ...running, status: 'FINISHED' }] });
+      await fixture.whenStable();
+      // the finished one is listed as earlier, and a new one can start
+      expect(el().querySelector('.past')?.textContent).toContain('Finished');
+      expect(el().querySelector('button.start')).not.toBeNull();
+    });
+
+    it('shows the backend rejection of a progress as an error', async () => {
+      const running = { id: 'p1', status: 'IN_PROGRESS' as const, createdAt: '2024-01-01T10:00:00Z' };
+      await render(NORMAL_FIELDS, lost(), { watchthroughs: { seasons: [], items: [running] } });
+      (el().querySelector('.season') as HTMLInputElement).value = '1';
+      (el().querySelector('.episode') as HTMLInputElement).value = '2';
+      (el().querySelector('button.update') as HTMLButtonElement).click();
+      http
+        .expectOne('/api/entries/e1/watchthroughs/p1/progress')
+        .flush({ errors: { currentEpisode: 'Season 1 has only 1 episodes' } }, { status: 400, statusText: 'Bad Request' });
+      await fixture.whenStable();
+      expect(el().querySelector('.watchthroughs .error')?.textContent).toContain('only 1 episodes');
+    });
   });
 });

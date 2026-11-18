@@ -1,0 +1,32 @@
+<section class="watch-log">
+  <h3>Watch log</h3>
+  <div class="log-form">
+    <label>
+      Watched on
+      <input #date class="log-date" type="date" [value]="today()" />
+    </label>
+    <label>
+      Note
+      <input #note class="log-note" type="text" maxlength="2000" />
+    </label>
+    <button mat-flat-button type="button" class="log-button" [disabled]="busy()" (click)="log(date, note)">
+      Log a viewing
+    </button>
+  </div>
+  @for (message of errors() | keyvalue; track message.key) {
+    <p class="error" role="alert">{{ message.value }}</p>
+  }
+  <ul class="events">
+    @for (e of events(); track e.id) {
+      <li class="event" [attr.data-id]="e.id">
+        <span class="date">{{ e.watchedOn }}</span>
+        @if (e.note) {
+          <span class="note">{{ e.note }}</span>
+        }
+        <button mat-button type="button" class="remove" (click)="removed.emit(e.id)">Remove</button>
+      </li>
+    } @empty {
+      <li class="empty">Not logged yet.</li>
+    }
+  </ul>
+</section>

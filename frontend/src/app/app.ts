@@ -17,6 +17,7 @@ export class App {
   protected readonly loggedIn = this.auth.loggedIn;
   protected readonly links = [
     { path: '/', label: 'Library', exact: true },
+    { path: '/continue', label: 'Continue watching', exact: false },
     { path: '/add', label: 'Add', exact: false },
     { path: '/search', label: 'Search', exact: false },
     { path: '/tasks', label: 'Tasks', exact: false },

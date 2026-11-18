@@ -95,11 +95,11 @@ A service builds a filter from them (e.g. `EntrySpecs.ofType(t).and(EntrySpecs.q
 By type, under `frontend/src/app/`:
 
 ```
-models/        interfaces and types only, matching the backend DTOs (entry, field, label); no logic
-services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb
-pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), trash, search, tasks
+models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch); no logic
+services/      the only place that uses HttpClient: auth, entry, field, label, trash, tmdb, watch
+pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks
 components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, hidden-icon, similar-entries,
-               tmdb-results, tmdb-preview, entry-card, tmdb-diff
+               tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel
 guards/        auth.guard
 interceptors/  auth.interceptor
 utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors)

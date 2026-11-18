@@ -14,7 +14,7 @@ import { FieldService } from '../../services/field.service';
 import { formatFieldValue } from '../../utils/field-format';
 import { fieldValueOf } from '../../utils/field-values';
 
-/** The library: quick filters (watchlist, watched, status needs input), type, sort and paging. */
+/** The library: quick filters (watchlist, watched, currently watching, status needs input), type, sort and paging. */
 @Component({
   selector: 'app-list-page',
   imports: [
@@ -39,6 +39,7 @@ export class ListPage implements OnInit {
     { value: 'ALL', label: 'All' },
     { value: 'WATCHLIST', label: 'Watchlist' },
     { value: 'WATCHED', label: 'Watched' },
+    { value: 'WATCHING', label: 'Currently watching' },
     { value: 'STATUS_NEEDS_INPUT', label: 'Status needs input' },
   ];
 

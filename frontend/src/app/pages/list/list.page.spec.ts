@@ -58,6 +58,10 @@ describe('ListPage', () => {
     expect(req.request.params.get('filter')).toBe('WATCHLIST');
     expect(req.request.params.has('hidden')).toBe(false);
     req.flush(page([]));
+    fixture.componentInstance.setFilter('WATCHING');
+    req = http.expectOne((r) => r.url === '/api/entries');
+    expect(req.request.params.get('filter')).toBe('WATCHING');
+    req.flush(page([]));
     fixture.componentInstance.setType('SERIES');
     req = http.expectOne((r) => r.url === '/api/entries');
     expect(req.request.params.get('type')).toBe('SERIES');

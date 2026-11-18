@@ -36,7 +36,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    for (const label of ['Library', 'Add', 'Search', 'Tasks', 'Trash', 'Logout']) {
+    for (const label of ['Library', 'Continue watching', 'Add', 'Search', 'Tasks', 'Trash', 'Logout']) {
       expect(text).toContain(label);
     }
   });

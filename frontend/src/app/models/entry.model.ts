@@ -71,7 +71,7 @@ export interface Page<T> {
   size: number;
 }
 
-export type ListFilter = 'ALL' | 'WATCHLIST' | 'WATCHED' | 'STATUS_NEEDS_INPUT';
+export type ListFilter = 'ALL' | 'WATCHLIST' | 'WATCHED' | 'STATUS_NEEDS_INPUT' | 'WATCHING';
 export type ListSort = 'TITLE' | 'CREATED' | 'UPDATED' | 'RELEASE_DATE';
 
 export interface ListQuery {

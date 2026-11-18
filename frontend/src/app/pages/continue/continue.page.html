@@ -1,0 +1,16 @@
+<h2>Continue watching</h2>
+@if (error()) {
+  <p class="error" role="alert">Could not load the list.</p>
+}
+<mat-nav-list>
+  @for (item of items(); track item.watchthrough.id) {
+    <a mat-list-item [routerLink]="['/entries', item.entry.id]" class="continue-row" [attr.data-id]="item.entry.id">
+      <span matListItemTitle>{{ item.entry.title }} <app-hidden-icon [item]="item.entry" /></span>
+      <span matListItemLine class="progress">{{ progress(item) }}</span>
+    </a>
+  } @empty {
+    @if (loaded()) {
+      <p class="empty">Nothing in progress. Start a series on its page.</p>
+    }
+  }
+</mat-nav-list>

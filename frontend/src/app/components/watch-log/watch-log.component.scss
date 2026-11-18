@@ -1,0 +1,29 @@
+.log-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+.error {
+  color: var(--mat-sys-error);
+}
+.events {
+  list-style: none;
+  padding: 0;
+}
+.event {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+}
+.note,
+.empty {
+  color: var(--mat-sys-on-surface-variant);
+}

@@ -40,6 +40,27 @@
         }
       }
     </div>
+    @if (e.type === 'MOVIE') {
+      <app-watch-log
+        [events]="watchEvents()"
+        [busy]="watchBusy()"
+        [errors]="watchErrors()"
+        (logged)="logViewing($event)"
+        (removed)="removeViewing($event)"
+      />
+    } @else {
+      <app-watchthrough-panel
+        [items]="watchthroughs()"
+        [seasons]="seasons()"
+        [busy]="watchBusy()"
+        [errors]="watchErrors()"
+        (started)="startWatching($event)"
+        (progressSet)="setProgress($event)"
+        (finished)="finishWatchthrough($event)"
+        (abandoned)="abandonWatchthrough($event)"
+        (removed)="removeWatchthrough($event)"
+      />
+    }
     @if (hiddenFlag() !== undefined) {
       <mat-slide-toggle class="hide-toggle" [checked]="hiddenFlag()" (change)="setHidden($event.checked)"
         >Hidden</mat-slide-toggle
