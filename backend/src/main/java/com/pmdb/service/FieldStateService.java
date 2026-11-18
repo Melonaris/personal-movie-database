@@ -159,13 +159,13 @@ public class FieldStateService {
 	}
 
 	/**
-	 * Stored fields that need input and are MISSING in {@code states}. For an existing entry these are its open task;
-	 * a new entry must have none before it can be saved.
+	 * Fields that create a task ({@link FieldMetadata#createsTask()}) and are MISSING in {@code states}. For an existing
+	 * entry these are its open task; a new entry must have none before it can be saved.
 	 */
 	public List<FieldMetadata> missingInput(EntryType type, Map<String, FieldState> states, boolean fullAccess) {
 		return metadata.fieldsFor(type, fullAccess)
 			.stream()
-			.filter(f -> f.stored() && f.needsInput() && states.get(f.key()) == FieldState.MISSING)
+			.filter(f -> f.createsTask() && states.get(f.key()) == FieldState.MISSING)
 			.toList();
 	}
 

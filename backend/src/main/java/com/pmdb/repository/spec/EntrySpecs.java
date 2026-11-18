@@ -8,6 +8,7 @@ import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.AppliesTo;
+import com.pmdb.model.field.FieldMetadata;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -119,6 +120,32 @@ public final class EntrySpecs {
 	public static PredicateSpecification<Entry> isMissing(String fieldKey, String attribute) {
 		return (from, cb) -> cb.and(cb.isNull(from.get(attribute)),
 				cb.isNotMember(fieldKey, from.get("unknownFields")));
+	}
+
+	/**
+	 * An open task: the entry is MISSING at least one of {@code fields} that applies to its type (see
+	 * {@link #fieldIsMissing}). No fields = nothing matches.
+	 */
+	public static Specification<Entry> hasOpenTask(SessionContext ctx, Collection<FieldMetadata> fields) {
+		if (fields.isEmpty()) {
+			return (root, query, cb) -> cb.disjunction();
+		}
+		return Specification.anyOf(fields.stream().map(f -> fieldIsMissing(ctx, f)).toList());
+	}
+
+	/**
+	 * The field applies to the entry's type and is MISSING: a column that is null without an unknown marker (a
+	 * {@code NOT EXISTS} on {@code entry_unknown_field}), or tags / genres without a label the session may see (the
+	 * field-state rule for labels). Computed fields are never missing input.
+	 */
+	public static Specification<Entry> fieldIsMissing(SessionContext ctx, FieldMetadata field) {
+		Specification<Entry> missing = switch (field.kind()) {
+			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
+			// path is e.g. "tags.name": the collection of Entry before the dot
+			case JOIN -> Specification.not(hasLabel(ctx, field.path().substring(0, field.path().indexOf('.')), null));
+			case COMPUTED -> throw new IllegalArgumentException("computed field " + field.key() + " has no tasks");
+		};
+		return Specification.where(appliesTo(field.appliesTo())).and(missing);
 	}
 
 	/**

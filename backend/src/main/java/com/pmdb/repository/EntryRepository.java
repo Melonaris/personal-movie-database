@@ -41,6 +41,11 @@ public interface EntryRepository extends JpaRepository<Entry, UUID>, JpaSpecific
 		return findAll(Specification.where(visibleTo(ctx)).and(notDeleted()).and(filter), pageable);
 	}
 
+	/** How many live entries the session may see match {@code filter} (hidden ones never count in normal mode). */
+	default long countLive(SessionContext ctx, Specification<Entry> filter) {
+		return count(Specification.where(visibleTo(ctx)).and(notDeleted()).and(filter));
+	}
+
 	/** All live entries the session may see that match {@code filter}, in {@code sort} order. */
 	default List<Entry> findAllLive(SessionContext ctx, Specification<Entry> filter, Sort sort) {
 		return findAll(Specification.where(visibleTo(ctx)).and(notDeleted()).and(filter), sort);

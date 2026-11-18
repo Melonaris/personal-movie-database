@@ -40,6 +40,14 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		return kind == FieldKind.COMPUTED;
 	}
 
+	/**
+	 * Whether an empty value of this field is an open task: stored fields with {@code needs_input = true}. Required
+	 * columns (type, title) always have a value, so they never count.
+	 */
+	public boolean createsTask() {
+		return stored() && needsInput && !required;
+	}
+
 	public boolean appliesTo(EntryType entryType) {
 		return appliesTo.appliesTo(entryType);
 	}

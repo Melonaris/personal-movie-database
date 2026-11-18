@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 7, sub-task 7.1 (TaskService)
+- **Next:** Step 7, sub-task 7.2 (task endpoints)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -90,7 +90,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] Step R done criteria verified (R1–R26 all done except R9, won't fix by user decision)
 
 ### Step 7: Tasks (opus, medium)
-- [ ] 7.1 TaskService
+- [x] 7.1 TaskService
 - [ ] 7.2 Task endpoints
 - [ ] 7.3 Frontend inbox + quick-fill
 - [ ] 7.4 V3 rating demo migration (V2 is review R25's label migration)
