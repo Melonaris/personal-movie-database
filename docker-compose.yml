@@ -17,6 +17,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # The backend with the built Angular app: one origin, http://localhost:8080 (no CORS, same session cookie).
+  # For development run only the database (`docker compose up -d db`) and start backend and frontend from source.
+  app:
+    build: .
+    image: pmdb-app
+    container_name: pmdb-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      # raw: no $-interpolation, the BCrypt hashes contain $ characters
+      - path: backend/.env
+        format: raw
+    environment:
+      # inside the compose network the database is the `db` service on its own port
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+
 volumes:
   pmdb-pgdata:
     name: pmdb-pgdata
