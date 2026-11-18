@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 5, sub-task 5.1
+- **Next:** Step 5, sub-task 5.2
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
 
@@ -64,7 +64,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] Step 4 done criteria verified (WireMock end to end in session 5; user's manual check against the real TMDB 2026-11-17; real-TMDB walkthrough after 4.7 in session 6)
 
 ### Step 5: Watch tracking (sonnet, medium)
-- [ ] 5.1 Watch events + lastWatched
+- [x] 5.1 Watch events + lastWatched
 - [ ] 5.2 Watchthroughs
 - [ ] 5.3 Automatic status change
 - [ ] 5.4 Frontend

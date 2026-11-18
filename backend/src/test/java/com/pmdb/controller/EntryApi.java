@@ -156,6 +156,16 @@ public class EntryApi {
 			.getResponse();
 	}
 
+	/** Any request with an optional JSON body (null = no body). */
+	public MockHttpServletResponse send(Cookie session, org.springframework.http.HttpMethod method, String url,
+			String json) throws Exception {
+		var builder = MockMvcRequestBuilders.request(method, url).cookie(session);
+		if (json != null) {
+			builder.contentType(MediaType.APPLICATION_JSON).content(json);
+		}
+		return mvc.perform(builder).andReturn().getResponse();
+	}
+
 	public static JsonNode read(MockHttpServletResponse response) throws Exception {
 		return JSON.readTree(response.getContentAsString());
 	}

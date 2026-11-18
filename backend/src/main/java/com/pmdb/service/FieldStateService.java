@@ -5,6 +5,7 @@ import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Label;
+import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.FieldKind;
 import com.pmdb.model.field.FieldMetadata;
@@ -134,6 +135,19 @@ public class FieldStateService {
 			});
 		}
 		return result;
+	}
+
+	/**
+	 * Watch tracking sets the status to WATCHED (a viewing was logged, a watchthrough started), from WANT_TO_WATCH or
+	 * from null, and removes an unknown marker on it. Nothing changes if the entry is WATCHED already.
+	 */
+	public void markWatched(Entry entry) {
+		if (entry.getStatus() == EntryStatus.WATCHED) {
+			return;
+		}
+		entry.setStatus(EntryStatus.WATCHED);
+		entry.removeUnknownMarker("status");
+		entry.touch();
 	}
 
 	/** KNOWN = value; UNKNOWN = null with a marker; MISSING = null without one. */
