@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 6, sub-task 6.3 (search endpoint)
+- **Next:** Step 6, sub-task 6.4 (frontend query builder)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -75,7 +75,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step 6: Dynamic search (opus, high; planned: fable)
 - [x] 6.1 FilterNode + validation
 - [x] 6.2 SpecificationBuilder
-- [ ] 6.3 Search endpoint
+- [x] 6.3 Search endpoint
 - [ ] 6.4 Frontend query builder
 - [ ] 6.5 Tests
 - [ ] Step 6 done criteria verified
