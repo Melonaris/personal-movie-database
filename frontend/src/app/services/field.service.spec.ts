@@ -54,7 +54,6 @@ describe('FieldService', () => {
     expect(series).toContain('seriesStatus');
     expect(series).not.toContain('runtimeMinutes');
 
-    expect(service.editableFieldsFor('MOVIE').map((f) => f.key)).not.toContain('lastWatched');
     expect(service.searchable().map((f) => f.key)).not.toContain('posterPath');
     expect(service.field('status')?.options.length).toBe(2);
   });

@@ -80,12 +80,6 @@ public class LabelService {
 		return kind == LabelKind.TAG ? tags.search(ctx, q, limit) : genres.search(ctx, q, limit);
 	}
 
-	/** One label; 404 if the session can't see it. */
-	@Transactional(readOnly = true)
-	public Label get(SessionContext ctx, LabelKind kind, UUID id) {
-		return find(ctx, kind, id);
-	}
-
 	/**
 	 * Sets a label's hidden flag, in full mode only: for a normal session (or {@code hidden == null}) nothing changes
 	 * and the label is returned as it is (404 if the session can't see it).

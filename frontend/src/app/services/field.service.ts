@@ -69,9 +69,4 @@ export class FieldService {
   fieldsFor(type: EntryType): FieldDef[] {
     return this.list().filter((f) => appliesTo(f, type));
   }
-
-  /** Fields the edit form shows inputs for: applicable and not read-only. */
-  editableFieldsFor(type: EntryType): FieldDef[] {
-    return this.fieldsFor(type).filter((f) => !f.readOnly);
-  }
 }
