@@ -32,18 +32,19 @@ public interface TagRepository extends JpaRepository<Tag, UUID>, JpaSpecificatio
 	}
 
 	/**
-	 * The tag with exactly this name and hidden flag, for linking it to an entry. Hidden tags are only ever found for
-	 * a full session; a visible tag is found in either mode.
+	 * A tag with this name ignoring case and this hidden flag, for linking it to an entry (review R12: names are
+	 * compared ignoring case everywhere). Hidden tags are only ever found for a full session; a visible tag is found in
+	 * either mode. Case duplicates from before R12 can exist (until R25); then the one with the lowest id is taken.
 	 */
 	default Optional<Tag> findNamed(SessionContext ctx, String name, boolean hidden) {
 		if (hidden && !ctx.fullAccess()) {
 			return Optional.empty();
 		}
-		return findFirstByNameAndHidden(name, hidden);
+		return findFirstByNameIgnoreCaseAndHiddenOrderByIdAsc(name, hidden);
 	}
 
 	/** Use {@link #findNamed}. */
-	Optional<Tag> findFirstByNameAndHidden(String name, boolean hidden);
+	Optional<Tag> findFirstByNameIgnoreCaseAndHiddenOrderByIdAsc(String name, boolean hidden);
 
 	/**
 	 * Full mode only: moves every entry link of {@code source} to {@code target} (an entry that has both keeps one

@@ -17,7 +17,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Tags and genres: lists for autocomplete, the {@code hidden} flag (full mode only), and the hidden-link rules for an
  * entry's labels. Hiding a label hides only the label, never the entries carrying it.
+ * <p>
+ * Names are linked <b>ignoring case</b>, like search, the TMDB diff and the genre backfill compare them (review R12):
+ * "comfort" links the existing "Comfort", which keeps its spelling, and case variants in one write count once (the
+ * first spelling stays). Case duplicates created before that stay until the schema enforces it (review R25).
  * <ul>
  * <li><b>Normal mode</b> only sees and changes an entry's visible labels. Hidden labels stay linked, untouched,
  * exactly like the entry's {@code hidden} column. A name is linked to the visible label of that name; if there is
@@ -84,8 +90,9 @@ public class LabelService {
 	 * Sets a label's hidden flag, in full mode only: for a normal session (or {@code hidden == null}) nothing changes
 	 * and the label is returned as it is (404 if the session can't see it).
 	 * <p>
-	 * Tags are unique on (name, hidden): if a tag with the same name already has the target flag, the two are merged
-	 * (its entries are relinked to that tag and this one is deleted), and the merged tag is returned.
+	 * Tags are unique on (name, hidden): if a tag with the same name, ignoring case, already has the target flag, the
+	 * two are merged (its entries are relinked to that tag and this one is deleted), and the merged tag is returned with
+	 * its own spelling. So hiding "Comfort" also merges it into a hidden "comfort".
 	 */
 	public Label update(SessionContext ctx, LabelKind kind, UUID id, Boolean hidden) {
 		Label label = find(ctx, kind, id);
@@ -138,12 +145,23 @@ public class LabelService {
 		}
 	}
 
+	/** The stripped names, without case duplicates (the first spelling stays). */
 	private static Set<String> names(List<String> raw) {
-		Set<String> names = new LinkedHashSet<>();
+		Map<String, String> byLowerCase = new LinkedHashMap<>();
 		if (raw != null) {
-			raw.forEach(n -> names.add(n.strip()));
+			raw.forEach(n -> byLowerCase.putIfAbsent(n.strip().toLowerCase(Locale.ROOT), n.strip()));
 		}
-		return names;
+		return new LinkedHashSet<>(byLowerCase.values());
+	}
+
+	/**
+	 * The label among the entry's current ones that a name keeps, ignoring case (an exact spelling first, for case
+	 * duplicates from before review R12). Normal mode only considers visible ones.
+	 */
+	private static <L extends Label> Optional<L> current(SessionContext ctx, Set<L> current, String name) {
+		return current.stream()
+			.filter(l -> l.getName().equalsIgnoreCase(name) && (ctx.fullAccess() || !l.isHidden()))
+			.min(Comparator.comparing((L l) -> !l.getName().equals(name)));
 	}
 
 	private void setTags(SessionContext ctx, Entry entry, Set<String> names) {
@@ -153,9 +171,7 @@ public class LabelService {
 			current.stream().filter(Tag::isHidden).forEach(result::add); // hidden links stay untouched
 		}
 		for (String name : names) {
-			Tag tag = current.stream()
-				.filter(t -> t.getName().equals(name) && (ctx.fullAccess() || !t.isHidden()))
-				.findFirst()
+			Tag tag = current(ctx, current, name)
 				.or(() -> tags.findNamed(ctx, name, false))
 				.or(() -> tags.findNamed(ctx, name, true))
 				.orElseGet(() -> tags.save(new Tag(name, false)));
@@ -174,9 +190,7 @@ public class LabelService {
 			current.stream().filter(Genre::isHidden).forEach(result::add); // hidden links stay untouched
 		}
 		for (String name : names) {
-			Genre genre = current.stream()
-				.filter(g -> g.getName().equals(name) && (ctx.fullAccess() || !g.isHidden()))
-				.findFirst()
+			Genre genre = current(ctx, current, name)
 				.or(() -> genres.findNamed(ctx, name, false))
 				.or(() -> genres.findNamed(ctx, name, true))
 				.orElseGet(() -> genres.save(new Genre(null, name)));

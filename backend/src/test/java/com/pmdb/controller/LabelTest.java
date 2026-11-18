@@ -77,6 +77,11 @@ class LabelTest {
 				+ " where et.entry_id = ? order by 1", String.class, entry);
 	}
 
+	private List<String> linkedGenres(UUID entry) {
+		return jdbc.queryForList("select g.name || ':' || g.hidden from entry_genre eg join genre g on g.id = eg.genre_id"
+				+ " where eg.entry_id = ? order by 1", String.class, entry);
+	}
+
 	private static List<String> names(JsonNode array) {
 		List<String> result = new ArrayList<>();
 		array.forEach(n -> result.add(n.get("name").asString()));
@@ -230,6 +235,62 @@ class LabelTest {
 		assertThat(jdbc.queryForObject("select count(*) from tag where name = 'secret'", Integer.class)).isEqualTo(1);
 		assertThat(linkedTags(first)).containsExactly("fun:false", "secret:true");
 		assertThat(linkedTags(second)).containsExactly("secret:true");
+	}
+
+	@Test
+	void tagNamesAreLinkedIgnoringCase() throws Exception {
+		UUID first = api.createId(normal, movie("Heat").known("tag", List.of("Comfort")));
+		UUID second = api.createId(normal, movie("Ronin").known("tag", List.of("comfort")));
+		assertThat(jdbc.queryForObject("select count(*) from tag where lower(name) = 'comfort'", Integer.class)).isEqualTo(1);
+		assertThat(linkedTags(second)).containsExactly("Comfort:false");
+		// two spellings in one request are one tag, with the first spelling
+		UUID third = api.createId(normal, movie("Thief").known("tag", List.of("rainy DAY", "Rainy day")));
+		assertThat(linkedTags(third)).containsExactly("rainy DAY:false");
+		// an entry keeps its tag when only the spelling changes
+		assertThat(api.update(normal, first, body().known("tag", List.of("COMFORT"))).getStatus()).isEqualTo(200);
+		assertThat(linkedTags(first)).containsExactly("Comfort:false");
+		assertThat(jdbc.queryForObject("select count(*) from tag", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
+	void linkingIgnoringCaseKeepsTheHiddenRules() throws Exception {
+		UUID hiddenEntry = entryWithHiddenTag(); // hidden "secret"
+		// normal mode never links the hidden tag, whatever the spelling
+		JsonNode e = read(api.create(normal, movie("Ronin").known("tag", List.of("Secret"))));
+		UUID id = UUID.fromString(e.get("id").asString());
+		assertThat(linkedTags(id)).containsExactly("Secret:false");
+		assertThat(e.toString()).doesNotContain("secret").doesNotContainIgnoringCase("hidden");
+		assertThat(linkedTags(hiddenEntry)).containsExactly("fun:false", "secret:true");
+		// full mode takes the visible one first, and the hidden one if there is no visible one
+		assertThat(linkedTags(api.createId(full, movie("Thief").known("tag", List.of("SECRET"))))).containsExactly("Secret:false");
+		assertThat(linkedTags(api.createId(full, movie("Collateral").known("tag", List.of("FUN"))))).containsExactly("fun:false");
+	}
+
+	@Test
+	void hidingATagMergesItWithAHiddenCaseVariant() throws Exception {
+		UUID first = entryWithHiddenTag(); // hidden "secret"
+		UUID second = api.createId(normal, movie("Ronin").known("tag", List.of("Secret")));
+		JsonNode merged = read(patchLabel(full, "tags", tagId("Secret", false), "{\"hidden\":true}"));
+		assertThat(merged.get("id").asString()).isEqualTo(tagId("secret", true).toString());
+		assertThat(jdbc.queryForObject("select count(*) from tag where lower(name) = 'secret'", Integer.class)).isEqualTo(1);
+		assertThat(linkedTags(first)).containsExactly("fun:false", "secret:true");
+		assertThat(linkedTags(second)).containsExactly("secret:true");
+	}
+
+	@Test
+	void genreNamesAreLinkedIgnoringCase() throws Exception {
+		insertGenre("Drama", false);
+		insertGenre("Secret genre", true);
+		UUID id = api.createId(normal, movie("Heat").known("genre", List.of("drama", "DRAMA")));
+		assertThat(linkedGenres(id)).containsExactly("Drama:false");
+		// full mode links the hidden genre of another spelling
+		assertThat(linkedGenres(api.createId(full, movie("Ronin").known("genre", List.of("SECRET GENRE")))))
+			.containsExactly("Secret genre:true");
+		// normal mode never does: it gets a new visible genre
+		JsonNode e = read(api.create(normal, movie("Thief").known("genre", List.of("secret Genre"))));
+		assertThat(linkedGenres(UUID.fromString(e.get("id").asString()))).containsExactly("secret Genre:false");
+		assertThat(e.toString()).doesNotContain("Secret genre").doesNotContainIgnoringCase("hidden");
+		assertThat(jdbc.queryForObject("select count(*) from genre", Integer.class)).isEqualTo(3);
 	}
 
 }

@@ -34,14 +34,15 @@ public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecific
 	}
 
 	/**
-	 * A genre with exactly this name and hidden flag (TMDB genres first), for linking it to an entry. Hidden genres are
-	 * only ever found for a full session.
+	 * A genre with this name ignoring case and this hidden flag (TMDB genres first, then the lowest id), for linking it
+	 * to an entry (review R12: names are compared ignoring case everywhere). Hidden genres are only ever found for a
+	 * full session.
 	 */
 	default Optional<Genre> findNamed(SessionContext ctx, String name, boolean hidden) {
 		if (hidden && !ctx.fullAccess()) {
 			return Optional.empty();
 		}
-		return findFirstByNameAndHiddenOrderByTmdbGenreIdAscIdAsc(name, hidden);
+		return findFirstByNameIgnoreCaseAndHiddenOrderByTmdbGenreIdAscIdAsc(name, hidden);
 	}
 
 	/**
@@ -85,6 +86,6 @@ public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecific
 	List<Integer> hiddenTmdbGenreIds(Collection<Integer> tmdbGenreIds);
 
 	/** Use {@link #findNamed}. Postgres sorts nulls last in ascending order, so TMDB genres come first. */
-	Optional<Genre> findFirstByNameAndHiddenOrderByTmdbGenreIdAscIdAsc(String name, boolean hidden);
+	Optional<Genre> findFirstByNameIgnoreCaseAndHiddenOrderByTmdbGenreIdAscIdAsc(String name, boolean hidden);
 
 }

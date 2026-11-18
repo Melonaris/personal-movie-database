@@ -92,6 +92,13 @@ class TmdbGenreLinkingTest {
 				+ " where eg.entry_id = ?::uuid order by g.tmdb_genre_id", Integer.class, entryId);
 	}
 
+	/** Inserts a new visible genre without TMDB id and links it to the entry, bypassing the API's name linking. */
+	private void linkNewGenre(String entryId, String name) {
+		UUID genre = UUID.randomUUID();
+		jdbc.update("insert into genre (id, name) values (?, ?)", genre, name);
+		jdbc.update("insert into entry_genre (entry_id, genre_id) values (?::uuid, ?)", entryId, genre);
+	}
+
 	private int count(String sql, Object... args) {
 		return jdbc.queryForObject(sql, Integer.class, args);
 	}
@@ -237,12 +244,17 @@ class TmdbGenreLinkingTest {
 		assertThat(withHidden).isEqualTo(without);
 	}
 
-	/** Visible "Drama" (no TMDB id), then Heat with TMDB's Drama (18): normal mode's genre list and Heat's genres. */
+	/**
+	 * Visible "Drama" (no TMDB id), optionally a second, visible "drama" only a hidden entry carries, then Heat with
+	 * TMDB's Drama (18): normal mode's genre list and Heat's genres.
+	 */
 	private List<String> backfillDramaInNormalMode(boolean hiddenEntryWithDrama) throws Exception {
-		if (hiddenEntryWithDrama) {
-			created(full, movie("Secret").with("hidden", true).known("genre", List.of("drama")));
-		}
 		created(normal, movie("Some drama").known("genre", List.of("Drama")));
+		if (hiddenEntryWithDrama) {
+			// a case duplicate from before review R12 (the API links "drama" to "Drama" now), so seeded directly
+			JsonNode secret = created(full, movie("Secret").with("hidden", true));
+			linkNewGenre(secret.get("id").asString(), "drama");
+		}
 		JsonNode heat = created(normal, heat(List.of(18)));
 		return List.of("genres: " + names(read(api.get(normal, "/api/genres"))),
 				"heat: " + names(heat.get("genres")));
@@ -252,7 +264,8 @@ class TmdbGenreLinkingTest {
 	void anAmbiguousNameIsNotBackfilledAndANormalSessionNeverBackfillsAHiddenGenre() throws Exception {
 		// two visible genres called Action without TMDB id: which one is TMDB's is unclear, so a new one is created
 		created(normal, movie("Action one").known("genre", List.of("Action")));
-		created(normal, movie("Action two").known("genre", List.of("action")));
+		// a case duplicate from before review R12 (the API links "action" to "Action" now), so seeded directly
+		linkNewGenre(created(normal, movie("Action two")).get("id").asString(), "action");
 		// a hidden Crime without TMDB id: normal mode must not touch it
 		UUID hiddenCrime = UUID.randomUUID();
 		jdbc.update("insert into genre (id, name, hidden) values (?, 'Crime', true)", hiddenCrime);
