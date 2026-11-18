@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 10, sub-task 10.5
+- **Next:** Step 10, sub-task 10.6
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -120,7 +120,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 10.2 Adult ids answer like nonexistent ids in normal mode
 - [x] 10.3 Full mode: pre-tick hidden for adult / softcore titles
 - [x] 10.4 Docs (plan.md Feature 3 leak checklist, Feature 4 "Adult titles", build order, verification; architecture.md hidden filtering, errors, frontend, field checklist; README fixtures)
-- [ ] 10.5 Tests
+- [x] 10.5 Tests (written with each sub-task: `TmdbAdultTest`, `TmdbClientTest`, `TmdbMapperTest`, `FieldPlumbingTest`, frontend `tmdb-preview` / `add.page` specs; here the leak-checklist cases in `HiddenModeLeakTest` and the shared `EntryApi.whole`)
 - [ ] 10.6 Self-review of step 10's code
 - [ ] Step 10 done criteria verified
 

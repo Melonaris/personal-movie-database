@@ -56,8 +56,11 @@ class HiddenModeLeakTest {
 	 */
 	static final Map<String, List<String>> SAMPLE_QUERY = Map.of(
 			"/api/entries/similar", List.of("title=" + SECRET + "&type=MOVIE", "tmdbId=4242&type=MOVIE"),
-			"/api/tmdb/search", List.of("type=MOVIE&query=Heat"),
-			"/api/tmdb/preview", List.of("type=MOVIE&tmdbId=949"));
+			// "fake adult" / 990100 / 990110: TMDB's adult titles (step 10), which normal mode never sees
+			"/api/tmdb/search", List.of("type=MOVIE&query=Heat", "type=MOVIE&query=fake adult",
+					"type=SERIES&query=fake adult"),
+			"/api/tmdb/preview", List.of("type=MOVIE&tmdbId=949", "type=MOVIE&tmdbId=990100",
+					"type=SERIES&tmdbId=990110", "type=MOVIE&tmdbId=990101"));
 
 	@Autowired
 	MockMvc mvc;
@@ -588,6 +591,47 @@ class HiddenModeLeakTest {
 		assertThat(read(heat)).singleElement().satisfies(n -> assertThat(n.get("sameTmdbId").asBoolean()).isTrue());
 		// full mode sees the hidden ones
 		assertThat(read(api.get(full, "/api/entries/similar?type=MOVIE&tmdbId=4242"))).hasSize(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist: "TMDB titles flagged adult don't exist" (step 10; fixtures derived from the recordings, see
+	// TmdbWireMockConfiguration). More in TmdbAdultTest.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void tmdbAdultTitlesDoNotExistInNormalMode() throws Exception {
+		// full mode adds one hidden (the pre-tick) and keeps one visible (unticked)
+		assertThat(read(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=990100")).get("hidden").asBoolean())
+			.isTrue();
+		api.createId(full, movie(SECRET + " adult").with("hidden", true).known("tmdbId", 990100));
+		UUID visibleAdult = api.createId(full, movie("Unticked").known("tmdbId", 990100));
+		UUID visibleUnknown = api.createId(full, movie("Unknown to TMDB").known("tmdbId", 1));
+
+		for (String type : List.of("MOVIE", "SERIES")) {
+			MockHttpServletResponse search = api.get(normal, "/api/tmdb/search?type=" + type + "&query=fake adult");
+			assertNoTrace("search " + type, search);
+			assertThat(search.getContentAsString()).as(type).doesNotContain("Fake Adult");
+		}
+		for (String preview : List.of("type=MOVIE&tmdbId=990100", "type=SERIES&tmdbId=990110")) {
+			assertSameAnswer(api.get(normal, "/api/tmdb/preview?" + preview),
+					api.get(normal, "/api/tmdb/preview?" + preview.replaceAll("tmdbId=\\d+", "tmdbId=1")));
+		}
+		assertSameAnswer(api.get(normal, "/api/entries/" + visibleAdult + "/tmdb-diff"),
+				api.get(normal, "/api/entries/" + visibleUnknown + "/tmdb-diff"));
+		assertSameAnswer(api.create(normal, movie("x").known("tmdbId", 990100).with("tmdbGenreIds", List.of(80))),
+				api.create(normal, movie("x").known("tmdbId", 1).with("tmdbGenreIds", List.of(80))));
+		// a softcore title is previewed, without the full-mode pre-tick
+		assertNoTrace("softcore preview", api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=990101"));
+		// the hidden one is a hidden entry like any other
+		assertNoTrace("similar", api.get(normal, "/api/entries/similar?type=MOVIE&tmdbId=990100"));
+		assertNoTrace("list", api.get(normal, "/api/entries"));
+	}
+
+	/** Status, every header and the body: the normal-mode answer for an adult title is the one for an unknown id. */
+	private static void assertSameAnswer(MockHttpServletResponse adult, MockHttpServletResponse unknown)
+			throws Exception {
+		assertThat(unknown.getStatus()).isIn(400, 404);
+		assertThat(EntryApi.whole(adult)).isEqualTo(EntryApi.whole(unknown));
 	}
 
 	@Test

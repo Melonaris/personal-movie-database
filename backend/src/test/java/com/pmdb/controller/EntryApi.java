@@ -1,7 +1,9 @@
 package com.pmdb.controller;
 
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.MediaType;
@@ -170,6 +172,20 @@ public class EntryApi {
 
 	public static JsonNode read(MockHttpServletResponse response) throws Exception {
 		return JSON.readTree(response.getContentAsString());
+	}
+
+	/**
+	 * Everything a client sees of a response: the status, every header (sorted by name) and the body. Two answers that
+	 * must not be told apart (e.g. an id normal mode may not know and one that doesn't exist) compare equal.
+	 */
+	public static List<String> whole(MockHttpServletResponse response) throws Exception {
+		List<String> result = new ArrayList<>();
+		result.add("status " + response.getStatus());
+		for (String name : response.getHeaderNames().stream().sorted().toList()) {
+			result.add(name + ": " + response.getHeaders(name));
+		}
+		result.add(response.getContentAsString());
+		return result;
 	}
 
 }

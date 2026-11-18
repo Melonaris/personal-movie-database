@@ -10,6 +10,7 @@ import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
+import com.pmdb.model.tmdb.TmdbMovie;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -53,6 +54,18 @@ class TmdbMapperTest {
 				new GenreRef(28, "Action"));
 		assertThat(v.seriesStatus()).isNull();
 		assertThat(v.seasons()).isNull();
+	}
+
+	/** Step 10: either content flag counts; a title without the flags (older TMDB answers) counts as not flagged. */
+	@Test
+	void adultOrSoftcoreIsEitherOfTmdbsContentFlags() {
+		assertThat(mapper.movie(client.movie(true, 990100)).adultOrSoftcore()).isTrue();
+		assertThat(mapper.movie(client.movie(true, 990101)).adultOrSoftcore()).isTrue();
+		assertThat(mapper.series(client.series(true, 990110)).adultOrSoftcore()).isTrue();
+		assertThat(mapper.movie(client.movie(true, 949)).adultOrSoftcore()).isFalse();
+		assertThat(mapper.series(client.series(true, 1396)).adultOrSoftcore()).isFalse();
+		assertThat(mapper.movie(new TmdbMovie(5, "No flags", null, null, null, null, null, null, null, null))
+			.adultOrSoftcore()).isFalse();
 	}
 
 	@Test

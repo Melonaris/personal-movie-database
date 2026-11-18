@@ -136,20 +136,10 @@ class TmdbAdultTest {
 	/** An id TMDB has no movie or tv show for (the fixtures' 404). */
 	static final int NONEXISTENT = 1;
 
-	/** Status, every header and the body of a response. */
-	private static List<Object> whole(MockHttpServletResponse r) throws Exception {
-		List<Object> result = new ArrayList<>();
-		result.add(r.getStatus());
-		for (String name : r.getHeaderNames().stream().sorted().toList()) {
-			result.add(name + ": " + r.getHeaders(name));
-		}
-		result.add(r.getContentAsString());
-		return result;
-	}
-
-	private void assertSameAnswer(MockHttpServletResponse adult, MockHttpServletResponse nonexistent)
+	/** Same status, headers and body. */
+	private static void assertSameAnswer(MockHttpServletResponse adult, MockHttpServletResponse nonexistent)
 			throws Exception {
-		assertThat(whole(adult)).isEqualTo(whole(nonexistent));
+		assertThat(EntryApi.whole(adult)).isEqualTo(EntryApi.whole(nonexistent));
 	}
 
 	@Test
