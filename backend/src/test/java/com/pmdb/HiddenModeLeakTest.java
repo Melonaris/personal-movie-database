@@ -163,7 +163,8 @@ class HiddenModeLeakTest {
 		}
 		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
-				"/api/entries/{id}/tmdb-diff");
+				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
+				"/api/continue-watching");
 		// the list views with every filter and sort
 		for (String q : List.of("filter=WATCHLIST", "filter=WATCHED", "filter=STATUS_NEEDS_INPUT", "type=SERIES",
 				"type=MOVIE", "sort=CREATED", "sort=UPDATED", "sort=RELEASE_DATE", "q=" + SECRET)) {

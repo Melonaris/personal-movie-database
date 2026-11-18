@@ -4,7 +4,12 @@ import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryListFilter;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.entity.Watchthrough;
+import com.pmdb.model.enums.WatchthroughStatus;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.util.UUID;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 
 /**
@@ -52,15 +57,27 @@ public final class EntrySpecs {
 	}
 
 	/** The quick filters of the list; null or ALL = no restriction. */
-	public static PredicateSpecification<Entry> quickFilter(EntryListFilter filter) {
+	public static Specification<Entry> quickFilter(EntryListFilter filter) {
 		if (filter == null) {
-			return PredicateSpecification.unrestricted();
+			return Specification.unrestricted();
 		}
 		return switch (filter) {
-			case ALL -> PredicateSpecification.unrestricted();
-			case WATCHLIST -> hasStatus(EntryStatus.WANT_TO_WATCH);
-			case WATCHED -> hasStatus(EntryStatus.WATCHED);
-			case STATUS_NEEDS_INPUT -> statusIsMissing();
+			case ALL -> Specification.unrestricted();
+			case WATCHLIST -> Specification.where(hasStatus(EntryStatus.WANT_TO_WATCH));
+			case WATCHED -> Specification.where(hasStatus(EntryStatus.WATCHED));
+			case STATUS_NEEDS_INPUT -> Specification.where(statusIsMissing());
+			case WATCHING -> currentlyWatching();
+		};
+	}
+
+	/** Entries with an IN_PROGRESS watchthrough ("Currently watching"; EXISTS, so no duplicate rows). */
+	public static Specification<Entry> currentlyWatching() {
+		return (root, query, cb) -> {
+			Subquery<Integer> running = query.subquery(Integer.class);
+			Root<Watchthrough> w = running.from(Watchthrough.class);
+			running.select(cb.literal(1))
+				.where(cb.equal(w.get("entry"), root), cb.equal(w.get("status"), WatchthroughStatus.IN_PROGRESS));
+			return cb.exists(running);
 		};
 	}
 
