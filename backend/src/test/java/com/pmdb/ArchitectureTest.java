@@ -7,6 +7,7 @@ import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.Wi
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.model.entity.Entry;
@@ -17,6 +18,7 @@ import com.pmdb.repository.TagRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
 import com.pmdb.security.SessionContext;
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
@@ -27,6 +29,10 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import java.lang.invoke.MethodHandle;
+import java.lang.reflect.Method;
+import org.springframework.beans.BeanWrapperImpl;
 import java.lang.reflect.Field;
 import java.util.Set;
 import java.util.UUID;
@@ -98,11 +104,61 @@ class ArchitectureTest {
 		.dependOnClassesThat()
 		.areAssignableTo(EntityManager.class);
 
-	/** No reflection reads or writes of field values (reading annotations and declarations is fine). */
+	/** The Criteria API builds queries too, so it belongs in the repository layer as well. */
+	static final ArchRule CRITERIA_ONLY_IN_REPOSITORIES = noClasses().that()
+		.resideOutsideOfPackage("com.pmdb.repository..")
+		.should()
+		.dependOnClassesThat()
+		.resideInAPackage("jakarta.persistence.criteria..");
+
+	/** Controllers never see raw JSON trees; request and response DTOs are typed. */
+	static final ArchRule CONTROLLERS_USE_NO_JSON_NODE = noClasses().that()
+		.resideInAPackage("com.pmdb.controller..")
+		.should()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName("tools.jackson.databind.JsonNode")
+		.orShould()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName("com.fasterxml.jackson.databind.JsonNode");
+
+	/** The model depends on no other layer ("every layer may use model/"). */
+	static final ArchRule MODEL_DEPENDS_ON_NO_LAYER = noClasses().that()
+		.resideInAPackage("com.pmdb.model..")
+		.should()
+		.dependOnClassesThat()
+		.resideInAnyPackage("com.pmdb.service..", "com.pmdb.repository..", "com.pmdb.controller..", "com.pmdb.config..");
+
+	/**
+	 * No package cycles between the top-level packages. The supporting packages {@code security}, {@code config} and {@code exception} are
+	 * left out: they know the service layer (the filter calls {@code AuthService}) and the services read their
+	 * properties from {@code config}, the exception handler asks {@code FieldMetadataService}: known cycles that review item R26 may remove (then drop the ignores).
+	 */
+	static final ArchRule NO_PACKAGE_CYCLES = slices().matching("com.pmdb.(*)..")
+		.should()
+		.beFreeOfCycles()
+		.ignoreDependency(JavaClass.Predicates.resideInAnyPackage("com.pmdb.security..", "com.pmdb.config..", "com.pmdb.exception.."),
+				DescribedPredicate.alwaysTrue())
+		.ignoreDependency(DescribedPredicate.alwaysTrue(),
+				JavaClass.Predicates.resideInAnyPackage("com.pmdb.security..", "com.pmdb.config..", "com.pmdb.exception.."));
+
+	/**
+	 * No reflection reads, writes or invocations on entity values (reading annotations and declarations is fine):
+	 * neither {@code java.lang.reflect.Field} / {@code Method.invoke} / {@code MethodHandle.invoke*}, nor Spring's
+	 * {@code BeanWrapper}, {@code DirectFieldAccessor} and {@code ReflectionUtils}.
+	 */
 	static final ArchRule NO_REFLECTIVE_FIELD_ACCESS = noClasses().should()
 		.callMethodWhere(target(owner(equivalentTo(Field.class)))
 			.and(target(nameMatching("(get|set)(Boolean|Byte|Char|Short|Int|Long|Float|Double)?|setAccessible"))))
-		.as("no class reads or writes field values via java.lang.reflect.Field");
+		.orShould()
+		.callMethodWhere(target(owner(equivalentTo(Method.class))).and(target(nameMatching("invoke"))))
+		.orShould()
+		.callMethodWhere(target(owner(equivalentTo(MethodHandle.class))).and(target(nameMatching("invoke.*"))))
+		.orShould()
+		.dependOnClassesThat()
+		.haveNameMatching(
+				"org\\.springframework\\.beans\\.(BeanWrapper.*|DirectFieldAccessor.*)|org\\.springframework\\.util\\.ReflectionUtils.*")
+		.as("no class reads, writes or invokes entity values via reflection (Field, Method.invoke, MethodHandle, "
+				+ "BeanWrapper, DirectFieldAccessor, ReflectionUtils)");
 
 	/** The repositories whose reads must always carry the session's visibility. */
 	static final Set<String> GUARDED_REPOSITORIES = Stream
@@ -165,6 +221,26 @@ class ArchitectureTest {
 	}
 
 	@Test
+	void criteriaOnlyInRepositories() {
+		CRITERIA_ONLY_IN_REPOSITORIES.check(MAIN);
+	}
+
+	@Test
+	void controllersUseNoJsonNode() {
+		CONTROLLERS_USE_NO_JSON_NODE.check(MAIN);
+	}
+
+	@Test
+	void modelDependsOnNoLayer() {
+		MODEL_DEPENDS_ON_NO_LAYER.check(MAIN);
+	}
+
+	@Test
+	void noPackageCycles() {
+		NO_PACKAGE_CYCLES.check(MAIN);
+	}
+
+	@Test
 	void noReflectionOnEntityValues() {
 		NO_REFLECTIVE_FIELD_ACCESS.check(MAIN);
 	}
@@ -178,15 +254,48 @@ class ArchitectureTest {
 	@Test
 	void theRulesCatchViolations() {
 		JavaClasses bad = new ClassFileImporter().importClasses(BadService.class);
+		JavaClasses badController = new ClassFileImporter().importClasses(com.pmdb.controller.BadController.class);
+		JavaClasses badModel = new ClassFileImporter().importClasses(com.pmdb.model.BadModel.class);
+		JavaClasses cyclic = new ClassFileImporter().importClasses(com.pmdb.cyca.CycleA.class, com.pmdb.cycb.CycleB.class);
 		assertThatThrownBy(() -> REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("findById");
 		assertThatThrownBy(() -> NO_REFLECTIVE_FIELD_ACCESS.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("Field.set");
+		assertThatThrownBy(() -> NO_REFLECTIVE_FIELD_ACCESS.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("Method.invoke");
+		assertThatThrownBy(() -> NO_REFLECTIVE_FIELD_ACCESS.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("MethodHandle.invoke");
+		assertThatThrownBy(() -> NO_REFLECTIVE_FIELD_ACCESS.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("BeanWrapper");
+		assertThatThrownBy(() -> CRITERIA_ONLY_IN_REPOSITORIES.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("CriteriaBuilder");
+		assertThatThrownBy(() -> CONTROLLERS_USE_NO_JSON_NODE.check(badController)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("JsonNode");
+		assertThatThrownBy(() -> MODEL_DEPENDS_ON_NO_LAYER.check(badModel)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("SearchService");
+		assertThatThrownBy(() -> NO_PACKAGE_CYCLES.check(cyclic)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("Cycle");
 	}
 
 	/** A service that breaks the rules; never instantiated. */
 	@SuppressWarnings("unused")
 	static class BadService {
+
+		Object invoke(Method method, Entry entry) throws Exception {
+			return method.invoke(entry);
+		}
+
+		Object handle(MethodHandle handle, Entry entry) throws Throwable {
+			return handle.invoke(entry);
+		}
+
+		Object wrap(Entry entry) {
+			return new BeanWrapperImpl(entry);
+		}
+
+		Object criteria(CriteriaBuilder builder) {
+			return builder.createQuery();
+		}
 
 		Object leak(EntryRepository entries, UUID id) {
 			return entries.findById(id);
