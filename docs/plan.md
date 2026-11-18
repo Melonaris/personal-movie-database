@@ -41,7 +41,7 @@ personal-movie-database/
   - Indexes: on `tmdb_id`, plus `pg_trgm` GIN indexes on `title` and `original_title` (`CREATE EXTENSION pg_trgm` in V1).
 - **series_season** (series only): `entry_id` (FK, cascade), `season_number`, `episode_count`, PK (`entry_id`, `season_number`). Filled from TMDB through the preview and comparison screens. **Number of seasons** and **total episodes** are computed from these rows rather than stored, so they can never disagree. In the API and search they appear as read-only fields `seasonCount` and `totalEpisodes`.
 - **genre**: `id`, `tmdb_genre_id` (unique, for matching on refresh), `name`, `hidden BOOLEAN NOT NULL DEFAULT false`. Linked via **entry_genre** (m:n), filled from TMDB.
-- **tag**: `id`, `name`, `hidden BOOLEAN NOT NULL DEFAULT false`, unique on (`name`, `hidden`). Linked via **entry_tag** (m:n). These are your own labels such as "comfort watch". Searchable as the `tag` field, with autocomplete in the UI.
+- **tag**: `id`, `name`, `hidden BOOLEAN NOT NULL DEFAULT false`, unique on (`lower(name)`, `hidden`) (a unique index since V2, review R25; names are compared ignoring case). Linked via **entry_tag** (m:n). These are your own labels such as "comfort watch". Searchable as the `tag` field, with autocomplete in the UI.
 - **Hidden genres and tags** (see Feature 3): hiding a genre or tag hides only the label, not the entries that carry it. Genres and tags have `needs_input = false`, so an entry whose only tags are hidden doesn't look different from one without tags.
 - **watch_event** (movies only, enforced in the service): `entry_id`, `watched_on`, `note`. One row per viewing, so rewatches work. "Last watched" = `max(watched_on)`, exposed as a computed field that only movies have.
 - **watchthrough** (series only; series have no "last watched", their progress is the watchthrough): `entry_id`, `started_on`, `finished_on`, `status` (IN_PROGRESS|FINISHED|ABANDONED), `current_season`, `current_episode`.
@@ -158,7 +158,7 @@ private Integer rating;
   - make a search condition on them match nothing, exactly like a genre or tag that doesn't exist (no error)
 
   Rules that keep them from leaking in normal mode:
-  - **Creating a tag** whose name matches a hidden tag creates a separate visible tag. The unique constraint is on (`name`, `hidden`), so there's no conflict error that would reveal it.
+  - **Creating a tag** whose name matches a hidden tag creates a separate visible tag. The unique index is on (`lower(name)`, `hidden`), so there's no conflict error that would reveal it.
   - **Editing an entry's tags** only changes its visible tags. Hidden tag links stay untouched, exactly like the entry's `hidden` column.
   - **TMDB import:** a hidden genre is still linked (it's TMDB data), just not shown. TMDB genres are matched by `tmdb_genre_id`, never by name, so this also holds in normal mode and never creates a visible duplicate (details in architecture.md).
 

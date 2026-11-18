@@ -77,6 +77,15 @@ class SchemaTest {
 				UUID.randomUUID())).isInstanceOf(DataIntegrityViolationException.class);
 	}
 
+	/** V2 (review R25): unique on (lower(name), hidden). */
+	@Test
+	void tagNamesAreUniqueIgnoringCasePerHiddenFlag() {
+		jdbc.update("insert into tag (id, name, hidden) values (?, 'Secret', false)", UUID.randomUUID());
+		jdbc.update("insert into tag (id, name, hidden) values (?, 'SECRET', true)", UUID.randomUUID());
+		assertThatThrownBy(() -> jdbc.update("insert into tag (id, name, hidden) values (?, 'sEcReT', false)",
+				UUID.randomUUID())).isInstanceOf(DataIntegrityViolationException.class);
+	}
+
 	@Test
 	void onlyOneInProgressWatchthroughPerEntry() {
 		UUID id = series("Lost");

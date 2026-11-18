@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  * <li><b>Normal mode</b> only sees and changes an entry's visible labels. Hidden labels stay linked, untouched,
  * exactly like the entry's {@code hidden} column. A name is linked to the visible label of that name; if there is
- * none, a new visible label is created, even if a hidden one has that name (tags are unique on (name, hidden), so
+ * none, a new visible label is created, even if a hidden one has that name (tags are unique on (lower(name), hidden), so
  * this never conflicts and never reveals the hidden one).</li>
  * <li><b>Full mode</b> sees and sets all labels. A name keeps the label the entry already has with that name;
  * otherwise it takes the visible label, then the hidden one, then creates a visible one.</li>
@@ -84,7 +84,7 @@ public class LabelService {
 	 * Sets a label's hidden flag, in full mode only: for a normal session (or {@code hidden == null}) nothing changes
 	 * and the label is returned as it is (404 if the session can't see it).
 	 * <p>
-	 * Tags are unique on (name, hidden): if a tag with the same name, ignoring case, already has the target flag, the
+	 * Tags are unique on (lower(name), hidden) (V2, review R25): if a tag with the same name, ignoring case, already has the target flag, the
 	 * two are merged (its entries are relinked to that tag and this one is deleted), and the merged tag is returned with
 	 * its own spelling. So hiding "Comfort" also merges it into a hidden "comfort".
 	 */
@@ -150,7 +150,8 @@ public class LabelService {
 
 	/**
 	 * The label among the entry's current ones that a name keeps, ignoring case (an exact spelling first, for case
-	 * duplicates from before review R12). Normal mode only considers visible ones.
+	 * duplicates of genres, which V2 doesn't forbid, review R25; in full mode a visible and a hidden label may differ
+	 * only in case). Normal mode only considers visible ones.
 	 */
 	private static <L extends Label> Optional<L> current(SessionContext ctx, Set<L> current, String name) {
 		return current.stream()
