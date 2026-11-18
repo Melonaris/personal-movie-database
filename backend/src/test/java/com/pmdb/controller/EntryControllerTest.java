@@ -249,6 +249,35 @@ class EntryControllerTest {
 		assertThat(api.get(normal, "/api/entries/not-a-uuid").getStatus()).isEqualTo(400);
 	}
 
+	/**
+	 * A wrong method or content type is a bare status from the error handler. An empty error message means the
+	 * response was not made with {@code sendError}, which a real server would turn into Boot's default error body.
+	 */
+	@Test
+	void aWrongMethodOrContentTypeIsABareStatus() throws Exception {
+		UUID id = api.createId(normal, movie("Heat"));
+		MockHttpServletResponse put = api.send(normal, org.springframework.http.HttpMethod.PUT, "/api/entries/" + id,
+				"{\"title\":\"x\"}");
+		assertThat(put.getStatus()).isEqualTo(405);
+		assertThat(put.getContentAsString()).isEmpty();
+		assertThat(put.getErrorMessage()).isNull();
+
+		MockHttpServletResponse text = mvc
+			.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/entries")
+				.cookie(normal)
+				.contentType(org.springframework.http.MediaType.TEXT_PLAIN)
+				.content("title"))
+			.andReturn()
+			.getResponse();
+		assertThat(text.getStatus()).isEqualTo(415);
+		assertThat(text.getContentAsString()).isEmpty();
+		assertThat(text.getErrorMessage()).isNull();
+
+		MockHttpServletResponse unknownPath = api.get(normal, "/api/nothing-here");
+		assertThat(unknownPath.getStatus()).isEqualTo(404);
+		assertThat(unknownPath.getContentAsString()).isEmpty();
+	}
+
 	// -----------------------------------------------------------------------------------------------------------------
 	// list
 	// -----------------------------------------------------------------------------------------------------------------
