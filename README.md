@@ -12,7 +12,9 @@ JDK 21+, Node 20+ with npm, Docker.
    `java -jar backend/target/backend-0.0.1-SNAPSHOT.jar hash-password`
    and paste them into `backend/.env` as `APP_PASSWORD_HASH_NORMAL` / `APP_PASSWORD_HASH_FULL`.
    The file is read as a properties file, so paste the hash as printed.
-3. Optionally set `TMDB_API_KEY`.
+3. Optionally set `TMDB_API_KEY`: TMDB's **API Read Access Token** (the long JWT from your TMDB account's API
+   settings, not the short "API Key"). The backend sends it as `Authorization: Bearer` and never logs it. Without it
+   the app runs, and entries are added by hand.
 
 ## Run
 ```
@@ -21,5 +23,23 @@ cd backend && ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run
 cd frontend && npm install && npm start   # http://localhost:4200, /api proxied to the backend
 ```
 Tests: `./mvnw test` in `backend/` (needs Docker), `npm test -- --watch=false` in `frontend/`.
+The normal tests never call the real TMDB: they use WireMock with recorded TMDB responses in
+`backend/src/test/resources/wiremock/tmdb/` (`__files/recorded/`, plus edge cases in `__files/edge/` and
+`mappings/edge-*`). `FixtureSecretsTest` fails if a token ever ends up in a source or fixture file.
+
+## TMDB: live tests and re-recording the fixtures
+Opt-in only, behind `TMDB_LIVE_TEST=true`. The token comes from `TMDB_API_KEY` in the environment or else from
+`backend/.env`; it is only read when the flag is set.
+```
+cd backend
+TMDB_LIVE_TEST=true ./mvnw test -Dtest=TmdbLiveTest                                # structure checks against the real TMDB
+TMDB_LIVE_TEST=true TMDB_RECORD=true ./mvnw test -Dtest=TmdbFixtureRecorder       # re-record the fixtures
+TMDB_LIVE_TEST=true ./mvnw spring-boot:test-run                                    # throwaway DB + test passwords + real TMDB
+```
+(PowerShell: `$env:TMDB_LIVE_TEST='true'; .\mvnw.cmd test -Dtest=TmdbLiveTest`, and remove the variable afterwards.)
+The recorder writes response bodies only (no headers) and refuses to write anything that contains the token or a
+JWT-shaped string; the stub mappings in `mappings/` stay hand-written and match `Authorization: Bearer .+`. TMDB's
+data changes over time, so after re-recording, tests that check exact values (`TmdbClientTest`, `TmdbMapperTest`,
+`TmdbApiTest`, `TmdbDiffTest`, `TmdbGenreLinkingTest`) may need updating. Check `git diff` before committing.
 
 Never run `docker compose down -v`: it deletes the database volume.
