@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step R, sub-task R.3 (review wave 3), then Step 7, sub-task 7.1 (TaskService)
+- **Next:** Step R, sub-task R.4 (review wave 4)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -83,7 +83,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step R: Review fixes (review-2026-11-18, waves 1–5)
 - [x] R.1 Wave 1, rules and docs (sonnet, medium): R1–R8 (R7 docs part)
 - [x] R.2 Wave 2, correctness and hidden mode (opus, high): R7 per-mode TMDB cache, R10, R11 (R9 won't fix)
-- [ ] R.3 Wave 3, foundations (opus, high): R12–R15
+- [x] R.3 Wave 3, foundations (opus, high): R12–R15
 - [ ] R.4 Wave 4, upper layers (opus, high): R16–R21
 - [ ] R.5 Wave 5, mechanical cleanup (sonnet, medium): R22, R23
 - [ ] Step R done criteria verified
@@ -113,6 +113,13 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 11: Step R, wave 3 (foundations)
+- R12 to R15 done, one commit each; nothing skipped. Backend **280** tests (274 before: +4 `LabelTest`, +2 new `repository/SeriesSeasonRepositoryTest`), 0 failures, 4 skipped live tests; frontend **157** green. ArchitectureTest, HiddenModeLeakTest and `FieldPlumbingTest` green; no endpoint added, no migration added or touched, dev DB not used.
+- **R12:** tags and genres are linked by name ignoring case (repository `findFirstByNameIgnoreCase…`, in-entry match ignoring case with an exact spelling preferred, `names(...)` dedupes ignoring case keeping the first spelling, hiding a tag merges it into a hidden case variant). Normal mode still never links a hidden label. No migration (R25 not approved), so case duplicates from before stay. Two `TmdbGenreLinkingTest` tests created their duplicate "Action" / "drama" genres through the API; they now seed them with JDBC as pre-R12 data, so they still test ambiguity / the hidden-entry rule.
+- **R13:** `SeriesSeason` is `Persistable` (`isNew` cleared on load / persist); `replace` removes the old seasons through their instances (`deleteAll(findSeasons(...))` + `flush()`) instead of the bulk JPQL delete. Deviation from the review's suggestion: not `deleteAllInBatch`, which is also a bulk delete and leaves loaded instances managed, so persisting a season with the same number would clash.
+- **R14:** `SeriesSeasonRepository.findForEntries(ctx, ids)` (raw-query pattern), grouped per entry in `continueWatching`.
+- **R15:** `TmdbService.FIELDS` (`TmdbField(key, value, appliesTo)`) drives the diff; genres and seasons are entries with a normalized value (name set, sorted seasons). `TmdbValues.only(Set<String>)` replaces the service's positional `only`. Checklist item 7 in architecture.md updated.
 
 ### Session 10: Step R, wave 2 (correctness and hidden mode)
 - R7 item 2, R10, R11 done, one commit each, each with a failing test first (confirmed failing for the right reason); R9 stays won't fix. Backend **274** tests (272 before: +1 TMDB cache, +1 genre backfill), 0 failures, 4 skipped live tests; frontend **157** green (155 before: +2). ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green; no endpoint added, no migration touched, dev DB not used.
