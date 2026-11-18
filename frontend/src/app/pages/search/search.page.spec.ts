@@ -111,6 +111,30 @@ describe('SearchPage', () => {
     expect(el().querySelector('.error')?.textContent).toContain('filter.field: is not a known field');
   });
 
+  it('shows the results of the last search when an earlier response arrives later', async () => {
+    await render(NORMAL_FIELDS);
+    page_().search();
+    page_().setSortDir('DESC');
+    page_().search();
+    const [first, second] = http.match('/api/entries/search');
+    expect(second.request.body.sort).toEqual([{ field: 'title', dir: 'DESC' }]);
+    second.flush(page([normalEntry('2', 'Ronin')]));
+    if (!first.cancelled) first.flush(page([normalEntry('1', 'Heat')]));
+    await fixture.whenStable();
+    expect(page_().results().map((e) => e.title)).toEqual(['Ronin']);
+    expect(el().textContent).not.toContain('Heat');
+  });
+
+  it('keeps the tag suggestions of the last query when an earlier response arrives later', async () => {
+    await render(NORMAL_FIELDS);
+    page_().onLabelSearch({ field: 'tag', q: 'dr' });
+    page_().onLabelSearch({ field: 'tag', q: 'dra' });
+    const [dr, dra] = http.match((r) => r.url === '/api/tags');
+    dra.flush([{ id: '2', name: 'drama' }]);
+    if (!dr.cancelled) dr.flush([{ id: '1', name: 'dread' }]);
+    expect(page_().suggestions()['tag']).toEqual([{ id: '2', name: 'drama' }]);
+  });
+
   it('asks the label service for tag suggestions and passes them down', async () => {
     await render(NORMAL_FIELDS);
     page_().onLabelSearch({ field: 'tag', q: 'cri' });

@@ -119,11 +119,13 @@ components/<name>/  reusable components: entry-form, label-chips, value-or-unkno
 guards/        auth.guard
 interceptors/  auth.interceptor
 utils/         pure functions: field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors),
-               search-query (editable query ↔ filter tree JSON, operator labels, value shapes)
+               search-query (editable query ↔ filter tree JSON, operator labels, value shapes),
+               label-suggestions (tag / genre suggestions per kind, latest query wins; gets the search function passed in)
 testing/       test fixtures only, never imported by application code
 ```
 
 - **`HttpClient` only in `services/`.** Pages load data through services.
+- **The last request wins.** A page that reloads on every filter, sort, page or keystroke sends its requests through a `Subject` with `switchMap` (subscribed in the constructor with `takeUntilDestroyed`), so an older response that arrives late is dropped (`ListPage`, `SearchPage`). Tag and genre suggestions use `utils/label-suggestions.ts` `labelSuggestions(labelService.search.bind(labelService))` (add, detail, search), which does the same per kind.
 - **Pages** are routed, load data through services and compose components. **Components** have inputs and outputs only; they never call a service that hits the API. (The label chips emit the typed query; the page asks the label service and passes the suggestions back in.)
 - Every page and non-trivial component has separate `.ts`, `.html` and `.scss` files and a `.spec.ts`.
 - Models mirror the backend DTOs. The form works with per-field values (`FieldValue`: `{state, value}`); `utils/field-values.ts` converts an entry response into form values and form values into an `EntryRequest`.

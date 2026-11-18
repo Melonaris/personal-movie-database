@@ -11,13 +11,13 @@ import { TmdbPreviewComponent } from '../../components/tmdb-preview/tmdb-preview
 import { TmdbResultsComponent } from '../../components/tmdb-results/tmdb-results.component';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldValue } from '../../models/field.model';
-import { Label } from '../../models/label.model';
 import { SimilarEntry, TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { TmdbService } from '../../services/tmdb.service';
 import { errorsOf, known } from '../../utils/field-values';
+import { labelSuggestions } from '../../utils/label-suggestions';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 
 /** The steps of the add flow; `manual` is the "Skip TMDB" path. */
@@ -76,8 +76,9 @@ export class AddPage implements OnInit {
   readonly preview = signal<TmdbValues | null>(null);
   readonly errors = signal<FieldErrors>({});
   readonly busy = signal(false);
-  readonly tagSuggestions = signal<Label[]>([]);
-  readonly genreSuggestions = signal<Label[]>([]);
+  private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
+  readonly tagSuggestions = this.labels.tags;
+  readonly genreSuggestions = this.labels.genres;
   /** The TMDB result waiting for "Add it anyway" after the TMDB id warning. */
   private pendingPick: TmdbSearchResult | null = null;
   protected readonly fields = this.fieldService.fields;
@@ -227,8 +228,7 @@ export class AddPage implements OnInit {
   }
 
   searchLabels(search: LabelSearch): void {
-    const target = search.kind === 'tag' ? this.tagSuggestions : this.genreSuggestions;
-    this.labelService.search(search.kind, search.query).subscribe({ next: (list) => target.set(list), error: () => undefined });
+    this.labels.search(search.kind, search.query);
   }
 
   back(): void {

@@ -18,6 +18,7 @@ import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough }
 import { Season } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf, hasHiddenProperty } from '../../utils/field-values';
+import { labelSuggestions } from '../../utils/label-suggestions';
 
 /**
  * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
@@ -55,8 +56,9 @@ export class DetailPage implements OnInit {
   readonly editing = signal(false);
   readonly busy = signal(false);
   readonly errors = signal<FieldErrors>({});
-  readonly tagSuggestions = signal<Label[]>([]);
-  readonly genreSuggestions = signal<Label[]>([]);
+  private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
+  readonly tagSuggestions = this.labels.tags;
+  readonly genreSuggestions = this.labels.genres;
   readonly watchEvents = signal<WatchEvent[]>([]);
   readonly watchthroughs = signal<Watchthrough[]>([]);
   readonly seasons = signal<Season[]>([]);
@@ -214,8 +216,7 @@ export class DetailPage implements OnInit {
   }
 
   searchLabels(search: LabelSearch): void {
-    const target = search.kind === 'tag' ? this.tagSuggestions : this.genreSuggestions;
-    this.labelService.search(search.kind, search.query).subscribe({ next: (list) => target.set(list), error: () => undefined });
+    this.labels.search(search.kind, search.query);
   }
 
   moveToTrash(): void {

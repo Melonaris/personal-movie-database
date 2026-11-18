@@ -51,6 +51,19 @@ describe('ListPage', () => {
     req.flush(page([fullEntry('2', 'Secret', true)]));
   });
 
+  it('shows the page of the last request when an earlier response arrives later', async () => {
+    await render(NORMAL_FIELDS, page([]));
+    fixture.componentInstance.setFilter('WATCHED');
+    fixture.componentInstance.setFilter('WATCHLIST');
+    const [watched, watchlist] = http.match((r) => r.url === '/api/entries');
+    expect(watchlist.request.params.get('filter')).toBe('WATCHLIST');
+    watchlist.flush(page([normalEntry('2', 'Ronin')]));
+    if (!watched.cancelled) watched.flush(page([normalEntry('1', 'Heat')]));
+    await fixture.whenStable();
+    expect(fixture.componentInstance.entries().map((e) => e.title)).toEqual(['Ronin']);
+    expect(el().textContent).not.toContain('Heat');
+  });
+
   it('quick filters and type go to the backend', async () => {
     await render(NORMAL_FIELDS, page([]));
     fixture.componentInstance.setFilter('WATCHLIST');

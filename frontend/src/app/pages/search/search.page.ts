@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { RouterLink } from '@angular/router';
+import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
 import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
 import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
 import { Entry } from '../../models/entry.model';
@@ -17,6 +19,7 @@ import { LabelService } from '../../services/label.service';
 import { SearchService } from '../../services/search.service';
 import { describeEntry } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
+import { labelSuggestions } from '../../utils/label-suggestions';
 import { incompleteCount, newGroup, titleContains, toFilter } from '../../utils/search-query';
 
 /**
@@ -56,7 +59,14 @@ export class SearchPage implements OnInit {
   readonly total = signal(0);
   readonly searched = signal(false);
   readonly errors = signal<string[]>([]);
-  readonly suggestions = signal<Record<string, Label[]>>({});
+  private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
+  /** Field key → suggestions, for the query builder. */
+  readonly suggestions = computed<Record<string, Label[]>>(() => ({
+    tag: this.labels.tags(),
+    genre: this.labels.genres(),
+  }));
+  /** Every search goes through here; `switchMap` drops an older request, so the last one always wins. */
+  private readonly searches = new Subject<SearchRequest>();
 
   /** The fields the builder offers (normal mode never gets the hidden field). */
   protected readonly fields = this.fieldService.searchable;
@@ -74,6 +84,30 @@ export class SearchPage implements OnInit {
       size: this.size(),
     };
   });
+
+  constructor() {
+    this.searches
+      .pipe(
+        switchMap((request) =>
+          this.searchService.search(request).pipe(
+            catchError((err: unknown) => {
+              const errors = errorsOf(err);
+              this.errors.set(
+                errors['request'] ? ['The search failed.'] : Object.entries(errors).map(([k, v]) => `${k}: ${v}`),
+              );
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((p) => {
+        this.results.set(p.items);
+        this.total.set(p.total);
+        this.searched.set(true);
+        this.errors.set([]);
+      });
+  }
 
   ngOnInit(): void {
     this.fieldService.load().subscribe({ error: () => undefined });
@@ -121,10 +155,7 @@ export class SearchPage implements OnInit {
   onLabelSearch(event: LabelSearch): void {
     const kind = event.field === 'tag' ? 'tag' : event.field === 'genre' ? 'genre' : null;
     if (!kind) return;
-    this.labelService.search(kind, event.q).subscribe({
-      next: (labels) => this.suggestions.update((s) => ({ ...s, [event.field]: labels })),
-      error: () => undefined,
-    });
+    this.labels.search(kind, event.q);
   }
 
   protected setQuickText(event: Event): void {
@@ -136,19 +167,6 @@ export class SearchPage implements OnInit {
   }
 
   private run(): void {
-    this.searchService.search(this.request()).subscribe({
-      next: (p) => {
-        this.results.set(p.items);
-        this.total.set(p.total);
-        this.searched.set(true);
-        this.errors.set([]);
-      },
-      error: (err) => {
-        const errors = errorsOf(err);
-        this.errors.set(
-          errors['request'] ? ['The search failed.'] : Object.entries(errors).map(([k, v]) => `${k}: ${v}`),
-        );
-      },
-    });
+    this.searches.next(this.request());
   }
 }
