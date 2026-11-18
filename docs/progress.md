@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 10, done criteria (manual check)
+- **Next:** Step 11, sub-task 11.1
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -122,7 +122,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 10.4 Docs (plan.md Feature 3 leak checklist, Feature 4 "Adult titles", build order, verification; architecture.md hidden filtering, errors, frontend, field checklist; README fixtures)
 - [x] 10.5 Tests (written with each sub-task: `TmdbAdultTest`, `TmdbClientTest`, `TmdbMapperTest`, `FieldPlumbingTest`, frontend `tmdb-preview` / `add.page` specs; here the leak-checklist cases in `HiddenModeLeakTest` and the shared `EntryApi.whole`)
 - [x] 10.6 Self-review of step 10's code
-- [ ] Step 10 done criteria verified
+- [x] Step 10 done criteria verified (full suites green; manual check on a throwaway `spring-boot:test-run` DB with the WireMock TMDB, see Session 19)
 
 ### Step 11: Final review and fixes (fable or opus, high; fixes per wave)
 - [ ] 11.1 Review written to docs/review-<date>.md
@@ -155,6 +155,21 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 19: Step 10 Adult search switch for TMDB (opus)
+- 10.1 to 10.6 done, one commit each (`step 10.1` … `step 10.5`, `step 10: self-review cleanup`); done criteria verified. Interrupted once by the usage limit during the manual check (after the self-review commit); nothing was lost, the check was finished after the reset. Backend **358** tests (343 before: +10 `TmdbAdultTest`, +2 `TmdbClientTest`, +1 `TmdbMapperTest`, +1 `FieldPlumbingTest`, +1 `HiddenModeLeakTest`), 0 failures, 4 skipped live tests; frontend **220** (216 before: +1 `tmdb-preview`, +3 `add.page`); `ng build` clean. No migration, no new endpoint.
+- **10.1:** the per-mode caches already existed (review R7/2, `tmdb-{search,movie,series}-{normal,full}`); only the switch was added: `TmdbClient.search` sends `include_adult` = `fullAccess`, and in normal mode drops results flagged `adult` (`TmdbSearchPage.withoutAdult`) in case TMDB sends one anyway.
+- **10.2:** `TmdbClient.movie` / `series` throw TMDB's-404 `NotFoundException` for a title flagged `adult` in normal mode (`notAdultUnlessFull`), inside the cached method, so it is never cached (like a real 404) and nothing is logged. Since every TMDB title read goes through these two methods, the preview (bare 404), the diff and `tmdbGenreIds` on create / PATCH (400 `tmdbId` "TMDB has no MOVIE with this id") answer exactly as for an unknown id; tests compare status, every header and the body (`EntryApi.whole`). The add flow's duplicate check is unchanged (local data only); genre linking of an adult title in normal mode is the unknown-id 400, in full mode it links by TMDB genre id as usual.
+- **10.3:** full-mode `GET /api/tmdb/preview` answers `FullTmdbPreviewResponse` (the `TmdbValuesResponse` components plus `hidden`, sealed `TmdbPreviewView`, picked by `TmdbDtoMapper.toPreview(ctx, …)`); `hidden` = `TmdbValues.adultOrSoftcore` (`TmdbMapper.flagged`: either flag true; absent = false). Normal mode keeps `TmdbValuesResponse`, which has no such property, also for a softcore title. Frontend: `TmdbValues.hidden?`, `AddPage.previewHidden` (full mode only, from the preview), and `TmdbPreviewComponent` resets the toggle to its default for each new title.
+- **Decisions not in plan.md before (now in plan.md Feature 4 "Adult titles"):**
+  1. **`softcore` exists:** the recorded v3 responses (2026-11-18) carry `softcore` (and `adult`) on every search result and every movie / tv detail, so it is read from there; no other data source. TMDB's older documented shapes only list `adult`; a missing flag counts as false.
+  2. `softcore` alone doesn't make a title adult: a softcore title not flagged `adult` is searchable and previewable in normal mode (step 10.2 names only `adult`); only full mode pre-ticks it.
+  3. A visible entry with an adult title's TMDB id (made in full mode with the toggle unticked) is visible in normal mode like any entry; its comparison screen answers like an unknown TMDB id.
+- **Fixtures (never real adult content):** derived from the recordings with made-up titles, no poster: movie 990100 "Fake Adult Test Movie" (`adult`), movie 990101 "Fake Softcore Test Movie" (`softcore`), tv 990110 "Fake Adult Test Series" (`adult`), in `__files/edge/` with `mappings/edge-*`; the search "fake adult" is keyed on `include_adult` (movies: `true` → 990100 + 990101, `false` → 990101; tv: 990110 for both, as if TMDB ignored the flag, to test the client's own filter). All stubs match `Authorization: Bearer .+`. Documented in `TmdbWireMockConfiguration` and the README.
+- **Leak checklist:** plan.md has a new item (adult titles don't exist in normal mode); `HiddenModeLeakTest` `SAMPLE_QUERY` calls the adult search and previews in the generic GET test, and `tmdbAdultTitlesDoNotExistInNormalMode` checks search, preview, diff and genre linking against the unknown-id answer with hidden data seeded. `WRITE_ENDPOINT_TESTS` needed no change (no new endpoint).
+- **Self-review (10.6):** fixed: one shared `EntryApi.whole` instead of two "same answer" helpers, `add.page.spec`'s `toPreview` takes the preview answer instead of a second copy of the walk, import order, a leak-test comment. Listed under "Review notes" → Step 10 (unused `totalResults`, duplicated add-from-preview test helper, static derived fixtures / no live check of `softcore`, intended test overlap).
+- **Manual check** (`./mvnw spring-boot:test-run`, Testcontainers DB + WireMock TMDB, `ng serve`, built-in browser): full mode searched "fake adult" (Fake Adult Test Movie and Fake Softcore Test Movie listed), picked the adult one: the hide toggle was pre-ticked; saved as Want to watch → detail with the eye-off icon, genres Action, Crime, Drama. Normal mode: the library is empty, the search shows only the softcore title (its preview has no hide toggle and no "hidden" text), the adult entry's URL shows "Not found"; `/api/tmdb/preview?type=MOVIE&tmdbId=990100` and `…tmdbId=1` both a bare 404, the entry a 404, `/api/entries/similar?tmdbId=990100` `[]`, the tv search `[]`. Servers stopped, the Testcontainers DB removed; the dev DB (`pmdb-db` / `pmdb-pgdata`) never used. Repo, history and logs grepped for the token (not printed): clean.
+- **Open:** nothing for step 10; the review notes above for step 11. `docs/migration-docker.md` is an untracked file that isn't from this session; left untouched.
 
 ### Session 18: Step 9.4 Final ports and hosting (sonnet)
 - **WARNING: the first `docker compose up -d` (or any backend start) against the real database runs the Flyway migrations V2, V3 and V4 on the user's data. Back up first with `scripts/backup.sh` (container `pmdb-db`).**
