@@ -104,7 +104,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 8.3 Import
 - [x] 8.4 Frontend (`pages/export`, `pages/import`, `services/backup.service.ts`, `utils/import-file.ts`, nav links)
 - [x] 8.5 Tests (backend in 8.2/8.3: `ExportImportTest` with the round trips, leak test write entries, `FieldPlumbingTest`; frontend specs in 8.4)
-- [ ] Step 8 done criteria verified
+- [x] Step 8 done criteria verified (round trip tests green; a dump restored into a fresh Postgres 17 container with its own volume, see Session 16)
+- [ ] 8.6 Self-review of step 8's code
 
 ### Step 9: Polish (sonnet, medium)
 - [ ] 9.1 Saved searches
@@ -124,6 +125,20 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 16: Step 8 Backup and export (sonnet)
+- 8.1 to 8.5 done, plus the done-criteria check and the 8.6 self-review (see below). Commits: 8.1; 8.2 and 8.3 together (shared DTOs, mapper pattern and tests); 8.4 (frontend and the 8.5 tests); done criteria; self-review. Backend **328** tests at the end of 8.5 (313 before: +14 `ExportImportTest`, +1 `FieldPlumbingTest`; `HiddenModeLeakTest` got `/api/export` in its checked GETs and both import endpoints in `WRITE_ENDPOINT_TESTS`), frontend **195** (176 before: export page, import page, `backup.service`, `utils/import-file`); `ng build` clean. The dev DB and its volume were never touched.
+- **8.1 scripts** (`scripts/backup.sh`, `scripts/restore.sh`): options `--container` (default `pmdb-db`, or `PMDB_CONTAINER`), `--out-dir` (default `backups/`, or `PMDB_BACKUP_DIR`), `--yes` for restore. `pg_dump -Fc` runs inside the container as the container's own `POSTGRES_USER` / `POSTGRES_DB` (no credentials passed or printed), the dump is copied out with `docker cp` (Git Bash: `MSYS_NO_PATHCONV`, host paths via `cygpath -m`), restore uses `pg_restore --clean --if-exists --no-owner --exit-on-error` and asks for `yes` unless `--yes`. `.gitignore` has `*.dump` and `backups/`; `.gitattributes` forces LF for `*.sh` (otherwise Windows checkouts break the scripts). Documented in README.md and CLAUDE.md "Commands". **Tested** against two throwaway containers `pmdb-backup-test-src` / `-dst` with their own volumes (V1 to V3 applied by hand, 5 entries seeded): backup, cancelled restore (answered no), restore into the fresh container, restore again over existing data, row counts equal. Containers and volumes removed afterwards.
+- **8.2 / 8.3 design** (details in architecture.md → "Export and import"; plan.md has a short "As built" note): `GET /api/export`, `POST /api/import/preview`, `POST /api/import` (same body: the export file, plus `skip` positions for the import). Shapes by mode in the mapper (`ExportEntry` without `hidden`, `FullExportEntry` with it). Normal-mode leak found and fixed by the new tests: MapStruct's `target = "."` spread of the entry silently mapped the entity's own unfiltered tag and genre sets; `ExportMapper` now maps `tags`, `genres` and `unknownFields` explicitly (a comment says why).
+- **Decisions not in plan.md** (closest readings, please review):
+  1. The export contains live entries only (the trash is not exported); entries are ordered by creation time. `createdAt` is exported and kept on import (`Entry.setCreatedAt`, used by the import only); `updatedAt` and ids are not exported (an import always creates new rows).
+  2. Import always creates new entries and never changes or merges existing ones; duplicates (the add flow's check: same TMDB id or similar title) are a warning and pre-ticked to be skipped in the UI. The backend takes `skip: [positions]`.
+  3. A field the file leaves empty stays MISSING and becomes a task: the `needs_input` rule of a create is not demanded of imported data (plan.md: "e.g. for imported entries"). Everything else follows the create rules (`FieldStateService.prepare`).
+  4. All or nothing: any invalid entry is a 400 keyed by position (`entries[3].title`, `entries[1].watchthroughs[0].currentEpisode`) from both the preview and the import; nothing is written.
+  5. `hidden` of an entry or a label counts for full sessions only (raw value, like `EntryRequest`). In full mode a label created by the import gets the file's flag; an existing label keeps its own flag. A TMDB genre is linked by `tmdb_genre_id` (as in the TMDB flow), so normal mode may link an existing hidden genre without ever showing it.
+  6. Watch events (movies) and watchthroughs (series) are exported and imported; import does **not** change the entry's status (the file's value is taken as it is).
+  7. Limits: at most 20000 entries per import request.
+- **Not done / for later:** no browser check of the two pages (specs and the full round trip test cover them); the frontend shows API errors as plain "key: message" lines until step 9.2.
 
 ### Session 15: Step 7 Tasks (opus)
 - 7.1 to 7.6 done, one commit each (plus a commit for the done criteria); the session was interrupted once by the usage limit after 7.4 (nothing was lost, everything was committed). Backend **313** tests (293 before: +10 `TaskServiceTest`, +7 `TaskControllerTest`, +2 `RatingMigrationTest`, +1 `HiddenModeLeakTest.tasksInNormalModeShowNoTraceOfHiddenData`), 0 failures, 4 skipped live tests; frontend **176** (169 before: the tasks placeholder spec replaced by 7 tests, +1 entry-form); `ng build` clean. ArchitectureTest, HiddenModeLeakTest (incl. `everyWriteEndpointHasANormalModeLeakTest`) and `FieldPlumbingTest` green. Dev DB not used.

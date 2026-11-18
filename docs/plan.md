@@ -217,6 +217,8 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 - **Database backup:** `scripts/backup.sh` runs `pg_dump` against the Docker container into a timestamped file. `scripts/restore.sh` restores one.
 - **In-app JSON export:** `GET /api/export` downloads all entries with their watch events, watchthroughs, seasons, tags, genres and unknown markers. Normal mode exports only visible entries without a `hidden` property. Full mode exports everything, including `hidden`.
 - **In-app JSON import:** `POST /api/import` previews first (how many entries, which look like duplicates), then imports on confirmation. In normal mode, `hidden` in the file is ignored, as with every other write.
+  - As built (step 8): `POST /api/import/preview` and `POST /api/import` take the same body (the export file, plus `skip` positions for the import). Entries are always created as new ones; a field the file leaves empty stays MISSING (a task). Duplicates are reported with the add flow's check (same TMDB id or similar title) and only against what the session may see, so normal mode never learns of a hidden entry; they are a warning and the user can skip them. The export leaves out the trash. Details: [architecture.md](architecture.md) → "Export and import".
+  - The backup scripts take the container and output directory as options (`--container`, `--out-dir`); `restore.sh` asks before it overwrites unless `--yes`.
 
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
