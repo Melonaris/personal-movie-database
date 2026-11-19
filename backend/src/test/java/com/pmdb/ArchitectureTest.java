@@ -13,7 +13,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.repository.AuthSessionRepository;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.FieldDefinitionRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.SavedSearchRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
@@ -203,6 +205,67 @@ class ArchitectureTest {
 	/** Writes that return nothing the session couldn't see already. */
 	static final Set<String> UNGUARDED_METHODS = Set.of("save", "saveAndFlush", "flush");
 
+	/** {@code security/} depends only on {@code service/} and {@code model/} (review R27). */
+	static final ArchRule SECURITY_DEPENDS_ONLY_ON_SERVICE_AND_MODEL = noClasses().that()
+		.resideInAPackage("com.pmdb.security..")
+		.should()
+		.dependOnClassesThat()
+		.resideInAnyPackage("com.pmdb.controller..", "com.pmdb.repository..", "com.pmdb.config..");
+
+	/** {@code exception/} depends on nothing of the application (review R27). */
+	static final ArchRule EXCEPTION_DEPENDS_ON_NOTHING = noClasses().that()
+		.resideInAPackage("com.pmdb.exception..")
+		.should()
+		.dependOnClassesThat()
+		.resideInAnyPackage("com.pmdb.controller..", "com.pmdb.service..", "com.pmdb.repository..", "com.pmdb.model..",
+				"com.pmdb.security..", "com.pmdb.config..");
+
+	/** Nothing depends on {@code config/} (review R27). */
+	static final ArchRule NOTHING_DEPENDS_ON_CONFIG = noClasses().that()
+		.resideOutsideOfPackage("com.pmdb.config..")
+		.should()
+		.dependOnClassesThat()
+		.resideInAPackage("com.pmdb.config..");
+
+	/** No static session lookup: only {@code security/} may touch the SecurityContextHolder (review R27). */
+	static final ArchRule NO_STATIC_SESSION_LOOKUP = noClasses().that()
+		.resideOutsideOfPackage("com.pmdb.security..")
+		.should()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName("org.springframework.security.core.context.SecurityContextHolder");
+
+	/** No Hibernate filter: hidden filtering is VisibilitySpecs only (review R27). */
+	static final ArchRule NO_HIBERNATE_FILTERS = noClasses().should()
+		.dependOnClassesThat()
+		.haveNameMatching("org\\.hibernate\\.annotations\\.(Filter|FilterDef|Filters|FilterDefs|FilterJoinTable)")
+		.as("no class uses a Hibernate filter");
+
+	/** Repositories that hold nothing hidden-relevant: login sessions and the field definitions. */
+	static final Set<String> UNGUARDED_REPOSITORIES = Stream.of(AuthSessionRepository.class, FieldDefinitionRepository.class)
+		.map(Class::getName)
+		.collect(Collectors.toSet());
+
+	/**
+	 * Every repository is either guarded ({@link #GUARDED_REPOSITORIES}) or explicitly unguarded
+	 * ({@link #UNGUARDED_REPOSITORIES}), so a new one fails until somebody decides (review R27).
+	 */
+	static final ArchRule EVERY_REPOSITORY_IS_CLASSIFIED = classes().that()
+		.resideInAPackage("com.pmdb.repository")
+		.and()
+		.areInterfaces()
+		.and()
+		.areAssignableTo(org.springframework.data.repository.Repository.class)
+		.should(new ArchCondition<JavaClass>("be in GUARDED_REPOSITORIES or UNGUARDED_REPOSITORIES") {
+			@Override
+			public void check(JavaClass item, ConditionEvents events) {
+				if (!GUARDED_REPOSITORIES.contains(item.getName()) && !UNGUARDED_REPOSITORIES.contains(item.getName())) {
+					events.add(SimpleConditionEvent.violated(item, item.getName()
+							+ " is neither guarded nor unguarded: add it to GUARDED_REPOSITORIES (it holds hidden-relevant data)"
+							+ " or UNGUARDED_REPOSITORIES (it does not)"));
+				}
+			}
+		});
+
 	/**
 	 * Outside {@code repository/}, entries, labels and watch data are only read (or deleted) through repository
 	 * methods that take a {@link SessionContext}. The inherited {@code findById} / {@code findAll} / {@code count}
@@ -274,6 +337,24 @@ class ArchitectureTest {
 	}
 
 	@Test
+	void supportingPackagesDependOnlyOnWhatTheyMay() {
+		SECURITY_DEPENDS_ONLY_ON_SERVICE_AND_MODEL.check(MAIN);
+		EXCEPTION_DEPENDS_ON_NOTHING.check(MAIN);
+		NOTHING_DEPENDS_ON_CONFIG.check(MAIN);
+	}
+
+	@Test
+	void noStaticSessionLookupAndNoHibernateFilter() {
+		NO_STATIC_SESSION_LOOKUP.check(MAIN);
+		NO_HIBERNATE_FILTERS.check(MAIN);
+	}
+
+	@Test
+	void everyRepositoryIsClassified() {
+		EVERY_REPOSITORY_IS_CLASSIFIED.check(MAIN);
+	}
+
+	@Test
 	void noReflectionOnEntityValues() {
 		NO_REFLECTIVE_FIELD_ACCESS.check(MAIN);
 	}
@@ -316,13 +397,36 @@ class ArchitectureTest {
 			.isInstanceOf(AssertionError.class)
 			.hasMessageContaining("BadRepository.findLeaky")
 			.hasMessageContaining("takes boolean fullAccess");
+		JavaClasses badSecurity = new ClassFileImporter().importClasses(com.pmdb.security.BadSecurity.class);
+		JavaClasses badException = new ClassFileImporter().importClasses(com.pmdb.exception.BadException.class);
+		JavaClasses badUnlisted = new ClassFileImporter().importClasses(com.pmdb.repository.BadUnlistedRepository.class);
+		assertThatThrownBy(() -> SECURITY_DEPENDS_ONLY_ON_SERVICE_AND_MODEL.check(badSecurity))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("EntryRepository");
+		assertThatThrownBy(() -> EXCEPTION_DEPENDS_ON_NOTHING.check(badException)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("FieldType");
+		assertThatThrownBy(() -> NOTHING_DEPENDS_ON_CONFIG.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("CacheConfig");
+		assertThatThrownBy(() -> NO_STATIC_SESSION_LOOKUP.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("SecurityContextHolder");
+		assertThatThrownBy(() -> NO_HIBERNATE_FILTERS.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("Filter");
+		assertThatThrownBy(() -> EVERY_REPOSITORY_IS_CLASSIFIED.check(badUnlisted)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("BadUnlistedRepository");
 		assertThatThrownBy(() -> NO_PACKAGE_CYCLES.check(cyclic)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("Cycle");
 	}
 
 	/** A service that breaks the rules; never instantiated. */
 	@SuppressWarnings("unused")
+	@org.hibernate.annotations.Filter(name = "hiddenFilter")
 	static class BadService {
+
+		com.pmdb.config.CacheConfig config;
+
+		Object lookup() {
+			return org.springframework.security.core.context.SecurityContextHolder.getContext();
+		}
 
 		Object invoke(Method method, Entry entry) throws Exception {
 			return method.invoke(entry);

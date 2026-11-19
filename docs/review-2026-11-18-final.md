@@ -32,7 +32,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
 
   List the new rules in architecture.md's ArchUnit sentence (line 51).
 - **Layer:** tests, docs · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (six new ArchitectureTest rules, each with a bad fixture asserted in theRulesCatchViolations; architecture.md updated)
 
 ### R28: The frontend layer rules are not checked by anything
 - **Files:** `frontend/package.json` (`scripts`); `docs/architecture.md` → "Frontend" 168-176.
