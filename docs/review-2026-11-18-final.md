@@ -52,7 +52,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   6. architecture.md "Errors" (101): "a TMDB id TMDB doesn't know in search/preview": the search takes no id; it is the preview only.
 - **Fix:** edit the six places. No code change.
 - **Layer:** docs · **Size:** S · **Depends on:** none (R35 edits the restore wording, R38 the startup-check wording)
-- Status: open
+- Status: done (all six places edited: plan.md rating and saved_search, `up -d db`; architecture.md model list, specs, utils, Errors)
 
 ### R30: Two residual hidden-mode risks are not documented
 - **Files:** `docs/plan.md` → Context item 3 ("Nothing visible on the client (tokens, responses, UI) may reveal that a second mode exists"), Feature 3 "Residual risks" 181-184; `frontend/src/app/components/entry-form`, `tmdb-preview`, `hidden-icon`, `pages/list` (hide toggle, "Hidden" tooltip, "Only hidden" filter); `controller/LabelController.java` 47-57 (`PATCH /api/tags/{id}`, `/api/genres/{id}`); `service/LabelService.java` 204-246 (`tmdbGenres`, `genreFor`), 271-283 (`importedGenre`).

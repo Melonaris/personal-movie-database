@@ -36,8 +36,8 @@ personal-movie-database/
 - Only **BCrypt hashes** are stored, never the passwords themselves. A small command creates them: `java -jar backend.jar hash-password`, which asks for the password and prints the hash to paste into `.env`.
 - Startup checks refuse to start if a hash is missing, isn't valid BCrypt, or both hashes are for the same password.
 
-## Data model (Flyway `V1__init.sql`)
-- **entry**: `id UUID` (UUIDs so gaps in sequential IDs can't hint at hidden rows), `type` (MOVIE|SERIES), `status` (WANT_TO_WATCH|WATCHED, nullable; a regular ENUM field, see Watch status), `title`, `original_title`, `release_date`, `description` (prefilled from TMDB's overview, editable), `poster_path`, `tmdb_id`, `runtime_minutes` (movies), `series_status` (series: RETURNING|ENDED|CANCELED|IN_PRODUCTION, i.e. still airing or not), `hidden BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMP NULL` (trash), `created_at`, `updated_at`.
+## Data model (Flyway `V1__init.sql`, plus `V3` rating and `V4` saved_search)
+- **entry**: `id UUID` (UUIDs so gaps in sequential IDs can't hint at hidden rows), `type` (MOVIE|SERIES), `status` (WANT_TO_WATCH|WATCHED, nullable; a regular ENUM field, see Watch status), `title`, `original_title`, `release_date`, `description` (prefilled from TMDB's overview, editable), `poster_path`, `tmdb_id`, `runtime_minutes` (movies), `series_status` (series: RETURNING|ENDED|CANCELED|IN_PRODUCTION, i.e. still airing or not), `rating` (V3; 1 to 10, all types, `needs_input`; `CHECK (rating BETWEEN 1 AND 10)`), `hidden BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMP NULL` (trash), `created_at`, `updated_at`.
   - There is deliberately **no** unique constraint on `tmdb_id`: a constraint error when re-adding a hidden movie in normal mode would leak that it exists. Duplicates are caught by a soft check instead (see Feature 4).
   - Indexes: on `tmdb_id`, plus `pg_trgm` GIN indexes on `title` and `original_title` (`CREATE EXTENSION pg_trgm` in V1).
 - **series_season** (series only): `entry_id` (FK, cascade), `season_number`, `episode_count`, PK (`entry_id`, `season_number`). Filled from TMDB through the preview and comparison screens. **Number of seasons** and **total episodes** are computed from these rows rather than stored, so they can never disagree. In the API and search they appear as read-only fields `seasonCount` and `totalEpisodes`.
@@ -54,6 +54,7 @@ personal-movie-database/
   - The version number is history only; no logic depends on it.
 - **entry_unknown_field**: `entry_id` (FK → entry, `ON DELETE CASCADE`), `field_key` (FK → field_definition), PK (`entry_id`, `field_key`). A row means "this field of this entry is deliberately unknown". It may only exist while that field is null.
 - **auth_session**: `token_hash` (SHA-256 of the token), `full_access BOOLEAN`, `created_at`, `expires_at`. A scheduled job deletes expired rows.
+- **saved_search** (V4, Feature 2): `id UUID`, `name` (at most 100 characters, deliberately not unique: a conflict could only reveal something), `definition TEXT` (the `{filter, sort}` JSON of the search endpoint, stored as sent), `full_access BOOLEAN` (a saved search belongs to the mode that created it; normal mode only sees the ones made in normal mode), `created_at`.
 
 ### Watch status
 - `status` is a **regular field** of type ENUM, with `applies_to = ALL` and `needs_input = true`, so it follows the same field-state rules as every other field:
@@ -279,7 +280,7 @@ Layout and rules: [architecture.md](architecture.md). Backend under `backend/src
   - duplicate check: "lord of the ring" finds "The Lord of the Rings"; a hidden entry is never returned in normal mode; creating a second entry with the same TMDB id succeeds
   - export and import round trip: export, wipe, import → same data
 - **Frontend:** component tests for the query builder (the tree it produces → JSON), the "value or unknown" input, and the dynamic form.
-- **End-to-end by hand:** `docker compose up -d`, start the backend and `ng serve`, then:
+- **End-to-end by hand:** `docker compose up -d db` (not plain `up -d`: since 9.4 that also starts the `app` container on port 8080, which clashes with the backend started next and runs the migrations), start the backend and `ng serve`, then:
   - log in with password A, add a movie (Watched) and a series (Want to watch) through the TMDB preview, log a watch, start a watchthrough and check the series switches to Watched with progress "S1E3 of 10"
   - log in with password B, mark one entry hidden and check the icon
   - log back in with A and confirm the entry is gone from lists, search, tasks, tags, trash, export and counts, and that the browser's devtools (cookie, responses) show no trace of it
