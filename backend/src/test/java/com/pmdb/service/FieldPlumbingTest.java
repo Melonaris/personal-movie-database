@@ -10,12 +10,16 @@ import com.pmdb.controller.dto.export.FullExportEntry;
 import com.pmdb.controller.dto.export.ImportEntry;
 import com.pmdb.controller.dto.tmdb.FullTmdbPreviewResponse;
 import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
+import com.pmdb.controller.mapper.ImportMapperImpl;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.field.FieldKind;
 import com.pmdb.model.field.FieldMetadata;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -106,6 +110,61 @@ class FieldPlumbingTest {
 		}
 		assertThat(missing).as("export / import properties missing for fields (see architecture.md checklist)").isEmpty();
 		assertThat(components(ExportEntry.class)).doesNotContain("hidden");
+	}
+
+	/**
+	 * Checklist item 8 (review R31): {@code ImportMapper.toImported} lists every column field by hand in the
+	 * {@code present} set; a field forgotten there is in the input but never written, so the import silently drops it.
+	 * Every component of an {@link ImportEntry} is given a sample value, so every column key must come out present
+	 * ({@code hidden} is read raw, only for a full session, and is not a plain column here).
+	 */
+	@Test
+	void theImportMapperMarksEveryGivenColumnFieldPresent() throws Exception {
+		RecordComponent[] components = ImportEntry.class.getRecordComponents();
+		Class<?>[] types = Arrays.stream(components).map(RecordComponent::getType).toArray(Class<?>[]::new);
+		Object[] values = new Object[components.length];
+		for (int i = 0; i < components.length; i++) {
+			values[i] = sample(components[i]);
+		}
+		ImportEntry entry = ImportEntry.class.getDeclaredConstructor(types).newInstance(values);
+
+		Set<String> present = new ImportMapperImpl().toImported(SessionContext.NORMAL, entry).input().present();
+
+		List<String> expected = fields().stream()
+			.filter(f -> f.kind() == FieldKind.COLUMN && !"hidden".equals(f.key()))
+			.map(FieldMetadata::key)
+			.toList();
+		assertThat(present).as("column fields missing from ImportMapper.toImported's present set (architecture.md checklist, item 8)")
+			.containsAll(expected);
+	}
+
+	private static Object sample(RecordComponent component) {
+		Class<?> type = component.getType();
+		if ("hidden".equals(component.getName())) {
+			return null;
+		}
+		if (type.isEnum()) {
+			return type.getEnumConstants()[0];
+		}
+		if (type == String.class) {
+			return "x";
+		}
+		if (type == Integer.class) {
+			return 1;
+		}
+		if (type == LocalDate.class) {
+			return LocalDate.of(2000, 1, 1);
+		}
+		if (type == Instant.class) {
+			return Instant.EPOCH;
+		}
+		if (type == List.class) {
+			return List.of();
+		}
+		if (type == Set.class) {
+			return Set.of();
+		}
+		throw new IllegalStateException("no sample for " + component.getName() + ": " + type + "; extend FieldPlumbingTest.sample");
 	}
 
 	@Test
