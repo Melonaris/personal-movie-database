@@ -28,6 +28,13 @@ import org.springframework.context.annotation.Primary;
  * ({@code adult}), movie {@code 990101} "Fake Softcore Test Movie" ({@code softcore}), tv {@code 990110} "Fake Adult
  * Test Series" ({@code adult}). The search "fake adult" is keyed on {@code include_adult}: movies {@code true} → 990100
  * and 990101, {@code false} → 990101 only; tv answers 990110 for both values, as if TMDB ignored the flag.
+ * <p>
+ * To derive such a fixture by hand: copy the recorded file ({@code recorded/movie-949.json} or the tv one), change
+ * {@code id}, {@code title} / {@code name} and {@code original_title} / {@code original_name}, set the flag
+ * ({@code adult} and / or {@code softcore}) to {@code true}, drop {@code poster_path}, save it under
+ * {@code __files/edge/}, add a mapping for the id, and update the search mapping keyed on {@code include_adult}
+ * ({@code mappings/edge-*}). The opt-in {@code TmdbLiveTest.tmdbStillSendsTheAdultAndSoftcoreFlags} tells when TMDB
+ * stops sending the flags these copies rely on.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TmdbWireMockConfiguration {

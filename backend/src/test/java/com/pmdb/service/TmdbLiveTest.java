@@ -95,6 +95,24 @@ class TmdbLiveTest {
 		assertThat(bb.seasons()).extracting(SeasonInfo::seasonNumber).isSorted().doesNotHaveDuplicates();
 	}
 
+	/**
+	 * Step 10 relies on TMDB sending {@code adult} / {@code softcore} (the full-mode pre-tick of the hide toggle), and
+	 * {@code TmdbMapper.flagged} treats a missing flag as false, so a TMDB that drops or renames them would break the
+	 * pre-tick silently while the static edge fixtures stay green (review R33). Search results only carry
+	 * {@code adult}; the movie and tv details carry both.
+	 */
+	@Test
+	void tmdbStillSendsTheAdultAndSoftcoreFlags() {
+		String why = "TMDB no longer sends this flag: the step 10 full-mode pre-tick of the hide toggle depends on it";
+		assertThat(client.movie(false, 949).adult()).as("movie 949 adult. " + why).isEqualTo(Boolean.FALSE);
+		assertThat(client.movie(false, 949).softcore()).as("movie 949 softcore. " + why).isEqualTo(Boolean.FALSE);
+		assertThat(client.series(false, 1396).adult()).as("tv 1396 adult. " + why).isEqualTo(Boolean.FALSE);
+		assertThat(client.series(false, 1396).softcore()).as("tv 1396 softcore. " + why).isEqualTo(Boolean.FALSE);
+		assertThat(client.search(false, EntryType.MOVIE, "Heat").results().get(0).adult())
+			.as("first search/movie result adult. " + why)
+			.isEqualTo(Boolean.FALSE);
+	}
+
 	@Test
 	void anIdTmdbDoesNotKnowIsNotFound() {
 		assertThatThrownBy(() -> client.movie(false,999999999)).isInstanceOf(NotFoundException.class);
