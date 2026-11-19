@@ -81,7 +81,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   6. Search, sort and the query builder need nothing for a column field: correct as written.
 - **Fix:** add the items above to the checklist (keep its order: migration → entity → accessor + `EntryInput` incl. the two positional calls → DTOs → frontend model incl. enum union type → fixtures → TMDB → export / import → docs → tests).
 - **Layer:** docs · **Size:** S · **Depends on:** R31 (item 8 names its test)
-- Status: open
+- Status: done (checklist: enum extras, the two positional EntryInput calls, TS union type, MULTI field suggestions, new docs item 9; tests renumbered to 10)
 
 ### R33: Nothing notices if TMDB stops sending `adult` / `softcore`, and the edge fixtures can't be re-derived
 - **Files:** `backend/src/test/java/com/pmdb/service/TmdbLiveTest.java`; `backend/src/test/resources/wiremock/tmdb/__files/edge/movie-990100-adult.json`, `movie-990101-softcore.json`, `tv-990110-adult.json`, `search-movie-fake-adult-*.json`; `TmdbWireMockConfiguration.java`; review note 10.3.
