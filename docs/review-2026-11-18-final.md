@@ -61,7 +61,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   2. **Residual risk 1 is wider than written.** It covers the preview and the comparison screen omitting a hidden TMDB genre. The same fact can be learned by sending `tmdbGenreIds` directly on create / PATCH (the client knows TMDB's genre ids from TMDB): the hidden genre is linked (`findForLinking`) but not shown, so the entry comes back without the genre it asked for. An import file whose genre has the TMDB id of a hidden genre behaves the same (`importedGenre` → `genreFor`). Nothing new is revealed beyond item 1 of the list, but the list should say so.
 - **Fix:** add both to "Residual risks" (items 4 and 5), and reword Context item 3 to what is actually guaranteed ("no token, response, header, count or rendered UI of a normal session reveals hidden data or whether the session is full"). **User decision for item 1:** accept it as a residual risk (recommended; the app runs on the user's own PC and the code is the same for everyone), or close the bundle part with R47 (wave 6, L).
 - **Layer:** docs · **Size:** S · **Depends on:** none; R47 depends on the decision
-- Status: open
+- Status: partly done (item 2; item 1 and the Context rewording in step 12.8)
 
 ### R31: No test catches a column field forgotten in `ImportMapper`'s `present` set
 - **Files:** `backend/src/main/java/com/pmdb/controller/mapper/ImportMapper.java` 69-87 (`addIfGiven` per field); `backend/src/test/java/com/pmdb/service/FieldPlumbingTest.java`; `docs/architecture.md` 189 (checklist item 8).
