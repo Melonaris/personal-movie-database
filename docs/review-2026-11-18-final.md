@@ -88,7 +88,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
 - **What's wrong:** step 10 relies on `softcore` being in TMDB's v3 responses ("as recorded 2026-11-18"); `TmdbMapper.flagged` treats a missing flag as false. If TMDB drops or renames it, the full-mode pre-tick silently stops working and every test stays green, because the edge fixtures are static copies. The opt-in live test, the one place that sees real TMDB, doesn't check the flags. The derivation script lived in a session scratchpad only.
 - **Fix:** in `TmdbLiveTest`, assert that a live `GET /movie/949`, `GET /tv/1396` and the first result of `search/movie?query=Heat` deserialize with `adult` and `softcore` (movie and tv) **non-null** (`Boolean.FALSE` for these titles); the failure message says the step 10 pre-tick depends on it. Write the manual derivation steps into `TmdbWireMockConfiguration`'s Javadoc next to the fixture list: copy the recorded file, change `id`, `title` / `name`, `original_*`, set the flags, drop `poster_path`, update the search mapping keyed on `include_adult`.
 - **Layer:** tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (TmdbLiveTest.tmdbStillSendsTheAdultAndSoftcoreFlags, compiled but not run: opt-in, needs a token; search results only carry `adult`, so softcore is asserted on movie 949 and tv 1396 only; derivation steps in TmdbWireMockConfiguration's Javadoc)
 
 ---
 
