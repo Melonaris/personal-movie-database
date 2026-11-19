@@ -8,6 +8,8 @@ A personal app for tracking watched and want-to-watch movies and series. Angular
 3. [docs/progress.md](docs/progress.md): where the build currently stands, plus handoff notes.
 4. [docs/architecture.md](docs/architecture.md): where code goes and the layer rules.
 
+Ideas for later live in [docs/future-features.md](docs/future-features.md). They are not part of any step: don't build them unless the user asks.
+
 ## Architecture rules
 Since step 3R the code follows [docs/architecture.md](docs/architecture.md). **All later steps must follow it, in the backend and the frontend.** In short:
 - Backend packages by layer: `controller/` (thin, `dto/`, `mapper/`) → `service/` (all business rules) → `repository/` (Spring Data, `spec/`); `model/` for entities, enums, field types and plain records (incl. `SessionContext` and the `@ConfigurationProperties` records in `model/properties/`); `security/`, `config/`, `exception/` as supporting packages. No feature packages and no package cycles, supporting packages included: `security/` depends only on `service/` and `model/`, nothing depends on `config/`, and `exception/` depends on nothing (`ApiExceptionHandler` lives in `controller/`).
