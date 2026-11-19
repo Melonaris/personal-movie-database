@@ -39,7 +39,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
 - **What's wrong:** the backend rules have `ArchitectureTest`; the frontend rules ("`HttpClient` only in `services/`", "components never call a service", "`testing/` never imported by application code", "every page and component has `.ts`, `.html`, `.scss` and `.spec.ts`", "models are types only") have no check. All hold today (checked by grep for this review), but a slip only shows in code review.
 - **Fix:** add `frontend/scripts/check-architecture.mjs` (plain Node, no new dependency: `fs.readdirSync` recursive over `src/app`, regex on `import` lines) and run it as `"pretest": "node scripts/check-architecture.mjs"` so `npm test -- --watch=false` runs it first. Rules: an import of `@angular/common/http`'s `HttpClient` only in `services/*.service.ts` and `app.config.ts`; nothing under `components/`, `utils/` or `models/` imports from `services/`; no non-spec file imports from `testing/`; every directory under `pages/` and `components/` has the four files; `models/*.ts` import only from `models/`. Exit 1 with the offending file and rule. Check it fails once by adding a temporary `HttpClient` import to a component (then revert). Mention the script in architecture.md → "Frontend".
 - **Layer:** tests, frontend · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (frontend/scripts/check-architecture.mjs as `pretest`; shown to fail on a temporary HttpClient / services / testing import in a component, a missing page file and a models import of services, then reverted)
 
 ### R29: Documentation inventory has drifted from the code
 - **Files:** `docs/plan.md` 39-56 (Data model), 282 (Verification); `docs/architecture.md` 24-27, 77, 79, 101, 162-164.

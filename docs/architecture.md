@@ -166,6 +166,7 @@ testing/       test fixtures only, never imported by application code
 ```
 
 - **`HttpClient` only in `services/`.** Pages load data through services.
+- **Checked by `frontend/scripts/check-architecture.mjs`** (plain Node, no dependency; runs first in `npm test` as `pretest`, exits 1 naming the file and the rule): `HttpClient` only in `services/*.service.ts` and `app.config.ts`; nothing in `components/`, `utils/` or `models/` imports from `services/`; no non-spec file imports from `testing/`; every folder in `pages/` and `components/` has `.ts`, `.html`, `.scss` and `.spec.ts`; `models/` files import only from `models/`.
 - **The last request wins.** A page that reloads on every filter, sort, page or keystroke sends its requests through a `Subject` with `switchMap` (subscribed in the constructor with `takeUntilDestroyed`), so an older response that arrives late is dropped (`ListPage`, `SearchPage`). Tag and genre suggestions use `utils/label-suggestions.ts` `labelSuggestions(labelService.search.bind(labelService))` (add, detail, search), which does the same per kind.
 - **Pages** are routed, load data through services and compose components. **Components** have inputs and outputs only; they never call a service that hits the API. (The label chips emit the typed query; the page asks the label service and passes the suggestions back in.)
 - Every page and non-trivial component has separate `.ts`, `.html` and `.scss` files and a `.spec.ts`.
