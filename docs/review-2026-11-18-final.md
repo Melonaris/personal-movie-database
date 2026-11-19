@@ -267,7 +267,7 @@ Only code that waves 2 to 4 don't touch.
 - **Benefit:** closes R30 item 1 for someone who only has a normal session and devtools. It does not help against someone who knows this repository (the code is the same for everyone), and it never protected hidden *data*, only the fact that hiding exists.
 - **Recommendation:** don't do it. Accept R30 item 1 as a residual risk.
 - **Layer:** frontend, config, controller · **Size:** L · **Depends on:** R30 (the user's decision)
-- Status: open
+- Status: moved to step 12 (build-time variant)
 
 ---
 

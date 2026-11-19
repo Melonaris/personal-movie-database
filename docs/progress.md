@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.1
+- **Next:** Step 11, sub-task 11.3a wave 1 (then 11.3b, step 12, 11.3c)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -125,10 +125,30 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] Step 10 done criteria verified (full suites green; manual check on a throwaway `spring-boot:test-run` DB with the WireMock TMDB, see Session 19)
 
 ### Step 11: Final review and fixes (fable or opus, high; fixes per wave)
-- [ ] 11.1 Review written to docs/review-<date>.md
-- [ ] 11.2 User approved findings and waves
-- [ ] 11.3 Approved waves applied
+- [x] 11.1 Review written to docs/review-2026-11-18-final.md (R27–R47, commit 5abaf0d)
+- [x] 11.2 User approved findings and waves (2026-11-19: 11.3a/b/c plan; R47 moved to step 12)
+- [ ] 11.3a Findings without user input, per wave:
+  - [ ] wave 1 (sonnet, medium): R27, R28, R29, R31, R32, R33, R30 item 2
+  - [ ] wave 2 (opus, high): R36, R37 (incl. optional TZ setting)
+  - [ ] wave 3 (opus, high): R39, R40, R41, R42
+  - [ ] wave 4 (sonnet, medium): R43, R44
+  - [ ] wave 5 (sonnet, medium): R45, R46
+- [ ] 11.3b User decisions R34, R38, R35 asked and applied (opus, high)
+- [ ] 11.3c Focused review of step 12's changes (opus, high), R48+
 - [ ] Step 11 done criteria verified
+
+### Step 12: Frontend split into a normal and a full build (opus, high)
+- [ ] 12.1 Design note in architecture.md ("Normal and full build")
+- [ ] 12.2 Full-mode pieces extracted, with empty normal-build stand-ins
+- [ ] 12.3 Two Angular build configurations, no source maps
+- [ ] 12.4 Build check for full-mode markers in the normal build
+- [ ] 12.5 Backend serving of both builds, caching, reload after login/logout, Dockerfile
+- [ ] 12.6 API surface: full-only endpoints/parameters like unknown paths in normal mode
+- [ ] 12.7 Tests
+- [ ] 12.8 Docs (finish R30, architecture.md, CLAUDE.md, checklist)
+- [ ] 12.9 Manual check on a throwaway run
+- [ ] 12.10 Self-review of step 12's code
+- [ ] Step 12 done criteria verified
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.

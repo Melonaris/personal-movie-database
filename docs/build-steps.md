@@ -19,6 +19,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 9 | Polish | sonnet | medium |
 | 10 | Adult search switch for TMDB | opus | high |
 | 11 | Final review and fixes | fable or opus (review), per wave (fixes) | high |
+| 12 | Frontend split into a normal and a full build | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -243,6 +244,28 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 
 - 11.1 Full read-only review of backend and frontend against CLAUDE.md, plan.md and architecture.md. Include the open items under "Review notes" in progress.md. Findings go to `docs/review-<date>.md`, grouped into waves (rules and docs → correctness and hidden mode → foundations bottom-up → upper layers → mechanical cleanup → large cross-cutting changes needing approval), each with a model and effort, the same way as the first review (step R).
 - 11.2 **Stop and ask the user** which findings and waves to apply.
-- 11.3 Apply the approved waves, one subagent per wave, in order. Per finding: test first where behavior changes, fix, affected tests, mark it done in the review file, commit as `review R<n>: <what>`. Per wave: full backend and frontend test suites.
+- 11.3 Apply the approved waves, one subagent per wave, in order. Per finding: test first where behavior changes, fix, affected tests, mark it done in the review file, commit as `review R<n>: <what>`. Per wave: full backend and frontend test suites (incl. ArchitectureTest, the frontend architecture check and every leak-checklist test). A fix bigger than its size or needing a design decision not in the review file is noted in the review file, skipped and reported. The user's plan (2026-11-19) splits it into:
+  - **11.3a** Findings that need no user input, one subagent per wave, model/effort from the review file ([review-2026-11-18-final.md](review-2026-11-18-final.md)): wave 1 (sonnet, medium): R27, R28, R29, R31, R32, R33, and R30 item 2 only (item 1 and the Context rewording wait for step 12.8); wave 2 (opus, high): R36, R37 (incl. the optional TZ setting); wave 3 (opus, high): R39–R42; wave 4 (sonnet, medium): R43, R44; wave 5 (sonnet, medium): R45, R46.
+  - **11.3b** Findings that need the user's decision (asked one question each after 11.3a): R34, R38, R35; then applied as one wave (opus, high), answers recorded in the review file and progress.md.
+  - **11.3c** After step 12: a short read-only review of only step 12's changes (opus, high), focused on hidden mode, the bundle check, serving and caching. Findings go into the final review file as R48 and up; S-sized ones are applied directly, anything larger is asked first.
+- R47 (wave 6) is replaced by step 12 (build-time variant instead of a lazy chunk).
 
-**Done when:** every approved finding is done or explicitly skipped with a reason, and all tests are green.
+**Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
+
+## Step 12: Frontend split into a normal and a full build
+**Model:** opus · **Effort:** high · **Runs after:** 11.3b · **Plan sections:** Context item 3, Feature 3 (leak checklist, residual risks)
+
+Goal: a normal session, or someone who isn't logged in, can't learn from anything the browser loads (JavaScript, CSS, HTML, source maps, file names) or from the API surface that a full mode or hiding exists. Hidden data is already protected; this protects the existence of the feature. One codebase, two builds: no copied frontend.
+
+- 12.1 Design note first: a section "Normal and full build" in docs/architecture.md: how full-mode code is kept out of the normal build, how the backend serves the builds, caching, the dev workflow, and the rule for future features (full-mode UI only in the designated full-mode components or files). Commit before code.
+- 12.2 Extract every full-mode piece into its own small components or files, each with an empty normal-build stand-in: hide toggles, the hidden icon and its tooltip, the "Only hidden" filter, the label hide action; the full-mode preview property for the pre-ticked hidden toggle (adult / softcore) and the code reading it; anything else found by searching for hidden, canHide, adult and softcore. Pages and shared components only use these through the designated files.
+- 12.3 Two Angular build configurations (normal and full) using fileReplacements and/or compile-time constants (define), so the normal build contains no full-mode code, texts or property names. No source maps in either production build.
+- 12.4 Build check: extend the R28 frontend architecture script, or add one next to it, run by npm test and by the Docker build. After a normal production build it searches the output for full-mode markers (e.g. hidden, Hidden, canHide, onlyHidden, adult, softcore, and the full build's file names) and fails on any hit. Prove it fails once by deliberately importing a full-mode component, then revert.
+- 12.5 Backend serving (config/, security/, as architecture.md allows): the same URLs for everyone; unauthenticated and normal sessions get the normal build (it contains the login page); full sessions get the full build; a non-full request for any full-build file gets exactly the same bare 404 as an unknown path; index.html with `Cache-Control: no-store`, hashed assets may be cached; the frontend does a full page reload after login and logout so the right build loads. The Dockerfile builds both variants into the image. The SPA fallback never shadows `/api/**`.
+- 12.6 API surface (R30 item 1): in normal mode, `PATCH /api/tags/{id}` and `/api/genres/{id}` answer exactly like an unknown path, and list endpoints don't accept or mention a hidden parameter. Check every other endpoint and parameter for full-only meaning and do the same.
+- 12.7 Tests: backend: as a normal session and without a session, every full-build file and the full-only endpoints are byte-identical to an unknown path; full sessions get the full index.html; cache headers; `HiddenModeLeakTest` and `WRITE_ENDPOINT_TESTS` updated. Frontend: specs for both variants; the build check from 12.4.
+- 12.8 Docs: finish R30 (reword plan.md Context item 3 to what is now guaranteed, remove or adjust the residual risk the split closes); update architecture.md, CLAUDE.md Commands (how to build and serve each variant, ng serve per configuration) and the add-a-field checklist if affected.
+- 12.9 Manual check with a throwaway run (never the real DB): logged out and as a normal session, devtools → Sources and Network, search the loaded files for the markers: none found; log in as full: hide toggle, icon and filter work; log out and in as normal: the full build is gone after the reload.
+- 12.10 Self-review of step 12's code.
+
+**Done when:** all tests and both builds are green, the build check passes, and the manual check finds no full-mode trace in a normal session.
