@@ -23,8 +23,6 @@ import com.pmdb.repository.spec.EntrySpecs;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -187,21 +185,10 @@ public class EntryService {
 		return withStates(ctx, entry);
 	}
 
-	/** Seasons are for series only, with unique season numbers. */
-	static void validateSeasons(Entry entry, EntryInput input, Map<String, String> errors) {
-		if (!input.present().contains(EntryInput.SEASONS) || input.seasons() == null || input.seasons().isEmpty()) {
-			return;
-		}
-		if (entry.getType() != EntryType.SERIES) {
-			errors.put(EntryInput.SEASONS, "Seasons do not apply to " + entry.getType());
-			return;
-		}
-		Set<Integer> numbers = new HashSet<>();
-		for (SeasonInfo s : input.seasons()) {
-			if (!numbers.add(s.seasonNumber())) {
-				errors.put(EntryInput.SEASONS, "Season " + s.seasonNumber() + " is listed twice");
-				return;
-			}
+	/** The season rules ({@link SeasonRules#validate}) for the seasons the input mentions. */
+	private static void validateSeasons(Entry entry, EntryInput input, Map<String, String> errors) {
+		if (input.present().contains(EntryInput.SEASONS)) {
+			SeasonRules.validate(entry.getType(), input.seasons(), errors);
 		}
 	}
 

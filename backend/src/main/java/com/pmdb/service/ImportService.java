@@ -143,7 +143,7 @@ public class ImportService {
 		}
 		Entry scratch = new Entry(input.type(), null);
 		fieldStates.prepare(scratch, input, ctx.fullAccess(), true, errors);
-		EntryService.validateSeasons(scratch, input, errors);
+		SeasonRules.validate(input.type(), input.seasons(), errors);
 		validateLabels(e, errors);
 		validateWatchData(e, errors);
 		return errors;
@@ -186,16 +186,13 @@ public class ImportService {
 
 	/** Progress against the file's seasons, and the dates, of every watchthrough. */
 	private static void checkProgress(ImportedEntry e, Map<String, String> errors) {
-		List<SeasonInfo> seasonInfos = e.input().seasons() == null ? List.of() : e.input().seasons();
-		List<SeriesSeason> rows = seasonInfos.stream()
-			.map(s -> new SeriesSeason(null, s.seasonNumber(), s.episodeCount()))
-			.toList();
+		List<SeasonInfo> seasons = e.input().seasons() == null ? List.of() : e.input().seasons();
 		List<ImportedEntry.Watchthrough> list = e.watchthroughs();
 		for (int i = 0; i < list.size(); i++) {
 			ImportedEntry.Watchthrough w = list.get(i);
 			String prefix = "watchthroughs[" + i + "].";
 			try {
-				WatchthroughService.checkProgress(rows, w.currentSeason(), w.currentEpisode());
+				SeasonRules.checkProgress(seasons, w.currentSeason(), w.currentEpisode());
 			}
 			catch (FieldValidationException ex) {
 				ex.errors().forEach((key, message) -> errors.put(prefix + key, message));

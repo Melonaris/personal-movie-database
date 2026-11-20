@@ -183,7 +183,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 
   `WatchthroughService` maps its rows to `SeasonInfo` once per call. `EntryService.validateSeasons` and `WatchthroughService.checkProgress` go private or away. `ImportService` passes `input.seasons()` directly. Add a small `SeasonRulesTest` (no Spring); `WatchthroughTest`, `ExportImportTest` and `EntryControllerTest` must stay green unchanged.
 - **Layer:** service · **Size:** M · **Depends on:** none
-- Status: open
+- Status: done (`service/SeasonRules` with `validate`, `checkProgress`, `progress` on `List<SeasonInfo>`, plus `SeasonRulesTest`; `EntryService.validateSeasons` private (only the "present" check), `WatchthroughService.checkProgress` gone, the import no longer builds `SeriesSeason` rows; architecture.md → Watch tracking)
 
 ### R40: The "by title" and "oldest first" entry sorts are defined in three services
 - **Files:** `backend/src/main/java/com/pmdb/service/EntryService.java` 122-131 (`sortOf`, private), 23-33 (imports out of order: `HashSet` after `Map`, `Sort.Order` before `Sort`); `TaskService.java` 43 (`ORDER`, the same as `sortOf(TITLE)`); `ExportService.java` (`OLDEST_FIRST`); review notes 7.3 and 8.1.
