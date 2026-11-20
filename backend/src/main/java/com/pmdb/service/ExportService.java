@@ -30,7 +30,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ExportService {
 
-	private static final Sort OLDEST_FIRST = Sort.by("createdAt", "id");
+	/**
+	 * Oldest first; entries with the same creation time by title ignoring case, then by id, so every export of the same
+	 * data has the same order (review R48; the import gives file entries without a creation time increasing ones).
+	 */
+	private static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("title").ignoreCase(),
+			Sort.Order.asc("id"));
 
 	private final EntryRepository entries;
 

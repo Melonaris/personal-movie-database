@@ -408,6 +408,37 @@ class ExportImportTest {
 		assertThat(read(post(normal, "/api/import", file)).get("errors").toString()).contains("skip");
 	}
 
+	/**
+	 * Review R48: entries imported in one request without a creation time used to get {@code Instant.now()} each, which
+	 * ties often (the Windows clock steps by about 0.5 ms), and ties came out in random id order. 40 entries make a
+	 * random order all but certain to show; the titles run backwards, so neither the title nor chance gives file order.
+	 */
+	@Test
+	void entriesWithoutACreationTimeKeepTheFileOrderInEveryExport() throws Exception {
+		List<String> titles = new ArrayList<>();
+		for (int i = 40; i > 0; i--) {
+			titles.add("Entry %02d".formatted(i));
+		}
+		JsonNode file = fileOf(titles.stream().map(t -> "{\"type\":\"MOVIE\",\"title\":\"" + t + "\"}").toArray(String[]::new));
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode first = export(normal);
+		assertThat(titles(first)).containsExactlyElementsOf(titles);
+		assertThat(titles(export(full))).containsExactlyElementsOf(titles);
+		assertThat(withoutTimestamp(export(normal))).isEqualTo(withoutTimestamp(first));
+	}
+
+	/** Entries with the same creation time in the file come out by title (ignoring case), the same in every export. */
+	@Test
+	void entriesWithTheSameCreationTimeAreExportedByTitle() throws Exception {
+		JsonNode file = fileOf("{\"type\":\"MOVIE\",\"title\":\"b\",\"createdAt\":\"2020-01-01T00:00:00Z\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"C\",\"createdAt\":\"2020-01-01T00:00:00Z\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"a\",\"createdAt\":\"2020-01-01T00:00:00Z\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"D\",\"createdAt\":\"2020-01-01T00:00:00Z\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"older\",\"createdAt\":\"2019-01-01T00:00:00Z\"}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(titles(export(normal))).containsExactly("older", "a", "b", "C", "D");
+	}
+
 	@Test
 	void anImportedEntryKeepsItsCreationTimeAndIsAnOrdinaryEntry() throws Exception {
 		JsonNode file = fileOf("{\"type\":\"SERIES\",\"title\":\"Old\",\"createdAt\":\"2015-03-04T05:06:07Z\","

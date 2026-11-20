@@ -165,7 +165,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 - **What's wrong:** in a full `./mvnw test` run, `entriesAtTheSkippedPositionsAreLeftOut` failed once with `["Three", "One"]` instead of `["One", "Three"]`; it passed 3 times in a row when run alone. Entries imported in one request get the same (or indistinguishable) `createdAt`, and the export sorts only by `createdAt`, so the order of ties depends on the database. The export file's order is then not stable between two exports of the same data, and the round-trip tests can flake.
 - **Fix:** test first: import several entries in one request (equal `createdAt`) and assert that two exports return the same order, matching the file order. Then add a deterministic tie-breaker to the export sort: for entries with equal `createdAt`, keep the import/insert order if there is a stable column for it; otherwise sort by `createdAt`, then `title` (ignoring case), then `id`, and make the import assign strictly increasing `createdAt` for entries without one in the file (e.g. base time plus the file position in microseconds), so file order survives a round trip. Pick the smallest change that makes the order deterministic and file-order-preserving, document it in architecture.md → "Export and import".
 - **Layer:** service / repository, tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (import gives entries without `createdAt` the start plus their file position in µs; export sorts by `createdAt`, `title` ignoring case, `id`; two `ExportImportTest` tests, 40 entries in file order and equal `createdAt` by title, both failed before)
 
 ---
 

@@ -18,6 +18,8 @@ import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,14 +94,17 @@ public class ImportService {
 
 	/**
 	 * Creates the entries of the file except those at the positions in {@code skip} (the duplicates the user chose not
-	 * to import). Any invalid entry stops the whole import before anything is written.
+	 * to import). Any invalid entry stops the whole import before anything is written. An entry without a creation time
+	 * gets the import's start plus its file position in microseconds (the database's precision), so these entries are
+	 * strictly ordered as in the file and the export (oldest first) keeps that order (review R48).
 	 */
 	public ImportResult importEntries(SessionContext ctx, List<ImportedEntry> file, Set<Integer> skip) {
 		validate(ctx, file, skip);
+		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		int imported = 0;
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
-				create(ctx, file.get(i));
+				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS));
 				imported++;
 			}
 		}
@@ -205,15 +210,16 @@ public class ImportService {
 	// Creating
 	// -----------------------------------------------------------------------------------------------------------------
 
-	/** Creates one validated entry with its labels, seasons and watch data. */
-	private void create(SessionContext ctx, ImportedEntry e) {
+	/**
+	 * Creates one validated entry with its labels, seasons and watch data; it keeps the file's creation time, else it
+	 * gets {@code fallbackCreatedAt}.
+	 */
+	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt) {
 		EntryInput input = e.input();
 		Entry entry = new Entry(input.type(), null);
 		fieldStates.prepare(entry, input, ctx.fullAccess(), true, new LinkedHashMap<>()).run();
 		entry.setHidden(ctx.fullAccess() && Boolean.TRUE.equals(input.hidden()));
-		if (e.createdAt() != null) {
-			entry.setCreatedAt(e.createdAt());
-		}
+		entry.setCreatedAt(e.createdAt() != null ? e.createdAt() : fallbackCreatedAt);
 		labels.link(ctx, entry, e.tags(), e.genres());
 		entries.save(entry);
 		if (input.seasons() != null && !input.seasons().isEmpty()) {
