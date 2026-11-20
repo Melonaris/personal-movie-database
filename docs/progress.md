@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 12, sub-task 12.1 (then 11.3c, the focused review of step 12's changes)
+- **Next:** Step 12, sub-task 12.2 (then 11.3c, the focused review of step 12's changes)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -141,7 +141,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [ ] Step 11 done criteria verified
 
 ### Step 12: Frontend split into a normal and a full build (opus, high)
-- [ ] 12.1 Design note in architecture.md ("Normal and full build")
+- [x] 12.1 Design note in architecture.md ("Normal and full build")
 - [ ] 12.2 Full-mode pieces extracted, with empty normal-build stand-ins
 - [ ] 12.3 Two Angular build configurations, no source maps
 - [ ] 12.4 Build check for full-mode markers in the normal build
