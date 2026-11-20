@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.3a wave 2 (then waves 3 and 4, 11.3b, step 12, 11.3c)
+- **Next:** Step 11, sub-task 11.3a wave 3 (then waves 4 and 5, 11.3b, step 12, 11.3c)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -129,12 +129,12 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 11.2 User approved findings and waves (2026-11-19: 11.3a/b/c plan; R47 moved to step 12)
 - [ ] 11.3a Findings without user input, per wave:
   - [x] wave 1 (sonnet, medium): R27, R28, R29, R31, R32, R33, R30 item 2
-  - [ ] wave 2 (opus, high): R36, R37 (incl. optional TZ setting)
+  - [x] wave 2 (opus, high): R36, R37 (incl. optional TZ setting), R48
   - [ ] wave 3 (opus, high): R39, R40, R41, R42
   - [ ] wave 4 (sonnet, medium): R43, R44
   - [ ] wave 5 (sonnet, medium): R45, R46
 - [ ] 11.3b User decisions R34, R38, R35 asked and applied (opus, high)
-- [ ] 11.3c Focused review of step 12's changes (opus, high), R48+
+- [ ] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2)
 - [ ] Step 11 done criteria verified
 
 ### Step 12: Frontend split into a normal and a full build (opus, high)
@@ -175,6 +175,13 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 21: Step 11, 11.3a wave 2 (correctness, opus)
+- R36, R37 and R48 done, one commit each (`review R36`, `review R37`, `review R48`); Status lines set. Interrupted once by the usage limit before anything was written; restarted from eea840a.
+- R36: quick fill with a field filter stays on the position when the saved task no longer misses that field (`tasks.page.spec.ts`, failed with `page=1` before).
+- R37: new `utils/dates.ts` (`localDate`, `localDay`, listed in architecture.md) used by the watch log, the watchthrough start (`startedOn`), `WatchService.finish` / `abandon` (`{finishedOn}`, new `EndWatchthroughRequest` model), the trash's "deleted" day and the export file name. Specs fix the clock at 00:30 local time with `vi.setSystemTime` (a literal expected date, TZ independent; it shows the UTC bug in any zone east of UTC, e.g. this PC's Europe/Zurich). Optional TZ: `TZ: ${TZ:-UTC}` on the `app` service, `TZ=` in `.env.example`, a README line. Checked with `docker compose -p pmdb-tztest config` on a verbatim copy of the compose file in the scratchpad (dummy env files; empty → `UTC`, set → the zone) and a throwaway `eclipse-temurin:21.0.9_10-jdk` container (the JVM follows `TZ`); no `app`, no backend and nothing against `pmdb-db` / `pmdb-pgdata` was started.
+- R48: the import gives every file entry without `createdAt` the import's start (µs) plus its file position in µs, and the export sorts by `createdAt`, `title` ignoring case, `id`. The Windows clock steps by about 0.5 ms, so imported entries tied often and came out in random-UUID order. Two new `ExportImportTest` tests (40 entries keep the file order in normal and full exports; equal `createdAt` by title) both failed before. Documented in architecture.md → Export and import.
+- Tests: backend **365** (363 + 2), 0 failures, 5 skipped live tests; frontend **227** (220 + 7), architecture check passed.
 
 ### Session 20: Step 11, 11.3a wave 1 (rules and docs, sonnet)
 - R27, R28, R29, R31, R32, R33 and R30 item 2 done, one commit each (`review R27` … `review R33`); R30 is `partly done`: item 1 and the Context item 3 rewording wait for step 12.8 (the frontend split). Each Status line in `docs/review-2026-11-18-final.md` is set.
