@@ -229,7 +229,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 - **What's wrong:** with more than 200 entries in the trash, the rest are invisible, and the confirmation says "Delete all 200 entries…" while `DELETE /api/trash` deletes all of them. That is a permanent deletion with a wrong count.
 - **Fix:** spec first: a page answer with 200 items and `total: 250` → the confirmation text contains 250, and the page says "Showing 200 of 250". Keep the page's `total` in a signal and use it in the confirmation. Either add a `mat-paginator` like the list page (preferred: same pattern), or show the "Showing n of total" line.
 - **Layer:** frontend · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (mat-paginator on the trash page; confirmation uses the page's total; spec added)
 
 ---
 

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
 import { Entry } from '../../models/entry.model';
 import { TrashService } from '../../services/trash.service';
@@ -10,7 +11,7 @@ import { localDay } from '../../utils/dates';
 /** Deleted entries with Restore and Delete permanently; Empty trash. Permanent deletion asks for confirmation. */
 @Component({
   selector: 'app-trash-page',
-  imports: [MatButtonModule, MatListModule, HiddenIconComponent],
+  imports: [MatButtonModule, MatListModule, MatPaginatorModule, HiddenIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trash.page.html',
   styleUrl: './trash.page.scss',
@@ -21,6 +22,10 @@ export class TrashPage implements OnInit {
   readonly entries = signal<Entry[]>([]);
   readonly loaded = signal(false);
   readonly error = signal<string | null>(null);
+  /** All entries in the trash (the list shows one page); "Empty trash" deletes all of them. */
+  readonly total = signal(0);
+  readonly page = signal(0);
+  readonly size = signal(200);
 
   /** Asks before deleting for good; replaceable in tests. */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -30,13 +35,26 @@ export class TrashPage implements OnInit {
   }
 
   reload(): void {
-    this.service.list(0, 200).subscribe({
+    this.service.list(this.page(), this.size()).subscribe({
       next: (p) => {
+        if (!p.items.length && p.total > 0 && this.page() > 0) {
+          // the last entry of the last page is gone: go back to the first page
+          this.page.set(0);
+          this.reload();
+          return;
+        }
         this.entries.set(p.items);
+        this.total.set(p.total);
         this.loaded.set(true);
       },
       error: (err: unknown) => this.error.set(failureMessage(err, 'Could not load the trash.')),
     });
+  }
+
+  onPage(event: PageEvent): void {
+    this.page.set(event.pageIndex);
+    this.size.set(event.pageSize);
+    this.reload();
   }
 
   restore(e: Entry): void {
@@ -50,7 +68,7 @@ export class TrashPage implements OnInit {
   }
 
   emptyTrash(): void {
-    const n = this.entries().length;
+    const n = this.total();
     if (this.confirm(`Delete all ${n} entries in the trash permanently? This can't be undone.`)) {
       this.service.empty().subscribe(this.afterChange('Could not empty the trash.'));
     }

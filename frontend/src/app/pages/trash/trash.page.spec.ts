@@ -88,6 +88,20 @@ describe('TrashPage', () => {
     expect(el().textContent).toContain('The trash is empty.');
   });
 
+  it('names the real total in the confirmation and pages through a long trash', async () => {
+    const items = Array.from({ length: 200 }, (_, i) => deleted(normalEntry(String(i), `Film ${i}`)));
+    fixture = TestBed.createComponent(TrashPage);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/trash').flush({ items, total: 250, page: 0, size: 200 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el().querySelector('mat-paginator')).not.toBeNull();
+    const confirm = vi.fn().mockReturnValue(false);
+    fixture.componentInstance.confirm = confirm;
+    (el().querySelector('button.empty-trash') as HTMLButtonElement).click();
+    expect(confirm.mock.calls[0][0]).toContain('250');
+  });
+
   it('shows why a restore failed and reloads the list', async () => {
     await render([deleted(normalEntry('1', 'Heat'))]);
     (el().querySelector('button.restore') as HTMLButtonElement).click();

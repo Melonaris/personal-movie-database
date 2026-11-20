@@ -23,3 +23,12 @@
     }
   }
 </mat-list>
+@if (total() > size()) {
+  <mat-paginator
+    [length]="total()"
+    [pageIndex]="page()"
+    [pageSize]="size()"
+    [pageSizeOptions]="[50, 100, 200]"
+    (page)="onPage($event)"
+  />
+}
