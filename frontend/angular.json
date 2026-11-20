@@ -48,7 +48,8 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "sourceMap": false
             },
             "development": {
               "optimization": false,
@@ -56,6 +57,7 @@
               "sourceMap": true
             },
             "full": {
+              "outputPath": "dist/frontend-full",
               "fileReplacements": [
                 {
                   "replace": "src/app/components/entry-options/entry-options.component.ts",
@@ -90,6 +92,9 @@
             },
             "development": {
               "buildTarget": "frontend:build:development"
+            },
+            "full": {
+              "buildTarget": "frontend:build:development,full"
             }
           },
           "defaultConfiguration": "development",
