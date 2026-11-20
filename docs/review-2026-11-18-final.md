@@ -124,7 +124,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
   - Docs (script header, README 77): for a fresh volume, run `docker compose up -d db`, then the restore, then `docker compose up -d app`.
 - User decision (2026-11-20): "Yes, as described" — `restore.sh` drops and recreates the `public` schema in one transaction before restoring (so a backup made before a migration restores cleanly over a migrated database), and refuses to run while the `pmdb-app` container is running. Fix the docs that say to start the full stack during a restore.
 - **Layer:** ops · **Size:** M · **Depends on:** none
-- Status: open
+- Status: done (`restore.sh` makes SQL with `pg_restore` first, then one `psql --single-transaction` with `ON_ERROR_STOP`: drop and recreate `public` like a fresh database's, then the dump; new `--app-container` / `PMDB_APP_CONTAINER`, default `pmdb-app`, refused while it runs; header, README, CLAUDE.md, plan.md; tested on throwaway `pmdb-backup-test-*` containers with real Flyway, the old script reproduced the V4 "already exists" failure first, see progress.md Session 25)
 
 ### R36: Quick fill with a field filter skips the next task after a partial answer
 - **Files:** `frontend/src/app/pages/tasks/tasks.page.ts` 153-171 (`save`, line 168).

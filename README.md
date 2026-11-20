@@ -75,11 +75,18 @@ Never run `docker compose down -v`: it deletes the database volume.
 ```
 scripts/backup.sh                          # dump of container pmdb-db into backups/pmdb-<timestamp>.dump
 scripts/backup.sh --container NAME --out-dir DIR
-scripts/restore.sh backups/pmdb-<timestamp>.dump   # asks for confirmation; --yes skips it; --container NAME
+docker compose stop app                    # restore.sh refuses while the app container runs
+scripts/restore.sh backups/pmdb-<timestamp>.dump   # asks for confirmation; --yes skips it; --container NAME, --app-container NAME
+docker compose up -d app                   # migrates the restored data to the current version, if needed
 ```
 The scripts need Docker and run from Git Bash, WSL, Linux or macOS. `backup.sh` runs `pg_dump -Fc` inside the container and
 copies the file out (no shell redirect, so the binary dump stays intact); credentials come from the container's own
-environment and are never printed. `restore.sh` uses `pg_restore --clean --if-exists`, so it **replaces** the database
-contents: stop the backend first. To restore into a fresh volume, start an empty database (`docker compose up -d` on a new
-volume), then run `restore.sh`. `*.dump` files and `backups/` are git-ignored. The in-app JSON export / import (plan.md →
+environment and are never printed. `restore.sh` **replaces** the whole database: in one transaction it drops and
+recreates the schema `public` and then runs the dump, so a backup made before a migration (e.g. the one before the first
+start migrated the database) restores cleanly over a migrated database; if anything fails, the transaction is rolled
+back and the old data stays. It refuses while the app container (`pmdb-app`, or `--app-container NAME` /
+`PMDB_APP_CONTAINER`) is running; a backend started by hand (`./mvnw spring-boot:run`) must be stopped too. To restore
+into a fresh volume: `docker compose up -d db`, then `restore.sh`, then `docker compose up -d app` (not `docker compose
+up -d` before the restore: that starts the app, which migrates the empty database). `*.dump` files and `backups/` are
+git-ignored. The in-app JSON export / import (plan.md →
 Backup & export) is separate and not a substitute for a database backup.
