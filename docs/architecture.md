@@ -27,7 +27,8 @@ com.pmdb
                          SeasonInfo, SimilarEntry, TmdbValues, TmdbSearchHit, TmdbDiff, Task, TaskInbox, NewSavedSearch,
                          ExportedEntry, ImportedEntry, ImportPreview, ImportResult
   repository/            Spring Data JPA interfaces
-    spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification)
+    spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification);
+                         the entry sort orders, EntrySorts
   security/              session cookie, SessionAuthFilter, SessionContext argument resolver, session cleanup job,
                          hash-password command, password-hash startup check (the login rules, LoginRateLimiter and
                          SessionTokens, are in service/ next to AuthService)
@@ -78,6 +79,7 @@ Hidden mode is security-relevant (plan.md → Feature 3 and its leak checklist).
 - `EntrySpecs`: `notDeleted()`, `inTrash()`, `hasId(id)`, `ofType(type)`, `appliesTo(appliesTo)`, `hiddenIs(flag)` (full mode only), `hasTmdbId(id)`, `hasStatus(status)`, `statusIsMissing()`, `hasValue(attr)` / `isUnknown(key, attr)` / `isMissing(key, attr)` (field states of a column), `hasLabel(ctx, collection, names)` (EXISTS on a label the session may see), `quickFilter(filter)` (Watchlist / Watched / Currently watching / Status needs input), `currentlyWatching()` (EXISTS on an IN_PROGRESS watchthrough; a `Specification`, so `quickFilter` returns a `Specification` too), `fieldIsMissing(ctx, field)` (the field applies to the entry's type and is MISSING: a column null without marker, a label field without a label the session may see) and `hasOpenTask(ctx, fields)` (any of them missing; no fields = nothing) for the tasks
 - `SpecificationBuilder`: the dynamic search's tree → `Specification<Entry>` and its `Sort` (see "Dynamic search")
 - `LabelSpecs`: `nameContains(q)`, `hasId(id)`, `nameEqualsIgnoreCase(name)`, `tmdbGenreIdIsNull()`, `tmdbGenreIdIn(ids)`, the sort `BY_NAME`
+- `EntrySorts` (review R40): `BY_TITLE` (title ignoring case, then id: the list's TITLE sort, the tasks, the duplicate check), `OLDEST_FIRST` (the export: `createdAt`, title, id) and `of(EntrySort)` (the entry list's sorts)
 
 Entry specs are `PredicateSpecification`s, so they also compose into counts and deletes (`DeleteSpecification`); label visibility needs a subquery and is a `Specification`. A null argument means "no restriction" (`unrestricted()`), so optional filters compose without `if`s. Sorting is a Spring Data `Sort` (case-insensitive title, `nullsLast` for the release date).
 

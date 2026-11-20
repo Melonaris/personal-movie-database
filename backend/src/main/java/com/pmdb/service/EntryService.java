@@ -13,12 +13,12 @@ import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.Tag;
-import com.pmdb.model.enums.EntrySort;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
+import com.pmdb.repository.spec.EntrySorts;
 import com.pmdb.repository.spec.EntrySpecs;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,8 +27,6 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort.Order;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -78,7 +76,7 @@ public class EntryService {
 			// the "only hidden / only visible" filter exists in full mode only
 			.and(ctx.fullAccess() ? EntrySpecs.hiddenIs(query.hidden()) : PredicateSpecification.unrestricted());
 		Page<Entry> page = entries.findLive(ctx, filter,
-				PageRequest.of(query.page(), query.size(), sortOf(query.sort())));
+				PageRequest.of(query.page(), query.size(), EntrySorts.of(query.sort())));
 		return withStates(ctx, page);
 	}
 
@@ -101,7 +99,7 @@ public class EntryService {
 		if (tmdbId != null) {
 			Specification<Entry> sameTmdbId = Specification.where(EntrySpecs.ofType(type))
 				.and(EntrySpecs.hasTmdbId(tmdbId));
-			for (Entry e : entries.findAllLive(ctx, sameTmdbId, sortOf(EntrySort.TITLE))) {
+			for (Entry e : entries.findAllLive(ctx, sameTmdbId, EntrySorts.BY_TITLE)) {
 				result.put(e.getId(), new SimilarEntry(e.getId(), e.getType(), e.getTitle(), e.getOriginalTitle(),
 						e.getReleaseDate(), e.isHidden(), true, 1.0));
 			}
@@ -115,17 +113,6 @@ public class EntryService {
 			}
 		}
 		return List.copyOf(result.values());
-	}
-
-	private static Sort sortOf(EntrySort sort) {
-		Order id = Order.asc("id");
-		Order title = Order.asc("title").ignoreCase();
-		return switch (sort) {
-			case TITLE -> Sort.by(title, id);
-			case CREATED -> Sort.by(Order.desc("createdAt"), id);
-			case UPDATED -> Sort.by(Order.desc("updatedAt"), id);
-			case RELEASE_DATE -> Sort.by(Order.desc("releaseDate").nullsLast(), title, id);
-		};
 	}
 
 	/**

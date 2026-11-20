@@ -10,14 +10,13 @@ import com.pmdb.model.TaskInbox;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.spec.EntrySorts;
 import com.pmdb.repository.spec.EntrySpecs;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.domain.Sort.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,9 +37,6 @@ public class TaskService {
 	static final String NO_TASK_FIELD = "is not a field that needs input";
 
 	public static final int DEFAULT_SIZE = 50;
-
-	/** Stable order for the inbox and the quick-fill: title, then id. */
-	private static final Sort ORDER = Sort.by(Order.asc("title").ignoreCase(), Order.asc("id"));
 
 	private final FieldMetadataService metadata;
 
@@ -69,7 +65,8 @@ public class TaskService {
 			.map(f -> new TaskInbox.FieldCount(f.key(), entries.countLive(ctx, EntrySpecs.fieldIsMissing(ctx, f))))
 			.filter(c -> c.count() > 0)
 			.toList();
-		PageRequest request = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, EntryListQuery.MAX_SIZE), ORDER);
+		PageRequest request = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, EntryListQuery.MAX_SIZE),
+				EntrySorts.BY_TITLE);
 		Page<Entry> found = entries.findLive(ctx, EntrySpecs.hasOpenTask(ctx, selected), request);
 		List<Task> tasks = entryService.withStates(ctx, found.getContent()).stream().map(e -> task(ctx, e)).toList();
 		return new TaskInbox(counts, new PageImpl<>(tasks, found.getPageable(), found.getTotalElements()));

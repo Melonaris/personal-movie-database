@@ -11,12 +11,12 @@ import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
+import com.pmdb.repository.spec.EntrySorts;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,13 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class ExportService {
-
-	/**
-	 * Oldest first; entries with the same creation time by title ignoring case, then by id, so every export of the same
-	 * data has the same order (review R48; the import gives file entries without a creation time increasing ones).
-	 */
-	private static final Sort OLDEST_FIRST = Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("title").ignoreCase(),
-			Sort.Order.asc("id"));
 
 	private final EntryRepository entries;
 
@@ -58,7 +51,7 @@ public class ExportService {
 
 	/** All entries the session may see, oldest first. */
 	public List<ExportedEntry> export(SessionContext ctx) {
-		List<Entry> live = entries.findAllLive(ctx, Specification.unrestricted(), OLDEST_FIRST);
+		List<Entry> live = entries.findAllLive(ctx, Specification.unrestricted(), EntrySorts.OLDEST_FIRST);
 		Map<UUID, List<SeriesSeason>> seasonsByEntry = byEntry(seasons.findAllVisible(ctx), SeriesSeason::getEntryId);
 		Map<UUID, List<WatchEvent>> eventsByEntry = byEntry(watchEvents.findAllVisible(ctx), e -> e.getEntry().getId());
 		Map<UUID, List<Watchthrough>> throughsByEntry = byEntry(watchthroughs.findAllVisible(ctx),

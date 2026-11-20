@@ -190,7 +190,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 - **What's wrong:** the title sort (title ignoring case, then id) exists twice, and the tasks and the list agree only by copy. The architecture puts sorting next to the specs ("Sorting is a Spring Data `Sort`").
 - **Fix:** add `repository/spec/EntrySorts` with `BY_TITLE`, `OLDEST_FIRST` and `of(EntrySort)` (the `sortOf` switch). `EntryService`, `TaskService` and `ExportService` use it. Fix `EntryService`'s import order in the same commit. No behavior change; `TaskServiceTest`, `EntryControllerTest` and `ExportImportTest` must stay green. Mention `EntrySorts` in architecture.md → "Specifications compose".
 - **Layer:** repository, service · **Size:** S · **Depends on:** R39 (both touch `EntryService`)
-- Status: open
+- Status: done (`repository/spec/EntrySorts` with `BY_TITLE`, `OLDEST_FIRST`, `of(EntrySort)`, used by `EntryService`, `TaskService`, `ExportService`; `EntryService` imports in order; architecture.md → Specifications compose. `TrashService`'s "deleted last first" sort stays where it is: not part of this finding)
 
 ### R41: "Continue watching" is sorted by creation time but documented as "most recently started"
 - **Files:** `backend/src/main/java/com/pmdb/repository/WatchthroughRepository.java` 28, 73-81 (`findAllRunning` with `NEWEST_FIRST` = `createdAt desc`); `frontend/src/app/services/watch.service.ts` 62.
