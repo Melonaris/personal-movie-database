@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.3a wave 4 (then wave 5, 11.3b, step 12, 11.3c)
+- **Next:** Step 11, sub-task 11.3a wave 5 (then 11.3b, step 12, 11.3c)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -131,7 +131,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
   - [x] wave 1 (sonnet, medium): R27, R28, R29, R31, R32, R33, R30 item 2
   - [x] wave 2 (opus, high): R36, R37 (incl. optional TZ setting), R48
   - [x] wave 3 (opus, high): R39, R40, R41, R42
-  - [ ] wave 4 (sonnet, medium): R43, R44
+  - [x] wave 4 (sonnet, medium): R43, R44
   - [ ] wave 5 (sonnet, medium): R45, R46
 - [ ] 11.3b User decisions R34, R38, R35 asked and applied (opus, high)
 - [ ] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2)
@@ -175,6 +175,12 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 23: Step 11, 11.3a wave 4 (upper layers, sonnet)
+- R43 and R44 done, one commit each; Status lines set.
+- R43: `ApiExceptionHandler.unreadable` keys a mistyped value under `entries`, `filter` or `sort` by its full Jackson path (`entries[1].type`, `filter.children[0].cmp`), unlabelled; other properties keep `fieldKey` plus label. Tests: `ExportImportTest.aMistypedValueIsReportedWithItsPositionInTheFile`, `SearchControllerTest.aMistypedComparatorIsReportedWithItsPosition` (both failed before). No frontend change needed (`positionLabel` already words these keys).
+- R44: the trash page has `total`/`page`/`size` signals and a `mat-paginator` (shown when total > size; sizes 50/100/200, default 200); "Empty trash" confirms with the real total; an emptied last page falls back to page 0. New spec failed before.
+- Tests: backend **375** (373 + 2), 0 failures, 5 skipped live tests; frontend **228** (227 + 1), architecture check passed.
 
 ### Session 22: Step 11, 11.3a wave 3 (foundations, opus)
 - R39, R40, R41 and R42 done, one commit each (`review R39` … `review R42`); Status lines set. No behavior change except R41.
