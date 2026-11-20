@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.3a wave 3 (then waves 4 and 5, 11.3b, step 12, 11.3c)
+- **Next:** Step 11, sub-task 11.3a wave 4 (then wave 5, 11.3b, step 12, 11.3c)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -130,7 +130,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [ ] 11.3a Findings without user input, per wave:
   - [x] wave 1 (sonnet, medium): R27, R28, R29, R31, R32, R33, R30 item 2
   - [x] wave 2 (opus, high): R36, R37 (incl. optional TZ setting), R48
-  - [ ] wave 3 (opus, high): R39, R40, R41, R42
+  - [x] wave 3 (opus, high): R39, R40, R41, R42
   - [ ] wave 4 (sonnet, medium): R43, R44
   - [ ] wave 5 (sonnet, medium): R45, R46
 - [ ] 11.3b User decisions R34, R38, R35 asked and applied (opus, high)
@@ -175,6 +175,14 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 22: Step 11, 11.3a wave 3 (foundations, opus)
+- R39, R40, R41 and R42 done, one commit each (`review R39` … `review R42`); Status lines set. No behavior change except R41.
+- R39: new package-private `service/SeasonRules` (`validate`, `checkProgress`, `progress` → `Progress(inSeason, watched, total)`, all on `List<SeasonInfo>`) with `SeasonRulesTest` (no Spring). `EntryService.validateSeasons` is private and only does the "seasons present" check; `WatchthroughService.checkProgress` is gone (rows mapped to `SeasonInfo` once per call); the import passes the file's seasons directly and builds no `SeriesSeason` rows. architecture.md → Watch tracking.
+- R40: `repository/spec/EntrySorts` (`BY_TITLE`, `OLDEST_FIRST`, `of(EntrySort)`) used by `EntryService`, `TaskService`, `ExportService`; architecture.md → Specifications compose. `TrashService`'s own `deletedAt` sort was left alone (not in the finding).
+- R41: `WatchthroughRepository.RECENTLY_STARTED` (`startedOn` desc nulls last, `createdAt` desc, `id`) for `findAllRunning`; `findForEntry` keeps `NEWEST_FIRST`. The new `WatchthroughTest` case failed before (the later-created, earlier-started series came first).
+- R42: `FieldMetadata.labelCollection()` (throws `IllegalStateException` for a non-JOIN field) replaces the two `substring`s in `EntrySpecs` and `SpecificationBuilder`; one case in `FieldMetadataServiceTest`.
+- Tests: backend **373** (365 + 8), 0 failures, 5 skipped live tests (ArchitectureTest and the leak tests included); frontend **227**, architecture check passed.
 
 ### Session 21: Step 11, 11.3a wave 2 (correctness, opus)
 - R36, R37 and R48 done, one commit each (`review R36`, `review R37`, `review R48`); Status lines set. Interrupted once by the usage limit before anything was written; restarted from eea840a.
