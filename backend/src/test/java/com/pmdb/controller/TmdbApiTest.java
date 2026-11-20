@@ -3,6 +3,7 @@ package com.pmdb.controller;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.pmdb.controller.EntryApi.movie;
+import static com.pmdb.controller.EntryApi.ok;
 import static com.pmdb.controller.EntryApi.read;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,6 +14,7 @@ import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,11 +74,6 @@ class TmdbApiTest {
 	@AfterEach
 	void tearDown() {
 		TestData.wipe(jdbc);
-	}
-
-	private JsonNode ok(MockHttpServletResponse r) throws Exception {
-		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-		return read(r);
 	}
 
 	private static List<String> texts(JsonNode list) {
@@ -228,26 +225,7 @@ class TmdbApiTest {
 
 	/** The add flow end to end: the preview's values, plus the status the user chooses, are a valid create. */
 	private JsonNode addFromPreview(String type, int tmdbId, String status) throws Exception {
-		ObjectNode request = (ObjectNode) ok(api.get(normal, "/api/tmdb/preview?type=" + type + "&tmdbId=" + tmdbId));
-		request.remove("seasonCount");
-		request.remove("totalEpisodes");
-		// applying TMDB's genres: their TMDB ids, resolved by the server
-		ArrayNode ids = JsonNodeFactory.instance.arrayNode();
-		request.get("genres").forEach(g -> ids.add(g.get("tmdbGenreId").asInt()));
-		request.remove("genres");
-		request.set("tmdbGenreIds", ids);
-		request.put("status", status);
-		// TMDB has no rating: the user answers it like any field TMDB lacks
-		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));
-		MockHttpServletResponse created = mvc
-			.perform(MockMvcRequestBuilders.post("/api/entries")
-				.cookie(normal)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(request.toString()))
-			.andReturn()
-			.getResponse();
-		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
-		return read(created);
+		return api.createFromPreview(normal, type, tmdbId, Map.of("status", status));
 	}
 
 	@Test

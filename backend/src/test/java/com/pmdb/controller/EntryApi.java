@@ -1,5 +1,7 @@
 package com.pmdb.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,6 +15,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Small helper for calling the entry API in tests. */
 public class EntryApi {
@@ -172,6 +177,41 @@ public class EntryApi {
 
 	public static JsonNode read(MockHttpServletResponse response) throws Exception {
 		return JSON.readTree(response.getContentAsString());
+	}
+
+	/** The body of a 200 response (fails with the body as message otherwise). */
+	public static JsonNode ok(MockHttpServletResponse response) throws Exception {
+		assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+		return read(response);
+	}
+
+	/**
+	 * The add flow end to end: the preview of a TMDB title (as {@code session} sees it) becomes a create request (genres
+	 * as {@code tmdbGenreIds}, the computed counts dropped, status {@code WANT_TO_WATCH}, {@code rating} unknown); the
+	 * overrides (e.g. {@code status}, {@code hidden}) replace properties of it. Returns the created entry; fails unless
+	 * the create answers 201.
+	 */
+	public JsonNode createFromPreview(Cookie session, String type, int tmdbId, Map<String, Object> overrides)
+			throws Exception {
+		ObjectNode request = (ObjectNode) ok(get(session, "/api/tmdb/preview?type=" + type + "&tmdbId=" + tmdbId));
+		request.remove("seasonCount");
+		request.remove("totalEpisodes");
+		ArrayNode ids = JsonNodeFactory.instance.arrayNode();
+		request.get("genres").forEach(g -> ids.add(g.get("tmdbGenreId").asInt()));
+		request.remove("genres");
+		request.set("tmdbGenreIds", ids);
+		request.put("status", "WANT_TO_WATCH");
+		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));
+		overrides.forEach((key, value) -> request.set(key, JSON.valueToTree(value)));
+		MockHttpServletResponse created = mvc
+			.perform(MockMvcRequestBuilders.post("/api/entries")
+				.cookie(session)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(request.toString()))
+			.andReturn()
+			.getResponse();
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		return read(created);
 	}
 
 	/**
