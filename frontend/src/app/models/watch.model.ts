@@ -45,6 +45,11 @@ export interface StartWatchthroughRequest {
   currentEpisode?: number;
 }
 
+/** Finishes or abandons a watchthrough; `finishedOn` defaults to the server's today. */
+export interface EndWatchthroughRequest {
+  finishedOn?: string;
+}
+
 /** Where the viewer is now; both `null` (or absent) clears the progress. */
 export interface WatchthroughProgressRequest {
   currentSeason: number | null;

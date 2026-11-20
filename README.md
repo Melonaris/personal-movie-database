@@ -26,6 +26,9 @@ session cookie is the same for both. Both ports are bound to `127.0.0.1` (this P
 (`APP_PORT` in `.env` changes it), Postgres on 5432 (`POSTGRES_PORT`).
 - Configuration: the app reads `backend/.env` through `env_file` (no secrets in the image or in `docker-compose.yml`) and
   gets its database URL from compose (`db:5432`). Root `.env` supplies the `POSTGRES_*` values to the `db` service.
+- Time zone: the container runs in UTC unless root `.env` sets `TZ` (e.g. `TZ=Europe/Berlin`). The app sends the
+  browser's local date for viewings and watchthroughs itself; `TZ` only sets the server's "today" for API requests
+  without a date.
 - Update after a code change: `docker compose up -d --build`. Logs: `docker compose logs -f app`.
 - The session cookie is `Secure`; browsers accept it on `http://localhost` and `http://127.0.0.1` (secure contexts), so
   plain HTTP works there. Do not put the app on a plain-HTTP LAN address: the login would not stick.

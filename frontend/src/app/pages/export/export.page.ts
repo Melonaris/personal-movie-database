@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MatButtonModule } from '@angular/material/button';
 import { BackupService } from '../../services/backup.service';
 import { failureMessage } from '../../utils/api-error';
+import { localDate } from '../../utils/dates';
 
 /** Downloads everything the session may see as one JSON file (the in-app export; the database backup is a script). */
 @Component({
@@ -32,7 +33,7 @@ export class ExportPage {
     this.error.set(null);
     this.service.export().subscribe({
       next: (blob) => {
-        this.save(blob, `pmdb-export-${new Date().toISOString().slice(0, 10)}.json`);
+        this.save(blob, `pmdb-export-${localDate()}.json`);
         this.busy.set(false);
       },
       error: (err: unknown) => {

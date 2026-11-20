@@ -16,12 +16,16 @@ describe('WatchLogComponent', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  it('defaults the date to today and emits the entered note, trimmed', async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('defaults the date to the local today and emits the entered note, trimmed', async () => {
+    // 00:30 local time: in Central Europe still the previous day in UTC
+    vi.setSystemTime(new Date(2026, 0, 2, 0, 30));
     await render();
     const emitted: WatchEventRequest[] = [];
     fixture.componentInstance.logged.subscribe((r) => emitted.push(r));
     const date = el().querySelector('.log-date') as HTMLInputElement;
-    expect(date.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(date.value).toBe('2026-01-02');
     (el().querySelector('.log-note') as HTMLInputElement).value = '  popcorn ';
     (el().querySelector('.log-button') as HTMLButtonElement).click();
     expect(emitted).toEqual([{ watchedOn: date.value, note: 'popcorn' }]);

@@ -42,12 +42,21 @@ describe('WatchService', () => {
     expectCall('POST', '/api/entries/e1/watchthroughs', { currentSeason: 1, currentEpisode: 1 });
     service.setProgress('e1', 'p1', { currentSeason: 2, currentEpisode: 5 }).subscribe();
     expectCall('PUT', '/api/entries/e1/watchthroughs/p1/progress', { currentSeason: 2, currentEpisode: 5 });
-    service.finish('e1', 'p1').subscribe();
-    expectCall('POST', '/api/entries/e1/watchthroughs/p1/finish');
-    service.abandon('e1', 'p1').subscribe();
-    expectCall('POST', '/api/entries/e1/watchthroughs/p1/abandon');
     service.deleteWatchthrough('e1', 'p1').subscribe();
     expectCall('DELETE', '/api/entries/e1/watchthroughs/p1');
+  });
+
+  it("finishes and abandons on the user's local day", () => {
+    // 00:30 local time: in Central Europe still the previous day in UTC
+    vi.setSystemTime(new Date(2026, 0, 2, 0, 30));
+    try {
+      service.finish('e1', 'p1').subscribe();
+      expectCall('POST', '/api/entries/e1/watchthroughs/p1/finish', { finishedOn: '2026-01-02' });
+      service.abandon('e1', 'p1').subscribe();
+      expectCall('POST', '/api/entries/e1/watchthroughs/p1/abandon', { finishedOn: '2026-01-02' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('loads "Continue watching"', () => {

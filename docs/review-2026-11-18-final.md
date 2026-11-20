@@ -146,7 +146,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
     - Use them in the watch log (replaces `today()`), the panel's start, `WatchService.finish` / `abandon`, the trash and the export file name.
     - The backend default stays as the fallback for API clients that send no date. Optionally add `TZ: ${TZ:-UTC}` to the `app` service and `TZ=` to `.env.example`, so even that fallback can be the user's zone.
 - **Layer:** frontend, ops · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (new `utils/dates.ts` `localDate` / `localDay` for the watch log, watchthrough start, finish / abandon, trash and export file name; `TZ: ${TZ:-UTC}` on `app` plus `TZ=` in `.env.example` and README, checked with `docker compose config` on a scratch copy and a throwaway Temurin container, no app started)
 
 ### R38: A password that matches both hashes logs in as full, and plan.md promises a startup check that can't exist
 - **Files:** `backend/src/main/java/com/pmdb/service/AuthService.java` 66-80 (`login`: `full` wins when both match); `security/PasswordHashStartupCheck.java` 33-39 (only identical hash strings); `docs/plan.md` 37 ("both hashes are for the same password"), 272.

@@ -40,6 +40,13 @@ describe('TrashPage', () => {
     expect(el().querySelector('.hidden-icon')).toBeNull();
   });
 
+  it("shows the deletion day in the user's zone, not the UTC day", async () => {
+    // 00:30 local time on 2 January (in Central Europe 2026-01-01T23:30:00Z)
+    const deletedAt = new Date(2026, 0, 2, 0, 30).toISOString();
+    await render([{ ...normalEntry('1', 'Heat'), deletedAt }]);
+    expect(el().textContent).toContain('deleted 2026-01-02');
+  });
+
   it('marks hidden entries in full mode', async () => {
     await render([deleted(fullEntry('1', 'Secret', true))]);
     expect(el().querySelector('.trash-row .hidden-icon')).not.toBeNull();

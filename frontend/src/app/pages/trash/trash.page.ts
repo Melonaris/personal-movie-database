@@ -5,6 +5,7 @@ import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.co
 import { Entry } from '../../models/entry.model';
 import { TrashService } from '../../services/trash.service';
 import { failureMessage } from '../../utils/api-error';
+import { localDay } from '../../utils/dates';
 
 /** Deleted entries with Restore and Delete permanently; Empty trash. Permanent deletion asks for confirmation. */
 @Component({
@@ -69,7 +70,8 @@ export class TrashPage implements OnInit {
     };
   }
 
+  /** The local calendar day of the deletion (not the UTC day). */
   protected day(iso: string | undefined): string {
-    return iso ? iso.slice(0, 10) : '';
+    return localDay(iso);
   }
 }

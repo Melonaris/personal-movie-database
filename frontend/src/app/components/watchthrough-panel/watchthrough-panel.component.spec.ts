@@ -33,17 +33,21 @@ describe('WatchthroughPanelComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const click = (selector: string) => (el().querySelector(selector) as HTMLButtonElement).click();
 
-  it('shows "Start watching" when nothing is running, and emits the optional progress', async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('shows "Start watching" when nothing is running, and emits the local date and the optional progress', async () => {
+    // 00:30 local time: in Central Europe still the previous day in UTC
+    vi.setSystemTime(new Date(2026, 0, 2, 0, 30));
     await render({ seasons, items: [] });
     expect(el().querySelector('.running')).toBeNull();
     const started: object[] = [];
     fixture.componentInstance.started.subscribe((r) => started.push(r));
     click('button.start');
-    expect(started).toEqual([{ currentSeason: undefined, currentEpisode: undefined }]);
+    expect(started).toEqual([{ startedOn: '2026-01-02', currentSeason: undefined, currentEpisode: undefined }]);
     (el().querySelector('.season') as HTMLInputElement).value = '1';
     (el().querySelector('.episode') as HTMLInputElement).value = '3';
     click('button.start');
-    expect(started[1]).toEqual({ currentSeason: 1, currentEpisode: 3 });
+    expect(started[1]).toEqual({ startedOn: '2026-01-02', currentSeason: 1, currentEpisode: 3 });
   });
 
   it('shows the running watchthrough with its progress and emits update, finish and abandon', async () => {

@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { Entry } from '../../models/entry.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
+import { localDate } from '../../utils/dates';
 import { DetailPage } from './detail.page';
 
 describe('DetailPage', () => {
@@ -245,7 +246,7 @@ describe('DetailPage', () => {
       (el().querySelector('button.start') as HTMLButtonElement).click();
       const post = http.expectOne('/api/entries/e1/watchthroughs');
       expect(post.request.method).toBe('POST');
-      expect(post.request.body).toEqual({ currentSeason: 2, currentEpisode: 5 });
+      expect(post.request.body).toEqual({ startedOn: localDate(), currentSeason: 2, currentEpisode: 5 });
       post.flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
       http.expectOne('/api/entries/e1').flush({ ...lost(), status: 'WATCHED', watchthroughStatus: 'IN_PROGRESS' });
       http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });

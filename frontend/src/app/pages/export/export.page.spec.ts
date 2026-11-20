@@ -16,9 +16,14 @@ describe('ExportPage', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
-  it('saves the export file under a dated name', () => {
+  it("saves the export file under the user's local date", () => {
+    // 00:30 local time: in Central Europe still the previous day in UTC
+    vi.setSystemTime(new Date(2026, 0, 2, 0, 30));
     const save = vi.fn();
     fixture.componentInstance.save = save;
     button().click();
@@ -28,7 +33,7 @@ describe('ExportPage', () => {
     fixture.detectChanges();
     expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][0]).toBeInstanceOf(Blob);
-    expect(save.mock.calls[0][1]).toMatch(/^pmdb-export-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(save.mock.calls[0][1]).toBe('pmdb-export-2026-01-02.json');
     expect(button().disabled).toBe(false);
   });
 

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   ContinueWatchingItem,
+  EndWatchthroughRequest,
   StartWatchthroughRequest,
   WatchEvent,
   WatchEventRequest,
@@ -10,6 +11,7 @@ import {
   WatchthroughProgressRequest,
   Watchthroughs,
 } from '../models/watch.model';
+import { localDate } from '../utils/dates';
 
 /**
  * Watch tracking: the watch log of a movie, the watchthroughs of a series and "Continue watching". Logging a viewing or
@@ -47,12 +49,16 @@ export class WatchService {
     return this.http.put<Watchthrough>(`${entry(entryId)}/watchthroughs/${encodeURIComponent(id)}/progress`, body);
   }
 
+  /** Finishes a watchthrough today, the user's local day (the backend's own default is the server's day). */
   finish(entryId: string, id: string): Observable<Watchthrough> {
-    return this.http.post<Watchthrough>(`${entry(entryId)}/watchthroughs/${encodeURIComponent(id)}/finish`, {});
+    const body: EndWatchthroughRequest = { finishedOn: localDate() };
+    return this.http.post<Watchthrough>(`${entry(entryId)}/watchthroughs/${encodeURIComponent(id)}/finish`, body);
   }
 
+  /** Abandons a watchthrough today, the user's local day. */
   abandon(entryId: string, id: string): Observable<Watchthrough> {
-    return this.http.post<Watchthrough>(`${entry(entryId)}/watchthroughs/${encodeURIComponent(id)}/abandon`, {});
+    const body: EndWatchthroughRequest = { finishedOn: localDate() };
+    return this.http.post<Watchthrough>(`${entry(entryId)}/watchthroughs/${encodeURIComponent(id)}/abandon`, body);
   }
 
   deleteWatchthrough(entryId: string, id: string): Observable<void> {

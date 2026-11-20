@@ -34,6 +34,9 @@ services:
     environment:
       # inside the compose network the database is the `db` service on its own port
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      # the zone of the server's "today" for a request without a date; the app itself sends the browser's local
+      # date, so this is only the fallback for other API clients. E.g. TZ=Europe/Berlin in .env (default UTC)
+      TZ: ${TZ:-UTC}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
 

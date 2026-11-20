@@ -163,7 +163,8 @@ interceptors/  auth.interceptor
 utils/         pure functions: api-error (the API's error format as readable text), field-format, field-values (entry ↔ form values ↔ request), tmdb-values (TMDB values, posters, errors),
                search-query (editable query ↔ filter tree JSON, operator labels, value shapes),
                label-suggestions (tag / genre suggestions per kind, latest query wins; gets the search function passed in),
-               import-file (reads an export file's text: JSON with an `entries` list), watch-format (a watchthrough's progress as "S2E5 of 8 · 13/24 episodes")
+               import-file (reads an export file's text: JSON with an `entries` list), watch-format (a watchthrough's progress as "S2E5 of 8 · 13/24 episodes"),
+               dates (`localDate` / `localDay`: the user's calendar day; every "today" the app sends or shows is made here, never `toISOString().slice(0, 10)`, review R37)
 testing/       test fixtures only, never imported by application code
 ```
 

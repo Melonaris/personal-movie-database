@@ -4,6 +4,7 @@ import { FieldErrors } from '../../models/entry.model';
 import { Season } from '../../models/tmdb.model';
 import { StartWatchthroughRequest, Watchthrough, WatchthroughProgressRequest } from '../../models/watch.model';
 import { readableErrors } from '../../utils/api-error';
+import { localDate } from '../../utils/dates';
 import { formatProgress, progressProblem } from '../../utils/watch-format';
 
 /** A progress update for one watchthrough. */
@@ -56,7 +57,7 @@ export class WatchthroughPanelComponent {
     const problem = progressProblem(this.seasons(), s, e);
     this.problem.set(problem);
     if (!problem) {
-      this.started.emit({ currentSeason: s ?? undefined, currentEpisode: e ?? undefined });
+      this.started.emit({ startedOn: localDate(), currentSeason: s ?? undefined, currentEpisode: e ?? undefined });
     }
   }
 

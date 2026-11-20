@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { FieldErrors } from '../../models/entry.model';
 import { WatchEvent, WatchEventRequest } from '../../models/watch.model';
 import { readableErrors } from '../../utils/api-error';
+import { localDate } from '../../utils/dates';
 
 /**
  * The watch log of a movie: its viewings, newest first, and a form to log another one (the date defaults to today).
@@ -27,8 +28,7 @@ export class WatchLogComponent {
 
   /** Today as the date input wants it (local time). */
   protected today(): string {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return localDate();
   }
 
   protected log(date: HTMLInputElement, note: HTMLInputElement): void {
