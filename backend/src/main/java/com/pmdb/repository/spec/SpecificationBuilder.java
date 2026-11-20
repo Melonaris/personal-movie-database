@@ -117,8 +117,7 @@ public final class SpecificationBuilder {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	private static Specification<Entry> label(SessionContext ctx, CheckedFilter.Condition c) {
-		// path is e.g. "tags.name": the collection of Entry and the label's name attribute
-		String collection = c.field().path().substring(0, c.field().path().indexOf('.'));
+		String collection = c.field().labelCollection();
 		List<String> names = c.values().stream().map(String.class::cast).toList();
 		return switch (c.op()) {
 			case EQ, IN -> EntrySpecs.hasLabel(ctx, collection, names);

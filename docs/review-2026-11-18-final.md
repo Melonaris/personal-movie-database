@@ -204,7 +204,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 - **What's wrong:** both turn `"tags.name"` into `"tags"` with `path().substring(0, path().indexOf('.'))`. A change in the path convention has to be found twice.
 - **Fix:** add `FieldMetadata.labelCollection()`. It returns the part before the dot for a JOIN field and throws `IllegalStateException` otherwise. Use it in both places, with a one-line case in `FieldMetadataServiceTest`.
 - **Layer:** model, repository · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (`FieldMetadata.labelCollection()`, `IllegalStateException` for a non-JOIN field, used by `EntrySpecs.fieldIsMissing` and `SpecificationBuilder.label`; `FieldMetadataServiceTest.labelFieldsNameTheirCollection`)
 
 ---
 

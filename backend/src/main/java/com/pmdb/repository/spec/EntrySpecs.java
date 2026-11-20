@@ -141,8 +141,7 @@ public final class EntrySpecs {
 	public static Specification<Entry> fieldIsMissing(SessionContext ctx, FieldMetadata field) {
 		Specification<Entry> missing = switch (field.kind()) {
 			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
-			// path is e.g. "tags.name": the collection of Entry before the dot
-			case JOIN -> Specification.not(hasLabel(ctx, field.path().substring(0, field.path().indexOf('.')), null));
+			case JOIN -> Specification.not(hasLabel(ctx, field.labelCollection(), null));
 			case COMPUTED -> throw new IllegalArgumentException("computed field " + field.key() + " has no tasks");
 		};
 		return Specification.where(appliesTo(field.appliesTo())).and(missing);

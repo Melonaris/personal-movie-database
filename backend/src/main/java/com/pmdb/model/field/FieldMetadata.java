@@ -60,6 +60,19 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		return kind == FieldKind.COLUMN && !required;
 	}
 
+	/**
+	 * The collection of {@code Entry} a label field lives in: the part of the path before the dot ({@code "tags.name"}
+	 * → {@code "tags"}).
+	 *
+	 * @throws IllegalStateException for a field that is not a JOIN (label) field
+	 */
+	public String labelCollection() {
+		if (kind != FieldKind.JOIN) {
+			throw new IllegalStateException("field " + key + " is not a label field");
+		}
+		return path.substring(0, path.indexOf('.'));
+	}
+
 	/** The operators the search accepts for this field. Empty if the field is not searchable. */
 	public List<Operator> operators() {
 		if (!searchable) {

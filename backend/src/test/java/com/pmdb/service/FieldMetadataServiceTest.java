@@ -93,6 +93,14 @@ class FieldMetadataServiceTest {
 	}
 
 	@Test
+	void labelFieldsNameTheirCollection() {
+		assertThat(registry.find("tag", false).orElseThrow().labelCollection()).isEqualTo("tags");
+		assertThat(registry.find("genre", false).orElseThrow().labelCollection()).isEqualTo("genres");
+		assertThatThrownBy(() -> registry.find("title", false).orElseThrow().labelCollection())
+			.isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
 	void hiddenFieldOnlyExistsInFullMode() {
 		assertThat(registry.fields(false)).extracting(FieldMetadata::key).doesNotContain("hidden");
 		assertThat(registry.find("hidden", false)).isEmpty();
