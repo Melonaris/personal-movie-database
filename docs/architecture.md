@@ -30,8 +30,10 @@ com.pmdb
     spec/                Specifications: VisibilitySpecs, EntrySpecs, LabelSpecs, SpecificationBuilder (search tree → Specification);
                          the entry sort orders, EntrySorts
   security/              session cookie, SessionAuthFilter, SessionContext argument resolver, session cleanup job,
-                         hash-password command, password-hash startup check (the login rules, LoginRateLimiter and
-                         SessionTokens, are in service/ next to AuthService)
+                         hash-password command (both passwords, each twice; refuses the same one for both; prints the
+                         two .env lines), password-hash startup check (catches only identical hash strings; the login
+                         rules, LoginRateLimiter and SessionTokens, are in service/ next to AuthService: a password that
+                         matches both hashes is refused like a wrong one, with a server-log error only, review R38)
   config/                Spring configuration only (security chain, MVC, cache)
                          (CacheConfig: one TMDB cache per kind and mode, -normal / -full, picked by the
                          fullAccess argument services pass to TmdbClient, so full mode never warms normal mode's cache;

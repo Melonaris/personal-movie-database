@@ -8,10 +8,13 @@ JDK 21+, Node 20+ with npm, Docker.
 
 ## Configuration
 1. Copy `.env.example` to `.env` (database settings for docker compose) and to `backend/.env` (backend: same Postgres values plus the hashes below). Fill in the values. Never commit them.
-2. Create BCrypt password hashes (one for normal, one for full access; they must differ):
+2. Create the BCrypt password hashes (build the jar first: `cd backend && ./mvnw -DskipTests package`):
    `java -jar backend/target/backend-0.0.1-SNAPSHOT.jar hash-password`
-   and paste them into `backend/.env` as `APP_PASSWORD_HASH_NORMAL` / `APP_PASSWORD_HASH_FULL`.
-   The file is read as a properties file, so paste the hash as printed.
+   It asks for the normal-mode and the full-mode password, each twice, refuses the same password for both, and prints
+   the two lines `APP_PASSWORD_HASH_NORMAL=...` and `APP_PASSWORD_HASH_FULL=...`: paste them into `backend/.env` as
+   printed (the file is read as a properties file). Without a terminal (piped stdin) it reads four lines in the order
+   of the prompts: normal password, normal again, full password, full again. Two different passwords matter: a
+   password that matches both hashes is refused at login like a wrong one, and only the server log says why.
 3. Optionally set `TMDB_API_KEY`: TMDB's **API Read Access Token** (the long JWT from your TMDB account's API
    settings, not the short "API Key"). The backend sends it as `Authorization: Bearer` and never logs it. Without it
    the app runs, and entries are added by hand.

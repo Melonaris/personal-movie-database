@@ -6,7 +6,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Refuses to start when a password hash is missing, is not valid BCrypt, or both hashes are identical. */
+/**
+ * Refuses to start when a password hash is missing, is not valid BCrypt, or both hashes are identical strings. Two
+ * hashes of the same password are different strings (BCrypt salts each one), so this can't catch them; the login
+ * refuses such a password instead ({@code AuthService.login}, review R38).
+ */
 @Component
 public class PasswordHashStartupCheck {
 
