@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.3a wave 5 (then 11.3b, step 12, 11.3c)
+- **Next:** Step 11, sub-task 11.3b (waiting for the user's decisions on R34, R38, R35), then step 12, 11.3c
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -127,12 +127,12 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ### Step 11: Final review and fixes (fable or opus, high; fixes per wave)
 - [x] 11.1 Review written to docs/review-2026-11-18-final.md (R27–R47, commit 5abaf0d)
 - [x] 11.2 User approved findings and waves (2026-11-19: 11.3a/b/c plan; R47 moved to step 12)
-- [ ] 11.3a Findings without user input, per wave:
+- [x] 11.3a Findings without user input, per wave:
   - [x] wave 1 (sonnet, medium): R27, R28, R29, R31, R32, R33, R30 item 2
   - [x] wave 2 (opus, high): R36, R37 (incl. optional TZ setting), R48
   - [x] wave 3 (opus, high): R39, R40, R41, R42
   - [x] wave 4 (sonnet, medium): R43, R44
-  - [ ] wave 5 (sonnet, medium): R45, R46
+  - [x] wave 5 (sonnet, medium): R45, R46
 - [ ] 11.3b User decisions R34, R38, R35 asked and applied (opus, high)
 - [ ] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2)
 - [ ] Step 11 done criteria verified
@@ -175,6 +175,11 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 24: Step 11, 11.3a wave 5 (mechanical cleanup, sonnet) and 11.3a as a whole
+- R45 and R46 done, one commit each; Status lines set. R45: `TmdbSearchPage.totalResults` gone, `TmdbService` uses `model.field.AppliesTo`, `SecurityConfig` parameter `auth`, `Clock` + `@EnableScheduling` in new `config/AppConfig`. R46: `EntryApi.createFromPreview` and static `ok` replace the copies in `TmdbAdultTest` / `TmdbApiTest`. None of the touched files was changed by waves 2-4.
+- 11.3a as a whole: R27-R29, R31-R33, R36, R37, R39-R46 and R48 (added in wave 2) are done; R30 is done in part (item 2; item 1 and the Context rewording go to step 12.8); R47 moved to step 12. Nothing was skipped. Open for 11.3b (user decisions): R34, R38, R35.
+- Tests: backend 375 (5 skipped live), frontend 228, ArchitectureTest and the frontend architecture `pretest` green.
 
 ### Session 23: Step 11, 11.3a wave 4 (upper layers, sonnet)
 - R43 and R44 done, one commit each; Status lines set.

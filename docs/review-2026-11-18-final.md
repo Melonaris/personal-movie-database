@@ -250,14 +250,14 @@ Only code that waves 2 to 4 don't touch.
 
   No behavior change.
 - **Layer:** model, service, config · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (`totalResults` removed from `TmdbSearchPage`; `TmdbService.FIELDS` uses `model.field.AppliesTo` with `ALL`; `SecurityConfig` parameter renamed `auth`, `Clock` and `@EnableScheduling` moved to new `config/AppConfig`; none of the files was touched by waves 2-4)
 
 ### R46: The "add from a TMDB preview" test helper exists twice
 - **Files:** `backend/src/test/java/com/pmdb/controller/TmdbAdultTest.java` 250-270 (`addFromFullPreview`, `ok()`); `TmdbApiTest.java` 230-250 (`addFromPreview`, `ok()`); `EntryApi.java`; review note 10.2.
 - **What's wrong:** both build the same create request from a preview (genres → `tmdbGenreIds`, drop the computed counts, set a status, `rating` unknown), and both have their own `ok()`. A change to the add flow's request has to be made twice in the tests.
 - **Fix:** add `EntryApi.createFromPreview(Cookie session, String type, int tmdbId, Map<String, Object> overrides)` and `EntryApi.ok(MockHttpServletResponse)`. Use them in both classes. The tests stay unchanged in what they assert.
 - **Layer:** tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (`EntryApi.createFromPreview(session, type, tmdbId, overrides)` and static `EntryApi.ok`; `TmdbAdultTest` and `TmdbApiTest` use them, their private copies are gone; assertions unchanged)
 
 ---
 
