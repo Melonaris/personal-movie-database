@@ -63,6 +63,27 @@ for (const file of sources) {
     if (folder === 'models' && !isSpec(file) && !(target === 'models' || (spec.startsWith('./') && !spec.includes('/', 2)))) {
       fail(file, `models/ may only import from models/ (${spec})`);
     }
+    // Nothing imports a full-build file: code and specs import the stand-in, the full build swaps it in.
+    if (/\.full(?:\.ts)?$/.test(spec)) {
+      fail(file, `imports ${spec}; import the stand-in instead (the full configuration replaces it)`);
+    }
+  }
+}
+
+// Every full-build file has its normal stand-in and is one of the full configuration's fileReplacements, and every
+// replacement names existing files (docs/architecture.md → "Normal and full build").
+const angular = JSON.parse(fs.readFileSync(path.join(root, '..', '..', 'angular.json'), 'utf8'));
+const replacements = angular.projects.frontend.architect.build.configurations.full.fileReplacements;
+const inApp = (p) => p.replace(/^src\/app\//, '');
+const replaced = new Map(replacements.map((r) => [inApp(r.with), inApp(r.replace)]));
+for (const file of sources.filter((f) => f.endsWith('.full.ts'))) {
+  const standIn = file.replace(/\.full\.ts$/, '.ts');
+  if (!files.includes(standIn)) fail(file, `has no normal stand-in ${standIn}`);
+  if (replaced.get(file) !== standIn) fail(file, `is not in the full configuration's fileReplacements (for ${standIn})`);
+}
+for (const [withFile, replace] of replaced) {
+  if (!files.includes(withFile) || !files.includes(replace)) {
+    fail('angular.json', `a full fileReplacement names a missing file (${replace} → ${withFile})`);
   }
 }
 

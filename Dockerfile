@@ -1,13 +1,13 @@
 # One image: the Spring Boot backend, serving the built Angular app from the same origin.
 # Build context is the repository root:  docker build -t pmdb-app .   (docker compose does this for the `app` service)
 
-# 1. Angular build
+# 1. Angular build: the normal and the full build, and the build check (no full-mode trace in the normal build)
 FROM node:24.21.0-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npx ng build
+RUN npm run check:build
 
 # 2. Backend build, with the Angular output as Spring's static resources
 FROM eclipse-temurin:21.0.9_10-jdk AS backend

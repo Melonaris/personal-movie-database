@@ -1,0 +1,115 @@
+// Build check of docs/architecture.md → "Normal and full build" (step 12). Plain Node, no dependency.
+// Runs after both production builds (`ng build`, `ng build --configuration production,full`): by `npm test` (posttest)
+// and by the Docker build. Exits 1 and names the file and the reason for every problem:
+//  - a full-mode marker in the normal build's files or file names (after removing the allowlist below)
+//  - a normal-build file that names a file only the full build has
+//  - a source map (a .map file or a sourceMappingURL comment) in either build
+//  - a file name both builds use with different content (the server would serve one session the other's file)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const NORMAL = path.join(dist, 'frontend', 'browser');
+const FULL = path.join(dist, 'frontend-full', 'browser');
+
+/** Words that tell a reader a full mode or hiding exists. Matched ignoring case, anywhere (also inside identifiers). */
+const MARKERS = /hidden|canhide|adult|softcore|visibility_off/gi;
+
+/**
+ * Framework code that contains a marker without meaning the full mode. Each entry is removed from the normal build's
+ * text before the markers are searched. Keep it short and specific: prefer changing the app's own code (e.g. a CSS
+ * class instead of the `hidden` attribute) over a new entry.
+ */
+const ALLOWLIST = [
+  { pattern: /\b(?:overflow(?:-[xy])?|visibility)\s*:\s*hidden\b/g, why: 'CSS values (Angular Material and the app)' },
+  { pattern: /\.style\.visibility\s*=\s*[`'"]hidden[`'"]/g, why: 'the CDK hides an element from script' },
+  { pattern: /\baria-hidden\b/g, why: 'the ARIA attribute (Material, decorative elements)' },
+  { pattern: /\bcdk-visually-hidden\b|\bcdkVisuallyHidden\b/g, why: "the CDK's screen-reader-only class" },
+  { pattern: /\bmat-mdc-autocomplete-hidden\b/g, why: "Material's closed autocomplete panel" },
+  { pattern: /\bafterHidden\b/g, why: "MatTooltip's API (the paginator's tooltips)" },
+  { pattern: /\.mdc-button\[hidden\]|\.mat-mdc-icon-button\[hidden\]/g, why: "Material's button styles for [hidden]" },
+  { pattern: /\b(?:[\w$]+\.)?HIDDEN\b(?:=\d+\]=`HIDDEN`)?/g, why: "the ripple's state enum (RippleState.HIDDEN); case-sensitive" },
+  { pattern: /,height,hidden,hreflang,/g, why: "Angular's sanitizer: the list of known HTML attributes" },
+  { pattern: /[`'"]file[`'"],[`'"]hidden[`'"],[`'"]image[`'"]/g, why: 'the list of HTML input types (forms, CDK)' },
+];
+
+const TEXT = /\.(?:js|mjs|css|html|txt|json|svg|webmanifest|xml)$/;
+
+function walk(dir, base = dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, base));
+    else out.push(path.relative(base, full).split(path.sep).join('/'));
+  }
+  return out;
+}
+
+const problems = [];
+const fail = (where, what) => problems.push(`${where}: ${what}`);
+
+for (const dir of [NORMAL, FULL]) {
+  if (!fs.existsSync(path.join(dir, 'index.html'))) {
+    console.error(`No build in ${dir}: run \`ng build\` and \`ng build --configuration production,full\` first.`);
+    process.exit(1);
+  }
+}
+
+const normalFiles = walk(NORMAL);
+const fullFiles = walk(FULL);
+const read = (dir, file) => fs.readFileSync(path.join(dir, file));
+
+// no source maps in either build
+for (const [label, dir, files] of [['normal', NORMAL, normalFiles], ['full', FULL, fullFiles]]) {
+  for (const file of files) {
+    if (file.endsWith('.map')) fail(`${label} ${file}`, 'source map file');
+    else if (TEXT.test(file) && read(dir, file).toString('utf8').includes('sourceMappingURL')) {
+      fail(`${label} ${file}`, 'sourceMappingURL comment');
+    }
+  }
+}
+
+// a name both builds use must be the same file
+for (const file of normalFiles.filter((f) => fullFiles.includes(f) && f !== 'index.html')) {
+  if (!read(NORMAL, file).equals(read(FULL, file))) fail(file, 'both builds have this name with different content');
+}
+
+// the normal build: no marker in a file name, none in the text (allowlist removed), no full-only file named
+const fullOnly = fullFiles.filter((f) => !normalFiles.includes(f)).map((f) => path.posix.basename(f));
+const used = new Set();
+for (const file of normalFiles) {
+  if (MARKERS.test(file)) fail(`normal ${file}`, 'marker in the file name');
+  MARKERS.lastIndex = 0;
+  if (!TEXT.test(file)) continue;
+  let text = read(NORMAL, file).toString('utf8');
+  for (const name of fullOnly) {
+    if (text.includes(name)) fail(`normal ${file}`, `names ${name}, a file only the full build has`);
+  }
+  for (const entry of ALLOWLIST) {
+    text = text.replace(entry.pattern, () => {
+      used.add(entry);
+      return ' ';
+    });
+  }
+  for (const match of text.matchAll(MARKERS)) {
+    const context = text.slice(Math.max(0, match.index - 40), match.index + 40).replace(/\s+/g, ' ');
+    fail(`normal ${file}`, `marker "${match[0]}" in …${context}…`);
+  }
+}
+
+// the check looks at the right files: the full build does have full-mode code
+const fullText = fullFiles.filter((f) => TEXT.test(f)).map((f) => read(FULL, f).toString('utf8')).join('\n');
+if (!fullText.includes('Only hidden')) fail('full build', 'has no full-mode text at all; is it really the full build?');
+
+if (problems.length > 0) {
+  console.error('Build check failed (docs/architecture.md → "Normal and full build"):');
+  for (const p of problems) console.error('  ' + p);
+  process.exit(1);
+}
+for (const entry of ALLOWLIST.filter((e) => !used.has(e))) {
+  console.warn(`Build check: allowlist entry no longer needed (${entry.why}): ${entry.pattern}`);
+}
+console.log(
+  `Build check passed: ${normalFiles.length} normal and ${fullFiles.length} full files, ${fullOnly.length} only in the full build.`,
+);

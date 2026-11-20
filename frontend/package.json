@@ -9,7 +9,9 @@
     "build:full": "ng build --configuration production,full",
     "watch": "ng build --watch --configuration development",
     "pretest": "node scripts/check-architecture.mjs",
-    "test": "ng test --watch=false && ng test --configuration full --watch=false"
+    "test": "ng test --watch=false && ng test --configuration full --watch=false",
+    "posttest": "npm run check:build",
+    "check:build": "ng build && ng build --configuration production,full && node scripts/check-build.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
