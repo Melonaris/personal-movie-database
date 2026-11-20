@@ -9,14 +9,15 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run check:build
 
-# 2. Backend build, with the Angular output as Spring's static resources
+# 2. Backend build, with both Angular builds on the classpath (WebConfig serves the one of the request's session)
 FROM eclipse-temurin:21.0.9_10-jdk AS backend
 WORKDIR /backend
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml ./
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 COPY backend/src src
-COPY --from=frontend /frontend/dist/frontend/browser/ src/main/resources/static/
+COPY --from=frontend /frontend/dist/frontend/browser/ src/main/resources/frontend/normal/
+COPY --from=frontend /frontend/dist/frontend-full/browser/ src/main/resources/frontend/full/
 RUN ./mvnw -B -q -DskipTests package && cp target/backend-0.0.1-SNAPSHOT.jar /app.jar
 
 # 3. Runtime: JRE only, not root. No secrets in the image: the configuration comes from the environment (compose env_file).

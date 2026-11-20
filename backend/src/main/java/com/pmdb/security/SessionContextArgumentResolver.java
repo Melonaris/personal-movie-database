@@ -3,8 +3,6 @@ package com.pmdb.security;
 import com.pmdb.model.SessionContext;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
@@ -24,11 +22,7 @@ public class SessionContextArgumentResolver implements HandlerMethodArgumentReso
 	@Override
 	public SessionContext resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
 			NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
-		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-		if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof SessionContext ctx) {
-			return ctx;
-		}
-		throw new AuthenticationCredentialsNotFoundException("no session");
+		return CurrentSession.get().orElseThrow(() -> new AuthenticationCredentialsNotFoundException("no session"));
 	}
 
 }

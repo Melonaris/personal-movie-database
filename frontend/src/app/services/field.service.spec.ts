@@ -30,11 +30,14 @@ describe('FieldService', () => {
     http.expectNone('/api/fields');
   });
 
-  it('reload fetches again', async () => {
+  it('clear forgets the list, so the next load fetches again', async () => {
     const first = firstValueFrom(service.load());
     http.expectOne('/api/fields').flush(ALL_FIELDS);
     await first;
-    const again = firstValueFrom(service.reload());
+    service.clear();
+    expect(service.fields()).toEqual([]);
+    expect(service.loaded()).toBe(false);
+    const again = firstValueFrom(service.load());
     http.expectOne('/api/fields').flush(ALL_FIELDS.slice(0, 1));
     expect((await again).length).toBe(1);
     expect(service.fields().length).toBe(1);

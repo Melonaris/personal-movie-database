@@ -16,6 +16,10 @@ spring:
       hibernate.default_batch_fetch_size: 100
   flyway:
     enabled: true
+  web:
+    resources:
+      # nothing on the classpath is served by Boot's defaults; WebConfig serves the two frontend builds
+      add-mappings: false
   cache:
     type: caffeine
     # one cache per kind and mode (see CacheConfig)

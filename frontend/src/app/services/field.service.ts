@@ -6,8 +6,8 @@ import { appliesTo } from '../utils/field-values';
 
 /**
  * The field list from GET /api/fields. The edit form, the preview and the query builder all render from it, so a
- * new backend field shows up without a frontend change. Loaded once and cached; call {@link reload} after a login
- * (the list depends on the session).
+ * new backend field shows up without a frontend change. Loaded once per page load and cached (the list depends on the
+ * session, and the app is loaded again whenever the session changes).
  */
 @Injectable({ providedIn: 'root' })
 export class FieldService {
@@ -47,12 +47,6 @@ export class FieldService {
     this.request$ = null;
     this.list.set([]);
     this.loaded.set(false);
-  }
-
-  /** Forgets the cached list and loads it again. */
-  reload(): Observable<FieldDef[]> {
-    this.clear();
-    return this.load();
   }
 
   field(key: string): FieldDef | undefined {

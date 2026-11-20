@@ -1,17 +1,25 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
+import { PageLoadService } from '../../services/page-load.service';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {
   let fixture: ComponentFixture<LoginPage>;
   let http: HttpTestingController;
+  let load: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    load = vi.fn();
     TestBed.configureTestingModule({
       imports: [LoginPage],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PageLoadService, useValue: { load } },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LoginPage);
@@ -31,9 +39,6 @@ describe('LoginPage', () => {
     const req = http.expectOne('/api/auth/login');
     expect(req.request.body).toEqual({ password });
     req.flush(null, { status, statusText: String(status) });
-    if (status === 204) {
-      (await vi.waitFor(() => http.expectOne('/api/fields'))).flush([]);
-    }
     await done;
     await fixture.whenStable();
   }
@@ -48,10 +53,14 @@ describe('LoginPage', () => {
     expect(el().querySelector('[role=alert]')?.textContent).toContain('Too many failed attempts');
   });
 
-  it('goes to the library after login', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  it('loads the app again at the library after login', async () => {
     await submit('right', 204);
-    expect(navigate).toHaveBeenCalledWith('/');
+    expect(load).toHaveBeenCalledExactlyOnceWith('/');
     expect(el().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('stays on the page after a wrong password', async () => {
+    await submit('nope', 401);
+    expect(load).not.toHaveBeenCalled();
   });
 });

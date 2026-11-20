@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 
-/** One password field. Either password logs in; the page looks and behaves the same for both. */
+/**
+ * One password field. Either password logs in; the page looks and behaves the same for both. After a login the app is
+ * loaded again (`AuthService`).
+ */
 @Component({
   selector: 'app-login-page',
   imports: [MatFormFieldModule, MatInputModule, MatButtonModule],
@@ -15,7 +17,6 @@ import { AuthService } from '../../services/auth.service';
 })
 export class LoginPage {
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
 
   protected readonly password = signal('');
   protected readonly error = signal<string | null>(null);
@@ -32,7 +33,7 @@ export class LoginPage {
     this.password.set('');
     switch (result) {
       case 'ok':
-        await this.router.navigateByUrl('/');
+        // the app is being loaded again
         return;
       case 'wrong':
         this.error.set('Wrong password.');

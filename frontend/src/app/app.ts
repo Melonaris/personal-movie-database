@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './services/auth.service';
 
 @Component({
@@ -12,7 +12,6 @@ import { AuthService } from './services/auth.service';
 })
 export class App {
   private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
 
   protected readonly loggedIn = this.auth.loggedIn;
   protected readonly links = [
@@ -26,8 +25,8 @@ export class App {
     { path: '/import', label: 'Import', exact: false },
   ];
 
+  /** Logs out; the app is then loaded again at the login page. */
   protected async logout(): Promise<void> {
     await this.auth.logout();
-    await this.router.navigateByUrl('/login');
   }
 }

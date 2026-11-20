@@ -4,12 +4,18 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './services/auth.service';
+import { PageLoadService } from './services/page-load.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PageLoadService, useValue: { load: vi.fn() } },
+      ],
     }).compileComponents();
   });
 
@@ -31,7 +37,6 @@ describe('App', () => {
     const http = TestBed.inject(HttpTestingController);
     const login = auth.login('pw');
     http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
-    (await vi.waitFor(() => http.expectOne('/api/fields'))).flush([]);
     await login;
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

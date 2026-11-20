@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 12, sub-task 12.5 (then 11.3c, the focused review of step 12's changes)
+- **Next:** Step 12, sub-task 12.6 (then 11.3c, the focused review of step 12's changes)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -145,7 +145,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 12.2 Full-mode pieces extracted, with empty normal-build stand-ins (incl. the `full` fileReplacements and `ng test --configuration full`, so the full UI keeps working and is tested from this commit on)
 - [x] 12.3 Two Angular build configurations, no source maps
 - [x] 12.4 Build check for full-mode markers in the normal build (shown to fail with `list.page.ts` importing `list-options.component.full` directly, then reverted)
-- [ ] 12.5 Backend serving of both builds, caching, reload after login/logout, Dockerfile
+- [x] 12.5 Backend serving of both builds, caching, reload after login/logout, Dockerfile
 - [ ] 12.6 API surface: full-only endpoints/parameters like unknown paths in normal mode
 - [ ] 12.7 Tests
 - [ ] 12.8 Docs (finish R30, architecture.md, CLAUDE.md, checklist)
