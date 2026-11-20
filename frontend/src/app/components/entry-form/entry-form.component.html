@@ -16,10 +16,8 @@
       <div class="form-error" role="alert" [attr.data-error-for]="f.key">{{ message }}</div>
     }
   }
-  @if (hidden() !== undefined) {
-    <mat-slide-toggle class="hide-toggle" [checked]="hiddenValue()" (change)="hiddenValue.set($event.checked)"
-      >Hidden</mat-slide-toggle
-    >
+  @if (only() === null) {
+    <app-entry-options [fields]="fields()" [source]="source()" [creating]="creating()" />
   }
   @if (generalError(); as message) {
     <div class="form-error" role="alert">{{ message }}</div>

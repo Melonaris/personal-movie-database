@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ImportPreview } from '../../models/backup.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { ImportPage } from './import.page';
 
 describe('ImportPage', () => {
@@ -121,7 +122,7 @@ describe('ImportPage', () => {
     expect(q('button.choose')).not.toBeNull();
   });
 
-  it('shows a hidden icon on a duplicate match only when the response carries the flag (full mode)', async () => {
+  it.runIf(FULL_BUILD)('shows a hidden icon on a duplicate match only when the response carries the flag (full mode)', async () => {
     await choose('export.json', FILE);
     http.expectOne('/api/import/preview').flush({
       ...preview,

@@ -9,17 +9,14 @@ export type WatchthroughStatus = 'IN_PROGRESS' | 'FINISHED' | 'ABANDONED';
 
 /**
  * An entry as the API returns it. Typed values are absent when empty; `fieldStates` says KNOWN / UNKNOWN / MISSING for
- * every field that applies to the type (keys are field keys: `tag` / `genre` for `tags` / `genres`).
- *
- * The `hidden` property exists only in full-mode responses; the UI renders the hidden icon and the hide toggle only
- * when it is present, so normal mode never shows any of it.
+ * every field that applies to the type (keys are field keys: `tag` / `genre` for `tags` / `genres`). Only the
+ * designated full-build files read anything beyond these properties (docs/architecture.md → "Normal and full build").
  */
 export interface Entry {
   id: string;
   type: EntryType;
   status?: EntryStatus;
   title: string;
-  hidden?: boolean;
   originalTitle?: string;
   releaseDate?: string;
   description?: string;
@@ -43,8 +40,8 @@ export interface Entry {
 
 /**
  * Create / update body. PATCH changes only the properties that are present: a property with `null` clears the field,
- * a key in `unknownFields` marks it unknown. `seasons` (series only) replaces all seasons of the series. `hidden` is
- * only sent from full mode. `tmdbGenreIds` applies TMDB genres of the entry's TMDB title by their TMDB id (resolved by
+ * a key in `unknownFields` marks it unknown. `seasons` (series only) replaces all seasons of the series. The entry
+ * options (`components/entry-options`) may add their own properties. `tmdbGenreIds` applies TMDB genres of the entry's TMDB title by their TMDB id (resolved by
  * the backend); together with `genres` (names) the entry gets both.
  */
 export interface EntryRequest {
@@ -64,7 +61,6 @@ export interface EntryRequest {
   tmdbGenreIds?: number[];
   seasons?: Season[] | null;
   unknownFields?: string[];
-  hidden?: boolean;
 }
 
 export interface Page<T> {
@@ -83,8 +79,8 @@ export interface ListQuery {
   sort?: ListSort;
   page?: number;
   size?: number;
-  /** Full mode only: true = only hidden entries. */
-  hiddenOnly?: boolean;
+  /** Extra parameters from the list options (`components/list-options`). */
+  options?: Record<string, string>;
 }
 
 /** Field errors from a 400 response: field key → message. */

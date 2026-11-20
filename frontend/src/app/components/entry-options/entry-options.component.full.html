@@ -1,0 +1,3 @@
+@if (canHide()) {
+  <mat-slide-toggle class="hide-toggle" [checked]="hidden()" (change)="toggle($event.checked)">Hidden</mat-slide-toggle>
+}

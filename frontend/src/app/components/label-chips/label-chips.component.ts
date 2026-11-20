@@ -8,7 +8,7 @@ import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
 import { MISSING, known } from '../../utils/field-values';
-import { HiddenIconComponent } from '../hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../item-badge/item-badge.component';
 
 /**
  * Chips with autocomplete for the tag and genre fields. The value is a list of names: {state:'KNOWN', value:[...]},
@@ -17,7 +17,7 @@ import { HiddenIconComponent } from '../hidden-icon/hidden-icon.component';
  */
 @Component({
   selector: 'app-label-chips',
-  imports: [MatChipsModule, MatFormFieldModule, MatAutocompleteModule, MatIconModule, HiddenIconComponent],
+  imports: [MatChipsModule, MatFormFieldModule, MatAutocompleteModule, MatIconModule, ItemBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './label-chips.component.html',
   styleUrl: './label-chips.component.scss',
@@ -25,7 +25,7 @@ import { HiddenIconComponent } from '../hidden-icon/hidden-icon.component';
 export class LabelChipsComponent {
   readonly field = input.required<FieldDef>();
   readonly value = model<FieldValue>(MISSING);
-  /** The entry's current labels, to mark hidden ones in full mode. */
+  /** The entry's current labels, for their badges. */
   readonly labels = input<Label[]>([]);
   /** Suggestions for the last `search`. */
   readonly suggestions = input<Label[]>([]);

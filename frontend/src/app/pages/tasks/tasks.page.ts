@@ -7,7 +7,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { RouterLink } from '@angular/router';
 import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
-import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Task, TaskFieldCount, TaskQuery } from '../../models/task.model';
 import { FieldService } from '../../services/field.service';
@@ -33,7 +33,7 @@ import { errorsOf, fieldValuesOf } from '../../utils/field-values';
     MatListModule,
     MatPaginatorModule,
     EntryFormComponent,
-    HiddenIconComponent,
+    ItemBadgeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tasks.page.html',

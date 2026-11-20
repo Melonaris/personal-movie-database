@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Entry } from '../../models/entry.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
 import { localDate } from '../../utils/dates';
 import { DetailPage } from './detail.page';
@@ -82,21 +83,30 @@ describe('DetailPage', () => {
     expect(el().querySelector('.hide-toggle')).toBeNull();
   });
 
-  it('full mode shows the toggle, the icon on hidden entries and hidden tags', async () => {
+  it.runIf(!FULL_BUILD)('the normal build renders no hide toggle and no icon, even for full-mode data', async () => {
+    await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+    expect(el().querySelector('.hidden-icon')).toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('full mode shows the toggle, the icon on hidden entries and hidden tags', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
     expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=secret] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=crime] .hidden-icon')).toBeNull();
-    expect(el().querySelector('.hide-toggle')).not.toBeNull();
-
-    fixture.componentInstance.setHidden(false);
+    // the hidden field is the toggle, not one of the rows
+    expect(el().querySelector('[data-field=hidden]')).toBeNull();
+    const toggle = el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
+    toggle.click();
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ hidden: false });
     req.flush(fullEntry('e1', 'Secret', false));
+    await fixture.whenStable();
+    expect(el().querySelector('h2 .hidden-icon')).toBeNull();
   });
 
-  it('a failing hide toggle shows an error and springs back to the old value', async () => {
+  it.runIf(FULL_BUILD)('a failing hide toggle shows an error and springs back to the old value', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
     const toggle = () => el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
     expect(toggle().getAttribute('aria-checked')).toBe('true');
@@ -109,7 +119,15 @@ describe('DetailPage', () => {
     await fixture.whenStable();
     expect(el().querySelector('.page-error')?.textContent).toContain('failed');
     expect(toggle().getAttribute('aria-checked')).toBe('true');
-    expect(fixture.componentInstance.hiddenFlag()).toBe(true);
+    expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('the edit form starts its toggle from the entry', async () => {
+    await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
+    fixture.componentInstance.editing.set(true);
+    await fixture.whenStable();
+    const form = el().querySelector('app-entry-form') as HTMLElement;
+    expect(form.querySelector('.hide-toggle [role=switch]')?.getAttribute('aria-checked')).toBe('true');
   });
 
   it('a failing move to the trash shows an error and stays on the entry', async () => {

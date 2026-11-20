@@ -1,5 +1,6 @@
 import { Entry, Page } from '../models/entry.model';
 import { FieldDef } from '../models/field.model';
+import { Label } from '../models/label.model';
 import { ALL_FIELDS } from './test-fields';
 
 /** The `hidden` field as only full-mode sessions get it from /api/fields. */
@@ -51,18 +52,20 @@ export function normalEntry(id: string, title: string): Entry {
   };
 }
 
+/** What full-mode responses add to entries and labels (the shared models don't have it). */
+interface Flagged {
+  hidden: boolean;
+}
+
 /** A full-mode entry: `hidden` on the entry and its labels. */
 export function fullEntry(id: string, title: string, hidden: boolean): Entry {
   const e = normalEntry(id, title);
-  return {
-    ...e,
-    hidden,
-    fieldStates: { ...e.fieldStates, hidden: 'KNOWN' },
-    tags: [
-      { id: 't1', name: 'crime', hidden: false },
-      { id: 't2', name: 'secret', hidden: true },
-    ],
-  };
+  const tags: (Label & Flagged)[] = [
+    { id: 't1', name: 'crime', hidden: false },
+    { id: 't2', name: 'secret', hidden: true },
+  ];
+  const full: Entry & Flagged = { ...e, hidden, fieldStates: { ...e.fieldStates, hidden: 'KNOWN' }, tags };
+  return full;
 }
 
 export function page(items: Entry[]): Page<Entry> {

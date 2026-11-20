@@ -6,6 +6,7 @@ import { EntryFormComponent } from '../../components/entry-form/entry-form.compo
 import { TmdbPreviewComponent } from '../../components/tmdb-preview/tmdb-preview.component';
 import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, HIDDEN_FIELD, NORMAL_FIELDS, normalEntry } from '../../testing/test-entries';
 import { HEAT_PREVIEW, HEAT_RESULT, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known } from '../../utils/field-values';
@@ -167,7 +168,7 @@ describe('AddPage', () => {
     expect(el().textContent).not.toMatch(/hidden/i);
   });
 
-  it('full mode offers the hide toggle', async () => {
+  it.runIf(FULL_BUILD)('full mode offers the hide toggle', async () => {
     await render(FULL_FIELDS);
     page().skipTmdb();
     await stable();
@@ -176,9 +177,9 @@ describe('AddPage', () => {
 
   const toggleChecked = () => el().querySelector('.hide-toggle button')?.getAttribute('aria-checked');
 
-  it('full mode pre-ticks "hidden" when the preview says so, and creates the entry hidden', async () => {
+  it.runIf(FULL_BUILD)('full mode pre-ticks "hidden" when the preview says so, and creates the entry hidden', async () => {
     await render([...TMDB_FIELDS, HIDDEN_FIELD]);
-    await toPreview({ ...HEAT_PREVIEW, hidden: true });
+    await toPreview({ ...HEAT_PREVIEW, hidden: true } as TmdbValues);
     expect(toggleChecked()).toBe('true');
     const preview = component(TmdbPreviewComponent);
     preview.setOwn('status', known('WANT_TO_WATCH'));
@@ -189,10 +190,16 @@ describe('AddPage', () => {
     create.flush(normalEntry('e1', 'Heat'));
   });
 
-  it('full mode starts unticked for an ordinary title', async () => {
+  it.runIf(FULL_BUILD)('full mode starts unticked for an ordinary title', async () => {
     await render([...TMDB_FIELDS, HIDDEN_FIELD]);
-    await toPreview({ ...HEAT_PREVIEW, hidden: false });
+    await toPreview({ ...HEAT_PREVIEW, hidden: false } as TmdbValues);
     expect(toggleChecked()).toBe('false');
+  });
+
+  it.runIf(!FULL_BUILD)('the normal build has no hide toggle, even for full-mode data', async () => {
+    await render([...TMDB_FIELDS, HIDDEN_FIELD]);
+    await toPreview({ ...HEAT_PREVIEW, hidden: true } as TmdbValues);
+    expect(el().querySelector('.hide-toggle')).toBeNull();
   });
 
   it('normal mode shows no hide toggle in the preview', async () => {

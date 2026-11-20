@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Entry } from '../../models/entry.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { fullEntry, normalEntry, page } from '../../testing/test-entries';
 import { TrashPage } from './trash.page';
 
@@ -47,7 +48,7 @@ describe('TrashPage', () => {
     expect(el().textContent).toContain('deleted 2026-01-02');
   });
 
-  it('marks hidden entries in full mode', async () => {
+  it.runIf(FULL_BUILD)('marks hidden entries in full mode', async () => {
     await render([deleted(fullEntry('1', 'Secret', true))]);
     expect(el().querySelector('.trash-row .hidden-icon')).not.toBeNull();
   });

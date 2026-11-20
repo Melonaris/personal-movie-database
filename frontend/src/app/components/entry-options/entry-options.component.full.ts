@@ -1,0 +1,49 @@
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { EntryRequest } from '../../models/entry.model';
+import { FieldDef } from '../../models/field.model';
+import { isEntryOption } from '../../utils/entry-options';
+
+/** What the full build reads and writes: only full-mode responses and requests have it. */
+interface Hideable {
+  hidden?: boolean;
+}
+
+/**
+ * Full build only: the hide toggle. Rendered only when the session's field list has the `hidden` field (only full
+ * sessions get it). It starts from the source's `hidden` (the entry being edited, or the full-mode TMDB preview, which
+ * says `hidden` when TMDB flags the title adult or softcore) and starts over whenever the source changes.
+ */
+@Component({
+  selector: 'app-entry-options',
+  imports: [MatSlideToggleModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './entry-options.component.full.html',
+  styleUrl: './entry-options.component.full.scss',
+})
+export class EntryOptionsComponent {
+  /** All fields from /api/fields. */
+  readonly fields = input<FieldDef[]>([]);
+  /** What the options start from: the entry being edited or the TMDB preview; null for a new entry by hand. */
+  readonly source = input<unknown>(null);
+  /** A new entry: the options are always sent, not only when changed. */
+  readonly creating = input(false);
+  /** The user changed an option: the request properties to save. */
+  readonly changed = output<EntryRequest>();
+
+  protected readonly canHide = computed(() => this.fields().some(isEntryOption));
+  private readonly start = computed(() => (this.source() as Hideable | null)?.hidden === true);
+  protected readonly hidden = linkedSignal({ source: this.source, computation: () => this.start() });
+
+  protected toggle(hidden: boolean): void {
+    this.hidden.set(hidden);
+    this.changed.emit({ hidden } as EntryRequest);
+  }
+
+  /** Adds `hidden` to a create request, and to an update when the toggle changed. */
+  addTo(request: EntryRequest): void {
+    if (this.canHide() && (this.creating() || this.hidden() !== this.start())) {
+      (request as Hideable).hidden = this.hidden();
+    }
+  }
+}

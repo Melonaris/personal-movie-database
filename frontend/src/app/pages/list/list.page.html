@@ -22,11 +22,7 @@
       <mat-option value="RELEASE_DATE">Release date</mat-option>
     </mat-select>
   </mat-form-field>
-  @if (canHide()) {
-    <mat-slide-toggle class="hidden-filter" [checked]="hiddenOnly()" (change)="setHiddenOnly($event.checked)"
-      >Only hidden</mat-slide-toggle
-    >
-  }
+  <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
 </div>
 
 @if (error(); as message) {
@@ -35,7 +31,7 @@
 <mat-nav-list>
   @for (e of entries(); track e.id) {
     <a mat-list-item [routerLink]="['/entries', e.id]" class="entry-row" [attr.data-id]="e.id">
-      <span matListItemTitle>{{ e.title }} <app-hidden-icon [item]="e" /></span>
+      <span matListItemTitle>{{ e.title }} <app-item-badge [item]="e" /></span>
       <span matListItemLine>{{ describe(e) }}</span>
     </a>
   } @empty {

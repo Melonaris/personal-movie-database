@@ -8,7 +8,7 @@
 <mat-list>
   @for (e of entries(); track e.id) {
     <mat-list-item class="trash-row" [attr.data-id]="e.id">
-      <span matListItemTitle>{{ e.title }} <app-hidden-icon [item]="e" /></span>
+      <span matListItemTitle>{{ e.title }} <app-item-badge [item]="e" /></span>
       <span matListItemLine>{{ e.type === 'MOVIE' ? 'Movie' : 'Series' }} · deleted {{ day(e.deletedAt) }}</span>
       <span matListItemMeta class="row-actions">
         <button mat-button type="button" class="restore" (click)="restore(e)">Restore</button>

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EntryRequest } from '../../models/entry.model';
 import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { HIDDEN_FIELD } from '../../testing/test-entries';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
@@ -11,11 +12,10 @@ describe('TmdbPreviewComponent', () => {
   let fixture: ComponentFixture<TmdbPreviewComponent>;
   let emitted: EntryRequest[];
 
-  async function render(tmdb: TmdbValues, fields: FieldDef[] = TMDB_FIELDS, hidden?: boolean) {
+  async function render(tmdb: TmdbValues, fields: FieldDef[] = TMDB_FIELDS) {
     fixture = TestBed.createComponent(TmdbPreviewComponent);
     fixture.componentRef.setInput('fields', fields);
     fixture.componentRef.setInput('tmdb', tmdb);
-    fixture.componentRef.setInput('hidden', hidden);
     emitted = [];
     fixture.componentInstance.saved.subscribe((r) => emitted.push(r));
     fixture.detectChanges();
@@ -134,33 +134,45 @@ describe('TmdbPreviewComponent', () => {
     expect(card.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w154/heat.jpg');
   });
 
-  it('normal mode has no hide toggle; full mode does and sends hidden', async () => {
+  it('normal mode has no hide toggle', async () => {
     await render(HEAT_PREVIEW);
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
-    await render(HEAT_PREVIEW, [...TMDB_FIELDS, HIDDEN_FIELD], false);
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().submit();
+    expect(emitted[0]).not.toHaveProperty('hidden');
+  });
+
+  it.runIf(FULL_BUILD)('full mode has the toggle and always sends hidden', async () => {
+    await render({ ...HEAT_PREVIEW, hidden: false } as TmdbValues, [...TMDB_FIELDS, HIDDEN_FIELD]);
     expect(el().querySelector('.hide-toggle')).not.toBeNull();
     cmp().setOwn('status', known('WATCHED'));
     cmp().submit();
-    expect(emitted[0].hidden).toBe(false);
+    expect(emitted[0]).toMatchObject({ hidden: false });
   });
 
-  it('full mode: a pre-ticked toggle sends hidden, can be unticked, and a new title starts at its default again', async () => {
-    await render(HEAT_PREVIEW, [...TMDB_FIELDS, HIDDEN_FIELD], true);
+  it.runIf(!FULL_BUILD)('the normal build has no toggle even for a full-mode preview', async () => {
+    await render({ ...HEAT_PREVIEW, hidden: true } as TmdbValues, [...TMDB_FIELDS, HIDDEN_FIELD]);
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('full mode: a pre-ticked toggle sends hidden, can be unticked, and a new title starts at its default again', async () => {
+    const flagged = { ...HEAT_PREVIEW, hidden: true } as TmdbValues;
+    await render(flagged, [...TMDB_FIELDS, HIDDEN_FIELD]);
     const toggle = () => el().querySelector('.hide-toggle button') as HTMLButtonElement;
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     cmp().setOwn('status', known('WATCHED'));
     cmp().submit();
-    expect(emitted[0].hidden).toBe(true);
+    expect(emitted[0]).toMatchObject({ hidden: true });
 
     toggle().click();
     fixture.detectChanges();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     cmp().submit();
-    expect(emitted[1].hidden).toBe(false);
+    expect(emitted[1]).toMatchObject({ hidden: false });
 
     // another title with the same default: ticked again
-    fixture.componentRef.setInput('tmdb', { ...HEAT_PREVIEW, tmdbId: 950 });
+    fixture.componentRef.setInput('tmdb', { ...flagged, tmdbId: 950 });
     fixture.detectChanges();
     await fixture.whenStable();
     expect(toggle().getAttribute('aria-checked')).toBe('true');

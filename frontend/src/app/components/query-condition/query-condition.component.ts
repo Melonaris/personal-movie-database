@@ -12,7 +12,7 @@ import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { FieldDef, Operator } from '../../models/field.model';
 import { Label } from '../../models/label.model';
 import { QueryCondition } from '../../models/search.model';
-import { HiddenIconComponent } from '../hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../item-badge/item-badge.component';
 import { fieldLabel, isComplete, operatorLabel, valueShape, valuesFor } from '../../utils/search-query';
 
 /**
@@ -30,7 +30,7 @@ import { fieldLabel, isComplete, operatorLabel, valueShape, valuesFor } from '..
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    HiddenIconComponent,
+    ItemBadgeComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './query-condition.component.html',
@@ -38,7 +38,7 @@ import { fieldLabel, isComplete, operatorLabel, valueShape, valuesFor } from '..
 })
 export class QueryConditionComponent {
   readonly condition = model.required<QueryCondition>();
-  /** The searchable fields of the session (normal mode never has the hidden field). */
+  /** The searchable fields of the session (from /api/fields). */
   readonly fields = input.required<FieldDef[]>();
   /** Suggestions for a tag or genre value, for the last `labelSearch`. */
   readonly suggestions = input<Label[]>([]);

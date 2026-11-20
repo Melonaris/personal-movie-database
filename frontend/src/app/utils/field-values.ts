@@ -23,11 +23,6 @@ export function requestProperty(key: string): string {
   return key === 'tag' ? 'tags' : key === 'genre' ? 'genres' : key;
 }
 
-/** Whether the object carries the full-mode-only `hidden` property. */
-export function hasHiddenProperty(item: { hidden?: boolean } | null | undefined): boolean {
-  return !!item && Object.prototype.hasOwnProperty.call(item, 'hidden');
-}
-
 /** One field of an entry as {state, value}, or undefined if the field doesn't apply to it. */
 export function fieldValueOf(entry: Entry, key: string): FieldValue | undefined {
   const state = entry.fieldStates[key];

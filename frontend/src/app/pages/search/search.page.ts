@@ -9,7 +9,7 @@ import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { RouterLink } from '@angular/router';
 import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
-import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
 import { SavedSearchesComponent } from '../../components/saved-searches/saved-searches.component';
 import { Entry } from '../../models/entry.model';
@@ -48,7 +48,7 @@ import {
     MatInputModule,
     MatListModule,
     MatPaginatorModule,
-    HiddenIconComponent,
+    ItemBadgeComponent,
     QueryGroupComponent,
     SavedSearchesComponent,
   ],
@@ -87,7 +87,7 @@ export class SearchPage implements OnInit {
    */
   private readonly searches = new Subject<{ request: SearchRequest; paths: Map<string, number> }>();
 
-  /** The fields the builder offers (normal mode never gets the hidden field). */
+  /** The fields the builder offers: the session's searchable fields from /api/fields. */
   protected readonly fields = this.fieldService.searchable;
   protected readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
   protected readonly incomplete = computed(() => incompleteCount(this.query(), this.fieldService.byKey()));

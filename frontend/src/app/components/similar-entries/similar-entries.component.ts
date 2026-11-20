@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { SimilarEntry } from '../../models/tmdb.model';
-import { HiddenIconComponent } from '../hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../item-badge/item-badge.component';
 
 /**
  * The duplicate warning of the add flow: the possible duplicates, each linking to the existing entry, and "This is a
@@ -11,7 +11,7 @@ import { HiddenIconComponent } from '../hidden-icon/hidden-icon.component';
  */
 @Component({
   selector: 'app-similar-entries',
-  imports: [RouterLink, MatButtonModule, HiddenIconComponent],
+  imports: [RouterLink, MatButtonModule, ItemBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './similar-entries.component.html',
   styleUrl: './similar-entries.component.scss',

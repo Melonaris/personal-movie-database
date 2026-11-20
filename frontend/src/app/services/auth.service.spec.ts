@@ -75,12 +75,12 @@ describe('AuthService', () => {
     const loaded = firstValueFrom(fields.load());
     http.expectOne('/api/fields').flush(FULL_FIELDS);
     await loaded;
-    expect(fields.canHide()).toBe(true);
+    expect(fields.field('hidden')).toBeDefined();
 
     const out = auth.logout();
     http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
     await out;
-    expect(fields.canHide()).toBe(false);
+    expect(fields.field('hidden')).toBeUndefined();
     expect(fields.fields()).toEqual([]);
     expect(fields.loaded()).toBe(false);
 
@@ -88,7 +88,7 @@ describe('AuthService', () => {
     http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
     (await vi.waitFor(() => http.expectOne('/api/fields'))).flush(null, { status: 500, statusText: 'Error' });
     expect(await result).toBe('ok');
-    expect(fields.canHide()).toBe(false);
+    expect(fields.field('hidden')).toBeUndefined();
     expect(fields.fields()).toEqual([]);
   });
 
@@ -101,7 +101,7 @@ describe('AuthService', () => {
     const call = firstValueFrom(TestBed.inject(HttpClient).get('/api/entries')).catch(() => 'failed');
     http.expectOne('/api/entries').flush(null, { status: 401, statusText: 'Unauthorized' });
     await call;
-    expect(fields.canHide()).toBe(false);
+    expect(fields.field('hidden')).toBeUndefined();
     expect(fields.fields()).toEqual([]);
   });
 

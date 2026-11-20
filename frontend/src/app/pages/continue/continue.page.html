@@ -5,7 +5,7 @@
 <mat-nav-list>
   @for (item of items(); track item.watchthrough.id) {
     <a mat-list-item [routerLink]="['/entries', item.entry.id]" class="continue-row" [attr.data-id]="item.entry.id">
-      <span matListItemTitle>{{ item.entry.title }} <app-hidden-icon [item]="item.entry" /></span>
+      <span matListItemTitle>{{ item.entry.title }} <app-item-badge [item]="item.entry" /></span>
       <span matListItemLine class="progress">{{ progress(item) }}</span>
     </a>
   } @empty {

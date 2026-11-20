@@ -17,7 +17,7 @@ export class EntryService {
     if (query.sort) params = params.set('sort', query.sort);
     if (query.page !== undefined) params = params.set('page', query.page);
     if (query.size !== undefined) params = params.set('size', query.size);
-    if (query.hiddenOnly) params = params.set('hidden', 'true');
+    for (const [name, value] of Object.entries(query.options ?? {})) params = params.set(name, value);
     return this.http.get<Page<Entry>>('/api/entries', { params });
   }
 

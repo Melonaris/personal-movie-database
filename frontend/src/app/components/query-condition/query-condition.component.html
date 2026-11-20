@@ -81,7 +81,7 @@
 <mat-autocomplete #auto="matAutocomplete" (optionSelected)="shape() === 'list' ? addValue($event.option.value) : setValue(0, $event.option.value)">
   @if (isLabelField()) {
     @for (s of suggestions(); track s.id) {
-      <mat-option [value]="s.name">{{ s.name }} <app-hidden-icon [item]="s" /></mat-option>
+      <mat-option [value]="s.name">{{ s.name }} <app-item-badge [item]="s" /></mat-option>
     }
   }
 </mat-autocomplete>

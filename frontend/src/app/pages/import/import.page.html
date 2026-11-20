@@ -21,7 +21,7 @@
 }
 
 @if (!preview() && !result()) {
-  <input #picker type="file" accept=".json,application/json" hidden (change)="choose($event)" />
+  <input #picker class="picker" type="file" accept=".json,application/json" (change)="choose($event)" />
   <button mat-flat-button type="button" class="choose" [disabled]="busy()" (click)="picker.click()">Choose file</button>
   @if (filename()) {
     <span class="filename">{{ filename() }}</span>
@@ -50,7 +50,7 @@
               @for (m of d.matches; track m.id) {
                 <li>
                   <a [routerLink]="['/entries', m.id]">{{ m.title }}</a>
-                  <app-hidden-icon [item]="m" />
+                  <app-item-badge [item]="m" />
                   <span class="meta">{{ describe(m) }}{{ m.sameTmdbId ? ' · same TMDB id' : '' }}</span>
                 </li>
               }

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ContinueWatchingItem } from '../../models/watch.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { fullEntry, normalEntry } from '../../testing/test-entries';
 import { ContinuePage } from './continue.page';
 
@@ -49,7 +50,7 @@ describe('ContinuePage', () => {
     expect(el().querySelector('.hidden-icon')).toBeNull();
   });
 
-  it('marks hidden series with the icon in full mode only', async () => {
+  it.runIf(FULL_BUILD)('marks hidden series with the icon in full mode only', async () => {
     await render([{ entry: { ...fullEntry('e1', 'Secret', true), type: 'SERIES' }, watchthrough: running }]);
     expect(el().querySelector('.continue-row .hidden-icon')).not.toBeNull();
   });

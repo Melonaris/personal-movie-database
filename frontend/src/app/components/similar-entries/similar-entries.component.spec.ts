@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SimilarEntry } from '../../models/tmdb.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { SimilarEntriesComponent } from './similar-entries.component';
 
 describe('SimilarEntriesComponent', () => {
@@ -38,10 +39,10 @@ describe('SimilarEntriesComponent', () => {
     expect(proceeded).toBe(true);
   });
 
-  it('shows the hidden icon only for full-mode matches that are hidden', async () => {
+  it.runIf(FULL_BUILD)('shows the hidden icon only for full-mode matches that are hidden', async () => {
     await render([lotr]);
     expect(el().querySelector('.hidden-icon')).toBeNull();
-    await render([{ ...lotr, hidden: true }]);
+    await render([{ ...lotr, hidden: true } as SimilarEntry]);
     expect(el().querySelector('.hidden-icon')).not.toBeNull();
   });
 });

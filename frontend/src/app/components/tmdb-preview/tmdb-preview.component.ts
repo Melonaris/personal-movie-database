@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
+import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue, validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { EntryCard, EntryCardComponent } from '../entry-card/entry-card.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
+import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
@@ -29,7 +30,8 @@ interface PreviewRow {
  * "apply" checkbox (ticked by default) and, when unticked or when TMDB doesn't provide the field, the field's own
  * input to overwrite it (value or unknown). The status is always chosen here (TMDB doesn't provide it). Seasons of a
  * series are one row. A live card shows the finished entry. Like every create, each field that needs input must have
- * a value or be marked unknown before saving.
+ * a value or be marked unknown before saving. The entry options start from the preview and over again for each new
+ * title.
  *
  * Saves nothing itself: emits the EntryRequest for a normal create. Inputs and outputs only.
  */
@@ -38,10 +40,10 @@ interface PreviewRow {
   imports: [
     MatButtonModule,
     MatCheckboxModule,
-    MatSlideToggleModule,
     ValueOrUnknownComponent,
     LabelChipsComponent,
     EntryCardComponent,
+    EntryOptionsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-preview.component.html',
@@ -51,8 +53,6 @@ export class TmdbPreviewComponent {
   /** All fields from /api/fields. */
   readonly fields = input<FieldDef[]>([]);
   readonly tmdb = input.required<TmdbValues>();
-  /** Undefined (normal mode) means no hide toggle at all; otherwise the toggle's starting value. */
-  readonly hidden = input<boolean | undefined>(undefined);
   readonly tagSuggestions = input<Label[]>([]);
   readonly genreSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
@@ -67,16 +67,16 @@ export class TmdbPreviewComponent {
   /** The user's own values (overwrites, and fields TMDB doesn't provide). */
   protected readonly own = signal<Record<string, FieldValue>>({});
   protected readonly applySeasons = signal(true);
-  protected readonly hiddenValue = signal(false);
   protected readonly localErrors = signal<FieldErrors>({});
+  private readonly options = viewChild(EntryOptionsComponent);
 
   protected readonly type = computed(() => this.tmdb().type);
   protected readonly seasons = computed(() => (this.type() === 'SERIES' ? (this.tmdb().seasons ?? []) : []));
   protected readonly seasonsText = computed(() => seasonsSummary(this.seasons()));
 
-  /** Editable fields of the type, except `type` (fixed) and `hidden` (the toggle). */
+  /** Editable fields of the type, except `type` (fixed) and the entry options. */
   readonly formFields = computed<FieldDef[]>(() =>
-    this.fields().filter((f) => appliesTo(f, this.type()) && !f.readOnly && f.key !== 'type' && f.key !== 'hidden'),
+    this.fields().filter((f) => appliesTo(f, this.type()) && !f.readOnly && f.key !== 'type' && !isEntryOption(f)),
   );
 
   readonly rows = computed<PreviewRow[]>(() =>
@@ -137,18 +137,16 @@ export class TmdbPreviewComponent {
   });
 
   constructor() {
-    // a new TMDB title starts over: everything applied, nothing of one's own, the toggle at its default
+    // a new TMDB title starts over: everything applied, nothing of one's own (the entry options start over by themselves)
     effect(() => {
       this.tmdb();
       untracked(() => {
         this.apply.set({});
         this.own.set({});
         this.applySeasons.set(true);
-        this.hiddenValue.set(this.hidden() ?? false);
         this.localErrors.set({});
       });
     });
-    effect(() => this.hiddenValue.set(this.hidden() ?? false));
   }
 
   protected posterSrc(path: unknown): string | null {
@@ -216,9 +214,7 @@ export class TmdbPreviewComponent {
     if (this.seasons().length && this.applySeasons()) {
       request.seasons = this.seasons().map((s) => ({ ...s }));
     }
-    if (this.hidden() !== undefined) {
-      request.hidden = this.hiddenValue();
-    }
+    this.options()?.addTo(request);
     this.saved.emit(request);
     return true;
   }

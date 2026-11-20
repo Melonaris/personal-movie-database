@@ -1,4 +1,4 @@
-/** Mirrors the backend's watch DTOs (controller/dto/watch). None of them has a `hidden` property. */
+/** Mirrors the backend's watch DTOs (controller/dto/watch). */
 import { Entry, WatchthroughStatus } from './entry.model';
 import { Season } from './tmdb.model';
 

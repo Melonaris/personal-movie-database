@@ -2,13 +2,13 @@
   <h2>Not found</h2>
   <p>This entry doesn't exist.</p>
 } @else if (entry(); as e) {
-  <h2>{{ e.title }} <app-hidden-icon [item]="e" /></h2>
+  <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
   @if (editing()) {
     <app-entry-form
       [fields]="fields()"
       [type]="e.type"
       [initial]="initial()"
-      [hidden]="hiddenFlag()"
+      [source]="e"
       [tagLabels]="e.tags"
       [genreLabels]="e.genres"
       [tagSuggestions]="tagSuggestions()"
@@ -33,7 +33,7 @@
             <span class="label-title">{{ group.title }}</span>
             <mat-chip-set>
               @for (l of group.labels; track l.id) {
-                <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-hidden-icon [item]="l" /></mat-chip>
+                <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
               }
             </mat-chip-set>
           </div>
@@ -61,11 +61,7 @@
         (removed)="removeWatchthrough($event)"
       />
     }
-    @if (hiddenFlag() !== undefined) {
-      <mat-slide-toggle class="hide-toggle" [checked]="hiddenFlag()" (change)="setHidden($event.checked)"
-        >Hidden</mat-slide-toggle
-      >
-    }
+    <app-entry-options [fields]="fields()" [source]="e" (changed)="saveOptions($event)" />
     @for (line of errorLines(); track $index) {
       <p class="page-error" role="alert">{{ line }}</p>
     }

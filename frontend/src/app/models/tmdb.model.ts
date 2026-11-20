@@ -47,11 +47,6 @@ export interface TmdbValues {
   seasons?: Season[];
   seasonCount?: number;
   totalEpisodes?: number;
-  /**
-   * Only in full-mode previews: the default of the hide toggle (true when TMDB flags the title adult or softcore).
-   * Normal-mode responses never have it.
-   */
-  hidden?: boolean;
 }
 
 /**
@@ -67,8 +62,7 @@ export interface TmdbDiff {
 }
 
 /**
- * A possible duplicate from GET /api/entries/similar. `sameTmdbId`: the stronger warning (same TMDB id). `hidden` only
- * exists in full-mode responses.
+ * A possible duplicate from GET /api/entries/similar. `sameTmdbId`: the stronger warning (same TMDB id).
  */
 export interface SimilarEntry {
   id: string;
@@ -77,5 +71,4 @@ export interface SimilarEntry {
   originalTitle?: string;
   year?: number;
   sameTmdbId: boolean;
-  hidden?: boolean;
 }

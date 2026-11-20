@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SavedSearch } from '../../models/search.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../testing/test-entries';
 import { newCondition, newGroup } from '../../utils/search-query';
 import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
@@ -53,9 +54,15 @@ describe('SearchPage', () => {
     expect(el().textContent).toContain('Movie · 1995 · Watched');
   });
 
-  it('full mode offers the hidden field and marks hidden results', async () => {
+  it('offers the fields /api/fields lists, so full mode also gets the hidden field', async () => {
     await render(FULL_FIELDS);
     expect(fieldOptions()).toContain('hidden');
+    page_().search();
+    http.expectOne('/api/entries/search').flush(page([]));
+  });
+
+  it.runIf(FULL_BUILD)('full mode marks hidden results', async () => {
+    await render(FULL_FIELDS);
     page_().search();
     http.expectOne('/api/entries/search').flush(page([fullEntry('1', 'Heat', false), fullEntry('2', 'Secret', true)]));
     await fixture.whenStable();

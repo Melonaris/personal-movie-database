@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { TAGS } from '../../testing/test-fields';
 import { MISSING, known } from '../../utils/field-values';
 import { LabelChipsComponent } from './label-chips.component';
@@ -45,11 +46,11 @@ describe('LabelChipsComponent', () => {
     expect(fixture.componentInstance.value()).toEqual(MISSING);
   });
 
-  it('marks hidden labels only when the label says so (full mode)', async () => {
+  it.runIf(FULL_BUILD)('marks hidden labels only when the label says so (full mode)', async () => {
     fixture.componentInstance.value.set(known(['crime', 'secret']));
     fixture.componentInstance.labels.set([
       { id: '1', name: 'crime' },
-      { id: '2', name: 'secret', hidden: true },
+      { id: '2', name: 'secret', hidden: true } as Label,
     ]);
     await fixture.whenStable();
     expect(el().querySelector('[data-name=secret] .hidden-icon')).not.toBeNull();

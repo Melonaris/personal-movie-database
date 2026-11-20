@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { Entry } from '../../models/entry.model';
 import { Task, TaskInbox } from '../../models/task.model';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
 import { RATING } from '../../testing/test-fields';
 import { TasksPage } from './tasks.page';
@@ -83,7 +84,7 @@ describe('TasksPage', () => {
     expect(el().querySelector('.quick-fill')).toBeNull();
   });
 
-  it('full mode marks hidden entries with the icon', async () => {
+  it.runIf(FULL_BUILD)('full mode marks hidden entries with the icon', async () => {
     await render(FULL_FIELDS, inbox([task(fullEntry('3', 'Secret', true), ['description'])]));
     expect(el().querySelector('.task-row .hidden-icon')).not.toBeNull();
   });

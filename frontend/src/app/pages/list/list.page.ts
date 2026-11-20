@@ -5,10 +5,10 @@ import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { RouterLink } from '@angular/router';
 import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
-import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { ListOptionsComponent } from '../../components/list-options/list-options.component';
 import { Entry, ListFilter, ListQuery, ListSort } from '../../models/entry.model';
 import { EntryType } from '../../models/field.model';
 import { EntryService } from '../../services/entry.service';
@@ -26,8 +26,8 @@ import { describeEntry } from '../../utils/field-format';
     MatPaginatorModule,
     MatFormFieldModule,
     MatSelectModule,
-    MatSlideToggleModule,
-    HiddenIconComponent,
+    ItemBadgeComponent,
+    ListOptionsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list.page.html',
@@ -48,15 +48,15 @@ export class ListPage implements OnInit {
   readonly filter = signal<ListFilter>('ALL');
   readonly type = signal<EntryType | null>(null);
   readonly sort = signal<ListSort>('TITLE');
-  readonly hiddenOnly = signal(false);
+  /** The list options' extra parameters. */
+  readonly options = signal<Record<string, string>>({});
   readonly page = signal(0);
   readonly size = signal(50);
   readonly entries = signal<Entry[]>([]);
   readonly total = signal(0);
   readonly loaded = signal(false);
   readonly error = signal<string | null>(null);
-  /** The hidden filter only exists for full-mode sessions. */
-  protected readonly canHide = this.fieldService.canHide;
+  protected readonly fields = this.fieldService.fields;
   private readonly statusField = computed(() => this.fieldService.field('status'));
 
   /** Every reload goes through here; `switchMap` drops an older request, so the last one always wins. */
@@ -95,7 +95,7 @@ export class ListPage implements OnInit {
       sort: this.sort(),
       page: this.page(),
       size: this.size(),
-      hiddenOnly: this.canHide() && this.hiddenOnly(),
+      options: this.options(),
     });
   }
 
@@ -116,8 +116,8 @@ export class ListPage implements OnInit {
     this.reload();
   }
 
-  setHiddenOnly(value: boolean): void {
-    this.hiddenOnly.set(value);
+  setOptions(value: Record<string, string>): void {
+    this.options.set(value);
     this.page.set(0);
     this.reload();
   }

@@ -61,7 +61,7 @@
   <mat-nav-list>
     @for (e of results(); track e.id) {
       <a mat-list-item [routerLink]="['/entries', e.id]" class="entry-row" [attr.data-id]="e.id">
-        <span matListItemTitle>{{ e.title }} <app-hidden-icon [item]="e" /></span>
+        <span matListItemTitle>{{ e.title }} <app-item-badge [item]="e" /></span>
         <span matListItemLine>{{ describe(e) }}</span>
       </a>
     } @empty {

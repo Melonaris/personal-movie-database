@@ -24,7 +24,7 @@
   <mat-list>
     @for (t of tasks(); track t.entry.id) {
       <mat-list-item class="task-row" [attr.data-id]="t.entry.id">
-        <a matListItemTitle [routerLink]="['/entries', t.entry.id]">{{ t.entry.title }} <app-hidden-icon [item]="t.entry" /></a>
+        <a matListItemTitle [routerLink]="['/entries', t.entry.id]">{{ t.entry.title }} <app-item-badge [item]="t.entry" /></a>
         <span matListItemLine class="missing">Needs input: {{ missingText(t) }}</span>
         @if (t.entry.tmdbId) {
           <a matListItemMeta mat-stroked-button class="refresh" [routerLink]="['/entries', t.entry.id, 'refresh']"
@@ -53,7 +53,7 @@
   }
   @if (current(); as task) {
     <p class="position">Task {{ position()! + 1 }} of {{ fillTotal() }}</p>
-    <h3>{{ task.entry.title }} <app-hidden-icon [item]="task.entry" /></h3>
+    <h3>{{ task.entry.title }} <app-item-badge [item]="task.entry" /></h3>
     @if (task.entry.tmdbId) {
       <a mat-stroked-button class="refresh" [routerLink]="['/entries', task.entry.id, 'refresh']">Refresh from TMDB</a>
     }

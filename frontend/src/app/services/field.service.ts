@@ -21,11 +21,6 @@ export class FieldService {
   readonly byKey = computed(() => new Map(this.list().map((f) => [f.key, f])));
   /** Fields offered in the query builder. */
   readonly searchable = computed(() => this.list().filter((f) => f.operators.length > 0));
-  /**
-   * Whether the `hidden` field is in the list. Only full-mode sessions get it, so this is what decides whether hide
-   * toggles and the hidden filter are rendered at all.
-   */
-  readonly canHide = computed(() => this.byKey().has('hidden'));
 
   /** Loads the list (once); later calls get the cached result. */
   load(): Observable<FieldDef[]> {
@@ -46,8 +41,7 @@ export class FieldService {
   }
 
   /**
-   * Forgets the list (empty, not loaded). Called on logout, on an expired session and before a login, so a session
-   * never keeps the previous one's fields (a full-mode list has `hidden`), not even when its own reload fails.
+   * Forgets the list (empty, not loaded). Called when the session ends, so it never keeps the previous one's fields.
    */
   clear(): void {
     this.request$ = null;

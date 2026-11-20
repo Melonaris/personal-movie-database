@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
-import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
+import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
@@ -17,26 +17,26 @@ import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
 import { Season } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
+import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
-import { errorsOf, fieldValueOf, fieldValuesOf, hasHiddenProperty } from '../../utils/field-values';
+import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
 
 /**
  * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
- * from /api/fields, and "move to trash". The hide toggle and the hidden icons only exist when the entry has the
- * `hidden` property, i.e. in full mode. Entries with a TMDB id link to the comparison screen ("Refresh from TMDB").
- * Movies show their watch log, series their watchthrough panel; both change the entry too (status, last watched), so
- * it is reloaded after every watch change.
+ * from /api/fields, the entry options (saved as soon as they change), and "move to trash". Entries with a TMDB id link
+ * to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
+ * change the entry too (status, last watched), so it is reloaded after every watch change.
  */
 @Component({
   selector: 'app-detail-page',
   imports: [
     MatButtonModule,
     MatChipsModule,
-    MatSlideToggleModule,
     RouterLink,
     EntryFormComponent,
-    HiddenIconComponent,
+    EntryOptionsComponent,
+    ItemBadgeComponent,
     WatchLogComponent,
     WatchthroughPanelComponent,
   ],
@@ -76,12 +76,6 @@ export class DetailPage implements OnInit {
     return e ? fieldValuesOf(e) : {};
   });
 
-  /** The entry's hidden flag, or undefined when the response has no such property (normal mode). */
-  readonly hiddenFlag = computed(() => {
-    const e = this.entry();
-    return e && hasHiddenProperty(e) ? e.hidden === true : undefined;
-  });
-
   protected readonly rows = computed(() => {
     const e = this.entry();
     if (!e) {
@@ -89,7 +83,7 @@ export class DetailPage implements OnInit {
     }
     return this.fieldService
       .fieldsFor(e.type)
-      .filter((f) => f.widget !== 'chips' && f.key !== 'hidden' && f.key !== 'title' && e.fieldStates[f.key])
+      .filter((f) => f.widget !== 'chips' && !isEntryOption(f) && f.key !== 'title' && e.fieldStates[f.key])
       .map((f) => {
         const value = fieldValueOf(e, f.key)!;
         return {
@@ -217,14 +211,15 @@ export class DetailPage implements OnInit {
   }
 
   /**
-   * The toggle shows the new value right away; if saving fails the entry is set back, so the toggle springs back to
-   * what is actually saved.
+   * Saves a changed entry option. The entry shows the new value right away; if saving fails it is set back, so the
+   * option springs back to what is actually saved.
    */
-  setHidden(hidden: boolean): void {
+  saveOptions(change: EntryRequest): void {
     const e = this.entry();
     if (e) {
-      this.entry.set({ ...e, hidden });
-      this.entries.update(e.id, { hidden }).subscribe({
+      // the options are properties of the entry under the same names
+      this.entry.set(Object.assign({}, e, change));
+      this.entries.update(e.id, change).subscribe({
         next: (updated) => {
           this.entry.set(updated);
           this.errors.set({});

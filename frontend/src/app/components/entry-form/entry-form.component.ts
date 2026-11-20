@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
 import { Label, LabelKind } from '../../models/label.model';
 import { readableErrors } from '../../utils/api-error';
+import { isEntryOption } from '../../utils/entry-options';
 import { validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
+import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
@@ -26,13 +27,13 @@ export interface LabelSearch {
  *
  * - create: every applicable field that needs input must be filled or marked unknown before saving
  * - edit: only changed fields are sent; clearing a field is allowed (it becomes an open task)
- * - the hide toggle is rendered only when `hidden` is given (it is undefined in normal mode)
+ * - the entry options (`EntryOptionsComponent`) add their part to the request; not with `only` (the quick fill)
  *
  * Inputs and outputs only: the page loads the fields and answers label searches.
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, MatButtonModule, MatSlideToggleModule],
+  imports: [ValueOrUnknownComponent, LabelChipsComponent, EntryOptionsComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -43,8 +44,8 @@ export class EntryFormComponent {
   readonly type = input.required<EntryType>();
   readonly initial = input<Record<string, FieldValue>>({});
   readonly creating = input(false);
-  /** The entry's hidden flag; undefined (normal mode) means no toggle at all. */
-  readonly hidden = input<boolean | undefined>(undefined);
+  /** The entry being edited (the entry options start from it); null when creating. */
+  readonly source = input<unknown>(null);
   readonly tagLabels = input<Label[]>([]);
   readonly genreLabels = input<Label[]>([]);
   readonly tagSuggestions = input<Label[]>([]);
@@ -60,10 +61,10 @@ export class EntryFormComponent {
   readonly labelSearch = output<LabelSearch>();
 
   protected readonly values = signal<Record<string, FieldValue>>({});
-  protected readonly hiddenValue = signal(false);
   protected readonly localErrors = signal<FieldErrors>({});
+  private readonly options = viewChild(EntryOptionsComponent);
 
-  /** Editable fields of the type, except `type` (fixed) and `hidden` (the toggle); only `only` if given. */
+  /** Editable fields of the type, except `type` (fixed) and the entry options; only `only` if given. */
   readonly formFields = computed<FieldDef[]>(() => {
     const only = this.only();
     return this.fields().filter(
@@ -71,7 +72,7 @@ export class EntryFormComponent {
         appliesTo(f, this.type()) &&
         !f.readOnly &&
         f.key !== 'type' &&
-        f.key !== 'hidden' &&
+        !isEntryOption(f) &&
         (only === null || only.includes(f.key)),
     );
   });
@@ -88,7 +89,6 @@ export class EntryFormComponent {
       this.values.set({ ...this.initial() });
       this.localErrors.set({});
     });
-    effect(() => this.hiddenValue.set(this.hidden() ?? false));
   }
 
   protected valueOf(key: string): FieldValue {
@@ -134,9 +134,7 @@ export class EntryFormComponent {
     if (this.creating()) {
       request.type = this.type();
     }
-    if (this.hidden() !== undefined && (this.creating() || this.hiddenValue() !== this.hidden())) {
-      request.hidden = this.hiddenValue();
-    }
+    this.options()?.addTo(request);
     this.saved.emit(request);
     return true;
   }

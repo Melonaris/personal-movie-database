@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { RouterLink } from '@angular/router';
-import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { ExportFile, ImportPreview, ImportResult } from '../../models/backup.model';
 import { SimilarEntry } from '../../models/tmdb.model';
 import { BackupService } from '../../services/backup.service';
@@ -15,7 +15,7 @@ import { parseExportFile } from '../../utils/import-file';
  */
 @Component({
   selector: 'app-import-page',
-  imports: [MatButtonModule, MatCheckboxModule, RouterLink, HiddenIconComponent],
+  imports: [MatButtonModule, MatCheckboxModule, RouterLink, ItemBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './import.page.html',
   styleUrl: './import.page.scss',

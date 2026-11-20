@@ -47,11 +47,7 @@
         <div class="tmdb-value" data-tmdb-value="seasons">{{ seasonsText() }}</div>
       </div>
     }
-    @if (hidden() !== undefined) {
-      <mat-slide-toggle class="hide-toggle" [checked]="hiddenValue()" (change)="hiddenValue.set($event.checked)"
-        >Hidden</mat-slide-toggle
-      >
-    }
+    <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />
     @if (generalError(); as message) {
       <div class="form-error" role="alert">{{ message }}</div>
     }

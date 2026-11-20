@@ -54,6 +54,30 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "full": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/components/entry-options/entry-options.component.ts",
+                  "with": "src/app/components/entry-options/entry-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/item-badge/item-badge.component.ts",
+                  "with": "src/app/components/item-badge/item-badge.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/list-options/list-options.component.ts",
+                  "with": "src/app/components/list-options/list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/entry-options.ts",
+                  "with": "src/app/utils/entry-options.full.ts"
+                },
+                {
+                  "replace": "src/app/testing/build-variant.ts",
+                  "with": "src/app/testing/build-variant.full.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -74,7 +98,12 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "configurations": {
+            "full": {
+              "buildTarget": "frontend:build:development,full"
+            }
+          }
         }
       }
     }

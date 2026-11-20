@@ -2,7 +2,8 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EntryRequest } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
-import { FULL_FIELDS, NORMAL_FIELDS } from '../../testing/test-entries';
+import { FULL_BUILD } from '../../testing/build-variant';
+import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { EntryFormComponent, LabelSearch } from './entry-form.component';
 
@@ -13,7 +14,7 @@ import { EntryFormComponent, LabelSearch } from './entry-form.component';
     [fields]="fields()"
     [creating]="creating()"
     [initial]="initial()"
-    [hidden]="hidden()"
+    [source]="source()"
     [only]="only()"
     (saved)="saved.set($event)"
     (labelSearch)="searched.set($event)"
@@ -23,7 +24,7 @@ class Host {
   readonly fields = signal<FieldDef[]>([]);
   readonly creating = signal(false);
   readonly initial = signal<Record<string, FieldValue>>({});
-  readonly hidden = signal<boolean | undefined>(undefined);
+  readonly source = signal<object | null>(null);
   readonly only = signal<string[] | null>(null);
   readonly saved = signal<EntryRequest | null>(null);
   readonly searched = signal<LabelSearch | null>(null);
@@ -95,26 +96,47 @@ describe('EntryFormComponent', () => {
     expect(host.saved()).toEqual({ description: null });
   });
 
-  it('has no hide toggle without the hidden property (normal mode)', async () => {
+  it('has no hide toggle in normal mode', async () => {
     await render(NORMAL_FIELDS);
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().querySelector('[data-field=hidden]')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
   });
 
-  it('full mode shows the toggle and sends hidden when it changed', async () => {
+  it.runIf(FULL_BUILD)('full mode shows the toggle and sends hidden when it changed', async () => {
     await render(FULL_FIELDS, (h) => {
       h.initial.set({ title: known('Heat') });
-      h.hidden.set(false);
+      h.source.set(fullEntry('e1', 'Heat', false));
     });
     // the hidden field itself is the toggle, not a generated input
     expect(el().querySelector('[data-field=hidden]')).toBeNull();
+    expect(form().submit()).toBe(true);
+    expect(host.saved()).toEqual({});
     const toggle = el().querySelector('.hide-toggle button') as HTMLButtonElement;
-    expect(toggle).not.toBeNull();
     toggle.click();
     await fixture.whenStable();
     expect(form().submit()).toBe(true);
     expect(host.saved()).toEqual({ hidden: true });
+  });
+
+  it.runIf(FULL_BUILD)('full mode: a new entry always says whether it is hidden; the quick fill has no toggle', async () => {
+    await render(FULL_FIELDS, (h) => h.creating.set(true));
+    expect(el().querySelector('.hide-toggle')).not.toBeNull();
+    for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes']) {
+      form().set(key, UNKNOWN);
+    }
+    form().set('title', known('Heat'));
+    form().set('status', known('WATCHED'));
+    expect(form().submit()).toBe(true);
+    expect(host.saved()).toMatchObject({ hidden: false });
+    host.only.set(['description']);
+    await fixture.whenStable();
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+  });
+
+  it.runIf(!FULL_BUILD)('the normal build has no toggle even with full-mode data', async () => {
+    await render(FULL_FIELDS, (h) => h.source.set(fullEntry('e1', 'Heat', true)));
+    expect(el().querySelector('.hide-toggle')).toBeNull();
   });
 
   it('passes label searches up to the page', async () => {

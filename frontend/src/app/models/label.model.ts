@@ -1,12 +1,9 @@
-/** Mirrors the backend's LabelResponse / FullLabelResponse. */
+/** Mirrors the backend's LabelResponse. */
 
-/**
- * A tag or genre label. `hidden` is only ever present in full mode; normal-mode responses don't have the property.
- */
+/** A tag or genre label. */
 export interface Label {
   id: string;
   name: string;
-  hidden?: boolean;
 }
 
 export type LabelKind = 'tag' | 'genre';

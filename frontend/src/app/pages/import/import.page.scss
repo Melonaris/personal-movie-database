@@ -6,6 +6,11 @@
   margin: 0 0 4px;
 }
 
+// the file input is opened by the "Choose file" button
+.picker {
+  display: none;
+}
+
 .filename {
   margin-left: 12px;
 }

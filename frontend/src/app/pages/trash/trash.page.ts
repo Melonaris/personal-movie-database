@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { HiddenIconComponent } from '../../components/hidden-icon/hidden-icon.component';
+import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { Entry } from '../../models/entry.model';
 import { TrashService } from '../../services/trash.service';
 import { failureMessage } from '../../utils/api-error';
@@ -11,7 +11,7 @@ import { localDay } from '../../utils/dates';
 /** Deleted entries with Restore and Delete permanently; Empty trash. Permanent deletion asks for confirmation. */
 @Component({
   selector: 'app-trash-page',
-  imports: [MatButtonModule, MatListModule, MatPaginatorModule, HiddenIconComponent],
+  imports: [MatButtonModule, MatListModule, MatPaginatorModule, ItemBadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './trash.page.html',
   styleUrl: './trash.page.scss',
