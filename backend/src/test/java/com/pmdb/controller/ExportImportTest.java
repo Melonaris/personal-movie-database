@@ -333,6 +333,30 @@ class ExportImportTest {
 		assertThat(export(full).get("entries").get(0).get("genres").toString()).contains("Crime");
 	}
 
+	/**
+	 * Documents plan.md Feature 3, residual risk 6 (review R34, accepted 2026-11-20): an imported name links to the
+	 * existing visible-flagged tag that only a hidden entry carries, so the normal export shows that tag's spelling,
+	 * not the file's.
+	 */
+	@Test
+	void residualRisk6AnImportedNameOnlyAHiddenEntryUsesGetsItsExistingSpelling() throws Exception {
+		seed();
+		String tag = SECRET + " only-hidden-entry";
+		JsonNode file = fileOf("{\"type\":\"MOVIE\",\"title\":\"Imported\",\"tags\":[{\"name\":\"" + tag.toUpperCase()
+				+ "\"}]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode imported = null;
+		for (JsonNode e : export(normal).get("entries")) {
+			if (e.get("title").asString().equals("Imported")) {
+				imported = e;
+			}
+		}
+		assertThat(imported).isNotNull();
+		assertThat(imported.get("tags").toString()).isEqualTo("[{\"name\":\"" + tag + "\"}]");
+		assertThat(jdbc.queryForObject("select count(*) from tag where lower(name) = ?", Integer.class, tag))
+			.isEqualTo(1);
+	}
+
 	/** Covers {@code POST /api/import/preview} and {@code POST /api/import} in the HiddenModeLeakTest's write list. */
 	@Test
 	void normalModeImportAndPreviewNeverRevealHiddenEntries() throws Exception {

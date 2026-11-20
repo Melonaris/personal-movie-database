@@ -110,7 +110,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 - **User decision:** the rename above (recommended), or accept it as residual risk 6 in plan.md and only add the test as documentation of the behaviour.
 - User decision (2026-11-20): "Accept as residual risk" — i.e. keep today's behaviour; document it as residual risk 6 in plan.md (Feature 3 "Residual risks": in normal mode, linking a typed tag/genre name, an import or a TMDB genre to an existing label that only hidden or trashed entries use returns that label's existing spelling), and add a test that documents the behaviour (as the finding describes). No code change to the linking.
 - **Layer:** service, repository · **Size:** M · **Depends on:** none
-- Status: open
+- Status: done (accepted as residual risk 6 in plan.md Feature 3, no code change; documenting tests `HiddenModeLeakTest.residualRisk6LinkingANameOnlyHiddenOrTrashedEntriesUseGivesItsExistingSpelling` (tag and genre by name, with a control), `ExportImportTest.residualRisk6AnImportedNameOnlyAHiddenEntryUsesGetsItsExistingSpelling`, `TmdbGenreLinkingTest.residualRisk6ATmdbGenreOnlyAHiddenEntryUsesKeepsItsSpelling`; they assert today's behaviour, the opposite of the must-fail tests above)
 
 ### R35: `restore.sh` can't restore a backup made before a migration, which is exactly the documented recovery path
 - **Files:** `scripts/restore.sh` 6-9, 47-50; `README.md` 32, 77; `docs/progress.md` Session 18 warning; `V4__saved_search.sql`.

@@ -465,6 +465,42 @@ class HiddenModeLeakTest {
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
+	// Not a checklist item but its documented exception: plan.md Feature 3, residual risk 6 (review R34, accepted by
+	// the user 2026-11-20). Names link ignoring case, and an existing label keeps its spelling, also when only hidden or
+	// trashed entries use it (autocomplete never offers it). Normal mode then gets that spelling back instead of its
+	// own. Import: ExportImportTest, TMDB genres: TmdbGenreLinkingTest.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void residualRisk6LinkingANameOnlyHiddenOrTrashedEntriesUseGivesItsExistingSpelling() throws Exception {
+		// the seed's visible-flagged tag that only the hidden movie carries
+		String tag = SECRET + " only-hidden-entry";
+		assertThat(read(api.get(normal, "/api/tags?q=" + SECRET))).as("not offered").isEmpty();
+		MockHttpServletResponse r = api.create(normal, movie("Typed tag").known("tag", List.of(tag.toUpperCase())));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(read(r).get("tags").findValuesAsString("name")).as("the existing spelling, not the typed one")
+			.containsExactly(tag);
+
+		// a visible-flagged genre only a hidden entry in the trash carries
+		String genre = SECRET + " only-trashed-entry";
+		UUID trashed = api.createId(full, movie(SECRET + " trashed 2").with("hidden", true).known("genre", List.of(genre)));
+		assertThat(api.delete(full, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+		r = api.create(normal, movie("Typed genre").known("genre", List.of(genre.toUpperCase())));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(read(r).get("genres").findValuesAsString("name")).containsExactly(genre);
+
+		// control: a name nobody uses keeps the typed spelling
+		r = api.create(normal, movie("Typed new").known("tag", List.of("Brand-New TAG")));
+		assertThat(read(r).get("tags").findValuesAsString("name")).containsExactly("Brand-New TAG");
+
+		// still one label each: the name was linked, nothing new was created
+		assertThat(jdbc.queryForObject("select count(*) from tag where lower(name) = ?", Integer.class, tag))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from genre where lower(name) = ?", Integer.class, genre))
+			.isEqualTo(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
 	// "Integration test: every GET or search endpoint, called in normal mode with hidden rows seeded, must return none
 	// of them" and "hidden genres and tags never appear in ... search results": the search is a POST, so the generic
 	// GET test above doesn't reach it. More cases in SearchServiceTest and SearchControllerTest.

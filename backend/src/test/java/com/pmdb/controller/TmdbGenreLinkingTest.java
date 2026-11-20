@@ -103,6 +103,23 @@ class TmdbGenreLinkingTest {
 		return jdbc.queryForObject(sql, Integer.class, args);
 	}
 
+	/**
+	 * Documents plan.md Feature 3, residual risk 6 (review R34, accepted 2026-11-20): a visible-flagged genre with
+	 * TMDB's id that only a hidden entry carries (here hand-typed as {@code drama} in full mode, later given id 18)
+	 * keeps its spelling, so normal mode's {@code tmdbGenreIds: [18]} shows {@code drama} instead of TMDB's
+	 * {@code Drama}.
+	 */
+	@Test
+	void residualRisk6ATmdbGenreOnlyAHiddenEntryUsesKeepsItsSpelling() throws Exception {
+		api.createId(full, movie(SECRET + " movie").with("hidden", true).known("genre", List.of("drama")));
+		jdbc.update("update genre set tmdb_genre_id = 18 where name = 'drama'");
+		assertThat(api.get(normal, "/api/genres").getContentAsString()).doesNotContainIgnoringCase("drama");
+
+		JsonNode heat = created(normal, heat(List.of(18)));
+		assertThat(names(heat.get("genres"))).containsExactly("drama");
+		assertThat(count("select count(*) from genre where tmdb_genre_id = 18")).isEqualTo(1);
+	}
+
 	@Test
 	void anImportCreatesGenresWithTheirTmdbIdAndReusesThemByTmdbId() throws Exception {
 		JsonNode heat = created(normal, heat(List.of(80, 18, 28)));
