@@ -285,6 +285,19 @@ class WatchthroughTest {
 	}
 
 	@Test
+	void continueWatchingIsOrderedByTheStartDateNotByWhenTheWatchthroughWasCreated() throws Exception {
+		UUID b = seriesWithSeasons(normal, "B started in June");
+		UUID a = seriesWithSeasons(normal, "A started in January");
+		startId(normal, b, "{\"startedOn\":\"2026-06-01\"}");
+		startId(normal, a, "{\"startedOn\":\"2026-01-01\"}"); // created later, started earlier
+
+		JsonNode list = read(api.get(normal, "/api/continue-watching"));
+		assertThat(list.size()).isEqualTo(2);
+		assertThat(list.at("/0/entry/title").asString()).isEqualTo("B started in June");
+		assertThat(list.at("/1/entry/title").asString()).isEqualTo("A started in January");
+	}
+
+	@Test
 	void hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching() throws Exception {
 		UUID visible = seriesWithSeasons(normal, "Visible series");
 		startId(normal, visible, "{\"currentSeason\":1,\"currentEpisode\":3}");

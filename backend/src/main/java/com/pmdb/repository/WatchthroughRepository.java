@@ -24,8 +24,15 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 public interface WatchthroughRepository
 		extends JpaRepository<Watchthrough, UUID>, JpaSpecificationExecutor<Watchthrough> {
 
-	/** Newest first. */
+	/** Newest first: within one series, creation order is the history. */
 	Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+
+	/**
+	 * Most recently started first ("Continue watching"): by {@code startedOn}, which the user can set to an earlier day
+	 * and an import takes from the file, then newest first (review R41).
+	 */
+	Sort RECENTLY_STARTED = Sort.by(Sort.Order.desc("startedOn").nullsLast(), Sort.Order.desc("createdAt"),
+			Sort.Order.asc("id"));
 
 	/** The status of one watchthrough. */
 	record StatusRow(UUID entryId, WatchthroughStatus status, Instant createdAt) {
@@ -77,7 +84,7 @@ public interface WatchthroughRepository
 	default List<Watchthrough> findAllRunning(SessionContext ctx) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
 		return findAll(Specification.where(WatchSpecs.running()).and(WatchSpecs.ofLiveEntryVisibleTo(ctx)),
-				NEWEST_FIRST);
+				RECENTLY_STARTED);
 	}
 
 	/** Deletes a watchthrough the caller got from {@link #findOwned} (so the session may see it). */

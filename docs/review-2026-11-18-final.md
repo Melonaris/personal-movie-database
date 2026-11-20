@@ -197,7 +197,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
 - **What's wrong:** a watchthrough's `startedOn` can be set to an earlier date, and an import creates every running watchthrough at import time in file order (oldest entry first). The list is then ordered by when the rows were written, not by when watching started, while both the Javadoc and the frontend say "most recently started first".
 - **Fix:** test first in `WatchthroughTest`: series A started `2026-01-01` but created after series B started `2026-06-01`. Continue watching lists B first. Add `Sort RECENTLY_STARTED = Sort.by(Order.desc("startedOn").nullsLast(), Order.desc("createdAt"), Order.asc("id"))` and use it in `findAllRunning`. `findForEntry` keeps `NEWEST_FIRST`: within one series, creation order is the history.
 - **Layer:** repository · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (`WatchthroughRepository.RECENTLY_STARTED` = `startedOn` desc nulls last, `createdAt` desc, `id`, used by `findAllRunning`; `findForEntry` keeps `NEWEST_FIRST`; new `WatchthroughTest.continueWatchingIsOrderedByTheStartDateNotByWhenTheWatchthroughWasCreated` failed before; the frontend comment was already right)
 
 ### R42: The label collection of a field is derived from its path by `substring` twice
 - **Files:** `backend/src/main/java/com/pmdb/repository/spec/EntrySpecs.java` 145; `repository/spec/SpecificationBuilder.java` 121; `model/field/FieldMetadata.java`; review note 7.1.
