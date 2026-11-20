@@ -108,6 +108,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
   - Implementation (recommended): one rule in `LabelService`. When a normal session links an existing, non-hidden label it can't see, the label takes the spelling normal mode would have created: the typed name, or TMDB's name for a TMDB genre. Then the answer is the same as if the label had not existed, because ids are random. Add `boolean visible(SessionContext, Label)` (via `tags.find(ctx, id)` / `genres.find(ctx, id)`), call it in `setTags`, `setGenres`, `link`, `importedGenre` and `genreFor` right after a label is resolved and before the entry is linked. If it returns false, call `setName(name)`. Hidden labels are never renamed; they are never shown in normal mode anyway. The tag index is on `lower(name)`, so renaming to a case variant can't conflict.
   - Side effect: full mode sees that label's new spelling. Document it in plan.md's leak checklist ("linking a name that only hidden or trashed entries use gives the typed spelling").
 - **User decision:** the rename above (recommended), or accept it as residual risk 6 in plan.md and only add the test as documentation of the behaviour.
+- User decision (2026-11-20): "Accept as residual risk" — i.e. keep today's behaviour; document it as residual risk 6 in plan.md (Feature 3 "Residual risks": in normal mode, linking a typed tag/genre name, an import or a TMDB genre to an existing label that only hidden or trashed entries use returns that label's existing spelling), and add a test that documents the behaviour (as the finding describes). No code change to the linking.
 - **Layer:** service, repository · **Size:** M · **Depends on:** none
 - Status: open
 
@@ -121,6 +122,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
   - In `restore.sh`, replace `--clean --if-exists` with one all-or-nothing transaction inside the container: `{ echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'; pg_restore --no-owner -f - "$tmp"; } | psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"`. `pg_trgm` lives in `public`; the dump recreates it, and the container's `POSTGRES_USER` is a superuser. A failure leaves the old data untouched.
   - Refuse to run while the app container is running: new option `--app-container NAME` (default `pmdb-app`, or `PMDB_APP_CONTAINER`). The message says `docker compose stop app`.
   - Docs (script header, README 77): for a fresh volume, run `docker compose up -d db`, then the restore, then `docker compose up -d app`.
+- User decision (2026-11-20): "Yes, as described" — `restore.sh` drops and recreates the `public` schema in one transaction before restoring (so a backup made before a migration restores cleanly over a migrated database), and refuses to run while the `pmdb-app` container is running. Fix the docs that say to start the full stack during a restore.
 - **Layer:** ops · **Size:** M · **Depends on:** none
 - Status: open
 
@@ -156,6 +158,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
   - Implementation, recommended: in `AuthService.login`, if `normal && full`, log `error("APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL match the same password; logging in with normal access. Create two hashes of two different passwords.")` and store `fullAccess = false`. An ambiguous password never gets full access. Both checks still run, so the timing is unchanged.
   - Reword plan.md 37 and 272 to "identical hashes" plus this login rule.
 - **User decision:** normal access plus the error log (recommended), refusing the login (401, which locks the user out until the config is fixed), or keeping today's behaviour and only fixing the docs.
+- User decision (2026-11-20, the user's own design, implemented exactly so): "hash-password asks for both passwords (each entered twice to confirm), refuses if they are the same, and prints both hashes ready for backend/.env. At login, a password that matches both hashes is refused with exactly the same response as a wrong password (same 401, body, headers and timing), so the client learns nothing. The server logs an error, server log only, never the password or the hashes: "Login refused: the password matches both configured hashes (APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL). Create new hashes with hash-password using two different passwords." No custom error code. Fix plan.md's claim that the startup check catches this (it only catches identical hash strings) and document the new behavior."
 - **Layer:** security, docs · **Size:** S · **Depends on:** none
 - Status: open
 

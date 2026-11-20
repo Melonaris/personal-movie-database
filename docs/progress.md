@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.3b (waiting for the user's decisions on R34, R38, R35), then step 12, 11.3c
+- **Next:** Step 11, sub-task 11.3b (user decisions recorded 2026-11-20; applying R38, R35, R34 in that order), then step 12, 11.3c
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -133,7 +133,10 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
   - [x] wave 3 (opus, high): R39, R40, R41, R42
   - [x] wave 4 (sonnet, medium): R43, R44
   - [x] wave 5 (sonnet, medium): R45, R46
-- [ ] 11.3b User decisions R34, R38, R35 asked and applied (opus, high)
+- [~] 11.3b User decisions R34, R38, R35 asked and applied (opus, high). User decisions (2026-11-20):
+  - R34: "Accept as residual risk" (residual risk 6 in plan.md, a test documents the behaviour, no code change to the linking)
+  - R38: "hash-password asks for both passwords (each entered twice to confirm), refuses if they are the same, and prints both hashes ready for backend/.env. At login, a password that matches both hashes is refused with exactly the same response as a wrong password (same 401, body, headers and timing), so the client learns nothing. The server logs an error, server log only, never the password or the hashes: "Login refused: the password matches both configured hashes (APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL). Create new hashes with hash-password using two different passwords." No custom error code. Fix plan.md's claim that the startup check catches this (it only catches identical hash strings) and document the new behavior."
+  - R35: "Yes, as described" (`restore.sh` drops and recreates `public` in one transaction, refuses while `pmdb-app` runs, docs fixed)
 - [ ] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2)
 - [ ] Step 11 done criteria verified
 
@@ -175,6 +178,9 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 25: Step 11, 11.3b user decisions (opus)
+- User decisions (2026-11-20), verbatim in the 11.3b line above and in each finding: R34 "Accept as residual risk"; R38 the user's own design (hash-password asks for both passwords, an ambiguous password is refused like a wrong one with a server-only error log); R35 "Yes, as described". Order: R38, R35, R34.
 
 ### Session 24: Step 11, 11.3a wave 5 (mechanical cleanup, sonnet) and 11.3a as a whole
 - R45 and R46 done, one commit each; Status lines set. R45: `TmdbSearchPage.totalResults` gone, `TmdbService` uses `model.field.AppliesTo`, `SecurityConfig` parameter `auth`, `Clock` + `@EnableScheduling` in new `config/AppConfig`. R46: `EntryApi.createFromPreview` and static `ok` replace the copies in `TmdbAdultTest` / `TmdbApiTest`. None of the touched files was changed by waves 2-4.
