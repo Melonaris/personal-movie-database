@@ -397,6 +397,17 @@ class ExportImportTest {
 	}
 
 	@Test
+	void aMistypedValueIsReportedWithItsPositionInTheFile() throws Exception {
+		String json = "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\"},{\"type\":\"BOOK\",\"title\":\"y\"}]}";
+		for (String url : List.of("/api/import/preview", "/api/import")) {
+			MockHttpServletResponse r = api.send(normal, HttpMethod.POST, url, json);
+			assertThat(r.getStatus()).isEqualTo(400);
+			assertThat(read(r).get("errors").toString())
+				.isEqualTo("{\"entries[1].type\":\"must be one of MOVIE, SERIES\"}");
+		}
+	}
+
+	@Test
 	void entriesAtTheSkippedPositionsAreLeftOut() throws Exception {
 		JsonNode file = fileOf("{\"type\":\"MOVIE\",\"title\":\"One\"}", "{\"type\":\"MOVIE\",\"title\":\"Two\"}",
 				"{\"type\":\"MOVIE\",\"title\":\"Three\"}");

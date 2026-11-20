@@ -51,6 +51,9 @@ public class ApiExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+	/** Request properties whose mistyped values are reported with their full position. */
+	private static final java.util.Set<String> POSITIONED = java.util.Set.of("entries", "filter", "sort");
+
 	private final FieldMetadataService metadata;
 
 	public ApiExceptionHandler(FieldMetadataService metadata) {
@@ -85,12 +88,30 @@ public class ApiExceptionHandler {
 				.findFirst()
 				.orElse(null);
 			if (property != null) {
-				String key = fieldKey(property);
 				Class<?> target = je instanceof MismatchedInputException mi ? mi.getTargetType() : null;
+				if (POSITIONED.contains(property)) {
+					// import files and search trees: the full path, so the user can find the bad entry or condition
+					return badRequest(Map.of(fullPath(je), expected(target)));
+				}
+				String key = fieldKey(property);
 				return badRequest(Map.of(key, labelled(key, expected(target))));
 			}
 		}
 		return badRequest(Map.of("body", "is not valid JSON"));
+	}
+
+	/** {@code entries[1].type}: a property name gets {@code .name}, an index {@code [i]}. */
+	private static String fullPath(JacksonException je) {
+		StringBuilder path = new StringBuilder();
+		for (JacksonException.Reference ref : je.getPath()) {
+			if (ref.getPropertyName() != null) {
+				path.append(path.isEmpty() ? "" : ".").append(ref.getPropertyName());
+			}
+			else if (ref.getIndex() >= 0) {
+				path.append('[').append(ref.getIndex()).append(']');
+			}
+		}
+		return path.toString();
 	}
 
 	private static JacksonException jacksonCause(Throwable e) {

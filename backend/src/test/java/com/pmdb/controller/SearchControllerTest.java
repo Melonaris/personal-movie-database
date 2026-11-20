@@ -165,6 +165,14 @@ class SearchControllerTest {
 	}
 
 	@Test
+	void aMistypedComparatorIsReportedWithItsPosition() throws Exception {
+		MockHttpServletResponse r = search(normal,
+				"{\"filter\":{\"op\":\"AND\",\"children\":[{\"field\":\"title\",\"cmp\":\"NOPE\",\"value\":\"x\"}]}}");
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("filter.children[0].cmp")).isTrue();
+	}
+
+	@Test
 	void tooDeepOrTooLargeTreesAre400() throws Exception {
 		String deep = "{\"field\":\"title\",\"cmp\":\"CONTAINS\",\"value\":\"x\"}";
 		for (int i = 0; i < 6; i++) {

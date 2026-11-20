@@ -222,7 +222,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
     - The existing `EntryControllerTest` cases (`releaseDate`, `tags[0]` → `tag`) must stay unchanged.
   - Implementation: build the full path from `je.getPath()` (a property name gets `.name`, an index gets `[i]`). If the first property is `entries`, `filter` or `sort`, use the full path as the key, without `labelled`. Otherwise keep today's `fieldKey(first property)` with `labelled`.
 - **Layer:** controller · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (unreadable-JSON errors under entries/filter/sort are keyed by the full path; tests in ExportImportTest and SearchControllerTest)
 
 ### R44: The trash page shows at most 200 entries, and "Empty trash" names only those
 - **Files:** `frontend/src/app/pages/trash/trash.page.ts` 31-38 (`list(0, 200)`), 50-55 (`emptyTrash`: `n = entries().length`); `trash.page.html`.
