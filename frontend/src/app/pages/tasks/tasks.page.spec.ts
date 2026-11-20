@@ -7,6 +7,7 @@ import { EntryFormComponent } from '../../components/entry-form/entry-form.compo
 import { Entry } from '../../models/entry.model';
 import { Task, TaskInbox } from '../../models/task.model';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
+import { RATING } from '../../testing/test-fields';
 import { TasksPage } from './tasks.page';
 
 /** A task: the entry with `missing` set to MISSING in its field states. */
@@ -154,6 +155,27 @@ describe('TasksPage', () => {
     el().querySelector<HTMLButtonElement>('.stop')!.click();
     await flush(tasksRequest(), inbox([task(heat, ['releaseDate']), task(ronin, ['description'])]));
     expect(el().querySelectorAll('.task-row').length).toBe(2);
+  });
+
+  it('with a field filter, a task that no longer misses that field leaves the list, so quick fill stays put', async () => {
+    await render([...NORMAL_FIELDS, RATING], inbox([task(heat, ['rating', 'description']), task(ronin, ['rating'])]));
+    page().setField('rating');
+    await flush(tasksRequest(), inbox([task(heat, ['rating', 'description']), task(ronin, ['rating'])]));
+    page().startQuickFill();
+    let req = tasksRequest();
+    expect(req.request.params.get('field')).toBe('rating');
+    await flush(req, inbox([task(heat, ['rating', 'description'])], 2));
+
+    form().set('rating', { state: 'KNOWN', value: 8 });
+    form().submit();
+    // the description is still missing, but Heat no longer misses a rating, so it left the filtered list
+    await flush(http.expectOne('/api/entries/1/fields'), { entry: heat, missingFields: ['description'] });
+    req = tasksRequest();
+    expect(req.request.params.get('field')).toBe('rating');
+    expect(req.request.params.get('page')).toBe('0');
+    await flush(req, inbox([task(ronin, ['rating'])], 1));
+    expect(el().querySelector('h3')?.textContent).toContain('Ronin');
+    expect(page().position()).toBe(0);
   });
 
   it('saving without any answer just skips, and a rejected answer stays on the task with the error', async () => {

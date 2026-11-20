@@ -131,7 +131,7 @@ Bugs and leak risks. Small, targeted fixes, each with a failing test first.
   - Spec first in `tasks.page.spec.ts`: filter by `rating`; tasks A (`rating`, `description` missing) and B (`rating` missing). Answer only A's rating: the next task shown must be B, i.e. `page = 0`, not 1.
   - Implementation: `const field = this.field(); const stays = field ? left.missingFields.includes(field) : left.missingFields.length > 0; this.showTaskAt(stays ? position + 1 : position);`.
 - **Layer:** frontend · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (quick fill stays on the position when the saved task no longer misses the filtered field; spec in `tasks.page.spec.ts`)
 
 ### R37: Watchthrough dates and some displayed dates use UTC, not the user's day (off by one in Docker)
 - **Files:** `backend/src/main/java/com/pmdb/service/WatchthroughService.java` 96, 135 (`LocalDate.now()`); `frontend/src/app/components/watchthrough-panel/watchthrough-panel.component.ts` 53-59 (start sends no `startedOn`); `services/watch.service.ts` 50-56 (finish / abandon send `{}`); `components/watch-log/watch-log.component.ts` 29-31 (`today()`, local, correct); `pages/trash/trash.page.ts` 73 (`iso.slice(0, 10)`); `pages/export/export.page.ts` 35 (`toISOString().slice(0, 10)`); `docker-compose.yml` (`app` has no `TZ`).

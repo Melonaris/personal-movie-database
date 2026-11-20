@@ -21,7 +21,8 @@ import { errorsOf, fieldValuesOf } from '../../utils/field-values';
  * Entries with a TMDB id offer "Refresh from TMDB" (the comparison screen), so TMDB can fill what it knows.
  *
  * The quick-fill walks the task list by position: a task that is done disappears from the list, so the next one moves
- * up to the same position; a skipped or partly answered task stays, so the position moves on past it.
+ * up to the same position; a skipped task, or a partly answered one still in the (filtered) list, stays, so the position
+ * moves on past it.
  */
 @Component({
   selector: 'app-tasks-page',
@@ -150,7 +151,10 @@ export class TasksPage implements OnInit {
     this.fillRequests.next({ field: this.field(), page: position, size: 1 });
   }
 
-  /** Saves the answered fields; a task that still has missing fields stays in the list, so move past it. */
+  /**
+   * Saves the answered fields; a task that is still in the list stays, so move past it. With a field filter, the
+   * task stays only while it still misses that field; without one, while it misses any field.
+   */
   save(request: EntryRequest): void {
     const task = this.current();
     const position = this.position();
@@ -165,7 +169,9 @@ export class TasksPage implements OnInit {
     this.taskService.complete(task.entry.id, request).subscribe({
       next: (left) => {
         this.busy.set(false);
-        this.showTaskAt(left.missingFields.length ? position + 1 : position);
+        const field = this.field();
+        const stays = field ? left.missingFields.includes(field) : left.missingFields.length > 0;
+        this.showTaskAt(stays ? position + 1 : position);
       },
       error: (err: unknown) => {
         this.busy.set(false);
