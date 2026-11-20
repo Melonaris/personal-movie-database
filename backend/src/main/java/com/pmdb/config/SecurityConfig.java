@@ -3,11 +3,9 @@ package com.pmdb.config;
 import com.pmdb.security.SessionAuthFilter;
 import com.pmdb.service.AuthService;
 import jakarta.servlet.DispatcherType;
-import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -25,12 +23,11 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  * only accepts JSON.
  */
 @Configuration
-@EnableScheduling
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService login) throws Exception {
-		http.addFilterBefore(new SessionAuthFilter(login), AnonymousAuthenticationFilter.class)
+	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService auth) throws Exception {
+		http.addFilterBefore(new SessionAuthFilter(auth), AnonymousAuthenticationFilter.class)
 			.csrf(c -> c.disable())
 			.formLogin(f -> f.disable())
 			.httpBasic(b -> b.disable())
@@ -55,11 +52,6 @@ public class SecurityConfig {
 	@Bean
 	PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
-	}
-
-	@Bean
-	Clock clock() {
-		return Clock.systemUTC();
 	}
 
 }

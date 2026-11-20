@@ -10,6 +10,7 @@ import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.field.AppliesTo;
 import com.pmdb.repository.GenreRepository;
 import java.util.Collection;
 import java.util.List;
@@ -104,26 +105,11 @@ public class TmdbService {
 		}
 
 		List<String> differing = FIELDS.stream()
-			.filter(f -> f.appliesTo().includes(e.getType()) && f.differs(current, tmdb))
+			.filter(f -> f.appliesTo().appliesTo(e.getType()) && f.differs(current, tmdb))
 			.map(TmdbField::key)
 			.toList();
 		Set<String> keys = Set.copyOf(differing);
 		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys));
-	}
-
-	/** Which entry types a TMDB field applies to. */
-	private enum AppliesTo {
-
-		BOTH, MOVIE, SERIES;
-
-		boolean includes(EntryType type) {
-			return switch (this) {
-				case BOTH -> true;
-				case MOVIE -> type == EntryType.MOVIE;
-				case SERIES -> type == EntryType.SERIES;
-			};
-		}
-
 	}
 
 	/**
@@ -145,15 +131,15 @@ public class TmdbService {
 	 * Every field TMDB provides, in the order the diff lists them: the one place to add a TMDB field in this service
 	 * ({@link TmdbValues#only} and the frontend's {@code utils/tmdb-values.ts} {@code TMDB_PROPERTY} follow it).
 	 */
-	private static final List<TmdbField> FIELDS = List.of(new TmdbField("title", TmdbValues::title, AppliesTo.BOTH),
-			new TmdbField("originalTitle", TmdbValues::originalTitle, AppliesTo.BOTH),
-			new TmdbField("releaseDate", TmdbValues::releaseDate, AppliesTo.BOTH),
-			new TmdbField("description", TmdbValues::description, AppliesTo.BOTH),
-			new TmdbField("posterPath", TmdbValues::posterPath, AppliesTo.BOTH),
+	private static final List<TmdbField> FIELDS = List.of(new TmdbField("title", TmdbValues::title, AppliesTo.ALL),
+			new TmdbField("originalTitle", TmdbValues::originalTitle, AppliesTo.ALL),
+			new TmdbField("releaseDate", TmdbValues::releaseDate, AppliesTo.ALL),
+			new TmdbField("description", TmdbValues::description, AppliesTo.ALL),
+			new TmdbField("posterPath", TmdbValues::posterPath, AppliesTo.ALL),
 			new TmdbField("runtimeMinutes", TmdbValues::runtimeMinutes, AppliesTo.MOVIE),
 			new TmdbField("seriesStatus", TmdbValues::seriesStatus, AppliesTo.SERIES),
 			// genres as sets of names ignoring case
-			new TmdbField("genre", TmdbService::nameSet, AppliesTo.BOTH),
+			new TmdbField("genre", TmdbService::nameSet, AppliesTo.ALL),
 			// seasons as a whole, by season number
 			new TmdbField("seasons", v -> TmdbValues.bySeasonNumber(v.seasons()), AppliesTo.SERIES));
 

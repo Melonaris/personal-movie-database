@@ -10,13 +10,12 @@ import java.util.List;
  * {@code adult} is TMDB's adult flag (absent = not flagged).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record TmdbSearchPage(Integer page, List<Result> results, @JsonProperty("total_results") Integer totalResults) {
+public record TmdbSearchPage(Integer page, List<Result> results) {
 
 	/** The same page without the results TMDB flags {@code adult}. */
 	public TmdbSearchPage withoutAdult() {
 		return results == null ? this
-				: new TmdbSearchPage(page, results.stream().filter(r -> !Boolean.TRUE.equals(r.adult())).toList(),
-						totalResults);
+				: new TmdbSearchPage(page, results.stream().filter(r -> !Boolean.TRUE.equals(r.adult())).toList());
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
