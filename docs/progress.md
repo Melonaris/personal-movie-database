@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 12, sub-task 12.7 (then 11.3c, the focused review of step 12's changes)
+- **Next:** Step 12, sub-task 12.8 (then 11.3c, the focused review of step 12's changes)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -147,7 +147,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 12.4 Build check for full-mode markers in the normal build (shown to fail with `list.page.ts` importing `list-options.component.full` directly, then reverted)
 - [x] 12.5 Backend serving of both builds, caching, reload after login/logout, Dockerfile
 - [x] 12.6 API surface: full-only endpoints/parameters like unknown paths in normal mode
-- [ ] 12.7 Tests
+- [x] 12.7 Tests (most written with 12.2 to 12.6: `FrontendServingTest`, `HiddenModeLeakTest.everyFullOnlyEndpointAnswersOtherSessionsLikeAnUnknownPath`, the specs of both variants, the build check; here the API-surface audit `fullOnlyNamesAnswerNormalModeExactlyLikeUnknownNames`)
 - [ ] 12.8 Docs (finish R30, architecture.md, CLAUDE.md, checklist)
 - [ ] 12.9 Manual check on a throwaway run
 - [ ] 12.10 Self-review of step 12's code

@@ -393,14 +393,71 @@ class HiddenModeLeakTest {
 
 	@Test
 	void theHiddenListFilterIsIgnoredInNormalMode() throws Exception {
-		String plain = api.get(normal, "/api/entries").getContentAsString();
+		List<String> plain = EntryApi.whole(api.get(normal, "/api/entries"));
 		for (String value : List.of("true", "false", "yes", "garbage", "")) {
 			MockHttpServletResponse r = api.get(normal, "/api/entries?hidden=" + value);
 			assertThat(r.getStatus()).isEqualTo(200);
-			assertThat(r.getContentAsString()).isEqualTo(plain);
+			assertThat(EntryApi.whole(r)).as(value).isEqualTo(plain);
 		}
 		assertThat(EntryControllerTestAccess.titles(read(api.get(full, "/api/entries?hidden=true"))))
 			.allMatch(t -> t.startsWith(SECRET));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// The API surface (step 12.6, docs/architecture.md → "Normal and full build"): every parameter, property, field and
+	// filter that only means something in full mode answers a normal session exactly like a name that doesn't exist:
+	// same status, headers and body (a field key the client sent is echoed as the client sent it, like any key).
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void fullOnlyNamesAnswerNormalModeExactlyLikeUnknownNames() throws Exception {
+		record Pair(String what, MockHttpServletResponse fullOnly, MockHttpServletResponse unknown) {
+		}
+		List<Pair> pairs = new ArrayList<>();
+		for (String value : List.of("true", "false", "x", "")) {
+			pairs.add(new Pair("list ?hidden=" + value, api.get(normal, "/api/entries?hidden=" + value),
+					api.get(normal, "/api/entries?zzunknown=" + value)));
+			// next to a parameter that does fail: the error names only that one
+			pairs.add(new Pair("list ?hidden=" + value + " with a bad size",
+					api.get(normal, "/api/entries?size=abc&hidden=" + value),
+					api.get(normal, "/api/entries?size=abc&zzunknown=" + value)));
+		}
+		pairs.add(new Pair("tasks ?field=", api.get(normal, "/api/tasks?field=hidden"),
+				api.get(normal, "/api/tasks?field=zzunknown")));
+		for (String name : List.of("filter", "sort")) {
+			String body = name.equals("filter") ? "{\"filter\":{\"field\":\"%s\",\"cmp\":\"EQ\",\"value\":true}}"
+					: "{\"sort\":[{\"field\":\"%s\",\"dir\":\"ASC\"}]}";
+			pairs.add(new Pair("search " + name,
+					api.send(normal, HttpMethod.POST, "/api/entries/search", body.formatted("hidden")),
+					api.send(normal, HttpMethod.POST, "/api/entries/search", body.formatted("zzunknown"))));
+		}
+		String saved = "{\"name\":\"s\",\"filter\":{\"field\":\"%s\",\"cmp\":\"EQ\",\"value\":true}}";
+		pairs.add(new Pair("saved search", api.send(normal, HttpMethod.POST, "/api/saved-searches", saved.formatted("hidden")),
+				api.send(normal, HttpMethod.POST, "/api/saved-searches", saved.formatted("zzunknown"))));
+		// a create that fails anyway: hidden (even malformed) is not one of the reasons
+		String invalid = "{\"type\":\"MOVIE\",\"%s\":\"x\"}";
+		pairs.add(new Pair("invalid create", api.send(normal, HttpMethod.POST, "/api/entries", invalid.formatted("hidden")),
+				api.send(normal, HttpMethod.POST, "/api/entries", invalid.formatted("zzunknown"))));
+		String file = "{\"version\":1,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"Ronin 3\",\"%s\":\"x\","
+				+ "\"tags\":[{\"name\":\"t\",\"%s\":\"x\"}]}]}";
+		pairs.add(new Pair("import preview",
+				api.send(normal, HttpMethod.POST, "/api/import/preview", file.formatted("hidden", "hidden")),
+				api.send(normal, HttpMethod.POST, "/api/import/preview", file.formatted("zzunknown", "zzunknown"))));
+		for (Pair p : pairs) {
+			assertThat(EntryApi.whole(p.fullOnly())).as(p.what()).isEqualTo(EntryApi.whole(p.unknown()));
+		}
+		assertThat(pairs.stream().map(p -> p.fullOnly().getStatus())).as("the calls really ran")
+			.contains(200, 400);
+		// a field key in unknownFields comes back as the client sent it, with the same message
+		String marker = "{\"unknownFields\":[\"%s\"]}";
+		MockHttpServletResponse withHidden = api.send(normal, HttpMethod.PATCH, "/api/entries/" + visibleMovie,
+				marker.formatted("hidden"));
+		MockHttpServletResponse withUnknown = api.send(normal, HttpMethod.PATCH, "/api/entries/" + visibleMovie,
+				marker.formatted("zzunknown"));
+		assertThat(withHidden.getStatus()).isEqualTo(400).isEqualTo(withUnknown.getStatus());
+		assertThat(withHidden.getContentAsString().replace("hidden", "zzunknown"))
+			.isEqualTo(withUnknown.getContentAsString());
+		assertThat(jdbc.queryForObject("select count(*) from entry where hidden", Integer.class)).isEqualTo(3);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
