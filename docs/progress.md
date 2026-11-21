@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Steps 11 and 12 done; coordinator verifies the done criteria
+- **Next:** all build steps (1–12, 3R, R) are done. Open: the user's backup of the real DB before the first start (runs V2–V4); ideas in docs/future-features.md only on request
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -138,7 +138,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
   - R38: "hash-password asks for both passwords (each entered twice to confirm), refuses if they are the same, and prints both hashes ready for backend/.env. At login, a password that matches both hashes is refused with exactly the same response as a wrong password (same 401, body, headers and timing), so the client learns nothing. The server logs an error, server log only, never the password or the hashes: "Login refused: the password matches both configured hashes (APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL). Create new hashes with hash-password using two different passwords." No custom error code. Fix plan.md's claim that the startup check catches this (it only catches identical hash strings) and document the new behavior."
   - R35: "Yes, as described" (`restore.sh` drops and recreates `public` in one transaction, refuses while `pmdb-app` runs, docs fixed)
 - [x] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2): review R49–R52 written; S findings R49, R50, R51 applied; R52 applied after the user's go (2026-11-21: "Apply R52")
-- [ ] Step 11 done criteria verified
+- [x] Step 11 done criteria verified (coordinator, 2026-11-21: every approved finding R27–R52 done or explicitly decided (R30 done in step 12, R34 accepted as residual risk 6, R47 done in step 12); no finding left `open`; backend 398 green (5 live skipped), frontend 256 per build green, architecture check and build check green)
 
 ### Step 12: Frontend split into a normal and a full build (opus, high)
 - [x] 12.1 Design note in architecture.md ("Normal and full build")
