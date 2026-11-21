@@ -233,7 +233,8 @@ class HiddenModeLeakTest {
 		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
-				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast");
+				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
+				"/api/people/{id}/entries");
 		// the preview really ran and left out the hidden genre (TMDB's Crime, linked to the hidden genre row)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres").toString())
 			.contains("Drama")
@@ -888,6 +889,29 @@ class HiddenModeLeakTest {
 		// a visible-flagged actor only a hidden entry uses is still offered by the preview (TMDB data; nothing local)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("cast").get(0).get("name")
 			.asString()).isEqualTo("Robert De Niro");
+	}
+
+	/**
+	 * Decision D1: the person page lists only the live entries the session can see, never a count of others; an actor
+	 * normal mode can't see is the bare 404 of an unknown id (the GET discovery above calls the seeded ones too).
+	 */
+	@Test
+	void thePersonPageListsOnlyVisibleEntries() throws Exception {
+		UUID actor = person(5576, "Val Kilmer", false, null);
+		role(visibleMovie, actor, "Chris", null);
+		role(hiddenMovie, actor, SECRET + " role of a visible actor", null);
+		role(visibleTrashed, actor, SECRET + " trashed role", null);
+		MockHttpServletResponse page = api.get(normal, "/api/people/" + actor + "/entries");
+		assertNoTrace("person page", page);
+		var json = read(page);
+		assertThat(json.at("/person/name").asString()).isEqualTo("Val Kilmer");
+		assertThat(json.get("entries")).singleElement()
+			.satisfies(e -> assertThat(e.at("/entry/title").asString()).isEqualTo("Heat"));
+		assertThat(read(api.get(full, "/api/people/" + actor + "/entries")).get("entries")).hasSize(2);
+		for (UUID unseen : List.of(hiddenActor, onlyOnHiddenActor, onlyInTrashActor)) {
+			assertThat(EntryApi.whole(api.get(normal, "/api/people/" + unseen + "/entries")))
+				.isEqualTo(EntryApi.whole(api.get(normal, "/api/people/" + UUID.randomUUID() + "/entries")));
+		}
 	}
 
 	@Test

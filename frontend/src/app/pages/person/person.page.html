@@ -1,0 +1,27 @@
+@if (notFound()) {
+  <h2>Not found</h2>
+  <p>This actor doesn't exist.</p>
+} @else if (page(); as p) {
+  <div class="person-head">
+    <app-person-picture [person]="p.person" [error]="pictureError()" (pictureChange)="changePicture($event)" />
+    <h2>{{ p.person.name }} <app-item-badge [item]="p.person" /></h2>
+    <app-person-options [person]="p.person" (changed)="saveOptions($event)" />
+  </div>
+  @if (error(); as message) {
+    <p class="page-error" role="alert">{{ message }}</p>
+  }
+  <mat-nav-list class="person-entries">
+    @for (item of p.entries; track item.entry.id) {
+      <a mat-list-item [routerLink]="['/entries', item.entry.id]" [attr.data-entry]="item.entry.id">
+        <span matListItemTitle
+          >{{ item.entry.title }}{{ year(item.entry) }} <app-item-badge [item]="item.entry"
+        /></span>
+        @for (role of item.roles; track role.id) {
+          <span matListItemLine class="role">{{ roleText(role) }}</span>
+        }
+      </a>
+    } @empty {
+      <p class="empty">No entries with this actor.</p>
+    }
+  </mat-nav-list>
+}

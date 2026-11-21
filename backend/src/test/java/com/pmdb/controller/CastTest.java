@@ -236,6 +236,36 @@ class CastTest {
 				"{\"pictureUrl\":\"https://example.org/a.jpg\"}").getStatus()).isEqualTo(404);
 	}
 
+	/** Decision D1: the person page, newest release first, entries without a date last. */
+	@Test
+	void thePersonPageListsTheActorsEntriesWithItsRoles() throws Exception {
+		UUID strangelove = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false), pick(MUFFLEY, "Muffley", false))))
+			.get("id")
+			.asString());
+		String person = cast(normal, strangelove).get(0).at("/person/id").asString();
+		UUID older = api.createId(normal, movie("Older").known("releaseDate", "1950-01-01"));
+		UUID undated = api.createId(normal, movie("Undated"));
+		for (UUID entry : List.of(older, undated)) {
+			jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name) values (?, ?, ?, 'Cameo')",
+					UUID.randomUUID(), entry, UUID.fromString(person));
+		}
+		JsonNode page = ok(api.get(normal, "/api/people/" + person + "/entries"));
+		assertThat(page.at("/person/name").asString()).isEqualTo("Peter Sellers");
+		assertThat(page.get("person").has("hidden")).isFalse();
+		List<String> titles = new java.util.ArrayList<>();
+		page.get("entries").forEach(e -> titles.add(e.at("/entry/title").asString()));
+		assertThat(titles).hasSize(3).endsWith("Older", "Undated");
+		assertThat(titles.getFirst()).startsWith("Dr. Strangelove");
+		assertThat(page.get("entries").get(0).get("roles").findValuesAsString("character")).containsExactly("Mandrake",
+				"Muffley");
+		assertThat(page.get("entries").get(0).at("/entry/fieldStates")).isNotNull();
+		// a trashed entry is left out
+		api.delete(normal, "/api/entries/" + older);
+		assertThat(ok(api.get(normal, "/api/people/" + person + "/entries")).get("entries")).hasSize(2);
+		assertThat(api.get(normal, "/api/people/" + UUID.randomUUID() + "/entries").getStatus()).isEqualTo(404);
+	}
+
 	@Test
 	void fullModeHidesAnActorAndNormalModeNoLongerSeesIt() throws Exception {
 		UUID id = UUID.fromString(api.createFromPreview(full, "MOVIE", 935,

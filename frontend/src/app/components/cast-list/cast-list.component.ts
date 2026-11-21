@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { RouterLink } from '@angular/router';
 import { CastRole, CastRoleChange, Person } from '../../models/cast.model';
 import { episodesText } from '../../utils/cast';
 import { ItemBadgeComponent } from '../item-badge/item-badge.component';
@@ -28,8 +29,8 @@ export interface PersonOptionsEdit {
 }
 
 /**
- * The Cast section of the entry page (step 13): per role the actor's picture (or the clickable stand-in), the name,
- * "as <character>", a voice mark and, for series, the episode count; *Edit* (character
+ * The Cast section of the entry page (step 13): per role the actor's picture (or the clickable stand-in), the name
+ * (linking to the person page, decision D1), "as <character>", a voice mark and, for series, the episode count; *Edit* (character
  * and Voice, Save / Cancel) and *Remove*. Emits every change; the page saves it. Inputs and outputs only.
  */
 @Component({
@@ -39,6 +40,7 @@ export interface PersonOptionsEdit {
     MatCheckboxModule,
     MatFormFieldModule,
     MatInputModule,
+    RouterLink,
     ItemBadgeComponent,
     PersonOptionsComponent,
     PersonPictureComponent,

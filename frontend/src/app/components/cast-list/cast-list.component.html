@@ -9,7 +9,7 @@
         />
         <div class="role-text">
           <span class="name">
-            {{ r.person.name }}
+            <a class="person-link" [routerLink]="['/people', r.person.id]">{{ r.person.name }}</a>
             <app-item-badge [item]="r.person" />
           </span>
           @if (editingId() === r.id) {

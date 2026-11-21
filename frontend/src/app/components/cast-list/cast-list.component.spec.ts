@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { CastRole } from '../../models/cast.model';
 import { CastListComponent, PictureEdit, RoleEdit } from './cast-list.component';
 
@@ -11,6 +12,8 @@ describe('CastListComponent', () => {
     { id: 'r2', person: wood, character: 'Wirt', voice: true, order: 1, episodeCount: 10 },
     { id: 'r3', person: wood, voice: false },
   ];
+
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
 
   async function render(list: CastRole[] = roles, fromTmdb = true) {
     fixture = TestBed.createComponent(CastListComponent);
@@ -27,6 +30,7 @@ describe('CastListComponent', () => {
     expect(el().querySelector('[data-role=r1] button.stand-in')).not.toBeNull();
     expect(el().querySelector('[data-role=r2] img')?.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(el().querySelector('[data-role=r2] .name')?.textContent).toContain('Elijah Wood');
+    expect(el().querySelector('[data-role=r2] a.person-link')?.getAttribute('href')).toBe('/people/p2');
     expect(el().querySelector('[data-role=r2] .character')?.textContent).toContain('as Wirt');
     expect(el().querySelector('[data-role=r2] .voice-mark')?.textContent).toContain('voice');
     expect(el().querySelector('[data-role=r2] .episodes')?.textContent).toContain('10 episodes');

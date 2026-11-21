@@ -1,9 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Person } from '../models/cast.model';
+import { Person, PersonEntries } from '../models/cast.model';
+import { Entry } from '../models/entry.model';
 
-/** Actors (step 13): the picture by URL. One picture per actor, shown everywhere the app shows that actor. */
+/**
+ * Actors (step 13): the picture by URL (one picture per actor, shown everywhere the app shows that actor) and the
+ * person page.
+ */
 @Injectable({ providedIn: 'root' })
 export class PersonService {
   private readonly http = inject(HttpClient);
@@ -14,6 +18,11 @@ export class PersonService {
 
   removePicture(personId: string): Observable<void> {
     return this.http.delete<void>(`${person(personId)}/picture`);
+  }
+
+  /** The person page (decision D1): the actor and the entries the session can see with its roles there. */
+  entries(personId: string): Observable<PersonEntries<Entry>> {
+    return this.http.get<PersonEntries<Entry>>(`${person(personId)}/entries`);
   }
 }
 

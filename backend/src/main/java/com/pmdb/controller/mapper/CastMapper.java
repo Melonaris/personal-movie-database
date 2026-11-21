@@ -3,6 +3,11 @@ package com.pmdb.controller.mapper;
 import com.pmdb.controller.dto.cast.CastRoleResponse;
 import com.pmdb.controller.dto.cast.CastRoleUpdateRequest;
 import com.pmdb.controller.dto.cast.FullPersonResponse;
+import com.pmdb.controller.dto.cast.PersonEntriesResponse;
+import com.pmdb.controller.dto.entry.EntryView;
+import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.PersonEntries;
+import java.util.function.Function;
 import com.pmdb.controller.dto.cast.PersonResponse;
 import com.pmdb.controller.dto.cast.PersonUpdateRequest;
 import com.pmdb.controller.dto.cast.PersonView;
@@ -41,6 +46,19 @@ public interface CastMapper {
 
 	default List<CastRoleResponse> toRoles(SessionContext ctx, List<CastRole> roles) {
 		return roles.stream().map(r -> toRole(ctx, r)).toList();
+	}
+
+	/** The person page (decision D1); {@code entryView} maps an entry to the session's shape ({@code EntryMapper}). */
+	default PersonEntriesResponse toPersonEntries(SessionContext ctx, PersonEntries page,
+			Function<EntryWithStates, EntryView> entryView) {
+		return new PersonEntriesResponse(toView(ctx, page.person()), page.entries()
+			.stream()
+			.map(e -> new PersonEntriesResponse.Item(entryView.apply(e.entry()), e.roles()
+				.stream()
+				.map(r -> new PersonEntriesResponse.Role(r.getId(), r.getCharacterName(), r.isVoice(), r.getBillingOrder(),
+						r.getEpisodeCount()))
+				.toList()))
+			.toList());
 	}
 
 	/** A role edit with PATCH semantics (an absent body changes nothing). */

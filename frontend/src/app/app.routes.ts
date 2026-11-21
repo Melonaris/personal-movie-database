@@ -23,6 +23,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'people/:id',
+    loadComponent: () => import('./pages/person/person.page').then((m) => m.PersonPage),
+    title: 'Actor',
+    canActivate: [authGuard],
+  },
+  {
     path: 'continue',
     loadComponent: () => import('./pages/continue/continue.page').then((m) => m.ContinuePage),
     title: 'Continue watching',
