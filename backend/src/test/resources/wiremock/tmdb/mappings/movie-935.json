@@ -1,0 +1,28 @@
+{
+  "name": "movie-935",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/movie/935",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "append_to_response": {
+        "equalTo": "credits"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "recorded/movie-935.json"
+  }
+}

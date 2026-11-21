@@ -7,6 +7,9 @@
     "queryParameters": {
       "language": {
         "equalTo": "en-US"
+      },
+      "append_to_response": {
+        "equalTo": "aggregate_credits"
       }
     },
     "headers": {

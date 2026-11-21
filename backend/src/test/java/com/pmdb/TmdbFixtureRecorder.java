@@ -34,7 +34,7 @@ import tools.jackson.databind.node.ObjectNode;
  * request or response headers, so the token can't end up in a file; every body is also checked for the token and for
  * any JWT-shaped string before it is written ({@code FixtureSecretsTest} checks the folder again in every run).</li>
  * <li>{@code edge/}: edge cases derived from the recordings (a movie TMDB knows nothing about, a series without season
- * data, a series with an announced season without episodes). 5xx, faults and timeouts are WireMock settings in {@code mappings/}, not files.</li>
+ * data, a series with an announced season without episodes, a movie with one actor in two credits). 5xx, faults and timeouts are WireMock settings in {@code mappings/}, not files.</li>
  * </ul>
  * The stub mappings in {@code mappings/} are hand-written and stay as they are; they match the {@code Authorization:
  * Bearer} header, never a literal token. After re-recording, the tests that check exact values may need updating
@@ -49,6 +49,12 @@ class TmdbFixtureRecorder {
 	/** An id TMDB has no movie for. */
 	static final int NONEXISTENT_ID = 999999999;
 
+	/** The cast appended to a movie's details (step 13, {@code TmdbClient.movie}). */
+	static final String MOVIE_CAST = "append_to_response=credits";
+
+	/** The cast of all seasons appended to a tv show's details (step 13, {@code TmdbClient.series}). */
+	static final String SERIES_CAST = "append_to_response=aggregate_credits";
+
 	record Recording(String path, String query, int expectedStatus, String file) {
 	}
 
@@ -60,11 +66,18 @@ class TmdbFixtureRecorder {
 					"search-empty.json"),
 			new Recording("/search/tv", "query=Breaking Bad&include_adult=false", 200, "search-tv-breaking-bad.json"),
 			new Recording("/search/tv", "query=The Last of Us&include_adult=false", 200, "search-tv-last-of-us.json"),
-			new Recording("/movie/949", "", 200, "movie-949.json"),
-			new Recording("/movie/120", "", 200, "movie-120.json"),
-			new Recording("/tv/1396", "", 200, "tv-1396.json"),
-			new Recording("/tv/100088", "", 200, "tv-100088.json"),
-			new Recording("/movie/" + NONEXISTENT_ID, "", 404, "error-404.json"));
+			// the details with their cast (step 13), exactly as TmdbClient asks for them
+			new Recording("/movie/949", MOVIE_CAST, 200, "movie-949.json"),
+			new Recording("/movie/120", MOVIE_CAST, 200, "movie-120.json"),
+			new Recording("/tv/1396", SERIES_CAST, 200, "tv-1396.json"),
+			new Recording("/tv/100088", SERIES_CAST, 200, "tv-100088.json"),
+			// step 13: an actor in several roles as one "A / B / C" text (Peter Sellers), and animated titles with voice
+			// roles: a movie (Toy Story; also "Shark / Rocky Gibraltar (voice)") and a small series with episode counts
+			// and actors with several roles (Over the Garden Wall, 10 episodes)
+			new Recording("/movie/935", MOVIE_CAST, 200, "movie-935.json"),
+			new Recording("/movie/862", MOVIE_CAST, 200, "movie-862.json"),
+			new Recording("/tv/61617", SERIES_CAST, 200, "tv-61617.json"),
+			new Recording("/movie/" + NONEXISTENT_ID, MOVIE_CAST, 404, "error-404.json"));
 
 	final JsonMapper json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
@@ -95,7 +108,28 @@ class TmdbFixtureRecorder {
 		empty.put("runtime", 0);
 		empty.putArray("genres");
 		empty.put("imdb_id", "");
+		empty.putObject("credits").putArray("cast");
+		empty.withObject("credits").putArray("crew");
 		write(edge.resolve("movie-550000.json"), empty, token);
+
+		// step 13: TMDB writes an actor's characters into one "A / B" text today; the other form (one person, two
+		// credits) is derived from Dr. Strangelove: Peter Sellers' credit split into two credits, the second one with
+		// two characters again and a later billing order
+		ObjectNode twoCredits = (ObjectNode) json.readTree(Files.readString(recorded.resolve("movie-935.json")));
+		twoCredits.put("id", 990200);
+		twoCredits.put("title", "Dr. Strangelove (two credits of one actor)");
+		twoCredits.put("original_title", "Dr. Strangelove (two credits of one actor)");
+		var cast = twoCredits.withObject("credits").withArray("cast");
+		ObjectNode sellers = (ObjectNode) cast.get(0);
+		assertThat(sellers.get("character").asString()).as("Peter Sellers' credit in movie-935")
+			.isEqualTo("Group Capt. Lionel Mandrake / President Merkin Muffley / Dr. Strangelove");
+		ObjectNode second = sellers.deepCopy();
+		sellers.put("character", "Group Capt. Lionel Mandrake");
+		second.put("character", "President Merkin Muffley / Dr. Strangelove");
+		second.put("credit_id", "990200000000000000000002");
+		second.put("order", 5);
+		cast.add(second);
+		write(edge.resolve("movie-990200.json"), twoCredits, token);
 
 		ObjectNode noSeasons = (ObjectNode) json.readTree(Files.readString(recorded.resolve("tv-1396.json")));
 		noSeasons.put("id", 990001);

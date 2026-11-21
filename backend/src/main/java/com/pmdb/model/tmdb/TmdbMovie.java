@@ -7,10 +7,11 @@ import java.util.List;
 /**
  * TMDB v3 {@code GET /movie/{id}}, only the properties the app uses. Dates are strings because TMDB sends {@code ""}
  * for an unknown date; {@link com.pmdb.service.TmdbMapper} turns them into values. {@code adult} and
- * {@code softcore} are TMDB's content flags (absent = not flagged).
+ * {@code softcore} are TMDB's content flags (absent = not flagged). {@code credits} is the cast (step 13), appended
+ * to the same request; absent = no cast.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TmdbMovie(Integer id, String title, @JsonProperty("original_title") String originalTitle,
 		@JsonProperty("release_date") String releaseDate, String overview, @JsonProperty("poster_path") String posterPath,
-		Integer runtime, List<TmdbGenre> genres, Boolean adult, Boolean softcore) {
+		Integer runtime, List<TmdbGenre> genres, Boolean adult, Boolean softcore, TmdbCredits credits) {
 }

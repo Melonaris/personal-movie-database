@@ -96,6 +96,23 @@ class TmdbClientTest {
 				equalTo("false")));
 	}
 
+	/**
+	 * Step 13: the cast comes with the details request ({@code append_to_response}), so one title is one TMDB request
+	 * per call, never a second one for the credits. (The per-mode caches: TmdbApiTest.)
+	 */
+	@Test
+	void theCastIsAppendedToTheOneDetailsRequest() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		tmdb.resetRequests();
+		assertThat(client.movie(false, 935).credits().cast()).hasSize(22);
+		assertThat(client.series(false, 61617).aggregateCredits().cast()).hasSize(28);
+		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/movie/935")).withQueryParam("append_to_response",
+				equalTo("credits")));
+		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/tv/61617")).withQueryParam("append_to_response",
+				equalTo("aggregate_credits")));
+		assertThat(tmdb.getAllServeEvents()).hasSize(2);
+	}
+
 	@Test
 	void theTokenIsSentAsABearerHeaderNeverInTheUrl() {
 		tmdb.resetRequests();

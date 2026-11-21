@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13, sub-task 13.4 (TMDB credits, mapper, recorded fixtures). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.5 (services). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -160,7 +160,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 13.1 Design note in architecture.md ("Cast (actors)"), D1–D4 decisions in plan.md (decisions: 13.0)
 - [x] 13.2 V5__cast.sql + entities Person, CastRole (`SchemaTest` V5 cases, `EntityMappingTest.actorsAndRolesRoundTrip`, `CastMigrationTest`)
 - [x] 13.3 PersonRepository, CastRoleRepository, VisibilitySpecs (personVisibleTo, personHiddenFrom, castVisibleTo, linkedPersonVisibleTo), CastSpecs, ArchitectureTest (`GUARDED_REPOSITORIES`), `VisibilitySpecsTest` actor cases
-- [ ] 13.4 TMDB credits (append_to_response), TmdbMapper cast, recorded fixtures (re-recorded details + two-role movie + animated titles with voice roles)
+- [x] 13.4 TMDB credits (append_to_response), TmdbMapper cast, recorded fixtures (re-recorded details + two-role movie + animated titles with voice roles). Recorded 2026-11-21 from the real TMDB: movie-949, 120, tv-1396, 100088 again with their cast (and the search fixtures; no exact-value test changed), new movie-935 (Dr. Strangelove: one "A / B / C" text), movie-862 (Toy Story: voice), tv-61617 (Over the Garden Wall: animated series, episode counts, actors in several roles). TMDB lists no actor as two credits in any title checked (935, 816, 9327, 9602, 9820, 165, 2757, 458723, 181886, 762, 83542, 11898, 103328: always one "A / B" text), so that form is the derived edge fixture movie-990200 (from 935, in the recorder).
 - [ ] 13.5 Services: CastService, PersonService, TmdbService cast, EntryService addCast
 - [ ] 13.6 Controllers, DTOs, mappers (incl. @FullAccessOnly PATCH /api/people/{id}), HiddenModeLeakTest (seed, WRITE_ENDPOINT_TESTS, FULL_ONLY_ENDPOINTS)
 - [ ] 13.7 Frontend: cast picker on the preview and the refresh page

@@ -19,9 +19,16 @@ import org.springframework.context.annotation.Primary;
  * ({@code mappings/edge-*}). Every stub matches {@code Authorization: Bearer .+}, never a literal token. Re-record with
  * {@link TmdbFixtureRecorder}; {@code FixtureSecretsTest} makes sure no token ever lands in the folder.
  * <p>
- * Ids with a special answer: movie {@code 550000} (TMDB knows nothing but the title), tv {@code 990001} (no season
- * data), tv {@code 990002} (an announced season without episodes), movie {@code 999500} (500), {@code 999502}
- * (connection reset), {@code 999504} (3 s delay); any other id is TMDB's 404.
+ * Details are recorded with their cast, as {@code TmdbClient} asks ({@code append_to_response=credits} /
+ * {@code aggregate_credits}; the stubs require the parameter, step 13): movies 949 (Heat), 120 (The Fellowship of the
+ * Ring), 935 (Dr. Strangelove: Peter Sellers' three characters in one "A / B / C" text), 862 (Toy Story: voice roles,
+ * also "Shark / Rocky Gibraltar (voice)"), tv 1396 (Breaking Bad; a cast member TMDB flags {@code adult}), 100088 (The
+ * Last of Us), 61617 (Over the Garden Wall: an animated series with episode counts and actors in several roles).
+ * <p>
+ * Ids with a special answer: movie {@code 550000} (TMDB knows nothing but the title, no cast), tv {@code 990001} (no
+ * season data), tv {@code 990002} (an announced season without episodes), movie {@code 990200} (Dr. Strangelove with
+ * Peter Sellers as two credits, TMDB's other form of one actor in several roles), movie {@code 999500} (500),
+ * {@code 999502} (connection reset), {@code 999504} (3 s delay); any other id is TMDB's 404.
  * <p>
  * Adult content (step 10) is never recorded: these fixtures are <b>derived</b> from the recordings (a copy of Heat or
  * Breaking Bad with a made-up title, no poster, the flag set): movie {@code 990100} "Fake Adult Test Movie"

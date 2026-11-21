@@ -90,26 +90,31 @@ public class TmdbClient {
 	}
 
 	/**
-	 * {@code GET /movie/{id}}; {@code fullAccess} picks the mode's cache. In normal mode a movie TMDB flags
-	 * {@code adult} doesn't exist (see {@link #notAdultUnlessFull}).
+	 * {@code GET /movie/{id}} with its cast ({@code append_to_response=credits}, step 13: one request for the details
+	 * and the cast, so the preview, the diff, the genre linking and {@code addCast} share it); {@code fullAccess} picks
+	 * the mode's cache. In normal mode a movie TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}),
+	 * and neither does its cast.
 	 */
 	@Caching(cacheable = {
 			@Cacheable(cacheNames = TMDB_MOVIE_NORMAL, key = "#id", condition = "!#fullAccess"),
 			@Cacheable(cacheNames = TMDB_MOVIE_FULL, key = "#id", condition = "#fullAccess") })
 	public TmdbMovie movie(boolean fullAccess, int id) {
-		TmdbMovie movie = get(TmdbMovie.class, u -> u.path("/movie/" + id));
+		TmdbMovie movie = get(TmdbMovie.class,
+				u -> u.path("/movie/" + id).queryParam("append_to_response", "credits"));
 		return notAdultUnlessFull(fullAccess, movie, movie.adult());
 	}
 
 	/**
-	 * {@code GET /tv/{id}}, including its seasons and airing status; {@code fullAccess} picks the mode's cache. In
-	 * normal mode a tv show TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}).
+	 * {@code GET /tv/{id}}, including its seasons and airing status and the cast of all seasons
+	 * ({@code append_to_response=aggregate_credits}, step 13); {@code fullAccess} picks the mode's cache. In normal mode
+	 * a tv show TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}), and neither does its cast.
 	 */
 	@Caching(cacheable = {
 			@Cacheable(cacheNames = TMDB_SERIES_NORMAL, key = "#id", condition = "!#fullAccess"),
 			@Cacheable(cacheNames = TMDB_SERIES_FULL, key = "#id", condition = "#fullAccess") })
 	public TmdbSeries series(boolean fullAccess, int id) {
-		TmdbSeries series = get(TmdbSeries.class, u -> u.path("/tv/" + id));
+		TmdbSeries series = get(TmdbSeries.class,
+				u -> u.path("/tv/" + id).queryParam("append_to_response", "aggregate_credits"));
 		return notAdultUnlessFull(fullAccess, series, series.adult());
 	}
 

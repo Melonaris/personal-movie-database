@@ -94,7 +94,7 @@ public class TmdbService {
 		TmdbValues current = new TmdbValues(e.getType(), e.getTmdbId(), e.getTitle(), e.getOriginalTitle(),
 				e.getReleaseDate(), e.getDescription(), e.getPosterPath(), e.getRuntimeMinutes(), e.getSeriesStatus(),
 				loaded.genres().stream().map(g -> new GenreRef(g.getTmdbGenreId(), g.getName())).toList(),
-				series ? entries.seasons(ctx, entryId) : null, false);
+				series ? entries.seasons(ctx, entryId) : null, false, List.of());
 		TmdbValues tmdb;
 		try {
 			tmdb = forSession(ctx, fetch(ctx, e.getType(), e.getTmdbId()));
