@@ -3,6 +3,8 @@ package com.pmdb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Connection;
+import java.sql.Savepoint;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -109,6 +112,100 @@ class SchemaTest {
 		assertThatThrownBy(() -> jdbc.update(
 				"insert into entry (id, type, title, runtime_minutes) values (?, 'SERIES', 'x', 40)", UUID.randomUUID()))
 				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// V5: actors and roles (step 13)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void deletingAnEntryDeletesItsRolesAndKeepsTheActor() {
+		UUID id = movie("Heat");
+		UUID person = person(1158, "Al Pacino");
+		role(id, person, "Lt. Vincent Hanna", 0);
+		role(id, person, "Second role", 5);
+
+		jdbc.update("delete from entry where id = ?", id);
+
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isEqualTo(1);
+	}
+
+	@Test
+	void anActorWithRolesCannotBeDeleted() {
+		UUID person = person(1158, "Al Pacino");
+		role(movie("Heat"), person, null, null);
+		assertRefused("delete", () -> jdbc.update("delete from person where id = ?", person));
+	}
+
+	@Test
+	void aTmdbPersonIsStoredOnceButActorsWithoutTmdbIdAreNot() {
+		person(1158, "Al Pacino");
+		assertRefused("the same TMDB person twice", () -> person(1158, "Al Pacino"));
+		person(null, "Hand-made");
+		person(null, "Hand-made");
+		assertThat(jdbc.queryForObject("select count(*) from person where tmdb_person_id is null", Integer.class))
+			.isEqualTo(2);
+	}
+
+	@Test
+	void pictureUrlsMustBeHttpOrHttpsAndAtMost2000Characters() {
+		UUID person = person(null, "Someone");
+		for (String ok : List.of("https://example.org/a.jpg", "HTTP://example.org/a.jpg",
+				"https://example.org/" + "a".repeat(2000 - 20))) {
+			jdbc.update("update person set picture_url = ? where id = ?", ok, person);
+		}
+		for (String bad : List.of("javascript:alert(1)", "data:image/png;base64,AAAA", "ftp://example.org/a.jpg",
+				"https://example.org/a b.jpg", "https://", "https://example.org/" + "a".repeat(2000 - 19))) {
+			assertRefused(bad.length() > 100 ? "a URL of " + bad.length() + " characters" : bad,
+					() -> jdbc.update("update person set picture_url = ? where id = ?", bad, person));
+		}
+	}
+
+	@Test
+	void actorAndRoleChecks() {
+		UUID entry = movie("Heat");
+		UUID person = person(null, "Someone");
+		assertRefused("empty name", () -> person(null, ""));
+		assertRefused("long name", () -> person(null, "a".repeat(301)));
+		assertRefused("profile path", () -> jdbc.update(
+				"update person set tmdb_profile_path = 'no-slash.jpg' where id = ?", person));
+		jdbc.update("update person set tmdb_profile_path = '/abc.jpg' where id = ?", person);
+		assertRefused("negative order", () -> role(entry, person, null, -1));
+		assertRefused("long character", () -> role(entry, person, "a".repeat(201), 0));
+		assertRefused("negative episode count", () -> jdbc.update(
+				"insert into entry_cast (id, entry_id, person_id, episode_count) values (?, ?, ?, -1)",
+				UUID.randomUUID(), entry, person));
+		assertRefused("long role key", () -> jdbc.update(
+				"insert into entry_cast (id, entry_id, person_id, tmdb_role_key) values (?, ?, ?, ?)",
+				UUID.randomUUID(), entry, person, "k".repeat(101)));
+		// no unique constraint on roles: the same role twice is allowed (the service skips duplicates)
+		role(entry, person, "Same", 0);
+		role(entry, person, "Same", 0);
+	}
+
+	/**
+	 * The statement fails with a constraint violation; a savepoint keeps the test's transaction usable for the next
+	 * statement (Postgres aborts a transaction after an error).
+	 */
+	private void assertRefused(String what, Runnable statement) {
+		Savepoint savepoint = jdbc.execute((ConnectionCallback<Savepoint>) Connection::setSavepoint);
+		assertThatThrownBy(statement::run).as(what).isInstanceOf(DataIntegrityViolationException.class);
+		jdbc.execute((ConnectionCallback<Void>) c -> {
+			c.rollback(savepoint);
+			return null;
+		});
+	}
+
+	private UUID person(Integer tmdbPersonId, String name) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into person (id, tmdb_person_id, name) values (?, ?, ?)", id, tmdbPersonId, name);
+		return id;
+	}
+
+	private void role(UUID entry, UUID person, String character, Integer order) {
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order, tmdb_role_key)"
+				+ " values (?, ?, ?, ?, ?, 'k')", UUID.randomUUID(), entry, person, character, order);
 	}
 
 	private UUID movie(String title) {

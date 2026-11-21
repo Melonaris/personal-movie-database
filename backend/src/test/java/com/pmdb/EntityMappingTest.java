@@ -3,7 +3,9 @@ package com.pmdb;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.model.entity.AuthSession;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.FieldDefinition;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
@@ -19,6 +21,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -89,6 +92,39 @@ class EntityMappingTest {
 		assertThat(loaded.getStatus()).isEqualTo(WatchthroughStatus.IN_PROGRESS);
 		assertThat(loaded.getCurrentSeason()).isEqualTo(2);
 		assertThat(em.find(Entry.class, series.getId()).getSeriesStatus()).isEqualTo(SeriesStatus.ENDED);
+	}
+
+	@Test
+	void actorsAndRolesRoundTrip() {
+		Entry movie = new Entry(EntryType.MOVIE, "Dr. Strangelove");
+		em.persist(movie);
+		Person sellers = new Person(12446, "Peter Sellers", "/profile.jpg");
+		sellers.setPictureUrl("https://example.org/sellers.jpg");
+		em.persist(sellers);
+		em.persist(new CastRole(movie, sellers, "Group Capt. Lionel Mandrake", false, 0, null, "abc#1"));
+		em.persist(new CastRole(movie, sellers, "Dr. Strangelove", true, 0, null, "abc#3"));
+		em.flush();
+		em.clear();
+
+		List<CastRole> roles = em
+			.createQuery("select r from CastRole r join fetch r.person where r.entry.id = :id order by r.tmdbRoleKey",
+					CastRole.class)
+			.setParameter("id", movie.getId())
+			.getResultList();
+		assertThat(roles).extracting(CastRole::getCharacterName)
+			.containsExactly("Group Capt. Lionel Mandrake", "Dr. Strangelove");
+		assertThat(roles).extracting(CastRole::isVoice).containsExactly(false, true);
+		assertThat(roles.getFirst().getBillingOrder()).isZero();
+		assertThat(roles.getFirst().getEpisodeCount()).isNull();
+		assertThat(roles.getFirst().getCreatedAt()).isNotNull();
+		Person loaded = roles.getFirst().getPerson();
+		assertThat(loaded.getId()).isEqualTo(roles.get(1).getPerson().getId());
+		assertThat(loaded.getTmdbPersonId()).isEqualTo(12446);
+		assertThat(loaded.getName()).isEqualTo("Peter Sellers");
+		assertThat(loaded.getPictureUrl()).isEqualTo("https://example.org/sellers.jpg");
+		assertThat(loaded.getTmdbProfilePath()).isEqualTo("/profile.jpg");
+		assertThat(loaded.isHidden()).isFalse();
+		assertThat(loaded.getCreatedAt()).isNotNull();
 	}
 
 	@Test
