@@ -72,6 +72,14 @@
                   "with": "src/app/components/list-options/list-options.component.full.ts"
                 },
                 {
+                  "replace": "src/app/components/person-options/person-options.component.ts",
+                  "with": "src/app/components/person-options/person-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/services/person-options.service.ts",
+                  "with": "src/app/services/person-options.service.full.ts"
+                },
+                {
                   "replace": "src/app/utils/entry-options.ts",
                   "with": "src/app/utils/entry-options.full.ts"
                 },

@@ -1,0 +1,50 @@
+.person-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.picture,
+.stand-in {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.stand-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--mat-sys-outline, rgba(0, 0, 0, 0.4));
+  background: var(--mat-sys-surface-container, #eee);
+  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  cursor: pointer;
+  padding: 0;
+}
+
+.stand-in mat-icon {
+  font-size: 32px;
+  width: 32px;
+  height: 32px;
+}
+
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+}
+
+.url {
+  flex: 1 1 260px;
+}
+
+.form-error {
+  color: var(--mat-sys-error, #b3261e);
+  margin: 0;
+  flex-basis: 100%;
+}

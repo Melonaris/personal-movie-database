@@ -40,6 +40,22 @@
         }
       }
     </div>
+    <section class="cast" data-section="cast">
+      <h3>Cast</h3>
+      <app-cast-list
+        [roles]="cast()"
+        [fromTmdb]="!!e.tmdbId"
+        [busy]="castBusy()"
+        [pictureErrors]="pictureErrors()"
+        (edited)="editRole($event)"
+        (removed)="removeRole($event)"
+        (pictureChange)="changePicture($event)"
+        (optionsChange)="savePersonOptions($event)"
+      />
+      @for (line of castErrorLines(); track $index) {
+        <p class="page-error" role="alert">{{ line }}</p>
+      }
+    </section>
     @if (e.type === 'MOVIE') {
       <app-watch-log
         [events]="watchEvents()"

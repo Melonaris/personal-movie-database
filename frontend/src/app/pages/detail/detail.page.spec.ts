@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { CastRole } from '../../models/cast.model';
 import { Entry } from '../../models/entry.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
@@ -33,7 +34,7 @@ describe('DetailPage', () => {
   async function render(
     fields: object[],
     entry: Entry | null,
-    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs } = {},
+    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs; cast?: CastRole[] } = {},
   ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
@@ -46,6 +47,7 @@ describe('DetailPage', () => {
       } else {
         http.expectOne(`/api/entries/${entry.id}/watchthroughs`).flush(watch.watchthroughs ?? noWatchthroughs);
       }
+      http.expectOne(`/api/entries/${entry.id}/cast`).flush(watch.cast ?? []);
     } else {
       req.flush(null, { status: 404, statusText: 'Not Found' });
     }
@@ -313,6 +315,102 @@ describe('DetailPage', () => {
         .flush({ errors: { currentEpisode: 'Season 1 has only 1 episodes' } }, { status: 400, statusText: 'Bad Request' });
       await fixture.whenStable();
       expect(el().querySelector('.watchthroughs .error')?.textContent).toContain('only 1 episodes');
+    });
+  });
+
+  describe('cast (step 13)', () => {
+    const sellers = { id: 'p1', name: 'Peter Sellers', tmdbPersonId: 12446 };
+    const roles: CastRole[] = [
+      { id: 'r1', person: sellers, character: 'Mandrake', voice: false, order: 0 },
+      { id: 'r2', person: sellers, character: 'Dr. Strangelove', voice: true, order: 0 },
+    ];
+
+    it('lists the roles with picture stand-in, character and voice mark', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Dr. Strangelove'), tmdbId: 935 }, { cast: roles });
+      expect(el().querySelectorAll('[data-section=cast] [data-role]').length).toBe(2);
+      expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Mandrake');
+      expect(el().querySelector('[data-role=r2] .voice-mark')).not.toBeNull();
+      expect(el().querySelector('[data-role=r1] .voice-mark')).toBeNull();
+      expect(el().querySelector('[data-role=r1] button.stand-in')).not.toBeNull();
+    });
+
+    it('says how to add actors when there are none', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+      expect(el().querySelector('[data-section=cast]')?.textContent).toContain('Add them from TMDB on the comparison screen');
+    });
+
+    it('saves a role edit and loads the cast again', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+      (el().querySelector('[data-role=r1] button.edit') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const input = el().querySelector('[data-role=r1] .role-edit input') as HTMLInputElement;
+      input.value = '  Lionel ';
+      input.dispatchEvent(new Event('input'));
+      (el().querySelector('[data-role=r1] button.save') as HTMLButtonElement).click();
+      const patch = http.expectOne('/api/entries/e1/cast/r1');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ character: 'Lionel', voice: false });
+      patch.flush({ ...roles[0], character: 'Lionel' });
+      http.expectOne('/api/entries/e1/cast').flush([{ ...roles[0], character: 'Lionel' }, roles[1]]);
+      await fixture.whenStable();
+      expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Lionel');
+    });
+
+    it('removes a role only after asking', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+      const page = fixture.componentInstance;
+      page.confirm = () => false;
+      (el().querySelector('[data-role=r1] button.remove') as HTMLButtonElement).click();
+      http.expectNone('/api/entries/e1/cast/r1');
+      page.confirm = () => true;
+      (el().querySelector('[data-role=r1] button.remove') as HTMLButtonElement).click();
+      const del = http.expectOne('/api/entries/e1/cast/r1');
+      expect(del.request.method).toBe('DELETE');
+      del.flush(null);
+      http.expectOne('/api/entries/e1/cast').flush([roles[1]]);
+      await fixture.whenStable();
+      expect(el().querySelectorAll('[data-role]').length).toBe(1);
+    });
+
+    it('sets a picture through the stand-in and shows the server error under it', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: [roles[0]] });
+      (el().querySelector('[data-role=r1] button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const input = el().querySelector('[data-role=r1] .editor input') as HTMLInputElement;
+      input.value = 'https://example.org/sellers.jpg';
+      input.dispatchEvent(new Event('input'));
+      (el().querySelector('[data-role=r1] .editor button.save') as HTMLButtonElement).click();
+      const put = http.expectOne('/api/people/p1/picture');
+      expect(put.request.method).toBe('PUT');
+      expect(put.request.body).toEqual({ pictureUrl: 'https://example.org/sellers.jpg' });
+      put.flush(
+        { errors: { pictureUrl: 'must be an http or https URL of at most 2000 characters' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await fixture.whenStable();
+      expect(el().querySelector('[data-role=r1] .form-error')?.textContent).toContain('Picture URL must be an http');
+    });
+
+    it.runIf(FULL_BUILD)('full build: hides an actor through its own service', async () => {
+      await render(FULL_FIELDS, fullEntry('e1', 'Heat', false), {
+        cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
+      });
+      const toggle = el().querySelector('[data-role=r1] .hide-actor button') as HTMLButtonElement;
+      expect(toggle).not.toBeNull();
+      toggle.click();
+      const patch = http.expectOne('/api/people/p1');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ hidden: true });
+      patch.flush({ ...sellers, hidden: true });
+      http.expectOne('/api/entries/e1/cast').flush([]);
+      await fixture.whenStable();
+    });
+
+    it.runIf(!FULL_BUILD)('normal build: no actor options at all', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
+        cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
+      });
+      expect(el().querySelector('app-person-options')?.innerHTML.trim()).toBe('');
     });
   });
 });

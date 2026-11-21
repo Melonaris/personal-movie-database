@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13, sub-task 13.8 (entry page cast, pictures, person-options slot). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.9 (export and import, file version 2). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -164,7 +164,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 13.5 Services: CastService, PersonService, TmdbService cast, EntryService addCast (also `TmdbTitles`: the one place that fetches a TMDB title, used by `TmdbService`, `LabelService` and `CastService`; `PictureUrls`: the URL rule; `CastServiceTest`, `PictureUrlsTest`)
 - [x] 13.6 Controllers, DTOs, mappers (incl. @FullAccessOnly PATCH /api/people/{id}), HiddenModeLeakTest (seed, WRITE_ENDPOINT_TESTS, FULL_ONLY_ENDPOINTS). `CastController`, `PersonController`, `FullAccessPersonController`, `controller/dto/cast/`, `CastMapper`; the role DTO is one type carrying a `PersonView` (normal `PersonResponse` / full `FullPersonResponse`) instead of two role DTOs; Bean Validation errors of `addCast` keep their position (`ApiExceptionHandler.POSITIONED`); `CastTest`, leak test seed with a hidden actor, an actor only on a hidden entry and one only on a trashed entry, residual risks 4 and 7 tests
 - [x] 13.7 Frontend: cast picker on the preview and the refresh page (`models/cast.model.ts`, `utils/cast.ts`, `components/cast-picker`, wired into `tmdb-preview` and `tmdb-diff`; the diff's Cast section also shows when no field differs; `addCast[i]` errors worded "Cast role i+1 ...")
-- [ ] 13.8 Frontend: entry page cast, pictures and stand-in, person-options slot (.full) + service, build check
+- [x] 13.8 Frontend: entry page cast, pictures and stand-in, person-options slot (.full) + service, build check (`services/cast.service.ts`, `person.service.ts`, `components/cast-list`, `person-picture`, `utils/picture-url.ts`, slot `components/person-options` + `services/person-options.service.ts` with `.full` files and `fileReplacements`; `check-architecture.mjs` allows `HttpClient` in `services/*.service.full.ts`. No new build-check marker needed: the full texts and names say "Hidden" / `hidden` / `canHide`. Shown once that a direct import of `person-options.component.full` in `cast-list` fails the architecture check and puts `hidden` / `canHide` markers into the normal build, then reverted)
 - [ ] 13.9 Export and import (file version 2)
 - [ ] 13.10 D1 person page
 - [ ] 13.11 D2 actor search condition

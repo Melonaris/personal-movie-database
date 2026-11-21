@@ -3,14 +3,24 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import {
+  CastListComponent,
+  PersonOptionsEdit,
+  PictureEdit,
+  RoleEdit,
+} from '../../components/cast-list/cast-list.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
+import { CastRole } from '../../models/cast.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Label } from '../../models/label.model';
+import { CastService } from '../../services/cast.service';
 import { EntryService } from '../../services/entry.service';
+import { PersonOptionsService } from '../../services/person-options.service';
+import { PersonService } from '../../services/person.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { WatchService } from '../../services/watch.service';
@@ -26,7 +36,8 @@ import { labelSuggestions } from '../../utils/label-suggestions';
  * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
  * from /api/fields, the entry options (saved as soon as they change), and "move to trash". Entries with a TMDB id link
  * to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
- * change the entry too (status, last watched), so it is reloaded after every watch change.
+ * change the entry too (status, last watched), so it is reloaded after every watch change. The Cast section (step 13)
+ * lists the roles with the actors' pictures; every change there loads the cast again.
  */
 @Component({
   selector: 'app-detail-page',
@@ -34,6 +45,7 @@ import { labelSuggestions } from '../../utils/label-suggestions';
     MatButtonModule,
     MatChipsModule,
     RouterLink,
+    CastListComponent,
     EntryFormComponent,
     EntryOptionsComponent,
     ItemBadgeComponent,
@@ -51,6 +63,17 @@ export class DetailPage implements OnInit {
   private readonly fieldService = inject(FieldService);
   private readonly labelService = inject(LabelService);
   private readonly watchService = inject(WatchService);
+  private readonly castService = inject(CastService);
+  private readonly personService = inject(PersonService);
+  private readonly personOptions = inject(PersonOptionsService);
+
+  /** Asks before a role is removed (replaceable in specs). */
+  confirm: (message: string) => boolean = (message) => window.confirm(message);
+  readonly cast = signal<CastRole[]>([]);
+  readonly castBusy = signal(false);
+  readonly castErrors = signal<FieldErrors>({});
+  readonly pictureErrors = signal<Record<string, string>>({});
+  protected readonly castErrorLines = computed(() => readableErrors(this.castErrors()));
 
   readonly entry = signal<Entry | null>(null);
   readonly notFound = signal(false);
@@ -112,9 +135,68 @@ export class DetailPage implements OnInit {
       next: (e) => {
         this.entry.set(e);
         this.loadWatchData(e);
+        this.loadCast(e);
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Cast (step 13)
+  // -----------------------------------------------------------------------------------------------------------------
+
+  private loadCast(e: Entry): void {
+    this.castService.list(e.id).subscribe({
+      next: (roles) => this.cast.set(roles),
+      error: (err: unknown) => this.castErrors.set(errorsOf(err)),
+    });
+  }
+
+  /** Runs one cast change, then loads the cast again (a picture or option shows on every role of the actor). */
+  private castChange(call: Observable<unknown>, onError: (err: unknown) => void = (err) => this.castErrors.set(errorsOf(err))): void {
+    const e = this.entry();
+    if (!e) {
+      return;
+    }
+    this.castBusy.set(true);
+    call.subscribe({
+      next: () => {
+        this.castBusy.set(false);
+        this.castErrors.set({});
+        this.loadCast(e);
+      },
+      error: (err: unknown) => {
+        this.castBusy.set(false);
+        onError(err);
+      },
+    });
+  }
+
+  editRole(edit: RoleEdit): void {
+    this.withEntry((id) => this.castChange(this.castService.update(id, edit.role.id, edit.change)));
+  }
+
+  removeRole(role: CastRole): void {
+    const what = role.character ? `${role.person.name} as ${role.character}` : role.person.name;
+    if (this.confirm(`Remove ${what} from the cast?`)) {
+      this.withEntry((id) => this.castChange(this.castService.remove(id, role.id)));
+    }
+  }
+
+  changePicture(edit: PictureEdit): void {
+    const call =
+      edit.pictureUrl === null
+        ? this.personService.removePicture(edit.person.id)
+        : this.personService.setPicture(edit.person.id, edit.pictureUrl);
+    this.pictureErrors.set({});
+    this.castChange(call, (err) => {
+      const errors = errorsOf(err);
+      this.pictureErrors.set({ [edit.person.id]: readableErrors(errors, () => 'Picture URL').join(' ') });
+    });
+  }
+
+  savePersonOptions(edit: PersonOptionsEdit): void {
+    this.castChange(this.personOptions.save(edit.person.id, edit.change));
   }
 
   private loadWatchData(e: Entry): void {

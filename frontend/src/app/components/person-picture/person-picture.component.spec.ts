@@ -1,0 +1,83 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Person } from '../../models/cast.model';
+import { PersonPictureComponent } from './person-picture.component';
+
+describe('PersonPictureComponent', () => {
+  let fixture: ComponentFixture<PersonPictureComponent>;
+  let emitted: (string | null)[];
+
+  async function render(person: Person) {
+    fixture = TestBed.createComponent(PersonPictureComponent);
+    fixture.componentRef.setInput('person', person);
+    emitted = [];
+    fixture.componentInstance.pictureChange.subscribe((u) => emitted.push(u));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const typeUrl = (url: string) => {
+    const input = el().querySelector('.editor input') as HTMLInputElement;
+    input.value = url;
+    input.dispatchEvent(new Event('input'));
+  };
+
+  it('shows the picture without a referrer, lazily, with the name as alt', async () => {
+    await render({ id: 'p1', name: 'Peter Sellers', pictureUrl: 'https://example.org/a.jpg' });
+    const img = el().querySelector('img.picture') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('https://example.org/a.jpg');
+    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.getAttribute('alt')).toBe('Peter Sellers');
+    expect(el().querySelector('button.stand-in')).toBeNull();
+    expect(el().querySelector('button.change')).not.toBeNull();
+  });
+
+  it('without a picture the stand-in is a button that opens the URL input; Keep empty changes nothing', async () => {
+    await render({ id: 'p1', name: 'Peter Sellers' });
+    expect(el().querySelector('img')).toBeNull();
+    (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el().querySelector('.editor input')).not.toBeNull();
+    expect(el().querySelector('.editor button.close')?.textContent).toContain('Keep empty');
+    (el().querySelector('.editor button.close') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el().querySelector('.editor')).toBeNull();
+    expect(emitted).toEqual([]);
+  });
+
+  it('checks the URL rule before emitting it', async () => {
+    await render({ id: 'p1', name: 'Peter Sellers' });
+    (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    typeUrl('javascript:alert(1)');
+    expect(fixture.componentInstance.save()).toBe(false);
+    fixture.detectChanges();
+    expect(el().querySelector('.form-error')?.textContent).toContain('http or https');
+    typeUrl(' https://example.org/a.jpg ');
+    expect(fixture.componentInstance.save()).toBe(true);
+    expect(emitted).toEqual(['https://example.org/a.jpg']);
+  });
+
+  it('a broken image falls back to the stand-in, whose input starts from the broken URL', async () => {
+    await render({ id: 'p1', name: 'Peter Sellers', pictureUrl: 'https://example.org/broken.jpg' });
+    el().querySelector('img.picture')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el().querySelector('img')).toBeNull();
+    (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect((el().querySelector('.editor input') as HTMLInputElement).value).toBe('https://example.org/broken.jpg');
+  });
+
+  it('changes and removes a picture', async () => {
+    await render({ id: 'p1', name: 'Peter Sellers', pictureUrl: 'https://example.org/a.jpg' });
+    (el().querySelector('button.change') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el().querySelector('.editor button.close')?.textContent).toContain('Cancel');
+    typeUrl('https://example.org/b.jpg');
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+    (el().querySelector('button.remove') as HTMLButtonElement).click();
+    expect(emitted).toEqual(['https://example.org/b.jpg', null]);
+  });
+});

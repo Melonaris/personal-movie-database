@@ -45,10 +45,11 @@ for (const file of sources) {
   const imports = importsOf(file);
 
   for (const { spec, text } of imports) {
-    // HttpClient only in services/*.service.ts and app.config.ts.
+    // HttpClient only in services/*.service.ts (and their full-build files *.service.full.ts, step 13) and app.config.ts.
     if (spec === '@angular/common/http' && /\bHttpClient\b/.test(text) && !isSpec(file)) {
-      const allowed = (folder === 'services' && file.endsWith('.service.ts')) || file === 'app.config.ts';
-      if (!allowed) fail(file, 'HttpClient is only used in services/*.service.ts (and app.config.ts)');
+      const service = file.endsWith('.service.ts') || file.endsWith('.service.full.ts');
+      const allowed = (folder === 'services' && service) || file === 'app.config.ts';
+      if (!allowed) fail(file, 'HttpClient is only used in services/*.service.ts / *.service.full.ts (and app.config.ts)');
     }
     const target = targetFolder(file, spec);
     // Components, utils and models never import from services/.

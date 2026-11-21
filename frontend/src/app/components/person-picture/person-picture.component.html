@@ -1,0 +1,39 @@
+@let p = person();
+<div class="person-picture">
+  @if (showImage()) {
+    <img
+      class="picture"
+      [src]="p.pictureUrl"
+      [alt]="p.name"
+      referrerpolicy="no-referrer"
+      loading="lazy"
+      width="56"
+      height="56"
+      (error)="failed()"
+    />
+  } @else {
+    <button type="button" class="stand-in" (click)="open()" [attr.aria-label]="'Add a picture of ' + p.name">
+      <mat-icon fontSet="material-symbols-outlined">person</mat-icon>
+    </button>
+  }
+  @if (editing()) {
+    <form class="editor" (submit)="$event.preventDefault(); save()">
+      <mat-form-field class="url" subscriptSizing="dynamic">
+        <mat-label>Picture URL</mat-label>
+        <input matInput type="url" maxlength="2100" [value]="draft()" (input)="draft.set($any($event.target).value)" />
+      </mat-form-field>
+      <div class="editor-actions">
+        <button mat-flat-button type="submit" class="save">Save</button>
+        <button mat-button type="button" class="close" (click)="close()">{{ p.pictureUrl ? 'Cancel' : 'Keep empty' }}</button>
+      </div>
+    </form>
+  } @else if (p.pictureUrl) {
+    <div class="picture-actions">
+      <button mat-button type="button" class="change" (click)="open()">Change picture</button>
+      <button mat-button type="button" class="remove" (click)="remove()">Remove picture</button>
+    </div>
+  }
+  @if (localError() ?? error(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+</div>

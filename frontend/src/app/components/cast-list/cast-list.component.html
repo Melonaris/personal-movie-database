@@ -1,0 +1,58 @@
+@if (roles().length) {
+  <ul class="cast-list">
+    @for (r of roles(); track r.id) {
+      <li class="role" [attr.data-role]="r.id">
+        <app-person-picture
+          [person]="r.person"
+          [error]="pictureErrors()[r.person.id] ?? null"
+          (pictureChange)="pictureChange.emit({ person: r.person, pictureUrl: $event })"
+        />
+        <div class="role-text">
+          <span class="name">
+            {{ r.person.name }}
+            <app-item-badge [item]="r.person" />
+          </span>
+          @if (editingId() === r.id) {
+            <form class="role-edit" (submit)="$event.preventDefault(); save(r)">
+              <mat-form-field class="character" subscriptSizing="dynamic">
+                <mat-label>Character</mat-label>
+                <input
+                  matInput
+                  maxlength="200"
+                  [value]="draftCharacter()"
+                  (input)="draftCharacter.set($any($event.target).value)"
+                />
+              </mat-form-field>
+              <mat-checkbox class="voice" [checked]="draftVoice()" (change)="draftVoice.set($event.checked)"
+                >Voice</mat-checkbox
+              >
+              <button mat-flat-button type="submit" class="save" [disabled]="busy()">Save</button>
+              <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
+            </form>
+          } @else {
+            <span class="details">
+              @if (r.character) {
+                <span class="character">as {{ r.character }}</span>
+              }
+              @if (r.voice) {
+                <span class="voice-mark">voice</span>
+              }
+              @if (episodes(r); as text) {
+                <span class="episodes">{{ text }}</span>
+              }
+            </span>
+            <span class="role-actions">
+              <button mat-button type="button" class="edit" (click)="edit(r)">Edit</button>
+              <button mat-button type="button" class="remove" [disabled]="busy()" (click)="removed.emit(r)">Remove</button>
+              <app-person-options [person]="r.person" (changed)="optionsChange.emit({ person: r.person, change: $event })" />
+            </span>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+} @else if (fromTmdb()) {
+  <p class="empty">No actors yet. Add them from TMDB on the comparison screen.</p>
+} @else {
+  <p class="empty">No actors yet.</p>
+}
