@@ -234,6 +234,18 @@ class ArchitectureTest {
 		.dependOnClassesThat()
 		.haveFullyQualifiedName("org.springframework.security.core.context.SecurityContextHolder");
 
+	/**
+	 * The one reader of the session outside a controller parameter, {@code security/CurrentSession}, only picks the
+	 * frontend build ({@code config/WebConfig}) and the handler mapping ({@code security/}); everything that returns
+	 * data gets the {@code SessionContext} passed explicitly (review R49).
+	 */
+	static final ArchRule CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG = noClasses().that()
+		.resideOutsideOfPackages("com.pmdb.security..", "com.pmdb.config..")
+		.should()
+		.dependOnClassesThat()
+		.belongToAnyOf(com.pmdb.security.CurrentSession.class)
+		.as("only security/ and config/ use CurrentSession");
+
 	/** No Hibernate filter: hidden filtering is VisibilitySpecs only (review R27). */
 	static final ArchRule NO_HIBERNATE_FILTERS = noClasses().should()
 		.dependOnClassesThat()
@@ -363,6 +375,7 @@ class ArchitectureTest {
 	@Test
 	void noStaticSessionLookupAndNoHibernateFilter() {
 		NO_STATIC_SESSION_LOOKUP.check(MAIN);
+		CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG.check(MAIN);
 		NO_HIBERNATE_FILTERS.check(MAIN);
 	}
 
@@ -426,6 +439,8 @@ class ArchitectureTest {
 			.hasMessageContaining("CacheConfig");
 		assertThatThrownBy(() -> NO_STATIC_SESSION_LOOKUP.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("SecurityContextHolder");
+		assertThatThrownBy(() -> CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("CurrentSession.isFull");
 		assertThatThrownBy(() -> NO_HIBERNATE_FILTERS.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("Filter");
 		assertThatThrownBy(() -> EVERY_REPOSITORY_IS_CLASSIFIED.check(badUnlisted)).isInstanceOf(AssertionError.class)
@@ -446,6 +461,10 @@ class ArchitectureTest {
 
 		Object lookup() {
 			return org.springframework.security.core.context.SecurityContextHolder.getContext();
+		}
+
+		boolean full() {
+			return com.pmdb.security.CurrentSession.isFull();
 		}
 
 		Object invoke(Method method, Entry entry) throws Exception {

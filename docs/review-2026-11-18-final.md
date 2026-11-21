@@ -357,7 +357,7 @@ How it was checked besides reading: both production builds and the build check w
 - **Why it matters:** the explicit `SessionContext` parameter is what makes hidden filtering reviewable and testable (one mechanism, `VisibilitySpecs`). A static `isFull()` in a service is exactly the shortcut the rule was meant to stop, and today it would pass every check.
 - **Fix:** test first: in `ArchitectureTest`, a rule `CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG` (`noClasses().that().resideOutsideOfPackages("com.pmdb.security..", "com.pmdb.config..").should().dependOnClassesThat().belongToAnyOf(CurrentSession.class)`), checked against `MAIN`, plus a `CurrentSession.get()` call in the existing `BadService` fixture and an assertion in `theRulesCatchViolations` that the rule names it. Then architecture.md 57 ("…no static 'current session' lookup for data; the one reader, `security/CurrentSession`, only picks the frontend build and the handler mapping, and only `security/` and `config/` may use it") and the rule in line 58's list.
 - **Layer:** tests, docs · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (`ArchitectureTest.CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG`, checked on `MAIN`; `BadService` calls `CurrentSession.isFull()` and `theRulesCatchViolations` asserts the rule names it, which R27's `NO_STATIC_SESSION_LOOKUP` didn't; architecture.md layer rules and ArchUnit list)
 
 ### R50: The build check's allowlist entry for the ripple enum masks any upper-case `HIDDEN`
 - **Files:** `frontend/scripts/check-build.mjs` 33.
