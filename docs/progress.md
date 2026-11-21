@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13, sub-task 13.12 (D3 TMDB photo preview). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.13 (D4 actor by hand). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -168,7 +168,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 13.9 Export and import (file version 2): `people` + every entry's `cast` (`ExportPerson` / `FullExportPerson`, `ExportRole`, `ImportPerson`, `ImportRole`; model `ExportedData`, `ImportFile`, `ImportedPerson`); the import reads versions 1 and 2; the round-trip tests compare exports with the actor ids replaced by their position (the ids are only references inside the file); the frontend import page keeps the file's `people`
 - [x] 13.10 D1 person page (`GET /api/people/{id}/entries` → `PersonService.entries`, `CastRoleRepository.findForPerson`; `pages/person/` at `/people/:id` with the picture and the full build's options; the cast list's names link to it; leak test `thePersonPageListsOnlyVisibleEntries`, `CastTest.thePersonPageListsTheActorsEntriesWithItsRoles`)
 - [x] 13.11 D2 actor search condition (search-only field `actor`: a new `FieldKind.SEARCH` with `FieldMetadata.searchOnly()` (closest reading of "a `searchOnly` flag"; no field state, no task, read-only for writes, not sortable, no `field_definition` row); `EntrySpecs.hasActor` with `linkedPersonVisibleTo`; `GET /api/people?q=&limit=`; the search page's actor suggestions via `utils/label-suggestions.ts` `latestSuggestions`)
-- [ ] 13.12 D3 TMDB photo: greyscale preview in the picture input (use / keep empty / own URL)
+- [x] 13.12 D3 TMDB photo: greyscale preview in the picture input (use / keep empty / own URL). Backend parts in 13.2 (column), 13.4 (mapping; none for `adult` cast members), 13.5 (stored when the actor is created), 13.6 (`tmdbProfilePath` on the person DTOs); here `components/person-picture`: the preview (`filter: grayscale(1)`, `referrerpolicy="no-referrer"`, only in the DOM while the input is open, left out when it fails to load or already is the picture), *Use TMDB photo*, *Keep empty* / *Cancel*, own URL
 - [ ] 13.13 D4 actor by hand
 - [ ] 13.14 Docs
 - [ ] 13.15 Manual check on a throwaway run

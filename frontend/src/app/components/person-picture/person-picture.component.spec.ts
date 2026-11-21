@@ -69,6 +69,64 @@ describe('PersonPictureComponent', () => {
     expect((el().querySelector('.editor input') as HTMLInputElement).value).toBe('https://example.org/broken.jpg');
   });
 
+  describe("TMDB's photo (decision D3)", () => {
+    const sellers: Person = { id: 'p1', name: 'Peter Sellers', tmdbProfilePath: '/sellers.jpg' };
+
+    it('is not loaded until the input is open, then previewed in greyscale without a referrer', async () => {
+      await render(sellers);
+      expect(el().querySelector('img')).toBeNull();
+      (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const img = el().querySelector('img.tmdb-preview') as HTMLImageElement;
+      expect(img.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w185/sellers.jpg');
+      expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+      expect(img.classList).toContain('tmdb-preview'); // filter: grayscale(1) in the stylesheet
+      expect(emitted).toEqual([]);
+    });
+
+    it('applies it only when chosen', async () => {
+      await render(sellers);
+      (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      (el().querySelector('button.use-tmdb') as HTMLButtonElement).click();
+      expect(emitted).toEqual(['https://image.tmdb.org/t/p/w185/sellers.jpg']);
+    });
+
+    it('keep empty changes nothing; an own URL wins', async () => {
+      await render(sellers);
+      (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      (el().querySelector('.editor button.close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(emitted).toEqual([]);
+      (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      typeUrl('https://example.org/own.jpg');
+      fixture.componentInstance.save();
+      expect(emitted).toEqual(['https://example.org/own.jpg']);
+    });
+
+    it('is left out when it fails to load, when the actor has none, or when it is the picture already', async () => {
+      await render(sellers);
+      (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      el().querySelector('img.tmdb-preview')!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(el().querySelector('img.tmdb-preview')).toBeNull();
+      expect(el().querySelector('.editor input')).not.toBeNull();
+
+      await render({ id: 'p2', name: 'No photo' });
+      (el().querySelector('button.stand-in') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el().querySelector('img.tmdb-preview')).toBeNull();
+
+      await render({ ...sellers, pictureUrl: 'https://image.tmdb.org/t/p/w185/sellers.jpg' });
+      (el().querySelector('button.change') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(el().querySelector('img.tmdb-preview')).toBeNull();
+    });
+  });
+
   it('changes and removes a picture', async () => {
     await render({ id: 'p1', name: 'Peter Sellers', pictureUrl: 'https://example.org/a.jpg' });
     (el().querySelector('button.change') as HTMLButtonElement).click();

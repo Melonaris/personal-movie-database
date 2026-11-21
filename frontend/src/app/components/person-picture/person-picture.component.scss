@@ -43,6 +43,20 @@
   flex: 1 1 260px;
 }
 
+.tmdb-photo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* decision D3: TMDB's photo is only a preview until the user chooses it */
+.tmdb-preview {
+  filter: grayscale(1);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
 .form-error {
   color: var(--mat-sys-error, #b3261e);
   margin: 0;

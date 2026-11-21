@@ -4,7 +4,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Person } from '../../models/cast.model';
-import { PICTURE_URL_MESSAGE, checkedPictureUrl } from '../../utils/picture-url';
+import { PICTURE_URL_MESSAGE, checkedPictureUrl, tmdbProfileUrl } from '../../utils/picture-url';
 
 /**
  * An actor's picture (step 13, plan.md → Feature 5 "Pictures by URL"): the image from the URL the user gave
@@ -12,6 +12,10 @@ import { PICTURE_URL_MESSAGE, checkedPictureUrl } from '../../utils/picture-url'
  * opens the URL input. A broken image falls back to the stand-in, whose input then starts from the broken URL. With a
  * picture: *Change picture* and *Remove picture*. Emits the URL to set, or null to remove; saves nothing itself.
  * Inputs and outputs only.
+ *
+ * Decision D3 (the user's design): when the actor has a TMDB profile photo, the open input previews it in greyscale
+ * with three choices: *Use TMDB photo* (the picture becomes that URL), *Keep empty* / *Cancel* (nothing changes) or
+ * your own URL. Nothing is applied without the choice; the chosen picture then shows everywhere, in colour.
  */
 @Component({
   selector: 'app-person-picture',
@@ -33,11 +37,22 @@ export class PersonPictureComponent {
   protected readonly editing = signal(false);
   protected readonly draft = signal('');
   protected readonly localError = signal<string | null>(null);
+  /** TMDB's photo did not load (it is left out then). */
+  protected readonly previewFailed = signal(false);
+  /**
+   * Decision D3: TMDB's profile photo, offered in the open input as a greyscale preview (in the DOM only while the
+   * input is open, so nothing loads before); not when it is the picture already.
+   */
+  protected readonly tmdbPhoto = computed(() => {
+    const url = tmdbProfileUrl(this.person().tmdbProfilePath);
+    return url && !this.previewFailed() && url !== this.person().pictureUrl ? url : null;
+  });
 
   /** Opens the URL input, starting from the current (or broken) URL. */
   open(): void {
     this.draft.set(this.person().pictureUrl ?? '');
     this.localError.set(null);
+    this.previewFailed.set(false);
     this.editing.set(true);
   }
 

@@ -18,6 +18,22 @@
   }
   @if (editing()) {
     <form class="editor" (submit)="$event.preventDefault(); save()">
+      @if (tmdbPhoto(); as photo) {
+        <figure class="tmdb-photo">
+          <img
+            class="tmdb-preview"
+            [src]="photo"
+            [alt]="'TMDB photo of ' + p.name"
+            referrerpolicy="no-referrer"
+            width="74"
+            height="111"
+            (error)="previewFailed.set(true)"
+          />
+          <figcaption>
+            <button mat-stroked-button type="button" class="use-tmdb" (click)="use(photo)">Use TMDB photo</button>
+          </figcaption>
+        </figure>
+      }
       <mat-form-field class="url" subscriptSizing="dynamic">
         <mat-label>Picture URL</mat-label>
         <input matInput type="url" maxlength="2100" [value]="draft()" (input)="draft.set($any($event.target).value)" />
