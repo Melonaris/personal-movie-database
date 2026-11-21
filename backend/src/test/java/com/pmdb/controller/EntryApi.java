@@ -165,10 +165,13 @@ public class EntryApi {
 			.getResponse();
 	}
 
-	/** Any request with an optional JSON body (null = no body). */
+	/** Any request with an optional session (null = none) and an optional JSON body (null = no body). */
 	public MockHttpServletResponse send(Cookie session, org.springframework.http.HttpMethod method, String url,
 			String json) throws Exception {
-		var builder = MockMvcRequestBuilders.request(method, url).cookie(session);
+		var builder = MockMvcRequestBuilders.request(method, url);
+		if (session != null) {
+			builder.cookie(session);
+		}
 		if (json != null) {
 			builder.contentType(MediaType.APPLICATION_JSON).content(json);
 		}

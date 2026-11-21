@@ -32,7 +32,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -285,18 +284,6 @@ class HiddenModeLeakTest {
 	@Autowired
 	FullAccessHandlerMapping fullOnlyMappings;
 
-	private MockHttpServletResponse request(Cookie session, HttpMethod method, String url, String body)
-			throws Exception {
-		var builder = MockMvcRequestBuilders.request(method, url);
-		if (session != null) {
-			builder.cookie(session);
-		}
-		if (body != null) {
-			builder.contentType(MediaType.APPLICATION_JSON).content(body);
-		}
-		return mvc.perform(builder).andReturn().getResponse();
-	}
-
 	@Test
 	void everyFullOnlyEndpointAnswersOtherSessionsLikeAnUnknownPath() throws Exception {
 		Set<String> found = new TreeSet<>();
@@ -318,9 +305,9 @@ class HiddenModeLeakTest {
 				for (HttpMethod method : methods) {
 					for (String body : Arrays.asList(null, "{\"hidden\":true}", "{\"hidden\":\"x\"}", "{\"hidden\":")) {
 						for (Cookie session : Arrays.asList(normal, null)) {
-							assertThat(EntryApi.whole(request(session, method, url, body)))
+							assertThat(EntryApi.whole(api.send(session, method, url, body)))
 								.as(method + " " + url + " " + body + (session == null ? " without a session" : ""))
-								.isEqualTo(EntryApi.whole(request(session, method, unknown, body)));
+								.isEqualTo(EntryApi.whole(api.send(session, method, unknown, body)));
 						}
 					}
 				}
@@ -386,9 +373,10 @@ class HiddenModeLeakTest {
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
-	// Checklist: "the hide toggle, filter and icon are not rendered in the UI" (frontend specs: list.page, detail.page,
-	// entry-form.component, trash.page, label-chips.component). Backend part: the hidden list filter doesn't exist in
-	// normal mode; any value is ignored like an unknown parameter.
+	// Checklist: "the hide toggle, filter and icon are not rendered in the UI, and are not even in the code the browser
+	// loads" (frontend: the build check scripts/check-build.mjs and the specs of both builds; serving:
+	// FrontendServingTest). Backend part: the hidden list filter doesn't exist in normal mode; any value is ignored like
+	// an unknown parameter.
 	// -----------------------------------------------------------------------------------------------------------------
 
 	@Test

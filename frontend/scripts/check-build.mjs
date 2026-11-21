@@ -15,6 +15,7 @@ const FULL = path.join(dist, 'frontend-full', 'browser');
 
 /** Words that tell a reader a full mode or hiding exists. Matched ignoring case, anywhere (also inside identifiers). */
 const MARKERS = /hidden|canhide|adult|softcore|visibility_off/gi;
+const MARKER = new RegExp(MARKERS.source, 'i');
 
 /**
  * Framework code that contains a marker without meaning the full mode. Each entry is removed from the normal build's
@@ -79,8 +80,7 @@ for (const file of normalFiles.filter((f) => fullFiles.includes(f) && f !== 'ind
 const fullOnly = fullFiles.filter((f) => !normalFiles.includes(f)).map((f) => path.posix.basename(f));
 const used = new Set();
 for (const file of normalFiles) {
-  if (MARKERS.test(file)) fail(`normal ${file}`, 'marker in the file name');
-  MARKERS.lastIndex = 0;
+  if (MARKER.test(file)) fail(`normal ${file}`, 'marker in the file name');
   if (!TEXT.test(file)) continue;
   let text = read(NORMAL, file).toString('utf8');
   for (const name of fullOnly) {

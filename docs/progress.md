@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 12, sub-task 12.10 (then 11.3c, the focused review of step 12's changes)
+- **Next:** Step 11, sub-task 11.3c (focused review of step 12's changes)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -150,11 +150,18 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 12.7 Tests (most written with 12.2 to 12.6: `FrontendServingTest`, `HiddenModeLeakTest.everyFullOnlyEndpointAnswersOtherSessionsLikeAnUnknownPath`, the specs of both variants, the build check; here the API-surface audit `fullOnlyNamesAnswerNormalModeExactlyLikeUnknownNames`)
 - [x] 12.8 Docs (finish R30, architecture.md, CLAUDE.md, checklist)
 - [x] 12.9 Manual check on a throwaway run (isolated Compose stack `pmdb-step12test` built from the Dockerfile; see Session 26)
-- [ ] 12.10 Self-review of step 12's code
-- [ ] Step 12 done criteria verified
+- [x] 12.10 Self-review of step 12's code
+- [x] Step 12 done criteria verified (backend and frontend suites green, both production builds and the build check green, also inside the Docker build; the manual check found no full-mode trace in a normal session, see Session 26)
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
+
+- **Step 12 (self-review 12.10):**
+  1. The normal build's DOM has three empty custom elements per place (`<app-item-badge>`, `<app-entry-options>`, `<app-list-options>`). They name nothing, but a slot is visible; removing them would need directives that insert components (no host element) or per-page templates. Documented as part of residual risk 5.
+  2. `EntryOptionsComponent.addTo(request)` is a public method the form calls through `viewChild`, a step beyond "inputs and outputs only"; the alternative (an output emitting the form's part on every change, including the start value) needs an effect that emits, which Angular discourages.
+  3. `WebConfig.FrontendFile` is about 80 lines of `Resource` delegation, only to set `Cache-Control` per file (`HttpResource`); Spring has no per-resource header hook on the registration. Fine as is; replace if Spring adds one.
+  4. The normal dev server (`npm start`) with the full password shows the `hidden` field as a plain form input (the normal build can't know it); documented in architecture.md and CLAUDE.md, never reachable in production.
+  5. A full session caches nothing of the app (`no-store`); on localhost that costs nothing measurable. `private` + `Vary: Cookie` would allow caching if it ever matters.
 
 - **Step 10 (self-review 10.6):**
   1. `TmdbSearchPage.totalResults` is never read (since step 4); after `withoutAdult` it still carries TMDB's count. Remove it, or adjust it if it is ever shown.
@@ -178,6 +185,23 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 26: Step 12 Frontend split into a normal and a full build (opus)
+- 12.1 to 12.10 done, one commit each (`step 12.1` … `step 12.9`, `step 12: self-review cleanup`); done criteria verified. Interrupted once by the usage limit during 12.6 (nothing lost: the 12.6 changes were complete in the working tree and green, committed on resume). 12.5's first commit picked up only two staged renames because a wrong pathspec made `git add` fail; it was amended at once (local, never pushed) to the full 12.5 content.
+- **Frontend (12.2, 12.3):** the full-mode UI lives only in designated `.full` files that replace normal stand-ins with the same API: `components/item-badge` (the eye-off icon, was `hidden-icon`), `components/entry-options` (hide toggles of the entry form, the TMDB preview and the detail page; the form calls `addTo(request)` through `viewChild`, the detail page saves what `changed` emits), `components/list-options` ("Only hidden", as `ListQuery.options`), `utils/entry-options` (`isEntryOption`), `testing/build-variant` (`FULL_BUILD` for specs). The shared models have no `hidden` property any more; `FieldService.canHide`, `hasHiddenProperty`, `FieldService.reload` and the unused `LabelService.setHidden` are gone. `angular.json`: `production` (normal, `sourceMap: false`, `dist/frontend`), `full` (fileReplacements, `dist/frontend-full`), `ng serve`/`ng test` `--configuration full`; `tsconfig.app.json` excludes `*.full.ts`. npm: `start:full`, `build:full`, `test` runs both variants, `posttest` = `check:build`.
+- **Build check (12.4):** `scripts/check-build.mjs`; allowlist (9 framework patterns, documented in the script): CSS `overflow|visibility: hidden`, the CDK's `style.visibility = 'hidden'`, `aria-hidden`, `cdk-visually-hidden`, `mat-mdc-autocomplete-hidden`, MatTooltip's `afterHidden`, Material's `.mdc-button[hidden]`, the ripple's `HIDDEN` enum, Angular's attribute and input-type lists. The app's own `<input hidden>` (import page) became a CSS class instead of an allowlist entry. Shown to fail: a direct import of `list-options.component.full` in `list.page.ts` (architecture check and build check, 13 markers), and on tampered output (a full-only chunk named in `index.html`, a changed shared chunk, a `.map` file).
+- **Serving (12.5):** `config/WebConfig` serves `classpath:/frontend/normal|full/` by the request's session (`security/CurrentSession`), no resolution cache, `/` forwarded to `/index.html`, Boot's default static mappings off. Caching: `index.html` and every full-session response `no-store`; the normal build's hashed files `max-age=31536000, immutable`; the rest `no-cache`; no `Vary` (nothing stored differs by session). The frontend loads the page again after login, logout and a 401 (`services/page-load.service.ts`). Dockerfile builds, checks and copies both builds; `.gitignore` has `backend/src/main/resources/frontend/`.
+- **API surface (12.6):** `@FullAccessOnly` (security/, meta-annotated `@Component @ResponseBody`, not `@Controller`) + `FullAccessHandlerMapping` (order 1, answers full sessions only) for `FullAccessLabelController` (`PATCH /api/tags|genres/{id}`, moved out of `LabelController`). Audit of the other endpoints and parameters: the list's `?hidden=`, `hidden` in entry and import requests, the `hidden` search field and sort, saved searches, the task filter and `unknownFields` already answered like unknown names; now proven byte for byte (12.7). `HiddenModeLeakTest`: `FULL_ONLY_ENDPOINTS` (instead of entries in `WRITE_ENDPOINT_TESTS`), every method × body × no/normal session compared with an unknown path (shown to fail with the controller also a `@RestController`: GET answered 405); ArchUnit: `@FullAccessOnly` classes are in `controller/` and never `@Controller`s.
+- **Decisions not in plan.md** (closest readings; in architecture.md → "Normal and full build"):
+  1. Full-mode code is kept out by build-time file replacement of small stand-in components (neutral names `app-item-badge`, `app-entry-options`, `app-list-options`, which render nothing), not by a lazy chunk (R47's first idea) and not by copied pages.
+  2. Full sessions get every file `no-store` (no caching of the full build at all) rather than `private` + `Vary: Cookie`.
+  3. `security/CurrentSession` reads the security context outside a controller parameter, only to pick the build and the handler mapping (never to filter data); "no static session lookup" is read as being about hidden filtering.
+  4. A 401 also reloads the app at `/login` (not only login and logout), so an expired full session doesn't keep the full build in memory.
+  5. The "label hide action" of 12.2 had no UI, only the unused `LabelService.setHidden`; it was removed. Hiding a tag or genre stays an API call.
+  6. Specs run against both builds; variant-only cases use `it.runIf(FULL_BUILD)` / `it.runIf(!FULL_BUILD)` in the same spec file.
+- **Manual check (12.9):** isolated stack (`docker compose -f <scratch>/compose.yml`, project `pmdb-step12test`, own volume `pmdb-step12test-pgdata`, ports 18080 / 25440, throwaway env file with the test-only hashes from `src/test/resources/application.properties`, image `pmdb-step12test-app` built from the repo's Dockerfile, the build check ran inside). curl: `/` per session (normal and no session `main-25UWFQC6.js`, full `main-HBJQNMW4.js`, all `no-store`), the full main file for no / normal session identical to an unknown path (headers and body, `Date` aside), `PATCH /api/tags/{id}` identical to an unknown path (404 normal, 401 without). Built-in browser: logged out (login page) and as a normal session, every file the normal build can load (36, followed from `index.html` through all chunk references) fetched and searched: no marker, no `sourceMappingURL`; the DOM only has Material's generic `hide`/`hidden` classes. Full session (after a login that loaded the page again): the detail page's hide toggle saved `hidden` and showed the eye-off icon, the list marked the entry and "Only hidden" filtered to it, the manual add form had the toggle (no generic `hidden` input). Logout and normal login: a fresh page load with the normal main file, the hidden entry gone, no icon or filter, the full main file now a 404 (not served from a cache). Stack, volume and image removed, browser tab closed; `pmdb-db` / `pmdb-pgdata` never touched and the real stack never started.
+- **Self-review (12.10)** fixed: `EntryApi.send` takes a null session instead of a second request helper in `HiddenModeLeakTest`; the build check uses a non-global regex for file names; an outdated checklist comment in `HiddenModeLeakTest`. Listed under "Review notes" → Step 12.
+- Tests: backend **391 → 398**, 0 failures, 5 skipped live tests (`FrontendServingTest` 11 instead of `SpaFallbackTest` 7, `HiddenModeLeakTest` +2, `LabelTest` ±0, `ArchitectureTest` +1); frontend **228 → 247 per build** (normal: 225 run, 22 skipped; full: 239 run, 8 skipped), architecture check and build check passed.
 
 ### Session 25: Step 11, 11.3b user decisions (opus)
 - User decisions (2026-11-20), verbatim in the 11.3b line above and in each finding: R34 "Accept as residual risk"; R38 the user's own design (hash-password asks for both passwords, an ambiguous password is refused like a wrong one with a server-only error log); R35 "Yes, as described". Order: R38, R35, R34.
