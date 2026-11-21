@@ -1,5 +1,5 @@
 // Frontend layer rules of docs/architecture.md (review R28). Plain Node, no dependency.
-// Run by `npm test` (via "pretest"); exits 1 and names the file and rule for every violation.
+// Run by `npm test` (via "pretest") and by the Docker build; exits 1 and names the file and rule for every violation.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,10 +63,18 @@ for (const file of sources) {
     if (folder === 'models' && !isSpec(file) && !(target === 'models' || (spec.startsWith('./') && !spec.includes('/', 2)))) {
       fail(file, `models/ may only import from models/ (${spec})`);
     }
-    // Nothing imports a full-build file: code and specs import the stand-in, the full build swaps it in.
-    if (/\.full(?:\.ts)?$/.test(spec)) {
-      fail(file, `imports ${spec}; import the stand-in instead (the full configuration replaces it)`);
-    }
+  }
+}
+
+// Nothing outside the full-build files names one: no import, dynamic import, templateUrl, styleUrl or Sass @use of a
+// `.full` file (specs included); code and specs use the stand-in, the full configuration swaps it in (review R51).
+const FULL_FILE = /\.full\.(?:ts|html|scss|css)$/;
+const FULL_REFERENCE = /['"]([^'"\n]*\.full(?:\.(?:ts|html|scss|css))?)['"]/g;
+const srcRoot = path.join(root, '..');
+const srcFiles = walk(srcRoot).map((f) => path.relative(srcRoot, path.join(root, f)).split(path.sep).join('/'));
+for (const file of srcFiles.filter((f) => /\.(?:ts|html|scss|css)$/.test(f) && !FULL_FILE.test(f))) {
+  for (const match of fs.readFileSync(path.join(srcRoot, file), 'utf8').matchAll(FULL_REFERENCE)) {
+    fail(`src/${file}`, `names ${match[1]}, a full-build file; use the stand-in (the full configuration replaces it)`);
   }
 }
 
@@ -85,6 +93,16 @@ for (const [withFile, replace] of replaced) {
   if (!files.includes(withFile) || !files.includes(replace)) {
     fail('angular.json', `a full fileReplacement names a missing file (${replace} → ${withFile})`);
   }
+}
+// ... and no other option (styles, scripts, assets, other configurations, serve, test) names a full-build file.
+function fullFilesNamed(value, at) {
+  if (value === replacements) return [];
+  if (typeof value === 'string') return /\.full(?:\.|$)/.test(value) ? [`${at}: ${value}`] : [];
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => fullFilesNamed(v, `${at}.${k}`));
+  return [];
+}
+for (const hit of fullFilesNamed(angular.projects.frontend.architect, 'architect')) {
+  fail('angular.json', `names a full-build file outside the full configuration's fileReplacements (${hit})`);
 }
 
 // Every page and component folder has .ts, .html, .scss and .spec.ts.
