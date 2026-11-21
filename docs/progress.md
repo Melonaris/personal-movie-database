@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13 design written; waiting for the user's approval and decisions D1–D4 (plan.md → Feature 5 "Open decisions"; also the closest reading for normal-mode linking of an existing actor, residual risks 4 and 7). After that: step 13 from 13.1. Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.1 (design note in architecture.md). The user approved the design and decided D1–D4 on 2026-11-21 (recorded). Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -155,7 +155,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ### Step 13: Actors (cast) (opus, high)
 - [x] Design written (plan.md Feature 5, build-steps.md steps 13 and 14; commit `step 13: design for actors (awaiting the user's approval)`)
-- [ ] User approved the design and decided D1–D4 (record the answers here and in plan.md Feature 5)
+- [x] User approved the design and decided D1–D4 (recorded here and in plan.md Feature 5 "Decisions D1–D4"; commit `step 13.0: user decisions recorded`)
+  - **Decisions 2026-11-21:** D1 person page: yes (`/people/:id`, `GET /api/people/{id}/entries`, linked from the entry page; hidden or only-hidden actors → bare 404). D2 "actor is …" search condition: yes (search-only field with name suggestions). D3 TMDB profile photo: the user's own design ("it previews the image on tmdb (in greyscale) and i can chose to apply it or to keep empty or to enter my own url to an image and it will then use what i chose in the future when showing the actor"): `tmdb_profile_path` stored, greyscale preview in the open picture input with *Use TMDB photo* / *Keep empty* / own URL; nothing applied without the choice; no profile path for cast members TMDB flags `adult`. D4 add an actor by hand: yes, now (`POST /api/entries/{id}/cast`). Residual risk 7 accepted (one shared picture per actor for both modes). Normal-mode linking of an existing actor by TMDB person id even when hidden, never duplicated: approved as designed.
 - [ ] 13.1 Design note in architecture.md ("Cast (actors)"), D1–D4 decisions in plan.md
 - [ ] 13.2 V5__cast.sql + entities Person, CastRole
 - [ ] 13.3 PersonRepository, CastRoleRepository, VisibilitySpecs (personVisibleTo, personHiddenFrom, castVisibleTo), ArchitectureTest
@@ -165,10 +166,10 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [ ] 13.7 Frontend: cast picker on the preview and the refresh page
 - [ ] 13.8 Frontend: entry page cast, pictures and stand-in, person-options slot (.full) + service, build check
 - [ ] 13.9 Export and import (file version 2)
-- [ ] 13.10 D1 person page (only if approved)
-- [ ] 13.11 D2 actor search condition (only if approved)
-- [ ] 13.12 D3 TMDB photo suggestion (only if approved)
-- [ ] 13.13 D4 actor by hand (only if approved)
+- [ ] 13.10 D1 person page
+- [ ] 13.11 D2 actor search condition
+- [ ] 13.12 D3 TMDB photo: greyscale preview in the picture input (use / keep empty / own URL)
+- [ ] 13.13 D4 actor by hand
 - [ ] 13.14 Docs
 - [ ] 13.15 Manual check on a throwaway run
 - [ ] 13.16 Self-review of step 13's code
