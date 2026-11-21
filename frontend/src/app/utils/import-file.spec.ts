@@ -7,6 +7,12 @@ describe('parseExportFile', () => {
     });
   });
 
+  it("keeps a version 2 file's actors (step 13)", () => {
+    expect(parseExportFile('{"version":2,"people":[{"id":"p","name":"A"}],"entries":[{"cast":[{"person":"p"}]}]}')).toEqual({
+      file: { version: 2, people: [{ id: 'p', name: 'A' }], entries: [{ cast: [{ person: 'p' }] }] },
+    });
+  });
+
   it('accepts a file without a version', () => {
     expect(parseExportFile('{"entries":[]}')).toEqual({ file: { entries: [] } });
   });

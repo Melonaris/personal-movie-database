@@ -4,16 +4,23 @@ import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.export.ExportEntry;
 import com.pmdb.controller.dto.export.ExportEntryView;
 import com.pmdb.controller.dto.export.ExportLabel;
+import com.pmdb.controller.dto.export.ExportPerson;
+import com.pmdb.controller.dto.export.ExportPersonView;
 import com.pmdb.controller.dto.export.ExportResponse;
+import com.pmdb.controller.dto.export.ExportRole;
 import com.pmdb.controller.dto.export.ExportWatchEvent;
 import com.pmdb.controller.dto.export.ExportWatchthrough;
 import com.pmdb.controller.dto.export.FullExportEntry;
 import com.pmdb.controller.dto.export.FullExportLabel;
+import com.pmdb.controller.dto.export.FullExportPerson;
+import com.pmdb.model.ExportedData;
 import com.pmdb.model.ExportedEntry;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
+import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
 import java.time.Instant;
@@ -31,9 +38,25 @@ import org.mapstruct.Mapping;
 @Mapper
 public interface ExportMapper {
 
-	default ExportResponse toResponse(SessionContext ctx, List<ExportedEntry> entries, Instant exportedAt) {
+	default ExportResponse toResponse(SessionContext ctx, ExportedData data, Instant exportedAt) {
 		return new ExportResponse(ExportResponse.VERSION, exportedAt,
-				entries.stream().map(e -> toView(ctx, e)).toList());
+				data.people().stream().map(p -> toPersonView(ctx, p)).toList(),
+				data.entries().stream().map(e -> toView(ctx, e)).toList());
+	}
+
+	/** An actor in the session's shape (normal mode: no {@code hidden} property). */
+	default ExportPersonView toPersonView(SessionContext ctx, Person person) {
+		return ctx.fullAccess() ? toFullPerson(person) : toPerson(person);
+	}
+
+	ExportPerson toPerson(Person person);
+
+	FullExportPerson toFullPerson(Person person);
+
+	/** A role; {@code person} is the actor's id, a reference to the file's {@code people}. */
+	default ExportRole toRole(CastRole role) {
+		return new ExportRole(role.getPerson().getId(), role.getCharacterName(), role.isVoice(), role.getBillingOrder(),
+				role.getEpisodeCount(), role.getTmdbRoleKey());
 	}
 
 	default ExportEntryView toView(SessionContext ctx, ExportedEntry entry) {
@@ -44,12 +67,14 @@ public interface ExportMapper {
 	@Mapping(target = "unknownFields", source = "unknownFields")
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
+	@Mapping(target = "cast", source = "cast")
 	ExportEntry toNormal(ExportedEntry entry);
 
 	@Mapping(target = ".", source = "entry")
 	@Mapping(target = "unknownFields", source = "unknownFields")
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
+	@Mapping(target = "cast", source = "cast")
 	FullExportEntry toFull(ExportedEntry entry);
 
 	default ExportLabel toLabel(Label label) {

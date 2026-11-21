@@ -1,13 +1,17 @@
 package com.pmdb.service;
 
+import com.pmdb.model.ExportedData;
 import com.pmdb.model.ExportedEntry;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
+import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
@@ -40,27 +44,41 @@ public class ExportService {
 
 	private final WatchthroughRepository watchthroughs;
 
+	private final PersonRepository people;
+
+	private final CastRoleRepository roles;
+
 	public ExportService(EntryRepository entries, LabelService labels, SeriesSeasonRepository seasons,
-			WatchEventRepository watchEvents, WatchthroughRepository watchthroughs) {
+			WatchEventRepository watchEvents, WatchthroughRepository watchthroughs, PersonRepository people,
+			CastRoleRepository roles) {
 		this.entries = entries;
 		this.labels = labels;
 		this.seasons = seasons;
 		this.watchEvents = watchEvents;
 		this.watchthroughs = watchthroughs;
+		this.people = people;
+		this.roles = roles;
 	}
 
-	/** All entries the session may see, oldest first. */
-	public List<ExportedEntry> export(SessionContext ctx) {
+	/**
+	 * All entries the session may see, oldest first, with their roles, and the actors (step 13): in normal mode exactly
+	 * the actors of the roles it can see (not hidden, on a visible live entry); in full mode every actor, also one
+	 * without a role or with roles only on trashed entries, so every picture and hidden flag survives a round trip.
+	 */
+	public ExportedData export(SessionContext ctx) {
 		List<Entry> live = entries.findAllLive(ctx, Specification.unrestricted(), EntrySorts.OLDEST_FIRST);
 		Map<UUID, List<SeriesSeason>> seasonsByEntry = byEntry(seasons.findAllVisible(ctx), SeriesSeason::getEntryId);
 		Map<UUID, List<WatchEvent>> eventsByEntry = byEntry(watchEvents.findAllVisible(ctx), e -> e.getEntry().getId());
 		Map<UUID, List<Watchthrough>> throughsByEntry = byEntry(watchthroughs.findAllVisible(ctx),
 				w -> w.getEntry().getId());
-		return live.stream()
+		Map<UUID, List<CastRole>> castByEntry = byEntry(roles.findAllVisible(ctx), r -> r.getEntry().getId());
+		List<ExportedEntry> exported = live.stream()
 			.map(e -> new ExportedEntry(e, e.getUnknownFields(), labels.visibleTags(ctx, e), labels.visibleGenres(ctx, e),
 					seasonInfos(seasonsByEntry.getOrDefault(e.getId(), List.of())),
-					eventsByEntry.getOrDefault(e.getId(), List.of()), throughsByEntry.getOrDefault(e.getId(), List.of())))
+					eventsByEntry.getOrDefault(e.getId(), List.of()), throughsByEntry.getOrDefault(e.getId(), List.of()),
+					castByEntry.getOrDefault(e.getId(), List.of())))
 			.toList();
+		return new ExportedData(people.findAllVisible(ctx), exported);
 	}
 
 	private static List<SeasonInfo> seasonInfos(List<SeriesSeason> rows) {

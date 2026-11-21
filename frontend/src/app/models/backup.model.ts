@@ -7,6 +7,8 @@ import { SimilarEntry } from './tmdb.model';
  */
 export interface ExportFile {
   version?: number;
+  /** The actors of a version 2 file (step 13); the roles in the entries refer to them. */
+  people?: unknown[];
   entries: unknown[];
 }
 

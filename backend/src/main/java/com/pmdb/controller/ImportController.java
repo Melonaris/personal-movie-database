@@ -41,7 +41,7 @@ public class ImportController {
 
 	@PostMapping("/api/import")
 	public ImportResultResponse importEntries(SessionContext ctx, @Valid @RequestBody ImportRequest request) {
-		ImportResult result = service.importEntries(ctx, mapper.toImported(ctx, request), mapper.skipped(request));
+		ImportResult result = service.importFile(ctx, mapper.toImported(ctx, request), mapper.skipped(request));
 		return new ImportResultResponse(result.imported(), result.skipped());
 	}
 

@@ -19,5 +19,6 @@ public record ExportEntry(EntryType type, EntryStatus status, String title, Stri
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
 		SeriesStatus seriesStatus, Integer rating, Instant createdAt, List<ExportLabel> tags,
 		List<ExportLabel> genres, Set<String> unknownFields, List<SeasonDto> seasons,
-		List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs) implements ExportEntryView {
+		List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs, List<ExportRole> cast)
+		implements ExportEntryView {
 }

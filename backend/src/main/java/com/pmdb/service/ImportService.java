@@ -2,29 +2,38 @@ package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.ImportFile;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportResult;
 import com.pmdb.model.ImportedEntry;
+import com.pmdb.model.ImportedPerson;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,9 +71,13 @@ public class ImportService {
 
 	private final WatchthroughRepository watchthroughs;
 
+	private final PersonRepository people;
+
+	private final CastRoleRepository roles;
+
 	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
 			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
-			WatchthroughRepository watchthroughs) {
+			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles) {
 		this.entryService = entryService;
 		this.entries = entries;
 		this.fieldStates = fieldStates;
@@ -72,12 +85,15 @@ public class ImportService {
 		this.seasons = seasons;
 		this.watchEvents = watchEvents;
 		this.watchthroughs = watchthroughs;
+		this.people = people;
+		this.roles = roles;
 	}
 
 	/** Checks the file and reports its counts and the likely duplicates. Nothing is written. */
 	@Transactional(readOnly = true)
-	public ImportPreview preview(SessionContext ctx, List<ImportedEntry> file) {
-		validate(ctx, file, Set.of());
+	public ImportPreview preview(SessionContext ctx, ImportFile importFile) {
+		List<ImportedEntry> file = importFile.entries();
+		validate(ctx, importFile, Set.of());
 		List<ImportPreview.Duplicate> duplicates = new ArrayList<>();
 		for (int i = 0; i < file.size(); i++) {
 			EntryInput in = file.get(i).input();
@@ -98,13 +114,15 @@ public class ImportService {
 	 * gets the import's start plus its file position in microseconds (the database's precision), so these entries are
 	 * strictly ordered as in the file and the export (oldest first) keeps that order (review R48).
 	 */
-	public ImportResult importEntries(SessionContext ctx, List<ImportedEntry> file, Set<Integer> skip) {
-		validate(ctx, file, skip);
+	public ImportResult importFile(SessionContext ctx, ImportFile importFile, Set<Integer> skip) {
+		validate(ctx, importFile, skip);
+		List<ImportedEntry> file = importFile.entries();
+		Map<String, Person> actors = createPeople(ctx, importFile.people());
 		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		int imported = 0;
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
-				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS));
+				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors);
 				imported++;
 			}
 		}
@@ -115,13 +133,18 @@ public class ImportService {
 	// Validation
 	// -----------------------------------------------------------------------------------------------------------------
 
-	/** Validates every entry not skipped; the errors are keyed by position: {@code entries[3].title}. */
-	private void validate(SessionContext ctx, List<ImportedEntry> file, Set<Integer> skip) {
+	/**
+	 * Validates the actors and every entry not skipped; the errors are keyed by position: {@code people[2].name},
+	 * {@code entries[3].title}, {@code entries[3].cast[0].person}.
+	 */
+	private void validate(SessionContext ctx, ImportFile importFile, Set<Integer> skip) {
+		List<ImportedEntry> file = importFile.entries();
 		Map<String, String> errors = new LinkedHashMap<>();
+		Set<String> actorIds = validatePeople(importFile.people(), errors);
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
 				String prefix = "entries[" + i + "].";
-				validate(ctx, file.get(i)).forEach((key, message) -> errors.put(prefix + key, message));
+				validate(ctx, file.get(i), actorIds).forEach((key, message) -> errors.put(prefix + key, message));
 			}
 		}
 		for (int index : skip) {
@@ -134,7 +157,7 @@ public class ImportService {
 		}
 	}
 
-	private Map<String, String> validate(SessionContext ctx, ImportedEntry e) {
+	private Map<String, String> validate(SessionContext ctx, ImportedEntry e, Set<String> actorIds) {
 		Map<String, String> errors = new LinkedHashMap<>();
 		EntryInput input = e.input();
 		if (input.type() == null) {
@@ -146,7 +169,66 @@ public class ImportService {
 		SeasonRules.validate(input.type(), input.seasons(), errors);
 		validateLabels(e, errors);
 		validateWatchData(e, errors);
+		validateCast(e, actorIds, errors);
 		return errors;
+	}
+
+	/** The file's actors (step 13); returns their ids. */
+	private static Set<String> validatePeople(List<ImportedPerson> people, Map<String, String> errors) {
+		Set<String> ids = new HashSet<>();
+		for (int i = 0; i < people.size(); i++) {
+			ImportedPerson p = people.get(i);
+			String prefix = "people[" + i + "].";
+			if (p.id() == null || p.id().isBlank()) {
+				errors.put(prefix + "id", "is required");
+			}
+			else if (!ids.add(p.id())) {
+				errors.put(prefix + "id", "is used by another actor of the file");
+			}
+			String name = p.name() == null ? "" : p.name().strip();
+			if (name.isEmpty() || name.length() > CastService.MAX_NAME) {
+				errors.put(prefix + "name", "must be 1 to " + CastService.MAX_NAME + " characters");
+			}
+			if (p.tmdbPersonId() != null && p.tmdbPersonId() < 1) {
+				errors.put(prefix + "tmdbPersonId", "must be at least 1");
+			}
+			if (p.pictureUrl() != null && !PictureUrls.valid(p.pictureUrl())) {
+				errors.put(prefix + "pictureUrl", PictureUrls.MESSAGE);
+			}
+			if (p.tmdbProfilePath() != null && !PROFILE_PATH.matcher(p.tmdbProfilePath()).matches()) {
+				errors.put(prefix + "tmdbProfilePath", "must be a TMDB image path like /abc.jpg");
+			}
+		}
+		return ids;
+	}
+
+	/** A TMDB profile path the {@code person} CHECK accepts. */
+	private static final Pattern PROFILE_PATH = Pattern.compile("/\\S{1,199}");
+
+	/** The rules of a role (those of {@code addCast} and the role edit); {@code person} must be an actor of the file. */
+	private static void validateCast(ImportedEntry e, Set<String> actorIds, Map<String, String> errors) {
+		for (int j = 0; j < e.cast().size(); j++) {
+			ImportedEntry.Role r = e.cast().get(j);
+			String prefix = "cast[" + j + "].";
+			if (r.person() == null || !actorIds.contains(r.person())) {
+				errors.put(prefix + "person", "is not an actor of the file");
+			}
+			if (r.character() != null && r.character().strip().length() > CastService.MAX_CHARACTER) {
+				errors.put(prefix + "character", "must be at most " + CastService.MAX_CHARACTER + " characters");
+			}
+			if (r.order() != null && r.order() < 0) {
+				errors.put(prefix + "order", "must be at least 0");
+			}
+			if (r.episodeCount() != null && e.input().type() != EntryType.SERIES) {
+				errors.put(prefix + "episodeCount", "is for series only");
+			}
+			else if (r.episodeCount() != null && r.episodeCount() < 0) {
+				errors.put(prefix + "episodeCount", "must be at least 0");
+			}
+			if (r.tmdbRoleKey() != null && (r.tmdbRoleKey().isBlank() || r.tmdbRoleKey().length() > 100)) {
+				errors.put(prefix + "tmdbRoleKey", "must be 1 to 100 characters");
+			}
+		}
 	}
 
 	private static void validateLabels(ImportedEntry e, Map<String, String> errors) {
@@ -211,7 +293,7 @@ public class ImportService {
 	 * Creates one validated entry with its labels, seasons and watch data; it keeps the file's creation time, else it
 	 * gets {@code fallbackCreatedAt}.
 	 */
-	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt) {
+	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt, Map<String, Person> actors) {
 		EntryInput input = e.input();
 		Entry entry = new Entry(input.type(), null);
 		fieldStates.prepare(entry, input, ctx.fullAccess(), true, new LinkedHashMap<>()).run();
@@ -236,6 +318,35 @@ public class ImportService {
 			through.setCurrentEpisode(w.currentEpisode());
 			watchthroughs.save(through);
 		}
+		// roles; a TMDB role key repeated on the entry counts once
+		Set<String> keys = new HashSet<>();
+		for (ImportedEntry.Role r : e.cast()) {
+			if (r.tmdbRoleKey() == null || keys.add(r.tmdbRoleKey())) {
+				roles.save(new CastRole(entry, actors.get(r.person()), clean(r.character()), r.voice(), r.order(),
+						r.episodeCount(), r.tmdbRoleKey()));
+			}
+		}
+	}
+
+	/**
+	 * The file's actors, by their id in the file (step 13). One with a TMDB person id is linked to the existing actor of
+	 * that id, hidden or not, like {@code addCast} (never a duplicate; residual risks 4 and 7), or created; one without
+	 * is always created (names are not unique). A created actor takes the file's name, picture, TMDB profile path and,
+	 * for a full session only, {@code hidden}; an existing actor is never changed.
+	 */
+	private Map<String, Person> createPeople(SessionContext ctx, List<ImportedPerson> file) {
+		Map<String, Person> result = new HashMap<>();
+		for (ImportedPerson p : file) {
+			Person person = p.tmdbPersonId() == null ? null : people.findForLinking(ctx, p.tmdbPersonId()).orElse(null);
+			if (person == null) {
+				person = new Person(p.tmdbPersonId(), p.name().strip(), p.tmdbProfilePath());
+				person.setPictureUrl(p.pictureUrl() == null ? null : PictureUrls.check(p.pictureUrl(), "pictureUrl"));
+				person.setHidden(ctx.fullAccess() && p.hidden());
+				person = people.save(person);
+			}
+			result.put(p.id(), person);
+		}
+		return result;
 	}
 
 	/** Trimmed; blank counts as no note (like {@code WatchEventService}). */

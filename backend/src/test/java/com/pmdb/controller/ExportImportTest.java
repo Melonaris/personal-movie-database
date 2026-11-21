@@ -113,6 +113,55 @@ class ExportImportTest {
 		assertThat(api.update(full, ronin, body().missing("rating")).getStatus()).isEqualTo(200);
 		UUID trashed = api.createId(full, movie("Gone"));
 		assertThat(api.delete(full, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+
+		// step 13: actors and roles. Visible: Peter Sellers (TMDB, picture, profile path) with two roles on Heat, one a
+		// voice role; a hand-made actor with an episode count on Lost. Not for normal mode: a hidden actor on Heat, an
+		// actor only on the hidden movie, one only on the trashed entry, one without any role.
+		UUID sellers = person(12446, "Peter Sellers", false, "https://example.org/sellers.jpg", "/sellers.jpg");
+		role(heat, sellers, "Mandrake", false, 0, null, "c1#1");
+		role(heat, sellers, "Dr. Strangelove", true, 0, null, "c1#2");
+		UUID aunt = person(null, "Aunt Mary", false, null, null);
+		role(lost, aunt, null, true, null, 3, null);
+		role(heat, person(99, SECRET + " actor", true, null, null), SECRET + " character", false, 1, null, "c9");
+		role(secretMovie, person(98, SECRET + " only-hidden-actor", false, "https://example.org/" + SECRET + ".jpg", null),
+				"x", false, 0, null, "c8");
+		role(trashed, person(null, SECRET + " only-trashed-actor", false, null, null), null, false, null, null, null);
+		person(null, SECRET + " roleless", false, null, null);
+	}
+
+	private UUID person(Integer tmdbPersonId, String name, boolean hidden, String pictureUrl, String profilePath) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into person (id, tmdb_person_id, name, hidden, picture_url, tmdb_profile_path)"
+				+ " values (?, ?, ?, ?, ?, ?)", id, tmdbPersonId, name, hidden, pictureUrl, profilePath);
+		return id;
+	}
+
+	private void role(UUID entry, UUID person, String character, boolean voice, Integer order, Integer episodes,
+			String key) {
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, voice, billing_order, episode_count,"
+				+ " tmdb_role_key) values (?, ?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), entry, person, character, voice,
+				order, episodes, key);
+	}
+
+	/**
+	 * The export without its timestamp and with the actors' ids replaced by their position in {@code people} (the ids
+	 * are only references inside the file; an import creates new actors with new ids).
+	 */
+	private static JsonNode comparable(JsonNode export) {
+		ObjectNode copy = (ObjectNode) withoutTimestamp(export);
+		Map<String, String> ids = new java.util.HashMap<>();
+		JsonNode people = copy.get("people");
+		for (int i = 0; i < people.size(); i++) {
+			ObjectNode p = (ObjectNode) people.get(i);
+			ids.put(p.get("id").asString(), "person " + i);
+			p.put("id", "person " + i);
+		}
+		for (JsonNode e : copy.get("entries")) {
+			if (e.has("cast")) {
+				e.get("cast").forEach(r -> ((ObjectNode) r).put("person", ids.get(r.get("person").asString())));
+			}
+		}
+		return copy;
 	}
 
 	private JsonNode export(Cookie session) throws Exception {
@@ -146,7 +195,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(1);
+		assertThat(export.get("version").asInt()).isEqualTo(2);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -169,6 +218,24 @@ class ExportImportTest {
 		assertThat(entryOf(export, SECRET + " movie").get("hidden").asBoolean()).isTrue();
 		// a field the entry has no value for is left out; it is MISSING (a task) again after an import
 		assertThat(entryOf(export, "Ronin").has("rating")).isFalse();
+
+		// step 13: every actor (also roleless and only-trashed ones) with its flag, and every role of the exported entries
+		JsonNode people = export.get("people");
+		assertThat(people.findValuesAsString("name")).containsExactly("Aunt Mary", "Peter Sellers", SECRET + " actor",
+				SECRET + " only-hidden-actor", SECRET + " only-trashed-actor", SECRET + " roleless");
+		JsonNode sellers = people.get(1);
+		assertThat(sellers.get("tmdbPersonId").asInt()).isEqualTo(12446);
+		assertThat(sellers.get("pictureUrl").asString()).isEqualTo("https://example.org/sellers.jpg");
+		assertThat(sellers.get("tmdbProfilePath").asString()).isEqualTo("/sellers.jpg");
+		assertThat(sellers.get("hidden").asBoolean()).isFalse();
+		assertThat(people.get(2).get("hidden").asBoolean()).isTrue();
+		JsonNode heatCast = heat.get("cast");
+		assertThat(heatCast.findValuesAsString("character")).containsExactly("Dr. Strangelove", "Mandrake",
+				SECRET + " character");
+		assertThat(heatCast.get(0).toString()).isEqualTo("{\"person\":\"" + sellers.get("id").asString()
+				+ "\",\"character\":\"Dr. Strangelove\",\"voice\":true,\"order\":0,\"tmdbRoleKey\":\"c1#2\"}");
+		assertThat(lost.get("cast").get(0).get("episodeCount").asInt()).isEqualTo(3);
+		assertThat(entryOf(export, SECRET + " movie").get("cast")).hasSize(1);
 	}
 
 	private static JsonNode entryOf(JsonNode export, String title) {
@@ -195,6 +262,11 @@ class ExportImportTest {
 		assertThat(heat.get("genres").toString()).isEqualTo("[{\"name\":\"Drama\",\"tmdbGenreId\":18}]");
 		assertThat(heat.get("watchEvents")).hasSize(2);
 		assertThat(entryOf(export, "Lost").get("watchthroughs")).hasSize(2);
+		// step 13: only the actors of the roles it can see, and only those roles
+		assertThat(export.get("people").findValuesAsString("name")).containsExactly("Aunt Mary", "Peter Sellers");
+		assertThat(heat.get("cast").findValuesAsString("character")).containsExactly("Dr. Strangelove", "Mandrake");
+		assertThat(entryOf(export, "Ronin").has("cast")).as("an entry without roles").isTrue();
+		assertThat(entryOf(export, "Ronin").get("cast")).isEmpty();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -221,10 +293,15 @@ class ExportImportTest {
 		MockHttpServletResponse imported = post(full, "/api/import", before);
 		assertThat(imported.getStatus()).isEqualTo(200);
 		assertThat(read(imported).toString()).isEqualTo("{\"imported\":5,\"skipped\":0}");
-		assertThat(withoutTimestamp(export(full))).isEqualTo(withoutTimestamp(before));
+		assertThat(comparable(export(full))).isEqualTo(comparable(before));
 		// the hidden labels were created hidden, and nothing else became hidden
 		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from genre where hidden", Integer.class)).isEqualTo(1);
+		// step 13: the same actors (name, TMDB id, picture, profile path, hidden flag) and roles
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isEqualTo(6);
+		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).as("the trashed role is gone")
+			.isEqualTo(5);
 	}
 
 	@Test
@@ -232,11 +309,13 @@ class ExportImportTest {
 		seed();
 		JsonNode before = export(normal);
 		jdbc.update("delete from entry");
+		jdbc.update("delete from person");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
 
 		assertThat(post(normal, "/api/import", before).getStatus()).isEqualTo(200);
-		assertThat(withoutTimestamp(export(normal))).isEqualTo(withoutTimestamp(before));
+		assertThat(comparable(export(normal))).isEqualTo(comparable(before));
+		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from entry where hidden", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isZero();
 	}
@@ -410,7 +489,8 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":2,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":3,\"entries\":[]}",
+				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
 			for (String url : List.of("/api/import/preview", "/api/import")) {
@@ -459,7 +539,7 @@ class ExportImportTest {
 		JsonNode first = export(normal);
 		assertThat(titles(first)).containsExactlyElementsOf(titles);
 		assertThat(titles(export(full))).containsExactlyElementsOf(titles);
-		assertThat(withoutTimestamp(export(normal))).isEqualTo(withoutTimestamp(first));
+		assertThat(comparable(export(normal))).isEqualTo(comparable(first));
 	}
 
 	/** Entries with the same creation time in the file come out by title (ignoring case), the same in every export. */
@@ -489,6 +569,105 @@ class ExportImportTest {
 		assertThat(entry.get("watchthroughStatus").asString()).isEqualTo("IN_PROGRESS");
 		assertThat(read(api.get(normal, "/api/continue-watching"))).hasSize(1);
 		assertThat(entry.get("fieldStates").get("status").asString()).isEqualTo("MISSING");
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Actors and roles (file version 2, step 13)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private static JsonNode fileV2(String people, String... entries) {
+		return JSON.readTree("{\"version\":2,\"people\":[" + people + "],\"entries\":[" + String.join(",", entries) + "]}");
+	}
+
+	@Test
+	void aVersion1FileStillImports() throws Exception {
+		assertThat(post(normal, "/api/import", fileOf("{\"type\":\"MOVIE\",\"title\":\"Old file\"}")).getStatus())
+			.isEqualTo(200);
+		assertThat(titles(export(normal))).containsExactly("Old file");
+	}
+
+	@Test
+	void actorsAreLinkedByTmdbIdOrCreatedAndExistingOnesAreNeverChanged() throws Exception {
+		UUID existing = person(12446, "P. Sellers", false, "https://example.org/mine.jpg", null);
+		JsonNode file = fileV2("{\"id\":\"a\",\"tmdbPersonId\":12446,\"name\":\"Peter Sellers\",\"pictureUrl\":"
+				+ "\"https://example.org/theirs.jpg\"},{\"id\":\"b\",\"name\":\"Aunt Mary\",\"pictureUrl\":\" https://example.org/m.jpg \"},"
+				+ "{\"id\":\"c\",\"name\":\"Aunt Mary\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Film\",\"cast\":[{\"person\":\"a\",\"character\":\" Mandrake \",\"voice\":true,"
+						+ "\"order\":0,\"tmdbRoleKey\":\"k1\"},{\"person\":\"a\",\"tmdbRoleKey\":\"k1\"},{\"person\":\"b\"},"
+						+ "{\"person\":\"c\"}]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select name || ' ' || picture_url from person where id = ?", String.class,
+				existing)).isEqualTo("P. Sellers https://example.org/mine.jpg");
+		assertThat(jdbc.queryForObject("select count(*) from person where name = 'Aunt Mary'", Integer.class))
+			.as("names are never matched").isEqualTo(2);
+		assertThat(jdbc.queryForObject("select count(*) from person where picture_url = 'https://example.org/m.jpg'",
+				Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).as("a repeated key counts once")
+			.isEqualTo(3);
+		assertThat(jdbc.queryForObject("select character_name from entry_cast where tmdb_role_key = 'k1'", String.class))
+			.isEqualTo("Mandrake");
+	}
+
+	@Test
+	void anInvalidActorOrRoleRejectsTheWholeImportKeyedByPosition() throws Exception {
+		JsonNode file = fileV2("{\"id\":\"a\",\"name\":\"Fine\"},{\"id\":\"a\",\"name\":\" \",\"pictureUrl\":\"javascript:x\","
+				+ "\"tmdbPersonId\":0,\"tmdbProfilePath\":\"nope\"},{\"name\":\"No id\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"M\",\"cast\":[{\"person\":\"a\"},{\"person\":\"zz\",\"order\":-1,"
+						+ "\"episodeCount\":2,\"character\":\"" + "x".repeat(201) + "\",\"tmdbRoleKey\":\"" + "k".repeat(101)
+						+ "\"}]}",
+				"{\"type\":\"SERIES\",\"title\":\"S\",\"cast\":[{\"person\":\"a\",\"episodeCount\":-1}]}");
+		for (String url : List.of("/api/import/preview", "/api/import")) {
+			MockHttpServletResponse r = post(full, url, file);
+			assertThat(r.getStatus()).as(url).isEqualTo(400);
+			JsonNode errors = read(r).get("errors");
+			assertThat(errors.has("people[0].id")).isFalse();
+			for (String key : List.of("people[1].id", "people[1].name", "people[1].pictureUrl", "people[1].tmdbPersonId",
+					"people[1].tmdbProfilePath", "people[2].id", "entries[0].cast[1].person", "entries[0].cast[1].order",
+					"entries[0].cast[1].episodeCount", "entries[0].cast[1].character", "entries[0].cast[1].tmdbRoleKey",
+					"entries[1].cast[0].episodeCount")) {
+				assertThat(errors.has(key)).as(url + " " + key + ": " + errors).isTrue();
+			}
+			assertThat(errors.has("entries[0].cast[0].person")).isFalse();
+		}
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).as("all or nothing").isZero();
+	}
+
+	/** {@code hidden} of an actor in the file only counts in full mode. */
+	@Test
+	void anActorsHiddenFlagOnlyCountsInFullMode() throws Exception {
+		JsonNode file = fileV2("{\"id\":\"a\",\"name\":\"" + SECRET + " imported\",\"hidden\":true}",
+				"{\"type\":\"MOVIE\",\"title\":\"M\",\"cast\":[{\"person\":\"a\"}]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isZero();
+		assertThat(post(full, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isEqualTo(1);
+		JsonNode malformed = fileV2("{\"id\":\"a\",\"name\":\"x\",\"hidden\":\"garbage\"}");
+		assertThat(post(normal, "/api/import", malformed).getStatus()).isEqualTo(200);
+		assertThat(post(full, "/api/import", malformed).getStatus()).isEqualTo(400);
+	}
+
+	/**
+	 * Residual risks 4 and 7 (plan.md Feature 3, approved / accepted 2026-11-21) in the import: an imported actor with
+	 * the TMDB id of a hidden actor links the hidden one (its role is never shown); one with the TMDB id of a
+	 * visible-flagged actor only a hidden entry uses links that actor, which then shows its existing name and picture.
+	 */
+	@Test
+	void residualRisks4And7NormalModeImportLinksActorsByTmdbId() throws Exception {
+		seed();
+		JsonNode file = fileV2("{\"id\":\"h\",\"tmdbPersonId\":99,\"name\":\"Someone\"},"
+				+ "{\"id\":\"o\",\"tmdbPersonId\":98,\"name\":\"Someone else\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Imported\",\"cast\":[{\"person\":\"h\"},{\"person\":\"o\"}]}");
+		MockHttpServletResponse r = post(normal, "/api/import", file);
+		assertThat(r.getStatus()).isEqualTo(200);
+		assertThat(r.getContentAsString()).doesNotContain(SECRET);
+		assertThat(jdbc.queryForObject("select count(*) from person where tmdb_person_id in (98, 99)", Integer.class))
+			.as("never a duplicate").isEqualTo(2);
+		JsonNode export = export(normal);
+		JsonNode cast = entryOf(export, "Imported").get("cast");
+		assertThat(cast).as("the hidden actor's role is not shown").hasSize(1);
+		assertThat(export.get("people").toString()).contains(SECRET + " only-hidden-actor")
+			.contains("https://example.org/" + SECRET + ".jpg")
+			.doesNotContain(SECRET + " actor\"");
 	}
 
 	private static JsonNode fileOf(String... entries) {

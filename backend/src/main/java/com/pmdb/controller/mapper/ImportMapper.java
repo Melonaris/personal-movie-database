@@ -10,8 +10,10 @@ import com.pmdb.controller.dto.export.ImportWatchEvent;
 import com.pmdb.controller.dto.export.ImportWatchthrough;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.ImportFile;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportedEntry;
+import com.pmdb.model.ImportedPerson;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import java.util.LinkedHashSet;
@@ -34,10 +36,20 @@ public abstract class ImportMapper {
 	@Autowired
 	protected EntryMapper entryMapper;
 
-	/** The file's entries, in order (their position is what the preview's duplicates and {@code skip} refer to). */
-	public List<ImportedEntry> toImported(SessionContext ctx, ImportRequest request) {
+	/**
+	 * The file's actors and entries, in order (their positions are what the errors, the preview's duplicates and
+	 * {@code skip} refer to). An actor's {@code hidden} is only read for a full session.
+	 */
+	public ImportFile toImported(SessionContext ctx, ImportRequest request) {
 		checkVersion(request);
-		return request.entries().stream().map(e -> toImported(ctx, e)).toList();
+		boolean full = ctx.fullAccess();
+		List<ImportedPerson> people = request.people() == null ? List.of()
+				: request.people()
+					.stream()
+					.map(p -> new ImportedPerson(p.id(), p.tmdbPersonId(), p.name(), p.pictureUrl(), p.tmdbProfilePath(),
+							full && Boolean.TRUE.equals(HiddenFlag.parse(p.hidden()))))
+					.toList();
+		return new ImportFile(people, request.entries().stream().map(e -> toImported(ctx, e)).toList());
 	}
 
 	/** The preview in the session's shape: the duplicates carry no {@code hidden} property in normal mode. */
@@ -57,7 +69,7 @@ public abstract class ImportMapper {
 	}
 
 	private static void checkVersion(ImportRequest request) {
-		if (request.version() != null && request.version() != ExportResponse.VERSION) {
+		if (request.version() != null && !ExportResponse.READABLE_VERSIONS.contains(request.version())) {
 			throw new FieldValidationException("version", "is not a supported export version");
 		}
 	}
@@ -85,7 +97,13 @@ public abstract class ImportMapper {
 				null, null, seasons, null, e.unknownFields(), full ? HiddenFlag.parse(e.hidden()) : null, present);
 		return new ImportedEntry(input, e.createdAt(), labels(full, e.tags()), labels(full, e.genres()),
 				e.watchEvents() == null ? List.of() : e.watchEvents().stream().map(this::toWatchEvent).toList(),
-				e.watchthroughs() == null ? List.of() : e.watchthroughs().stream().map(this::toWatchthrough).toList());
+				e.watchthroughs() == null ? List.of() : e.watchthroughs().stream().map(this::toWatchthrough).toList(),
+				e.cast() == null ? List.of()
+						: e.cast()
+							.stream()
+							.map(r -> new ImportedEntry.Role(r.person(), r.character(), Boolean.TRUE.equals(r.voice()),
+									r.order(), r.episodeCount(), r.tmdbRoleKey()))
+							.toList());
 	}
 
 	private static void addIfGiven(Set<String> present, String key, Object value) {

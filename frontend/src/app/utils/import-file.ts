@@ -14,6 +14,14 @@ export function parseExportFile(text: string): { file: ExportFile } | { error: s
   if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { entries?: unknown }).entries)) {
     return { error: 'This file is not an export file: it has no list of entries.' };
   }
-  const { version, entries } = parsed as { version?: unknown; entries: unknown[] };
-  return { file: typeof version === 'number' ? { version, entries } : { entries } };
+  const { version, people, entries } = parsed as { version?: unknown; people?: unknown; entries: unknown[] };
+  const file: ExportFile = { entries };
+  if (typeof version === 'number') {
+    file.version = version;
+  }
+  // the actors of a version 2 file (step 13), sent back as they are
+  if (Array.isArray(people)) {
+    file.people = people;
+  }
+  return { file };
 }

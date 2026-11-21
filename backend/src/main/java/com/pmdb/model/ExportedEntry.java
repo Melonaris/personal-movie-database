@@ -1,5 +1,6 @@
 package com.pmdb.model;
 
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
@@ -14,12 +15,14 @@ import java.util.TreeSet;
  * An entry with everything the export carries, already filtered for the session: {@code tags} and {@code genres} are
  * the labels the session may see (normal mode: no hidden ones), {@code unknownFields} the keys marked unknown (sorted, so
  * two exports of the same data are identical; read inside the transaction), and the watch data and seasons were read through the
- * entry's visibility.
+ * entry's visibility. {@code cast} (step 13) are the entry's roles the session may see (normal mode: never a hidden
+ * actor's), with their actors loaded.
  */
 public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres, List<SeasonInfo> seasons,
-		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs) {
+		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast) {
 
 	public ExportedEntry {
+		cast = List.copyOf(cast);
 		unknownFields = Collections.unmodifiableSet(new TreeSet<>(unknownFields));
 		tags = List.copyOf(tags);
 		genres = List.copyOf(genres);
