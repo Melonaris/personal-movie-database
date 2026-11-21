@@ -54,7 +54,7 @@ Every phase ends in a working setup, so the migration can stop between phases.
   the compose network (Tomcat `RemoteIpValve` internal proxies). The rate limiter then sees the real client address.
   Tests first: a forwarded address from a trusted proxy is used; one from anywhere else is ignored; five failures from
   one client don't block another.
-- 1.6 Check `HiddenModeLeakTest` and the whole suite; update pmdb README, CLAUDE.md Commands, plan.md "Hosting as built",
+- 1.6 Check `HiddenModeLeakTest` and the whole suite; update pmdb README, CLAUDE.md Commands and docs/commands.md, plan.md "Hosting as built",
   architecture.md if the config rule needs a line.
 
 **Done when:** after a reboot, `https://movies.test` opens without a certificate warning, login keeps the cookie, deep
@@ -135,7 +135,7 @@ file, and the banner appears after a run.
   and certificates in place, add the hosts entries, `docker compose up -d` in `home-stack`. Everything except the
   random-file button and the extension works without any change to the repos.
 - 4.4 Docs: README per repo (what runs where, first-time setup, update with `docker compose up -d --build`, backups),
-  pmdb CLAUDE.md Commands, the `home-stack` README.
+  pmdb CLAUDE.md Commands and docs/commands.md, the `home-stack` README.
 
 **Done when:** the Linux check passes, backups and restore work for both volumes, no Windows task is left except the
 `digest-open://` handler, and the docs describe the setup.

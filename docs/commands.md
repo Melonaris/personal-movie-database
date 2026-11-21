@@ -1,0 +1,68 @@
+# Commands
+
+The everyday commands and the safety rules are in [CLAUDE.md](../CLAUDE.md) → "Commands". This file has the details
+and the rarely used ones. Update it when a command changes.
+
+## Run everything (Docker Compose)
+`docker compose up -d --build`: the `app` service is the backend plus the built Angular app, one origin on
+`127.0.0.1:8080`, config from `backend/.env` (see the Dockerfile).
+
+**Never start `app` against the real DB (`pmdb-db` / `pmdb-pgdata`) in an agent session**: it runs pending Flyway
+migrations on the user's data. Test it with a separate project name (`-p`), a scratch override with its own volume and
+other ports, and a throwaway env file.
+
+Only the database (development): `docker compose up -d db`. Data lives in the named volume `pmdb-pgdata`; never run
+`docker compose down -v` without asking.
+
+## Backend
+- Run: `cd backend && ./mvnw spring-boot:run` (Windows cmd/PowerShell: `mvnw.cmd`); listens on 8080.
+- Needs JDK 21+. If `java` is not on PATH:
+  `export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.9-hotspot"; export PATH="$JAVA_HOME/bin:$PATH"`
+- Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, two BCrypt hashes and an optional
+  TMDB key.
+- Tests: `./mvnw test` (needs Docker for Testcontainers); one class: `./mvnw -q test -Dtest=ClassName`. Test logs go to
+  `target/surefire-reports/<class>-output.txt`; the console shows only the summary and the failures. Read a log file
+  only when a test fails.
+
+## Frontend
+- Dev servers: `cd frontend && npm start` (normal build) or `npm run start:full` (full build; full-mode UI only shows
+  there, log in with the full password), both on 4200 with the `/api` proxy. A local `spring-boot:run` has no frontend
+  builds; use `ng serve`.
+- Full tests: `npm test -- --watch=false` runs the architecture check, the specs against the normal stand-ins and
+  against the full files (`ng test --configuration full`), then both production builds and the build check
+  (`npm run check:build` alone).
+- Quick runs while working on a sub-task: `npm run test:quick` (normal specs only), `npm run test:quick:full` (full specs
+  only), one spec with `npm run test:quick -- --include src/app/<path>.spec.ts`. The full `npm test` once before the
+  commit that ends a step or wave.
+- Production builds: `npm run build` (normal, `dist/frontend/`) and `npm run build:full` (`dist/frontend-full/`). The
+  Dockerfile builds and checks both and puts them on the backend's classpath (`frontend/normal/`, `frontend/full/`); the
+  backend serves the full one only to full sessions.
+
+## Throwaway run for manual checks
+`cd backend && ./mvnw spring-boot:test-run`: Testcontainers DB, test passwords, TMDB served by the WireMock fixtures in
+`src/test/resources/wiremock/tmdb`. Never use the dev DB for manual checks. With `TMDB_LIVE_TEST=true` in front, the
+same run uses the real TMDB (token from `TMDB_API_KEY` or `backend/.env`).
+
+## TMDB fixtures and live tests
+- Fixtures are recorded real responses (`__files/recorded/`, edge cases in `__files/edge/` and `mappings/edge-*`);
+  stubs match `Authorization: Bearer .+`. The normal `./mvnw test` never calls the real TMDB.
+- Opt-in live tests: `TMDB_LIVE_TEST=true ./mvnw test -Dtest=TmdbLiveTest`.
+- Re-record: `TMDB_LIVE_TEST=true TMDB_RECORD=true ./mvnw test -Dtest=TmdbFixtureRecorder`, then fix exact-value tests if
+  TMDB's data changed.
+- Never commit the token: `FixtureSecretsTest` scans `src/`, and grep the repo for the value from `backend/.env`
+  (without printing it) before committing.
+
+## Password hashes
+`cd backend && ./mvnw -DskipTests package`, then `java -jar target/backend-0.0.1-SNAPSHOT.jar hash-password`. It asks for
+the normal-mode and the full-mode password (each twice, they must differ) and prints the two `backend/.env` lines
+`APP_PASSWORD_HASH_NORMAL=...` / `APP_PASSWORD_HASH_FULL=...`. When not on a terminal it reads four lines from stdin
+(normal, normal again, full, full again). A password matching both hashes is refused at login like a wrong one
+(server-log error only).
+
+## Backup and restore
+- Backup: `scripts/backup.sh [--container NAME] [--out-dir DIR]` (defaults: `pmdb-db`, `backups/`).
+- Restore: `scripts/restore.sh [--yes] [--container NAME] [--app-container NAME] FILE`. It drops and recreates the schema
+  `public`, runs the dump in one transaction and replaces the data; it asks first and refuses while `pmdb-app` runs
+  (`docker compose stop app` first, `docker compose up -d app` after).
+- Never run them against the dev DB while testing: use a throwaway Postgres container with its own volume
+  (`pmdb-backup-test-*`) and remove it afterwards.
