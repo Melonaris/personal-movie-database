@@ -42,7 +42,17 @@ Make the rules and docs match the code and add the missing checks first, so the 
   5. architecture.md 192 (D2): "whose actor `castVisibleTo`-style is not hidden": the code uses `VisibilitySpecs.linkedPersonVisibleTo` (as architecture.md 87 says).
 - **Fix:** edit the five places. 1: "the normal build keeps four empty stand-ins with neutral names (`app-item-badge`, `app-entry-options`, `app-list-options`, `app-person-options`), which render nothing, and the stand-in service `PersonOptionsService`, whose `save` does nothing". 2: "every endpoint that takes a person id answers their id exactly like an unknown id: the bare 404 in a path, D4's 400 `person.id` in a body". 3: drop "and the actor suggestions (D2)" (recommended: no image loads while typing), **or** the user wants small pictures in the suggestions, then it is a frontend change in `cast-add` and `label-chips` instead (user decision, see the list at the end). 4: "`utils/cast.ts` (picker rows ↔ picks, the episode text)". 5: "whose actor is not hidden in normal mode (`linkedPersonVisibleTo`)". No code change.
 - **Layer:** docs · **Size:** S · **Depends on:** none (R60 edits the role-key text in plan.md and architecture.md, R61 the import's "As built" line)
-- Status: open (item 3 needs the user's choice; the doc fix is recommended)
+- **User decision (2026-11-21) on item 3, verbatim:** "don't remove it from plan.md and don't show pictures automatically. Build "picture on request" in the actor suggestions instead:
+  - Every row of the actor suggestion drop-down (the search builder's "actor is …" and the entry page's add-actor input) gets a small icon at the right of the name.
+  - Actor with a picture URL: a normal image icon, tooltip "Click to open image". Clicking it does NOT select the actor and does NOT close the list. It shows a small thumbnail of that one actor's picture next to or under the row. Clicking it again, or another row's icon, closes it; Escape closes it; reachable with Tab.
+  - Actor without a picture URL: the same icon struck through (e.g. Material's hide_image), tooltip "No image available", not clickable. Keep the icon in every row so the names stay aligned.
+  - The image is only added to the page when clicked, with referrerpolicy="no-referrer", and falls back to the stand-in graphic if it doesn't load. Nothing loads while typing.
+  - Hidden mode: use only the picture URL already in the session-filtered suggestion data; no new endpoint that skips the hidden check. Normal mode only ever gets actors it may see. That an actor with a full-mode picture shows "has a picture" in normal mode falls under the accepted residual risk 7; note that there.
+  - Update plan.md Feature 5 to describe this instead of "pictures in the suggestions", plus architecture.md if needed.
+  - Tests: specs for both builds covering both icon states, that a click shows only that one picture without selecting, and the fallback on a broken image. The build check stays green.
+  - Put it into the wave that fits (frontend, Wave 4) as part of R55, and size it accordingly."
+- **Split:** items 1, 2, 4, 5 (docs) stay in wave 1; item 3 becomes **R55b** in wave 4 (frontend, size M).
+- Status: open (items 1, 2, 4, 5 in wave 1; item 3 as R55b in wave 4)
 
 ### R56: `LoginTest.bothLoginsHaveSimilarTiming` is flaky in a full run
 - **Files:** `backend/src/test/java/com/pmdb/controller/LoginTest.java` 199-218; `backend/src/test/java/com/pmdb/service/AuthServiceUnitTest.java` 73 (`everyLoginChecksBothHashes`); `docs/plan.md` 377 (Verification "both logins have similar timing").
@@ -83,7 +93,8 @@ Bugs and leak risks; each starts with a failing test.
 - **What's wrong:** plan.md says the frontend checks "the same rule" as the backend. The backend parses the URL with `java.net.URI`, which (confirmed with a probe) refuses `"`, `<`, `>`, `\`, `^`, `` ` ``, `{`, `|`, `}`, `[` / `]` outside the host, and a `%` not followed by two hex digits (`https://e.com/a|b.jpg`, `https://e.com/img[1].jpg`, `https://e.com/a%zz.jpg`). The frontend only checks the scheme, the host, `@` in the authority, whitespace and length. A user who pastes such a URL passes the instant check and then gets the server's "must be an http or https URL of at most 2000 characters", which is wrong about the actual reason. Nothing unsafe gets through (the backend is the stricter side, and Angular binds `[src]` as a property).
 - **Fix:** test first: add the three URLs above (plus one with `"` and one with `{`) to both `PictureUrlsTest.everythingElseIsRefused` and `picture-url.spec.ts` "refuses everything else", and a URL with `@` in the path (`https://m.media-amazon.com/images/M/MV5B@._V1_.jpg`, accepted by both) to the accepted cases; keep the two case lists identical, with a comment in each naming the other. The spec fails today. Then make `checkedPictureUrl` also refuse `/["<>\\^`{|}]/`, `[` or `]` after the authority, and `/%(?![0-9a-fA-F]{2})/`. Recommended: the frontend follows the backend (the backend's parser is the rule, and the database CHECK only backstops it). The alternative is to loosen the backend to the frontend's check (user decision, see the end). Add to plan.md 270: "a valid URI (no `"<>\^`{|}`, `[ ]` only in the host, `%` only as an escape)". While in the file: `isPictureUrl` is unused by application code and `MAX_PICTURE_URL` is only used inside the file; remove `isPictureUrl` (and its spec lines) and un-export `MAX_PICTURE_URL`.
 - **Layer:** frontend, tests, docs · **Size:** S · **Depends on:** none
-- Status: open (direction: user decision; frontend follows backend recommended)
+- **User decision (2026-11-21):** "Frontend follows backend" (as recommended).
+- Status: open
 
 ---
 
@@ -100,20 +111,29 @@ Bugs and leak risks; each starts with a failing test.
   plan.md says changes TMDB makes to an attached role are not offered (closest reading); it doesn't say that such a change can offer an attached role again as a new one, which leads to duplicates the user has to notice and remove. The common TMDB edit is appending or removing the *last* character of a credit.
 - **Fix (user decision: it changes plan.md's key rule):** the first part of a split text keeps the bare `credit_id`; the later parts get `<credit_id>#2`, `#3`, ... (1-based positions as today, so `#1` is never used). Then a credit that gains or loses trailing characters keeps the key of its first character; insertions or reorderings in the middle still shift the later keys (say so in plan.md). Test first: `TmdbMapperTest.aCharacterAddedToACreditKeepsTheFirstRolesKey`: `TmdbMapper.roles("X", "Mandrake", null)` and `roles("X", "Mandrake / Muffley", null)` both give `X` for Mandrake, the second also `X#2` for Muffley. Then change `roles`, update `severalCharactersInOneText...` (`X`, `X#2`, `X#3`), `MANDRAKE` in `CastTest` and `CastServiceTest` (bare id), `test-tmdb.ts` (`c1`), and plan.md 251 ("the first part keeps the `credit_id`, the later ones are `<credit_id>#2`, ...") and 258, architecture.md 184. **Precondition:** progress.md says V5 has not run on the user's real database yet, so no stored keys need changing. If roles were attached there already, add `V6__role_keys.sql`: `UPDATE entry_cast SET tmdb_role_key = left(tmdb_role_key, -2) WHERE tmdb_role_key LIKE '%#1'`, with a migration test in the style of `CastMigrationTest`.
 - **Layer:** service, tests, docs · **Size:** M · **Depends on:** R57 (its new test uses the constants)
-- Status: open (user decision; recommended)
+- **User decision (2026-11-21), replaces the fix above, verbatim:** "Drop TMDB role keys (tmdb_role_key and the #1/#2 numbering). V5 hasn't run on my real DB, so change V5 directly.
+  - Actors keep tmdb_person_id as the matcher (unchanged).
+  - A role counts as attached when the entry already has a role for the same actor with the same character name (ignore case and extra spaces).
+  - Comparison screen: attached pairs show ticked; unticking removes that role on save; unattached pairs show unticked, and ticking adds them. The save request gets "remove roles" next to addCast.
+  - The server refuses to add a pair that already exists, so no duplicates.
+  - A character renamed on the entry page isn't recognised (shows TMDB's name unticked): accepted.
+  - Update plan.md Feature 5 and architecture.md to match."
+- **Coordinator note:** the user explicitly allowed editing `V5__cast.sql` (it has not run on the real database); `CastMigrationTest` and every Testcontainers database start fresh. Export/import file version 2 loses `tmdbRoleKey`. New size: **M–L** (backend mapping, DTOs, save request, comparison screen, export/import, tests); wave 3, opus, high.
+- Status: open (user decision recorded; replaces the key-scheme fix)
 
 ### R61: The import creates the actors that only skipped entries use
 - **Files:** `backend/src/main/java/com/pmdb/service/ImportService.java` 116-127 (`importFile`), 333-346 (`createPeople`); `docs/plan.md` 318 ("As built": "The import creates every actor of the file").
 - **What's wrong:** `createPeople` creates (or links) every actor of the file before the entries, also those whose only roles are on entries the user skipped. Skipping is how the user leaves out duplicates the preview reported, so re-importing an export into a library that still has those entries is the typical case. Then every actor *without* a TMDB id among the skipped entries' roles (all actors added by hand, D4) is created again as a roleless duplicate, on every such import. In normal mode such an actor doesn't exist; in full mode it is listed in the suggestions and has an empty person page (review note 13.7), and nothing ever removes it. "Skip" should leave nothing of the skipped entries behind. The "as built" reason (a full-mode round trip keeps actors without any role) holds for actors that no entry of the file uses, not for actors that only skipped entries use.
 - **Fix (user decision: it changes an "as built" reading):** create an actor if a role of a non-skipped entry names it **or** no entry of the file names it at all (the roleless actors of a full export); leave out actors only skipped entries name. Validate every actor as today (positions stay `people[i]`). Test first: `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated`: actors `a` (role on entry 0), `b` (role only on entry 1), `c` (no role), imported with `skip: [1]` → `a` and `c` exist, `b` doesn't; the same file without `skip` creates all three. Update plan.md 318.
 - **Layer:** service, docs · **Size:** S · **Depends on:** R57 (its import test)
-- Status: open (user decision; recommended)
+- **User decision (2026-11-21):** "Don't create those" (as recommended).
+- Status: open
 
 ---
 
 ## Wave 4: upper layers (controllers, DTOs, mappers, then frontend)
 
-**Suggested model:** sonnet, medium effort.
+**Suggested model:** opus, high effort (since R55b, the user's "picture on request" design for R55 item 3, is M and frontend/hidden-mode relevant). Order: R62, then R55b (see R55 for the user's verbatim design).
 
 ### R62: A malformed `hidden` in an import file is reported without its position
 - **Files:** `backend/src/main/java/com/pmdb/controller/mapper/ImportMapper.java` 43-53 (people), 95-97 (entries), 115-121 (`labels`); `controller/mapper/HiddenFlag.java` 15-20, 34-36.

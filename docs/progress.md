@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 14, sub-task 14.1 (review of the actors feature) The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 14, sub-task 14.3 wave 1 (then waves 2–5). Still open: the user's backup of the real DB before the first start (runs V2–V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -37,9 +37,14 @@ Steps 1 to 12 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] Step 13 done criteria verified (roles with voice ticked on the preview and the comparison screen, the entry page with pictures and the clickable stand-in, a hidden actor never in normal mode, export / import keeps everything: manual check Session 31; backend 455 tests green incl. `ArchitectureTest` and every leak-checklist test, 5 live skipped; frontend 309 specs per build green (normal 284 + 25 skipped, full 299 + 10 skipped), both production builds, the architecture check and the build check green)
 
 ### Step 14: Review of the actors feature (fable or opus, high; fixes per wave)
-- [ ] 14.1 Review written to docs/review-<date>-actors.md (R54 and up, in waves)
-- [ ] 14.2 User approved findings and waves
-- [ ] 14.3 Approved waves applied (one subagent per wave, `review R<n>:` commits)
+- [x] 14.1 Review written to docs/review-2026-11-21-actors.md (R54–R63, commit 556e0ab)
+- [x] 14.2 User approved findings and waves (2026-11-21: all 10, waves 1–5; R59, R61 as recommended; R60 replaced by the user's design: no TMDB role keys, attached = same actor + same character name, unticking removes, V5 edited directly; R55 item 3 replaced by the user's "picture on request" in the suggestions, as R55b in wave 4; wave 4 now opus, high; decisions verbatim in the review file)
+- [ ] 14.3 Approved waves applied (one subagent per wave, `review R<n>:` commits):
+  - [ ] wave 1 (sonnet, medium): R54, R55 items 1/2/4/5, R56, R57
+  - [ ] wave 2 (sonnet, medium): R58, R59
+  - [ ] wave 3 (opus, high): R60 (user's design), R61
+  - [ ] wave 4 (opus, high): R62, R55b
+  - [ ] wave 5 (sonnet, medium): R63
 - [ ] Step 14 done criteria verified
 
 ## Review notes
