@@ -100,6 +100,15 @@ export class AuthService {
     this.leave('/login');
   }
 
+  /**
+   * A page of this app failed to load after the tab had shown one (review R53): its file is gone for this session
+   * (the session ended without a message from another tab, e.g. it expired) or for this version of the app. Loads the
+   * current page again, so the server serves the build of the session there is now; once per page.
+   */
+  pageFailedToLoad(): void {
+    this.changedElsewhere();
+  }
+
   /** Another tab logged in or out, or its session ended: this page belongs to the previous session. */
   private changedElsewhere(): void {
     if (this.leaving) {
