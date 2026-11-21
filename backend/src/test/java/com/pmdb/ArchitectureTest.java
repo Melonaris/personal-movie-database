@@ -301,7 +301,7 @@ class ArchitectureTest {
 	static final ArchRule REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT = classes().that()
 		.resideOutsideOfPackage("com.pmdb.repository..")
 		.should(new ArchCondition<JavaClass>(
-				"call the entry, label and watch-data repositories only through methods taking a SessionContext") {
+				"call the guarded repositories only through methods taking a SessionContext") {
 			@Override
 			public void check(JavaClass item, ConditionEvents events) {
 				for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
@@ -319,6 +319,29 @@ class ArchitectureTest {
 				}
 			}
 		});
+
+	/**
+	 * The link-only repository methods return hidden rows unfiltered, so only the services that link may call them
+	 * (R54): method (owner simple name + "." + name) to the allowed caller classes.
+	 */
+	static final java.util.Map<String, Set<String>> LINK_ONLY_CALLERS = java.util.Map.of(
+			"GenreRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
+			"PersonRepository.findForLinking", Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService"),
+			"CastRoleRepository.roleKeysOf", Set.of("com.pmdb.service.CastService"));
+
+	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = classes().should(
+			new ArchCondition<JavaClass>("call the link-only repository methods only from the services that link") {
+				@Override
+				public void check(JavaClass item, ConditionEvents events) {
+					for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
+						String key = call.getTargetOwner().getSimpleName() + "." + call.getName();
+						Set<String> allowed = LINK_ONLY_CALLERS.get(key);
+						if (allowed != null && !allowed.contains(item.getName())) {
+							events.add(SimpleConditionEvent.violated(call, call.getDescription()));
+						}
+					}
+				}
+			});
 
 	@Test
 	void noFeaturePackages() {
@@ -402,6 +425,11 @@ class ArchitectureTest {
 		REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT.check(MAIN);
 	}
 
+	@Test
+	void linkOnlyMethodsAreOnlyCalledWhereTheyLink() {
+		LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK.check(MAIN);
+	}
+
 	/** The custom rules do catch violations (checked against the deliberately bad class below). */
 	@Test
 	void theRulesCatchViolations() {
@@ -430,6 +458,8 @@ class ArchitectureTest {
 			.isInstanceOf(AssertionError.class)
 			.hasMessageContaining("BadRepository.findLeaky")
 			.hasMessageContaining("takes boolean fullAccess");
+		assertThatThrownBy(() -> LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("PersonRepository.findForLinking");
 		JavaClasses badSecurity = new ClassFileImporter().importClasses(com.pmdb.security.BadSecurity.class);
 		JavaClasses badException = new ClassFileImporter().importClasses(com.pmdb.exception.BadException.class);
 		JavaClasses badUnlisted = new ClassFileImporter().importClasses(com.pmdb.repository.BadUnlistedRepository.class);
@@ -484,6 +514,10 @@ class ArchitectureTest {
 
 		Object criteria(CriteriaBuilder builder) {
 			return builder.createQuery();
+		}
+
+		Object link(PersonRepository people, SessionContext ctx) {
+			return people.findForLinking(ctx, 1);
 		}
 
 		Object leak(EntryRepository entries, UUID id) {

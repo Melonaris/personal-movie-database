@@ -30,7 +30,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   - CLAUDE.md 18: "Non-filtering by design: the link-only `GenreRepository.findForLinking` and `PersonRepository.findForLinking`, `CastRoleRepository.roleKeysOf` (the duplicate skip) and `remove(ctx, x)`; only the linking services call them (ArchUnit-checked)." CLAUDE.md 17: "(watch data, seasons; roles through `castVisibleTo`)". CLAUDE.md 63 and architecture.md 58: "entries, tags, genres, actors, roles or counts". CLAUDE.md is the coordinator's file: the fixer edits it as part of this approved wave and says so in the report.
   - `ArchitectureTest`: a rule `LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK`: calls to `GenreRepository.findForLinking` only from `com.pmdb.service.LabelService`, to `PersonRepository.findForLinking` only from `CastService` and `ImportService`, to `CastRoleRepository.roleKeysOf` only from `CastService` (a `Map<String method, Set<String> callers>` checked with an `ArchCondition` over `getMethodCallsFromSelf()`, like `REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT`). Add a bad fixture class that calls `PersonRepository.findForLinking` and assert it in `theRulesCatchViolations`. Change the description string at 304 to "call the guarded repositories only through methods taking a SessionContext". List the rule in architecture.md's ArchUnit sentence (line 59) and next to "Deliberately non-filtering, link-only" (line 180).
 - **Layer:** docs, tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (this commit)
 
 ### R55: Docs drift from the code built in step 13
 - **Files:** `docs/plan.md` 188, 198, 271, 278; `docs/architecture.md` 177, 192, 196, 226.
