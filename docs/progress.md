@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 12, sub-task 12.9 (then 11.3c, the focused review of step 12's changes)
+- **Next:** Step 12, sub-task 12.10 (then 11.3c, the focused review of step 12's changes)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -149,7 +149,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 12.6 API surface: full-only endpoints/parameters like unknown paths in normal mode
 - [x] 12.7 Tests (most written with 12.2 to 12.6: `FrontendServingTest`, `HiddenModeLeakTest.everyFullOnlyEndpointAnswersOtherSessionsLikeAnUnknownPath`, the specs of both variants, the build check; here the API-surface audit `fullOnlyNamesAnswerNormalModeExactlyLikeUnknownNames`)
 - [x] 12.8 Docs (finish R30, architecture.md, CLAUDE.md, checklist)
-- [ ] 12.9 Manual check on a throwaway run
+- [x] 12.9 Manual check on a throwaway run (isolated Compose stack `pmdb-step12test` built from the Dockerfile; see Session 26)
 - [ ] 12.10 Self-review of step 12's code
 - [ ] Step 12 done criteria verified
 
