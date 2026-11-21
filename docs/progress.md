@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13, sub-task 13.14 (docs). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.15 (manual check on a throwaway run). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -170,7 +170,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 13.11 D2 actor search condition (search-only field `actor`: a new `FieldKind.SEARCH` with `FieldMetadata.searchOnly()` (closest reading of "a `searchOnly` flag"; no field state, no task, read-only for writes, not sortable, no `field_definition` row); `EntrySpecs.hasActor` with `linkedPersonVisibleTo`; `GET /api/people?q=&limit=`; the search page's actor suggestions via `utils/label-suggestions.ts` `latestSuggestions`)
 - [x] 13.12 D3 TMDB photo: greyscale preview in the picture input (use / keep empty / own URL). Backend parts in 13.2 (column), 13.4 (mapping; none for `adult` cast members), 13.5 (stored when the actor is created), 13.6 (`tmdbProfilePath` on the person DTOs); here `components/person-picture`: the preview (`filter: grayscale(1)`, `referrerpolicy="no-referrer"`, only in the DOM while the input is open, left out when it fails to load or already is the picture), *Use TMDB photo*, *Keep empty* / *Cancel*, own URL
 - [x] 13.13 D4 actor by hand (`POST /api/entries/{id}/cast` with `NewRoleRequest` → `CastService.add`, in `WRITE_ENDPOINT_TESTS`; `components/cast-add` on the entry page with actor suggestions; the name's length is checked by the service so its error stays `person.name`)
-- [ ] 13.14 Docs
+- [x] 13.14 Docs (plan.md Feature 5 "As built: closest readings" and Key files; architecture.md "Cast (actors)" matched to the code; README fixture list; future-features.md feature 1 marked as moved to plan.md Feature 5; CLAUDE.md Commands unchanged)
 - [ ] 13.15 Manual check on a throwaway run
 - [ ] 13.16 Self-review of step 13's code
 - [ ] Step 13 done criteria verified

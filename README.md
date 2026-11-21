@@ -57,6 +57,11 @@ The normal tests never call the real TMDB: they use WireMock with recorded TMDB 
 `backend/src/test/resources/wiremock/tmdb/` (`__files/recorded/`, plus edge cases in `__files/edge/` and
 `mappings/edge-*`; the adult / softcore cases there are derived from the recordings with made-up titles, never
 recorded). `FixtureSecretsTest` fails if a token ever ends up in a source or fixture file.
+The details are recorded with their cast, as the app asks for them (`append_to_response=credits` /
+`aggregate_credits`): movies 949 (Heat), 120 (The Fellowship of the Ring), 935 (Dr. Strangelove: one actor's three
+characters in one "A / B / C" text), 862 (Toy Story: voice roles), tv 1396 (Breaking Bad), 100088 (The Last of Us),
+61617 (Over the Garden Wall: an animated series with episode counts and actors in several roles); movie 990200 in
+`__files/edge/` is Dr. Strangelove with the actor as two credits (TMDB's other form, derived by the recorder).
 
 ## TMDB: live tests and re-recording the fixtures
 Opt-in only, behind `TMDB_LIVE_TEST=true`. The token comes from `TMDB_API_KEY` in the environment or else from

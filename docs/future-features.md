@@ -6,7 +6,9 @@ All of them follow the usual rules: [architecture.md](architecture.md), hidden m
 
 ---
 
-## 1. Actors list (cast)
+## 1. Actors list (cast) — built in step 13
+**Moved to [plan.md](plan.md) → Feature 5 (built in step 13, 2026-11-21), which replaces this sketch where they differ** (e.g. no "show more" yet, photos only as a preview in the picture input, decision D3). Kept here for the history.
+
 Save selected actors and the characters they play with a movie or series.
 
 - **Source:** TMDB credits, returned with the details request via `append_to_response=credits` (movies) or `aggregate_credits` (series: all seasons, with the number of episodes per actor). Each actor has a billing `order` (0 = first-billed).
