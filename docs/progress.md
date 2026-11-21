@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, 11.3c: the user decides on R52 (M, other tabs keep the previous session's build; see the review file); then the coordinator verifies the Step 11 and Step 12 done criteria
+- **Next:** Steps 11 and 12 done; coordinator verifies the done criteria
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -137,7 +137,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
   - R34: "Accept as residual risk" (residual risk 6 in plan.md, a test documents the behaviour, no code change to the linking)
   - R38: "hash-password asks for both passwords (each entered twice to confirm), refuses if they are the same, and prints both hashes ready for backend/.env. At login, a password that matches both hashes is refused with exactly the same response as a wrong password (same 401, body, headers and timing), so the client learns nothing. The server logs an error, server log only, never the password or the hashes: "Login refused: the password matches both configured hashes (APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL). Create new hashes with hash-password using two different passwords." No custom error code. Fix plan.md's claim that the startup check catches this (it only catches identical hash strings) and document the new behavior."
   - R35: "Yes, as described" (`restore.sh` drops and recreates `public` in one transaction, refuses while `pmdb-app` runs, docs fixed)
-- [~] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2): review R49–R52 written; S findings R49, R50, R51 applied. M/L findings R52 wait for the user
+- [x] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2): review R49–R52 written; S findings R49, R50, R51 applied; R52 applied after the user's go (2026-11-21: "Apply R52")
 - [ ] Step 11 done criteria verified
 
 ### Step 12: Frontend split into a normal and a full build (opus, high)
@@ -185,6 +185,13 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 28: Step 11, 11.3c R52 applied (opus)
+- **R52** (`review R52: …`, user decision 2026-11-21: apply): `AuthService` posts `changed` on the `BroadcastChannel` `session` (`SESSION_CHANNEL`, null where missing) after a login and when the session this page had confirmed ends (logout, 401); other tabs load their page again (`PageLoadService.reload`). No loops: a page already being replaced neither posts nor loads again; a 401 posts only for a session this page confirmed. architecture.md ("Cross-tab reload"), plan.md residual risk 5, R52's status.
+- **Closest readings (not spelled out in the finding):** (1) a received message on the login page loads the library instead of the login again (with the other tab's new session that is where a login leads; without one the guard sends it back); (2) "post only from a user action" is read as "post for a login, or for the end of a session this page confirmed", so a 401 of an expired session still tells the other tabs once, but a tab loaded again by a message (which never confirms the dead session) can't; (3) specs inject the channel (`SESSION_CHANNEL`, a per-test channel name), because the non-isolated Vitest workers would otherwise share the real `session` channel across spec files; `app.spec` and `login.page.spec` provide none.
+- **Manual check** (isolated Compose stack `pmdb-r52test` from the Dockerfile, own volume, port 18080, throwaway env file with the test hashes; built-in browser, two tabs): full logout in A → B (full, `/search`) loaded the normal login; normal login in A → B on the normal library; full login in A without logout → B on the full library; session row deleted in the DB, then a list filter in A answered 401 → both on the normal login. In every case the page-load time of both tabs stayed the same 5 s later (no loop). Stack, volume and image removed; `pmdb-db` / `pmdb-pgdata` never touched.
+- **Observation, not changed:** in a full-build tab whose session ended without a message (e.g. deleted or expired), a route change to a lazily loaded page whose chunk only the full build has fails silently (the chunk is a 404 for a non-full request, by design), so the tab stays where it is until an API call answers 401. Pre-existing since step 12; with R52 a logout or login in any tab still clears it.
+- Tests: backend **398 → 398**, 0 failures, 5 skipped live; frontend **247 → 256 per build** (normal: 234 run, 22 skipped; full: 248 run, 8 skipped), architecture check and build check passed.
 
 ### Session 27: Step 11, 11.3c focused review of step 12 (opus)
 - **Review** (`review: 11.3c focused review of step 12`): section "11.3c" in [review-2026-11-18-final.md](review-2026-11-18-final.md), R49–R52. Besides reading, both production builds and the build check were run, and a throwaway MockMvc probe (deleted, never committed) compared a full-only file and `PATCH /api/tags/{id}` with an unknown path for CORS preflights, other methods, `Range`, trailing slash, `//`, `/API`, encoded and traversal paths, as a normal session and without one: all identical. The "not findings" list in the review file says what was checked and why it holds.
