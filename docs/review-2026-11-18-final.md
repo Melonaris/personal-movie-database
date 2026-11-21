@@ -61,7 +61,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   2. **Residual risk 1 is wider than written.** It covers the preview and the comparison screen omitting a hidden TMDB genre. The same fact can be learned by sending `tmdbGenreIds` directly on create / PATCH (the client knows TMDB's genre ids from TMDB): the hidden genre is linked (`findForLinking`) but not shown, so the entry comes back without the genre it asked for. An import file whose genre has the TMDB id of a hidden genre behaves the same (`importedGenre` → `genreFor`). Nothing new is revealed beyond item 1 of the list, but the list should say so.
 - **Fix:** add both to "Residual risks" (items 4 and 5), and reword Context item 3 to what is actually guaranteed ("no token, response, header, count or rendered UI of a normal session reveals hidden data or whether the session is full"). **User decision for item 1:** accept it as a residual risk (recommended; the app runs on the user's own PC and the code is the same for everyone), or close the bundle part with R47 (wave 6, L).
 - **Layer:** docs · **Size:** S · **Depends on:** none; R47 depends on the decision
-- Status: partly done (item 2; item 1 and the Context rewording in step 12.8)
+- Status: done (item 2 in wave 1; item 1 closed by step 12, the build split and the full-only endpoints, with plan.md Context item 3 reworded and Feature 3 residual risk 5 added for what remains)
 
 ### R31: No test catches a column field forgotten in `ImportMapper`'s `present` set
 - **Files:** `backend/src/main/java/com/pmdb/controller/mapper/ImportMapper.java` 69-87 (`addIfGiven` per field); `backend/src/test/java/com/pmdb/service/FieldPlumbingTest.java`; `docs/architecture.md` 189 (checklist item 8).
@@ -278,7 +278,7 @@ Only code that waves 2 to 4 don't touch.
 - **Benefit:** closes R30 item 1 for someone who only has a normal session and devtools. It does not help against someone who knows this repository (the code is the same for everyone), and it never protected hidden *data*, only the fact that hiding exists.
 - **Recommendation:** don't do it. Accept R30 item 1 as a residual risk.
 - **Layer:** frontend, config, controller · **Size:** L · **Depends on:** R30 (the user's decision)
-- Status: moved to step 12 (build-time variant)
+- Status: done in step 12 (build-time variant: a normal and a full build instead of a lazy chunk, served by session; the full-only endpoints in their own handler mapping; a build check)
 
 ---
 

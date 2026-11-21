@@ -44,11 +44,15 @@ docker compose up -d db                   # only Postgres (named volume pmdb-pgd
 cd backend && ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run; http://localhost:8080 (API only)
 cd frontend && npm install && npm start   # http://localhost:4200, /api proxied to the backend
 ```
+The frontend has two builds of one codebase (docs/architecture.md → "Normal and full build"): `npm start` serves the
+normal one, `npm run start:full` the full one (the only one with full-mode UI). The Docker image contains both, and
+the backend serves the full build only to a full session.
 Do not run both ways at once (both use port 8080): stop the `app` container with `docker compose stop app` first.
 To try the Compose setup without touching the real data, use another project name and a scratch override that gives the
 database a throwaway volume and other ports (`docker compose -p pmdb-test -f docker-compose.yml -f <override> up -d`),
 and remove it with `docker compose -p pmdb-test down -v`.
-Tests: `./mvnw test` in `backend/` (needs Docker), `npm test -- --watch=false` in `frontend/`.
+Tests: `./mvnw test` in `backend/` (needs Docker), `npm test -- --watch=false` in `frontend/` (specs against both
+builds, then both production builds and the build check).
 The normal tests never call the real TMDB: they use WireMock with recorded TMDB responses in
 `backend/src/test/resources/wiremock/tmdb/` (`__files/recorded/`, plus edge cases in `__files/edge/` and
 `mappings/edge-*`; the adult / softcore cases there are derived from the recordings with made-up titles, never
