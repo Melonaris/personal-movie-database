@@ -1,10 +1,12 @@
 package com.pmdb.service;
 
+import com.pmdb.model.CastPick;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,6 +23,8 @@ final class Inputs {
 	private final Set<String> unknown = new LinkedHashSet<>();
 
 	private Boolean hidden;
+
+	private final List<CastPick> addCast = new ArrayList<>();
 
 	static Inputs input() {
 		return new Inputs();
@@ -76,7 +80,13 @@ final class Inputs {
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
 				(Integer) values.get("rating"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
-				(List<Integer>) values.get("tmdbGenreIds"), null, unknown, hidden, present);
+				(List<Integer>) values.get("tmdbGenreIds"), null, addCast, unknown, hidden, present);
+	}
+
+	/** Roles picked from the TMDB cast ({@code addCast}, step 13): no field key, not in {@code present}. */
+	Inputs addCast(CastPick... picks) {
+		addCast.addAll(List.of(picks));
+		return this;
 	}
 
 }

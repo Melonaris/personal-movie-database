@@ -71,6 +71,7 @@ public interface EntryMapper {
 
 	@Mapping(target = "present", source = "request.presentFields")
 	@Mapping(target = "hidden", source = "hiddenFlag")
+	@Mapping(target = "addCast", ignore = true) // the request property follows in step 13.6
 	EntryInput toInput(EntryRequest request, Boolean hiddenFlag);
 
 	SeasonInfo toSeason(SeasonDto season);

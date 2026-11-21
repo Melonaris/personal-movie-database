@@ -6,6 +6,7 @@ import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.ResolvedRole;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
@@ -54,13 +55,16 @@ public class EntryService {
 
 	private final SeriesSeasonRepository seasons;
 
+	private final CastService cast;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
-			ComputedValuesService computedValues, SeriesSeasonRepository seasons) {
+			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast) {
 		this.entries = entries;
 		this.fieldStates = fieldStates;
 		this.labels = labels;
 		this.computedValues = computedValues;
 		this.seasons = seasons;
+		this.cast = cast;
 	}
 
 	@Transactional(readOnly = true)
@@ -129,6 +133,8 @@ public class EntryService {
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, full, true, errors);
 		validateSeasons(entry, input, errors);
+		// the picked roles, resolved against the TMDB title of the request (writes nothing)
+		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
@@ -145,6 +151,7 @@ public class EntryService {
 		entry.setHidden(full && Boolean.TRUE.equals(input.hidden()));
 		entries.save(entry);
 		applySeasons(ctx, entry, input);
+		cast.attach(ctx, entry, roles);
 		return withStates(ctx, entry);
 	}
 
@@ -157,17 +164,21 @@ public class EntryService {
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, ctx.fullAccess(), false, errors);
 		validateSeasons(entry, input, errors);
+		// the picked roles, resolved against the entry's TMDB title as it will be after this update (writes nothing)
+		Integer tmdbId = input.mentions("tmdbId") ? input.tmdbId() : entry.getTmdbId();
+		List<ResolvedRole> roles = cast.resolve(ctx, entry.getType(), tmdbId, input.addCast(), errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
 		columns.run();
 		labels.apply(ctx, entry, input);
 		applySeasons(ctx, entry, input);
+		cast.attach(ctx, entry, roles);
 		if (ctx.fullAccess() && input.hidden() != null) {
 			entry.setHidden(input.hidden());
 		}
-		if (input.mentionsAnything() || (ctx.fullAccess() && input.hidden() != null)) {
-			entry.touch(); // also when only a marker or a label link changed
+		if (input.mentionsAnything() || !input.addCast().isEmpty() || (ctx.fullAccess() && input.hidden() != null)) {
+			entry.touch(); // also when only a marker, a label link or a role changed
 		}
 		return withStates(ctx, entry);
 	}

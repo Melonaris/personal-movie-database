@@ -10,7 +10,6 @@ import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
 import com.pmdb.model.entity.Tag;
-import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.LabelKind;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.TagRepository;
@@ -60,15 +59,12 @@ public class LabelService {
 
 	private final GenreRepository genres;
 
-	private final TmdbClient tmdb;
+	private final TmdbTitles tmdbTitles;
 
-	private final TmdbMapper tmdbMapper;
-
-	public LabelService(TagRepository tags, GenreRepository genres, TmdbClient tmdb, TmdbMapper tmdbMapper) {
+	public LabelService(TagRepository tags, GenreRepository genres, TmdbTitles tmdbTitles) {
 		this.tags = tags;
 		this.genres = genres;
-		this.tmdb = tmdb;
-		this.tmdbMapper = tmdbMapper;
+		this.tmdbTitles = tmdbTitles;
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -205,15 +201,7 @@ public class LabelService {
 		if (entry.getTmdbId() == null) {
 			throw new FieldValidationException("genre", "TMDB genres need the entry's TMDB id");
 		}
-		List<GenreRef> title;
-		try {
-			title = (entry.getType() == EntryType.MOVIE ? tmdbMapper.movie(tmdb.movie(ctx.fullAccess(), entry.getTmdbId()))
-					: tmdbMapper.series(tmdb.series(ctx.fullAccess(), entry.getTmdbId())))
-				.genres();
-		}
-		catch (NotFoundException unknownToTmdb) {
-			throw new FieldValidationException("tmdbId", "TMDB has no " + entry.getType() + " with this id");
-		}
+		List<GenreRef> title = tmdbTitles.fetchForEntry(ctx, entry.getType(), entry.getTmdbId()).genres();
 		Map<Integer, GenreRef> byId = new LinkedHashMap<>();
 		title.forEach(g -> byId.put(g.tmdbGenreId(), g));
 		Set<Genre> result = new LinkedHashSet<>();

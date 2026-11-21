@@ -1,7 +1,6 @@
 package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
-import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.TmdbDiff;
@@ -28,7 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  * the user takes values over through the normal entry create or update.
  * <p>
  * Hidden genres: a TMDB genre whose local genre (matched by {@code tmdb_genre_id}) is hidden is left out for a normal
- * session, so the preview and the diff never show it.
+ * session, so the preview and the diff never show it. The same for the cast (step 13): an actor whose local actor
+ * (matched by {@code tmdb_person_id}) is hidden is left out before the first 20 are taken.
  */
 @Service
 public class TmdbService {
@@ -37,15 +37,22 @@ public class TmdbService {
 
 	private final TmdbMapper mapper;
 
+	private final TmdbTitles titles;
+
 	private final GenreRepository genres;
 
 	private final EntryService entries;
 
-	public TmdbService(TmdbClient client, TmdbMapper mapper, GenreRepository genres, EntryService entries) {
+	private final CastService cast;
+
+	public TmdbService(TmdbClient client, TmdbMapper mapper, TmdbTitles titles, GenreRepository genres,
+			EntryService entries, CastService cast) {
 		this.client = client;
 		this.mapper = mapper;
+		this.titles = titles;
 		this.genres = genres;
 		this.entries = entries;
+		this.cast = cast;
 	}
 
 	/**
@@ -73,7 +80,7 @@ public class TmdbService {
 		if (tmdbId == null || tmdbId < 1) {
 			throw new FieldValidationException("tmdbId", "TMDB id is required");
 		}
-		return forSession(ctx, fetch(ctx, type, tmdbId));
+		return forSession(ctx, titles.fetch(ctx, type, tmdbId));
 	}
 
 	/**
@@ -95,21 +102,16 @@ public class TmdbService {
 				e.getReleaseDate(), e.getDescription(), e.getPosterPath(), e.getRuntimeMinutes(), e.getSeriesStatus(),
 				loaded.genres().stream().map(g -> new GenreRef(g.getTmdbGenreId(), g.getName())).toList(),
 				series ? entries.seasons(ctx, entryId) : null, false, List.of());
-		TmdbValues tmdb;
-		try {
-			tmdb = forSession(ctx, fetch(ctx, e.getType(), e.getTmdbId()));
-		}
-		catch (NotFoundException unknownToTmdb) {
-			// the entry exists; it's its TMDB id that TMDB doesn't know
-			throw new FieldValidationException("tmdbId", "TMDB has no " + e.getType() + " with this id");
-		}
+		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
+		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 
 		List<String> differing = FIELDS.stream()
 			.filter(f -> f.appliesTo().appliesTo(e.getType()) && f.differs(current, tmdb))
 			.map(TmdbField::key)
 			.toList();
 		Set<String> keys = Set.copyOf(differing);
-		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys));
+		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys), tmdb.cast(),
+				cast.attachedRoleKeys(ctx, entryId));
 	}
 
 	/**
@@ -147,21 +149,16 @@ public class TmdbService {
 		return v.genres().stream().map(g -> g.name().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 	}
 
-	/** TMDB's current values for one movie or series, unfiltered (from the session's mode's cache). */
-	TmdbValues fetch(SessionContext ctx, EntryType type, int tmdbId) {
-		boolean full = ctx.fullAccess();
-		return type == EntryType.MOVIE ? mapper.movie(client.movie(full, tmdbId))
-				: mapper.series(client.series(full, tmdbId));
-	}
-
-	/** Leaves out the genres the session must not see (normal mode: the hidden ones). */
+	/**
+	 * Leaves out the genres the session must not see (normal mode: the hidden ones) and takes the cast the session may
+	 * see: without hidden actors in normal mode, then the first 20 ({@link CastService#forSession}).
+	 */
 	TmdbValues forSession(SessionContext ctx, TmdbValues values) {
 		Set<Integer> hidden = genres.tmdbGenreIdsHiddenFrom(ctx,
 				values.genres().stream().map(GenreRef::tmdbGenreId).toList());
-		if (hidden.isEmpty()) {
-			return values;
-		}
-		return values.withGenres(values.genres().stream().filter(g -> !hidden.contains(g.tmdbGenreId())).toList());
+		TmdbValues withGenres = hidden.isEmpty() ? values
+				: values.withGenres(values.genres().stream().filter(g -> !hidden.contains(g.tmdbGenreId())).toList());
+		return withGenres.withCast(cast.forSession(ctx, values.cast()));
 	}
 
 	private static void requireType(EntryType type) {
