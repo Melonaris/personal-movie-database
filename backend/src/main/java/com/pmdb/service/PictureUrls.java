@@ -4,6 +4,7 @@ import com.pmdb.exception.FieldValidationException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * The rule for an actor's picture URL (plan.md → Feature 5 "Pictures by URL", step 13): {@code http} or {@code https}
@@ -49,6 +50,14 @@ public final class PictureUrls {
 		String authority = uri.getRawAuthority();
 		return (scheme.equals("http") || scheme.equals("https")) && uri.isAbsolute() && !uri.isOpaque()
 				&& authority != null && !authority.isEmpty() && !authority.contains("@") && uri.getRawUserInfo() == null;
+	}
+
+	/** A TMDB profile photo path the {@code person} CHECK accepts: {@code /} then 1 to 199 non-space characters (D3). */
+	private static final Pattern TMDB_PROFILE_PATH = Pattern.compile("/\\S{1,199}");
+
+	/** Whether {@code path} is a TMDB profile photo path the app stores (decision D3). */
+	public static boolean isTmdbProfilePath(String path) {
+		return path != null && TMDB_PROFILE_PATH.matcher(path).matches();
 	}
 
 	private static boolean forbidden(int c) {

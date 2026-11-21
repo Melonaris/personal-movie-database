@@ -129,15 +129,15 @@ public class FieldStateService {
 			ComputedValues computed, boolean fullAccess) {
 		Map<String, FieldState> result = new LinkedHashMap<>();
 		for (FieldMetadata f : metadata.fieldsFor(entry.getType(), fullAccess)) {
-			FieldState state = switch (f.kind()) {
+			if (!f.hasState()) {
+				continue; // search-only fields have no state (step 13, D2)
+			}
+			result.put(f.key(), switch (f.kind()) {
 				case COLUMN -> columnState(entry, f.key());
 				case JOIN -> (f.key().equals("tag") ? tags : genres).isEmpty() ? FieldState.MISSING : FieldState.KNOWN;
 				case COMPUTED -> COMPUTED.get(f.key()).apply(computed) == null ? FieldState.MISSING : FieldState.KNOWN;
-				case SEARCH -> null; // search-only fields have no state (step 13, D2)
-			};
-			if (state != null) {
-				result.put(f.key(), state);
-			}
+				case SEARCH -> throw new IllegalStateException("search-only field " + f.key() + " has no state");
+			});
 		}
 		return result;
 	}

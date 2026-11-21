@@ -33,7 +33,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -195,15 +194,12 @@ public class ImportService {
 			if (p.pictureUrl() != null && !PictureUrls.valid(p.pictureUrl())) {
 				errors.put(prefix + "pictureUrl", PictureUrls.MESSAGE);
 			}
-			if (p.tmdbProfilePath() != null && !PROFILE_PATH.matcher(p.tmdbProfilePath()).matches()) {
+			if (p.tmdbProfilePath() != null && !PictureUrls.isTmdbProfilePath(p.tmdbProfilePath())) {
 				errors.put(prefix + "tmdbProfilePath", "must be a TMDB image path like /abc.jpg");
 			}
 		}
 		return ids;
 	}
-
-	/** A TMDB profile path the {@code person} CHECK accepts. */
-	private static final Pattern PROFILE_PATH = Pattern.compile("/\\S{1,199}");
 
 	/** The rules of a role (those of {@code addCast} and the role edit); {@code person} must be an actor of the file. */
 	private static void validateCast(ImportedEntry e, Set<String> actorIds, Map<String, String> errors) {

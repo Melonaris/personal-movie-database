@@ -137,8 +137,8 @@ public class CastService {
 	 * one ({@code tmdbId}), a key that is not a role of the title ({@code addCast[i].tmdbRoleKey}), a character that is
 	 * too long ({@code addCast[i].character}). TMDB unreachable is the 503 ({@code TmdbUnavailableException}). Any role
 	 * of the title is accepted, not only those of the first 20 actors. No picks: nothing to do (and no TMDB request).
+	 * Runs inside the caller's create or update.
 	 */
-	@Transactional(readOnly = true)
 	public List<ResolvedRole> resolve(SessionContext ctx, EntryType type, Integer tmdbId, List<CastPick> picks,
 			Map<String, String> errors) {
 		if (picks == null || picks.isEmpty()) {

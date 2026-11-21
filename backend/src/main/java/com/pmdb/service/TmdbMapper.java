@@ -66,9 +66,6 @@ public class TmdbMapper {
 	/** Several characters in one text: "Austin Powers / Dr. Evil". */
 	private static final String SPLIT = " / ";
 
-	/** A TMDB profile path the {@code person} CHECK accepts. */
-	private static final Pattern PROFILE_PATH = Pattern.compile("/\\S{1,199}");
-
 	/** The longest role key the {@code entry_cast} CHECK accepts. */
 	private static final int MAX_ROLE_KEY = 100;
 
@@ -177,7 +174,7 @@ public class TmdbMapper {
 		if (adult) {
 			return null;
 		}
-		return paths.map(TmdbMapper::text).filter(p -> p != null && PROFILE_PATH.matcher(p).matches()).findFirst()
+		return paths.map(TmdbMapper::text).filter(PictureUrls::isTmdbProfilePath).findFirst()
 			.orElse(null);
 	}
 
