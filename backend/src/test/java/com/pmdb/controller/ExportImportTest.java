@@ -608,6 +608,21 @@ class ExportImportTest {
 			.isEqualTo("Mandrake");
 	}
 
+	/** A hand-merged file lists one TMDB person twice: both entries share one actor row (no unique violation). */
+	@Test
+	void twoFileActorsWithOneTmdbIdBecomeOneActor() throws Exception {
+		JsonNode file = fileV2("{\"id\":\"a\",\"tmdbPersonId\":12446,\"name\":\"Peter Sellers\"},"
+				+ "{\"id\":\"b\",\"tmdbPersonId\":12446,\"name\":\"P. Sellers\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Film\",\"cast\":[{\"person\":\"a\",\"tmdbRoleKey\":\"k1\"},"
+						+ "{\"person\":\"b\",\"tmdbRoleKey\":\"k2\"}]}");
+		MockHttpServletResponse r = post(normal, "/api/import", file);
+		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from person where tmdb_person_id = 12446", Integer.class))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(2);
+	}
+
 	@Test
 	void anInvalidActorOrRoleRejectsTheWholeImportKeyedByPosition() throws Exception {
 		JsonNode file = fileV2("{\"id\":\"a\",\"name\":\"Fine\"},{\"id\":\"a\",\"name\":\" \",\"pictureUrl\":\"javascript:x\","

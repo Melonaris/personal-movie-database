@@ -72,7 +72,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   - `CastTest.onlyAddCastTouchesTheEntry`: `updatedAt` moves after a PATCH with only `addCast` (also when every pick is skipped as already attached) and stays after `POST`, `PATCH` and `DELETE` on `/api/entries/{id}/cast...`.
   - `ExportImportTest.twoFileActorsWithOneTmdbIdBecomeOneActor`: a version 2 file with actors `a` and `b`, both `tmdbPersonId` 12446, each with a role on one entry → 200, one `person` row with that id, two roles on it.
 - **Layer:** tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (this commit)
 
 ---
 

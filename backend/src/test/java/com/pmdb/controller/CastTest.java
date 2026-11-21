@@ -84,6 +84,41 @@ class CastTest {
 		return ok(api.get(session, "/api/entries/" + entry + "/cast"));
 	}
 
+	private java.time.Instant updatedAt(UUID entry) {
+		return jdbc.queryForObject("select updated_at from entry where id = ?", java.sql.Timestamp.class, entry)
+			.toInstant();
+	}
+
+	/** plan.md "As built": only an update with addCast changes the entry's updatedAt, the role calls never do. */
+	@Test
+	void onlyAddCastTouchesTheEntry() throws Exception {
+		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+		java.time.Instant before = updatedAt(id);
+
+		Thread.sleep(20);
+		assertThat(api.update(normal, id, body().with("addCast", List.of(pick(MUFFLEY, null, false)))).getStatus())
+			.isEqualTo(200);
+		java.time.Instant afterAdd = updatedAt(id);
+		assertThat(afterAdd).as("a pick that is attached").isAfter(before);
+
+		Thread.sleep(20);
+		assertThat(api.update(normal, id, body().with("addCast", List.of(pick(MUFFLEY, null, false)))).getStatus())
+			.isEqualTo(200);
+		java.time.Instant afterSkipped = updatedAt(id);
+		assertThat(afterSkipped).as("also when every pick is skipped as already attached").isAfter(afterAdd);
+
+		Thread.sleep(20);
+		String url = "/api/entries/" + id + "/cast";
+		MockHttpServletResponse byHand = api.send(normal, HttpMethod.POST, url,
+				"{\"person\":{\"name\":\"Aunt Mary\"},\"character\":\"Herself\"}");
+		assertThat(byHand.getStatus()).isEqualTo(201);
+		String role = read(byHand).get("id").asString();
+		assertThat(api.send(normal, HttpMethod.PATCH, url + "/" + role, "{\"voice\":true}").getStatus()).isEqualTo(200);
+		assertThat(api.delete(normal, url + "/" + role).getStatus()).isEqualTo(204);
+		assertThat(updatedAt(id)).as("POST, PATCH and DELETE of roles").isEqualTo(afterSkipped);
+	}
+
 	@Test
 	void theAddFlowAttachesTheTickedRolesOnlyAndTheEntryPageListsThem() throws Exception {
 		JsonNode preview = ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=935"));

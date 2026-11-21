@@ -112,6 +112,21 @@ class CastServiceTest {
 	}
 
 	@Test
+	void addCastOnAnUpdateResolvesAgainstTheNewTmdbId() {
+		// Heat (949) is stored, but the update moves the entry to Dr. Strangelove (935): its role is the one resolved
+		UUID id = entries.create(NORMAL, movie("Heat").set("tmdbId", 949).build()).entry().getId();
+		entries.update(NORMAL, id, input().set("tmdbId", 935).addCast(new CastPick(MANDRAKE, null, false)).build());
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getTmdbRoleKey).containsExactly(MANDRAKE);
+
+		// without a TMDB id after the update there is nothing to resolve against
+		assertThatThrownBy(() -> entries.update(NORMAL, id,
+				input().set("tmdbId", null).addCast(new CastPick(MUFFLEY, null, false)).build()))
+			.isInstanceOfSatisfying(FieldValidationException.class,
+					e -> assertThat(e.errors()).containsEntry("addCast", "needs the entry's TMDB id"));
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getTmdbRoleKey).containsExactly(MANDRAKE);
+	}
+
+	@Test
 	void nothingIsAttachedThatWasNotSent() {
 		UUID id = strangelove(NORMAL);
 		assertThat(cast.list(NORMAL, id)).isEmpty();
