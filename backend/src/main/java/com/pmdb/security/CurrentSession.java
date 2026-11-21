@@ -11,7 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * Controllers get it as a method parameter ({@link SessionContextArgumentResolver}) and pass it on explicitly; this
  * lookup is only for the code that handles a request before or instead of a controller method and returns no data:
  * choosing which frontend build to serve ({@code WebConfig}) and which handler mapping may answer
- * ({@code FullAccessHandlerMapping}).
+ * ({@link FullAccessHandlerMapping}).
  */
 public final class CurrentSession {
 

@@ -1,6 +1,7 @@
 package com.pmdb.config;
 
 import com.pmdb.security.CurrentSession;
+import com.pmdb.security.FullAccessHandlerMapping;
 import com.pmdb.security.SessionContextArgumentResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.File;
@@ -11,10 +12,13 @@ import java.net.URL;
 import java.nio.channels.ReadableByteChannel;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.accept.ContentNegotiationManager;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
@@ -25,8 +29,9 @@ import org.springframework.web.servlet.resource.ResourceResolver;
 import org.springframework.web.servlet.resource.ResourceResolverChain;
 
 /**
- * MVC wiring: controllers get the request's {@code SessionContext} as a parameter, and the two builds of the Angular
- * app are served from the same origin as the API (docs/architecture.md → "Normal and full build").
+ * MVC wiring: controllers get the request's {@code SessionContext} as a parameter, the full-only controllers have their
+ * own handler mapping, and the two builds of the Angular app are served from the same origin as the API
+ * (docs/architecture.md → "Normal and full build").
  * <p>
  * The builds are on the classpath at {@code frontend/normal/} and {@code frontend/full/} (the Dockerfile copies them
  * there; not in git; the test classpath has stand-ins). Everyone uses the same URLs: a full session gets the full
@@ -53,6 +58,19 @@ public class WebConfig implements WebMvcConfigurer {
 	@Override
 	public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
 		resolvers.add(new SessionContextArgumentResolver());
+	}
+
+	/**
+	 * The {@code @FullAccessOnly} controllers, for full sessions only (docs/architecture.md → "Normal and full build",
+	 * API surface): after the normal mapping (order 0), before the frontend files.
+	 */
+	@Bean
+	FullAccessHandlerMapping fullAccessHandlerMapping(
+			@Qualifier("mvcContentNegotiationManager") ContentNegotiationManager contentNegotiation) {
+		FullAccessHandlerMapping mapping = new FullAccessHandlerMapping();
+		mapping.setOrder(1);
+		mapping.setContentNegotiationManager(contentNegotiation);
+		return mapping;
 	}
 
 	/** The root has no path for the resource handler to resolve: it is {@code index.html} of the session's build. */

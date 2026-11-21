@@ -206,10 +206,10 @@ class LabelTest {
 	void onlyFullModeCanHideALabel() throws Exception {
 		UUID entry = api.createId(normal, movie("Heat").known("tag", List.of("fun")));
 		UUID fun = tagId("fun", false);
-		// normal mode: the hidden property is ignored like any unknown one
+		// normal mode: the endpoint doesn't exist (an unknown path's bare 404; HiddenModeLeakTest compares every byte)
 		MockHttpServletResponse r = patchLabel(normal, "tags", fun, "{\"hidden\":true}");
-		assertThat(r.getStatus()).isEqualTo(200);
-		assertThat(r.getContentAsString()).isEqualTo("{\"id\":\"" + fun + "\",\"name\":\"fun\"}");
+		assertThat(r.getStatus()).isEqualTo(404);
+		assertThat(r.getContentAsString()).isEmpty();
 		assertThat(tagId("fun", false)).isEqualTo(fun);
 
 		assertThat(read(patchLabel(full, "tags", fun, "{\"hidden\":true}")).get("hidden").asBoolean()).isTrue();
@@ -217,12 +217,12 @@ class LabelTest {
 	}
 
 	@Test
-	void aHiddenLabelIsA404InNormalModeLikeANonexistentOne() throws Exception {
-		entryWithHiddenTag();
-		MockHttpServletResponse hidden = patchLabel(normal, "tags", tagId("secret", true), "{}");
-		MockHttpServletResponse none = patchLabel(normal, "tags", UUID.randomUUID(), "{}");
-		assertThat(hidden.getStatus()).isEqualTo(404).isEqualTo(none.getStatus());
-		assertThat(hidden.getContentAsString()).isEqualTo(none.getContentAsString()).isEmpty();
+	void hidingALabelThatDoesNotExistIsA404() throws Exception {
+		for (String kind : List.of("tags", "genres")) {
+			MockHttpServletResponse none = patchLabel(full, kind, UUID.randomUUID(), "{\"hidden\":true}");
+			assertThat(none.getStatus()).as(kind).isEqualTo(404);
+			assertThat(none.getContentAsString()).as(kind).isEmpty();
+		}
 	}
 
 	@Test

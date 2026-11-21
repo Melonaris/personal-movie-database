@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.pmdb.controller.EntryApi;
 import com.pmdb.controller.TestData;
 import com.pmdb.security.AuthTestSupport;
+import com.pmdb.security.FullAccessHandlerMapping;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,6 +32,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -215,8 +217,6 @@ class HiddenModeLeakTest {
 			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
-			Map.entry("PATCH /api/tags/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
-			Map.entry("PATCH /api/genres/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes"),
@@ -274,6 +274,66 @@ class HiddenModeLeakTest {
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
+	// Full-only endpoints (@FullAccessOnly, docs/architecture.md → "Normal and full build"): for a normal session and
+	// without a session they don't exist. Every one of them, with any method and any body, answers exactly like an
+	// unknown path: same status, headers and body. A new one fails until it is listed here, so it is a decision.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** "METHOD pattern" of every endpoint only a full session can use. */
+	static final Set<String> FULL_ONLY_ENDPOINTS = Set.of("PATCH /api/tags/{id}", "PATCH /api/genres/{id}");
+
+	@Autowired
+	FullAccessHandlerMapping fullOnlyMappings;
+
+	private MockHttpServletResponse request(Cookie session, HttpMethod method, String url, String body)
+			throws Exception {
+		var builder = MockMvcRequestBuilders.request(method, url);
+		if (session != null) {
+			builder.cookie(session);
+		}
+		if (body != null) {
+			builder.contentType(MediaType.APPLICATION_JSON).content(body);
+		}
+		return mvc.perform(builder).andReturn().getResponse();
+	}
+
+	@Test
+	void everyFullOnlyEndpointAnswersOtherSessionsLikeAnUnknownPath() throws Exception {
+		Set<String> found = new TreeSet<>();
+		for (RequestMappingInfo info : fullOnlyMappings.getHandlerMethods().keySet()) {
+			for (String pattern : info.getPatternValues()) {
+				info.getMethodsCondition().getMethods().forEach(m -> found.add(m + " " + pattern));
+			}
+		}
+		assertThat(found).as("full-only endpoints (list a new one in FULL_ONLY_ENDPOINTS)")
+			.containsExactlyInAnyOrderElementsOf(FULL_ONLY_ENDPOINTS);
+		UUID crime = jdbc.queryForObject("select id from tag where name = 'crime'", UUID.class);
+		List<HttpMethod> methods = List.of(HttpMethod.GET, HttpMethod.HEAD, HttpMethod.POST, HttpMethod.PUT,
+				HttpMethod.PATCH, HttpMethod.DELETE, HttpMethod.OPTIONS);
+		for (String endpoint : found) {
+			String pattern = endpoint.substring(endpoint.indexOf(' ') + 1);
+			for (UUID id : List.of(crime, hiddenTag, hiddenGenre, UUID.randomUUID())) {
+				String url = pattern.replace("{id}", id.toString());
+				String unknown = "/api/zz-unknown/" + id;
+				for (HttpMethod method : methods) {
+					for (String body : Arrays.asList(null, "{\"hidden\":true}", "{\"hidden\":\"x\"}", "{\"hidden\":")) {
+						for (Cookie session : Arrays.asList(normal, null)) {
+							assertThat(EntryApi.whole(request(session, method, url, body)))
+								.as(method + " " + url + " " + body + (session == null ? " without a session" : ""))
+								.isEqualTo(EntryApi.whole(request(session, method, unknown, body)));
+						}
+					}
+				}
+			}
+		}
+		// nothing changed, and a full session does reach them
+		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from genre where hidden", Integer.class)).isEqualTo(1);
+		assertThat(patchLabel(full, "tags", crime, "{}").getStatus()).isEqualTo(200);
+		assertThat(patchLabel(full, "genres", hiddenGenre, "{}").getStatus()).isEqualTo(200);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
 	// Checklist: "the hidden property is left out of DTOs (separate DTO mapping, not just a null value)"
 	// (also EntryDtoTest.normalDtoTypesHaveNoHiddenPropertyAtAll, FieldControllerTest)
 	// -----------------------------------------------------------------------------------------------------------------
@@ -282,8 +342,6 @@ class HiddenModeLeakTest {
 	void writeResponsesInNormalModeHaveNoHiddenProperty() throws Exception {
 		assertNoTrace("create", api.create(normal, movie("New").with("hidden", true)));
 		assertNoTrace("update", api.update(normal, visibleMovie, body().known("title", "Heat 2").with("hidden", true)));
-		assertNoTrace("tag patch", patchLabel(normal, "tags",
-				jdbc.queryForObject("select id from tag where name = 'crime'", UUID.class), "{\"hidden\":true}"));
 		UUID trashed = api.createId(normal, movie("Bye"));
 		api.delete(normal, "/api/entries/" + trashed);
 		assertNoTrace("restore", api.post(normal, "/api/trash/" + trashed + "/restore"));
@@ -301,16 +359,12 @@ class HiddenModeLeakTest {
 
 	/**
 	 * Requests carry {@code hidden} as a raw value that only full mode reads: in normal mode any value, even a malformed
-	 * one, is ignored exactly like an unknown property (a 400 would reveal that the property exists).
+	 * one, is ignored exactly like an unknown property (a 400 would reveal that the property exists). (The label
+	 * endpoints, whose only property is {@code hidden}, don't exist in normal mode at all; see above.)
 	 */
 	@Test
 	void anyHiddenValueInNormalModeRequestsIsIgnoredLikeAnUnknownProperty() throws Exception {
-		UUID crime = jdbc.queryForObject("select id from tag where name = 'crime'", UUID.class);
 		for (String value : List.of("true", "\"garbage\"", "42", "{\"a\":1}", "null")) {
-			MockHttpServletResponse label = patchLabel(normal, "tags", crime, "{\"hidden\":" + value + "}");
-			MockHttpServletResponse unknown = patchLabel(normal, "tags", crime, "{\"nope\":" + value + "}");
-			assertThat(label.getStatus()).as(value).isEqualTo(200).isEqualTo(unknown.getStatus());
-			assertThat(label.getContentAsString()).isEqualTo(unknown.getContentAsString());
 			MockHttpServletResponse entry = mvc
 				.perform(patch("/api/entries/" + visibleMovie).cookie(normal)
 					.contentType(MediaType.APPLICATION_JSON)
@@ -368,10 +422,7 @@ class HiddenModeLeakTest {
 				new Call("restore", api.post(normal, "/api/trash/" + hiddenTrashed + "/restore"),
 						api.post(normal, "/api/trash/" + none + "/restore")),
 				new Call("delete permanently", api.delete(normal, "/api/trash/" + hiddenTrashed),
-						api.delete(normal, "/api/trash/" + none)),
-				new Call("tag", patchLabel(normal, "tags", hiddenTag, "{}"), patchLabel(normal, "tags", none, "{}")),
-				new Call("genre", patchLabel(normal, "genres", hiddenGenre, "{}"),
-						patchLabel(normal, "genres", none, "{}")));
+						api.delete(normal, "/api/trash/" + none)));
 		for (Call c : calls) {
 			assertThat(c.hidden().getStatus()).as(c.name()).isEqualTo(404).isEqualTo(c.missing().getStatus());
 			assertThat(c.hidden().getContentAsString()).as(c.name()).isEqualTo(c.missing().getContentAsString());

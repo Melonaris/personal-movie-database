@@ -240,6 +240,18 @@ class ArchitectureTest {
 		.haveNameMatching("org\\.hibernate\\.annotations\\.(Filter|FilterDef|Filters|FilterDefs|FilterJoinTable)")
 		.as("no class uses a Hibernate filter");
 
+	/**
+	 * Full-only endpoints (docs/architecture.md → "Normal and full build", API surface) are controllers marked
+	 * {@code @FullAccessOnly} and never {@code @Controller}s too: the normal handler mapping must not see them, or a
+	 * normal session would get their answers (or a 405) instead of an unknown path's.
+	 */
+	static final ArchRule FULL_ACCESS_ONLY_CONTROLLERS = classes().that()
+		.areAnnotatedWith(com.pmdb.security.FullAccessOnly.class)
+		.should()
+		.resideInAPackage("com.pmdb.controller")
+		.andShould()
+		.notBeMetaAnnotatedWith(org.springframework.stereotype.Controller.class);
+
 	/** Repositories that hold nothing hidden-relevant: login sessions and the field definitions. */
 	static final Set<String> UNGUARDED_REPOSITORIES = Stream.of(AuthSessionRepository.class, FieldDefinitionRepository.class)
 		.map(Class::getName)
@@ -303,6 +315,11 @@ class ArchitectureTest {
 		LAYERS.check(MAIN);
 		NOTHING_BELOW_KNOWS_CONTROLLERS.check(MAIN);
 		CONTROLLERS_ARE_THIN.check(MAIN);
+	}
+
+	@Test
+	void fullOnlyControllersAreInvisibleToTheNormalHandlerMapping() {
+		FULL_ACCESS_ONLY_CONTROLLERS.check(MAIN);
 	}
 
 	@Test
@@ -415,6 +432,9 @@ class ArchitectureTest {
 			.hasMessageContaining("BadUnlistedRepository");
 		assertThatThrownBy(() -> NO_PACKAGE_CYCLES.check(cyclic)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("Cycle");
+		JavaClasses badFullOnly = new ClassFileImporter().importClasses(com.pmdb.controller.BadFullAccessController.class);
+		assertThatThrownBy(() -> FULL_ACCESS_ONLY_CONTROLLERS.check(badFullOnly)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("BadFullAccessController");
 	}
 
 	/** A service that breaks the rules; never instantiated. */
