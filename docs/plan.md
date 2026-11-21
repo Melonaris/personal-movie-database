@@ -374,7 +374,7 @@ Layout and rules: [architecture.md](architecture.md). Backend under `backend/src
   - hidden mode:
     - every endpoint in normal mode returns zero hidden entries, hidden genres or hidden tags, and no `hidden` property; this includes tasks, trash, export and counts
     - a normal-mode tag edit keeps hidden tag links; a search on a hidden tag in normal mode returns nothing
-    - both logins have similar timing
+    - both logins have similar timing (`LoginTest`, retried against noise; the structural guarantee is `AuthServiceUnitTest.everyLoginChecksBothHashes`)
     - a normal-mode create, update or import that sends `hidden=true` leaves the column false
   - sessions: a session older than 8 hours is rejected; logout invalidates it
   - config: startup fails with missing or identical password hashes; a password that matches both hashes gets the wrong password's response and one server-log error (`AmbiguousPasswordLoginTest`, `AuthServiceUnitTest`); `hash-password` refuses the same password for both (`HashPasswordCommandTest`)

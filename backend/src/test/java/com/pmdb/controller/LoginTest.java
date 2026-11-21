@@ -192,23 +192,39 @@ class LoginTest {
 	 * {@code AuthServiceUnitTest.everyLoginChecksBothHashes}. A wrong password is not compared: it skips the session
 	 * insert and the delete of the old session, so it is cheaper by construction, and it reveals nothing about the mode.
 	 * <p>
-	 * The two logins run interleaved (so a load spike hits both), and each is judged by its fastest run, which is the
-	 * least disturbed by other work on the machine.
+	 * Each attempt warms up, then runs 30 rounds that alternate which password goes first (so a load spike or a
+	 * "second call is faster" effect hits both) and judges each login by its fastest run, which is the least disturbed
+	 * by other work on the machine. The ratio is pure machine noise in a full run (review R56), so up to three attempts
+	 * are made and the test fails with the last attempt's numbers.
 	 */
 	@Test
 	void bothLoginsHaveSimilarTiming() {
-		for (int i = 0; i < 3; i++) { // warm up
-			login.login(NORMAL_PASSWORD);
-			login.login(FULL_PASSWORD);
+		double ratio = 0;
+		String numbers = "";
+		for (int attempt = 0; attempt < 3; attempt++) {
+			for (int i = 0; i < 3; i++) { // warm up
+				login.login(NORMAL_PASSWORD);
+				login.login(FULL_PASSWORD);
+			}
+			long normal = Long.MAX_VALUE;
+			long full = Long.MAX_VALUE;
+			for (int i = 0; i < 30; i++) {
+				if (i % 2 == 0) {
+					normal = Math.min(normal, time(() -> login.login(NORMAL_PASSWORD).orElseThrow()));
+					full = Math.min(full, time(() -> login.login(FULL_PASSWORD).orElseThrow()));
+				}
+				else {
+					full = Math.min(full, time(() -> login.login(FULL_PASSWORD).orElseThrow()));
+					normal = Math.min(normal, time(() -> login.login(NORMAL_PASSWORD).orElseThrow()));
+				}
+			}
+			ratio = (double) Math.max(normal, full) / Math.min(normal, full);
+			numbers = "attempt %d: fastest normal %d ns, fastest full %d ns".formatted(attempt + 1, normal, full);
+			if (ratio < 1.3) {
+				return;
+			}
 		}
-		long normal = Long.MAX_VALUE;
-		long full = Long.MAX_VALUE;
-		for (int i = 0; i < 15; i++) {
-			normal = Math.min(normal, time(() -> login.login(NORMAL_PASSWORD).orElseThrow()));
-			full = Math.min(full, time(() -> login.login(FULL_PASSWORD).orElseThrow()));
-		}
-		double ratio = (double) Math.max(normal, full) / Math.min(normal, full);
-		assertThat(ratio).as("fastest normal %d ns, fastest full %d ns", normal, full).isLessThan(1.3);
+		assertThat(ratio).as(numbers).isLessThan(1.3);
 	}
 
 	private static long time(Supplier<String> run) {
