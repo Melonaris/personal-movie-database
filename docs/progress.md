@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 11, sub-task 11.3c (focused review of step 12's changes)
+- **Next:** Step 11, 11.3c: the user decides on R52 (M, other tabs keep the previous session's build; see the review file); then the coordinator verifies the Step 11 and Step 12 done criteria
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -137,7 +137,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
   - R34: "Accept as residual risk" (residual risk 6 in plan.md, a test documents the behaviour, no code change to the linking)
   - R38: "hash-password asks for both passwords (each entered twice to confirm), refuses if they are the same, and prints both hashes ready for backend/.env. At login, a password that matches both hashes is refused with exactly the same response as a wrong password (same 401, body, headers and timing), so the client learns nothing. The server logs an error, server log only, never the password or the hashes: "Login refused: the password matches both configured hashes (APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL). Create new hashes with hash-password using two different passwords." No custom error code. Fix plan.md's claim that the startup check catches this (it only catches identical hash strings) and document the new behavior."
   - R35: "Yes, as described" (`restore.sh` drops and recreates `public` in one transaction, refuses while `pmdb-app` runs, docs fixed)
-- [ ] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2)
+- [~] 11.3c Focused review of step 12's changes (opus, high), R49+ (R48 went into wave 2): review R49–R52 written; S findings R49, R50, R51 applied. M/L findings R52 wait for the user
 - [ ] Step 11 done criteria verified
 
 ### Step 12: Frontend split into a normal and a full build (opus, high)
@@ -185,6 +185,14 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 27: Step 11, 11.3c focused review of step 12 (opus)
+- **Review** (`review: 11.3c focused review of step 12`): section "11.3c" in [review-2026-11-18-final.md](review-2026-11-18-final.md), R49–R52. Besides reading, both production builds and the build check were run, and a throwaway MockMvc probe (deleted, never committed) compared a full-only file and `PATCH /api/tags/{id}` with an unknown path for CORS preflights, other methods, `Range`, trailing slash, `//`, `/API`, encoded and traversal paths, as a normal session and without one: all identical. The "not findings" list in the review file says what was checked and why it holds.
+- **Applied (S):** R49 (ArchUnit: only `security/` and `config/` may use `CurrentSession`; Session 26's reading of "no static session lookup" is now enforced and architecture.md's layer rule says so), R50 (the build check's ripple-enum allowlist entry no longer masks every upper-case `HIDDEN`), R51 (the architecture check refuses any reference to a `.full` file, not only imports: `templateUrl` / `styleUrl`, Sass `@use`, `angular.json` options; the Dockerfile runs it before `check:build`). Each was shown to pass the wrong case first (R49: R27's rule doesn't see `CurrentSession.isFull()`; R50: a tampered chunk with `` `HIDDEN` ``; R51: a stand-in `styleUrls` with the full stylesheet put `.hide-toggle` into the normal build unnoticed by both checks), then to catch it; every temporary change reverted. The frontend Docker stage was built once (image `pmdb-r51-check:tmp`, removed) to see both checks run there.
+- **Open, needs the user's go:** R52 (M): only the tab where the session changed loads the app again; other tabs keep the previous session's build (and a cached `/api/fields`) until their next 401, or never after a login with the other password in another tab. Fix sketched in the review file (a `BroadcastChannel` with a neutral name, no reload loops), about an hour; recommendation: optional. 11.3c stays `[~]` until the user decides.
+- **Step 12 review notes 1–5:** all dismissed with reasons (table at the end of the 11.3c section); note 4 is only reachable in production through R52's multi-tab case.
+- Step 11 and Step 12 "done criteria verified" are not ticked here: the coordinator does that after the user's answer on R52.
+- Tests: backend **398 → 398**, 0 failures, 5 skipped live tests (R49's rule is checked inside the existing `ArchitectureTest` methods); frontend **247 per build** unchanged (normal: 225 run, 22 skipped; full: 239 run, 8 skipped), architecture check and build check passed.
 
 ### Session 26: Step 12 Frontend split into a normal and a full build (opus)
 - 12.1 to 12.10 done, one commit each (`step 12.1` … `step 12.9`, `step 12: self-review cleanup`); done criteria verified. Interrupted once by the usage limit during 12.6 (nothing lost: the 12.6 changes were complete in the working tree and green, committed on resume). 12.5's first commit picked up only two staged renames because a wrong pathspec made `git add` fail; it was amended at once (local, never pushed) to the full 12.5 content.
