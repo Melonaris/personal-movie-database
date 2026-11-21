@@ -1,6 +1,8 @@
-import { checkedPictureUrl, isPictureUrl, tmdbProfileUrl } from './picture-url';
+import { checkedPictureUrl, tmdbProfileUrl } from './picture-url';
 
-/** The same cases as the backend's PictureUrlsTest. */
+const isPictureUrl = (raw: string | null | undefined) => checkedPictureUrl(raw) !== null;
+
+/** The same cases as the backend's PictureUrlsTest (keep both lists identical). */
 describe('picture URL rule', () => {
   it('accepts http and https URLs with a host', () => {
     for (const ok of [
@@ -10,6 +12,7 @@ describe('picture URL rule', () => {
       'https://example.org:8443/a.jpg?size=2#top',
       'https://example.org',
       'https://example.org/' + 'a'.repeat(1980),
+      'https://m.media-amazon.com/images/M/MV5B@._V1_.jpg',
     ]) {
       expect(isPictureUrl(ok)).toBe(true);
     }
@@ -39,6 +42,11 @@ describe('picture URL rule', () => {
       'https://example.org/a .jpg',
       'https:example.org',
       'https://example.org/' + 'a'.repeat(1981),
+      'https://e.com/a|b.jpg',
+      'https://e.com/img[1].jpg',
+      'https://e.com/a%zz.jpg',
+      'https://e.com/a"b.jpg',
+      'https://e.com/a{b}.jpg',
     ]) {
       expect(isPictureUrl(bad)).toBe(false);
     }

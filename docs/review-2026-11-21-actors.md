@@ -94,7 +94,7 @@ Bugs and leak risks; each starts with a failing test.
 - **Fix:** test first: add the three URLs above (plus one with `"` and one with `{`) to both `PictureUrlsTest.everythingElseIsRefused` and `picture-url.spec.ts` "refuses everything else", and a URL with `@` in the path (`https://m.media-amazon.com/images/M/MV5B@._V1_.jpg`, accepted by both) to the accepted cases; keep the two case lists identical, with a comment in each naming the other. The spec fails today. Then make `checkedPictureUrl` also refuse `/["<>\\^`{|}]/`, `[` or `]` after the authority, and `/%(?![0-9a-fA-F]{2})/`. Recommended: the frontend follows the backend (the backend's parser is the rule, and the database CHECK only backstops it). The alternative is to loosen the backend to the frontend's check (user decision, see the end). Add to plan.md 270: "a valid URI (no `"<>\^`{|}`, `[ ]` only in the host, `%` only as an escape)". While in the file: `isPictureUrl` is unused by application code and `MAX_PICTURE_URL` is only used inside the file; remove `isPictureUrl` (and its spec lines) and un-export `MAX_PICTURE_URL`.
 - **Layer:** frontend, tests, docs · **Size:** S · **Depends on:** none
 - **User decision (2026-11-21):** "Frontend follows backend" (as recommended).
-- Status: open
+- Status: done (this commit)
 
 ---
 
