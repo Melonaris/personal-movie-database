@@ -1,4 +1,5 @@
 /** Mirrors the backend's entry DTOs: EntryRequest, EntryResponse / FullEntryResponse and PageResponse. */
+import { CastPick } from './cast.model';
 import { EntryType, FieldState } from './field.model';
 import { Label } from './label.model';
 import { Season } from './tmdb.model';
@@ -60,6 +61,8 @@ export interface EntryRequest {
   genres?: string[] | null;
   tmdbGenreIds?: number[];
   seasons?: Season[] | null;
+  /** Roles picked from the TMDB cast (step 13); only ever added, never a field. */
+  addCast?: CastPick[];
   unknownFields?: string[];
 }
 

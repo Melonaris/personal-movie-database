@@ -1,0 +1,39 @@
+@if (actors().length) {
+  <ul class="cast-picker">
+    @for (actor of actors(); track actor.tmdbPersonId) {
+      <li class="actor" [attr.data-actor]="actor.tmdbPersonId">
+        <span class="actor-name">{{ actor.name }}</span>
+        @for (row of actor.rows; track row.key) {
+          @let s = stateOf(row);
+          <div class="role" [attr.data-role]="row.key" [class.ticked]="s.ticked">
+            @if (row.attached) {
+              <span class="attached">attached</span>
+            } @else {
+              <mat-checkbox class="attach" [checked]="s.ticked" (change)="setTicked(row, $event.checked)"
+                >Attach</mat-checkbox
+              >
+            }
+            <mat-form-field class="character" subscriptSizing="dynamic">
+              <mat-label>Character</mat-label>
+              <input
+                matInput
+                maxlength="200"
+                [value]="s.character"
+                [disabled]="row.attached"
+                (input)="setCharacter(row, $any($event.target).value)"
+              />
+            </mat-form-field>
+            <mat-checkbox class="voice" [checked]="s.voice" [disabled]="row.attached" (change)="setVoice(row, $event.checked)"
+              >Voice</mat-checkbox
+            >
+            @if (episodes(row); as text) {
+              <span class="episodes">{{ text }}</span>
+            }
+          </div>
+        }
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="no-cast">TMDB has no cast for this title.</p>
+}

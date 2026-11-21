@@ -1,4 +1,5 @@
 /** Mirrors the backend's TMDB DTOs (controller/dto/tmdb) and the duplicate-check result. */
+import { TmdbCastMember } from './cast.model';
 import { EntryType } from './field.model';
 import { SeriesStatus } from './entry.model';
 
@@ -47,11 +48,14 @@ export interface TmdbValues {
   seasons?: Season[];
   seasonCount?: number;
   totalEpisodes?: number;
+  /** The preview's cast (step 13): the first 20 actors to pick roles from, nothing ticked. Absent on diff sides. */
+  cast?: TmdbCastMember[];
 }
 
 /**
  * GET /api/entries/{id}/tmdb-diff: only the fields where TMDB has a value that differs from the entry's. `differing`
- * holds field keys (`genre` for genres) plus `seasons`; `current` and `tmdb` carry exactly those values.
+ * holds field keys (`genre` for genres) plus `seasons`; `current` and `tmdb` carry exactly those values. `cast` and
+ * `attachedRoleKeys` (step 13): TMDB's cast and the role keys the entry already has; never part of `differing`.
  */
 export interface TmdbDiff {
   entryId: string;
@@ -59,6 +63,8 @@ export interface TmdbDiff {
   differing: string[];
   current: TmdbValues;
   tmdb: TmdbValues;
+  cast?: TmdbCastMember[];
+  attachedRoleKeys?: string[];
 }
 
 /**

@@ -1,0 +1,39 @@
+.cast-picker {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actor-name {
+  font-weight: 500;
+}
+
+.role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-left: 12px;
+}
+
+.role.ticked {
+  background: var(--mat-sys-surface-container-low, rgba(0, 0, 0, 0.03));
+}
+
+.character {
+  flex: 1 1 220px;
+}
+
+.attached,
+.episodes,
+.no-cast {
+  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  font-size: 0.9em;
+}
+
+.attached {
+  min-width: 88px;
+}

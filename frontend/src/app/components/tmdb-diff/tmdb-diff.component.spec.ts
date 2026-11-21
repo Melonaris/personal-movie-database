@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
-import { TMDB_FIELDS } from '../../testing/test-tmdb';
+import { TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
 
 describe('TmdbDiffComponent', () => {
@@ -95,5 +95,24 @@ describe('TmdbDiffComponent', () => {
     await render({ ...diff, differing: [], current: { type: 'MOVIE', tmdbId: 949 }, tmdb: { type: 'MOVIE', tmdbId: 949 } });
     expect(el().textContent).toContain('matches your entry');
     expect(el().querySelector('table')).toBeNull();
+    expect(el().querySelector('[data-section=cast]')).toBeNull();
+  });
+
+  it('shows the cast also when nothing differs, with attached roles, and adds the ticked ones', async () => {
+    await render({
+      ...diff,
+      differing: [],
+      current: { type: 'MOVIE', tmdbId: 949 },
+      tmdb: { type: 'MOVIE', tmdbId: 949 },
+      cast: TEST_CAST,
+      attachedRoleKeys: ['c1#1'],
+    });
+    expect(el().textContent).toContain('matches your entry');
+    expect(el().querySelector('[data-section=cast] [data-role="c1#1"] .attached')).not.toBeNull();
+    expect(cmp().submit()).toBe(false);
+    const picker = fixture.debugElement.query((d) => d.name === 'app-cast-picker').componentInstance;
+    picker.picksChange.emit([{ tmdbRoleKey: 'c1#2', character: 'Dr. Strangelove', voice: false }]);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted).toEqual([{ addCast: [{ tmdbRoleKey: 'c1#2', character: 'Dr. Strangelove', voice: false }] }]);
   });
 });

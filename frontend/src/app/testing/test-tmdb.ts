@@ -1,3 +1,4 @@
+import { TmdbCastMember } from '../models/cast.model';
 import { FieldDef } from '../models/field.model';
 import { TmdbSearchResult, TmdbValues } from '../models/tmdb.model';
 import { ALL_FIELDS, TAGS } from './test-fields';
@@ -57,6 +58,21 @@ export const HEAT_PREVIEW: TmdbValues = {
     { tmdbGenreId: 80, name: 'Crime' },
   ],
 };
+
+/** A TMDB cast like the backend's (step 13): an actor in two roles (one split text), a voice role with episodes. */
+export const TEST_CAST: TmdbCastMember[] = [
+  {
+    tmdbPersonId: 12446,
+    name: 'Peter Sellers',
+    order: 0,
+    roles: [
+      { tmdbRoleKey: 'c1#1', character: 'Mandrake', voice: false },
+      { tmdbRoleKey: 'c1#2', character: 'Dr. Strangelove', voice: false },
+    ],
+  },
+  { tmdbPersonId: 7, name: 'Elijah Wood', order: 1, roles: [{ tmdbRoleKey: 'c2', character: 'Wirt', voice: true, episodeCount: 10 }] },
+  { tmdbPersonId: 8, name: 'Nobody', order: 2, roles: [{ tmdbRoleKey: 'c3', voice: false }] },
+];
 
 export const BREAKING_BAD_PREVIEW: TmdbValues = {
   type: 'SERIES',

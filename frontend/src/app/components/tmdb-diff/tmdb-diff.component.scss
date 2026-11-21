@@ -1,3 +1,14 @@
+.cast {
+  max-width: 960px;
+  margin-top: 16px;
+}
+.cast h3 {
+  font: var(--mat-sys-title-medium);
+  margin: 0 0 4px;
+}
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
 .diff {
   width: 100%;
   max-width: 960px;

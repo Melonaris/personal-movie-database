@@ -47,6 +47,15 @@
         <div class="tmdb-value" data-tmdb-value="seasons">{{ seasonsText() }}</div>
       </div>
     }
+    @if (tmdb().cast?.length) {
+      <section class="row cast" data-row="cast">
+        <div class="row-head">
+          <span class="row-label">Cast</span>
+          <span class="not-on-tmdb">Tick the roles to add</span>
+        </div>
+        <app-cast-picker [cast]="tmdb().cast ?? []" (picksChange)="picks.set($event)" />
+      </section>
+    }
     <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />
     @if (generalError(); as message) {
       <div class="form-error" role="alert">{{ message }}</div>

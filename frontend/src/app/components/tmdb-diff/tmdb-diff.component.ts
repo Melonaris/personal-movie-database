@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { CastPick } from '../../models/cast.model';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { TmdbDiff } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
 import { fieldValueOf, MISSING, toEntryRequest } from '../../utils/field-values';
 import { seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
+import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 
 /** One differing field (or the seasons) of the comparison screen. */
 interface DiffRow {
@@ -21,11 +23,13 @@ interface DiffRow {
 /**
  * The comparison screen ("refresh from TMDB"): your current value vs. TMDB's for every field that differs (the backend
  * lists only those), seasons as a whole. Nothing is ticked by default; "Take over" emits an EntryRequest with just the
- * ticked values, for a normal update (taking a value also removes an unknown marker). Inputs and outputs only.
+ * ticked values, for a normal update (taking a value also removes an unknown marker). A Cast section (step 13, also
+ * when no field differs) offers TMDB's first 20 actors: the entry's roles show "attached", the ticked ones go into the
+ * same update as `addCast`. Inputs and outputs only.
  */
 @Component({
   selector: 'app-tmdb-diff',
-  imports: [MatButtonModule, MatCheckboxModule],
+  imports: [MatButtonModule, MatCheckboxModule, CastPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-diff.component.html',
   styleUrl: './tmdb-diff.component.scss',
@@ -40,6 +44,10 @@ export class TmdbDiffComponent {
   readonly cancelled = output<void>();
 
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  /** The roles ticked in the Cast section (step 13), sent as `addCast` with the same save. */
+  protected readonly picks = signal<CastPick[]>([]);
+  protected readonly cast = computed(() => this.diff().cast ?? []);
+  protected readonly nothingChosen = computed(() => this.selected().size === 0 && this.picks().length === 0);
 
   readonly rows = computed<DiffRow[]>(() => {
     const diff = this.diff();
@@ -70,7 +78,10 @@ export class TmdbDiffComponent {
     // a new comparison starts with nothing ticked
     effect(() => {
       this.diff();
-      untracked(() => this.selected.set(new Set()));
+      untracked(() => {
+        this.selected.set(new Set());
+        this.picks.set([]);
+      });
     });
   }
 
@@ -103,6 +114,9 @@ export class TmdbDiffComponent {
     }
     if (this.isSelected('seasons')) {
       request.seasons = (this.diff().tmdb.seasons ?? []).map((s) => ({ ...s }));
+    }
+    if (this.picks().length) {
+      request.addCast = this.picks();
     }
     if (Object.keys(request).length === 0) {
       return false;

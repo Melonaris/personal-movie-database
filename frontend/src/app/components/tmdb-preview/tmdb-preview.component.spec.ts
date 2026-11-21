@@ -4,7 +4,7 @@ import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { HIDDEN_FIELD } from '../../testing/test-entries';
-import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TMDB_FIELDS } from '../../testing/test-tmdb';
+import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { TmdbPreviewComponent } from './tmdb-preview.component';
 
@@ -176,5 +176,30 @@ describe('TmdbPreviewComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(toggle().getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('offers the cast with nothing ticked and sends the ticked roles as addCast', async () => {
+    await render({ ...HEAT_PREVIEW, cast: TEST_CAST });
+    expect(el().querySelector('[data-row=cast] app-cast-picker')).not.toBeNull();
+    cmp().setOwn('status', known('WATCHED'));
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0].addCast).toBeUndefined();
+
+    const picker = fixture.debugElement.query((d) => d.name === 'app-cast-picker').componentInstance;
+    picker.picksChange.emit([{ tmdbRoleKey: 'c2', character: 'Wirt', voice: true }]);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[1].addCast).toEqual([{ tmdbRoleKey: 'c2', character: 'Wirt', voice: true }]);
+
+    // a new title starts over
+    fixture.componentRef.setInput('tmdb', { ...HEAT_PREVIEW, cast: TEST_CAST });
+    fixture.detectChanges();
+    cmp().setOwn('status', known('WATCHED'));
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[2].addCast).toBeUndefined();
+  });
+
+  it('has no cast section without a cast', async () => {
+    await render(HEAT_PREVIEW);
+    expect(el().querySelector('[data-row=cast]')).toBeNull();
   });
 });

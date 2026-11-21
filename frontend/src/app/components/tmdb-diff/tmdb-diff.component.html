@@ -1,10 +1,7 @@
-@if (rows().length === 0) {
-  <p class="same">Everything TMDB has matches your entry.</p>
-  <div class="actions">
-    <button mat-button type="button" (click)="cancelled.emit()">Back</button>
-  </div>
-} @else {
-  <form (submit)="$event.preventDefault(); submit()">
+<form (submit)="$event.preventDefault(); submit()">
+  @if (rows().length === 0) {
+    <p class="same">Everything TMDB has matches your entry.</p>
+  } @else {
     <table class="diff">
       <thead>
         <tr>
@@ -32,11 +29,22 @@
         }
       </tbody>
     </table>
-    <div class="actions">
-      <button mat-flat-button type="submit" class="take-over" [disabled]="busy() || selected().size === 0">
+  }
+  @if (cast().length) {
+    <section class="cast" data-section="cast">
+      <h3>Cast</h3>
+      <p class="hint">Roles already on the entry say "attached"; tick others to add them.</p>
+      <app-cast-picker [cast]="cast()" [attached]="diff().attachedRoleKeys ?? []" (picksChange)="picks.set($event)" />
+    </section>
+  }
+  <div class="actions">
+    @if (rows().length || cast().length) {
+      <button mat-flat-button type="submit" class="take-over" [disabled]="busy() || nothingChosen()">
         Take over selected
       </button>
       <button mat-button type="button" (click)="cancelled.emit()">Cancel</button>
-    </div>
-  </form>
-}
+    } @else {
+      <button mat-button type="button" (click)="cancelled.emit()">Back</button>
+    }
+  </div>
+</form>

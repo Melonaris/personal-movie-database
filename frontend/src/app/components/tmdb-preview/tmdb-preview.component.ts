@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { CastPick } from '../../models/cast.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
@@ -10,6 +11,7 @@ import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue, validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
+import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard, EntryCardComponent } from '../entry-card/entry-card.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
@@ -31,7 +33,8 @@ interface PreviewRow {
  * input to overwrite it (value or unknown). The status is always chosen here (TMDB doesn't provide it). Seasons of a
  * series are one row. A live card shows the finished entry. Like every create, each field that needs input must have
  * a value or be marked unknown before saving. The entry options start from the preview and over again for each new
- * title.
+ * title. A Cast section (step 13) offers TMDB's first 20 actors; the ticked roles go into the same create as
+ * `addCast`, nothing is ticked by default.
  *
  * Saves nothing itself: emits the EntryRequest for a normal create. Inputs and outputs only.
  */
@@ -44,6 +47,7 @@ interface PreviewRow {
     LabelChipsComponent,
     EntryCardComponent,
     EntryOptionsComponent,
+    CastPickerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-preview.component.html',
@@ -67,6 +71,8 @@ export class TmdbPreviewComponent {
   /** The user's own values (overwrites, and fields TMDB doesn't provide). */
   protected readonly own = signal<Record<string, FieldValue>>({});
   protected readonly applySeasons = signal(true);
+  /** The roles ticked in the Cast section (step 13), sent as `addCast`. */
+  protected readonly picks = signal<CastPick[]>([]);
   protected readonly localErrors = signal<FieldErrors>({});
   private readonly options = viewChild(EntryOptionsComponent);
 
@@ -144,6 +150,7 @@ export class TmdbPreviewComponent {
         this.apply.set({});
         this.own.set({});
         this.applySeasons.set(true);
+        this.picks.set([]);
         this.localErrors.set({});
       });
     });
@@ -213,6 +220,9 @@ export class TmdbPreviewComponent {
     request.type = this.type();
     if (this.seasons().length && this.applySeasons()) {
       request.seasons = this.seasons().map((s) => ({ ...s }));
+    }
+    if (this.picks().length) {
+      request.addCast = this.picks();
     }
     this.options()?.addTo(request);
     this.saved.emit(request);

@@ -55,6 +55,9 @@ const SEGMENT_NAMES: Record<string, string> = {
   watchEvents: 'watch event',
   watchthroughs: 'watchthrough',
   seasons: 'season',
+  addCast: 'cast role',
+  people: 'actor',
+  cast: 'role',
 };
 
 /**
