@@ -52,6 +52,12 @@
         (pictureChange)="changePicture($event)"
         (optionsChange)="savePersonOptions($event)"
       />
+      <app-cast-add
+        [suggestions]="actors.list()"
+        [busy]="castBusy()"
+        (search)="searchActors($event)"
+        (added)="addRole($event)"
+      />
       @for (line of castErrorLines(); track $index) {
         <p class="page-error" role="alert">{{ line }}</p>
       }

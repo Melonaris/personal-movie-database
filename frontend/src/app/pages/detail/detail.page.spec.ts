@@ -391,6 +391,20 @@ describe('DetailPage', () => {
       expect(el().querySelector('[data-role=r1] .form-error')?.textContent).toContain('Picture URL must be an http');
     });
 
+    it('adds an actor by hand and loads the cast again (D4)', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Home video'));
+      fixture.componentInstance.addRole({ person: { name: 'Aunt Mary' }, character: null, voice: false });
+      const post = http.expectOne('/api/entries/e1/cast');
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body).toEqual({ person: { name: 'Aunt Mary' }, character: null, voice: false });
+      post.flush({ id: 'r9', person: { id: 'p9', name: 'Aunt Mary' }, voice: false });
+      http.expectOne('/api/entries/e1/cast').flush([{ id: 'r9', person: { id: 'p9', name: 'Aunt Mary' }, voice: false }]);
+      await fixture.whenStable();
+      expect(el().querySelector('[data-role=r9] .name')?.textContent).toContain('Aunt Mary');
+      fixture.componentInstance.searchActors('aun');
+      http.expectOne((r) => r.url === '/api/people').flush([{ id: 'p9', name: 'Aunt Mary' }]);
+    });
+
     it.runIf(FULL_BUILD)('full build: hides an actor through its own service', async () => {
       await render(FULL_FIELDS, fullEntry('e1', 'Heat', false), {
         cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],

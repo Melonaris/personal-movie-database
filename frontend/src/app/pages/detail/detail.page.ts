@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import {
   CastListComponent,
   PersonOptionsEdit,
@@ -14,7 +15,7 @@ import { EntryOptionsComponent } from '../../components/entry-options/entry-opti
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
-import { CastRole } from '../../models/cast.model';
+import { CastRole, NewRoleRequest } from '../../models/cast.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Label } from '../../models/label.model';
 import { CastService } from '../../services/cast.service';
@@ -30,7 +31,7 @@ import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
-import { labelSuggestions } from '../../utils/label-suggestions';
+import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
 
 /**
  * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
@@ -45,6 +46,7 @@ import { labelSuggestions } from '../../utils/label-suggestions';
     MatButtonModule,
     MatChipsModule,
     RouterLink,
+    CastAddComponent,
     CastListComponent,
     EntryFormComponent,
     EntryOptionsComponent,
@@ -74,6 +76,8 @@ export class DetailPage implements OnInit {
   readonly castErrors = signal<FieldErrors>({});
   readonly pictureErrors = signal<Record<string, string>>({});
   protected readonly castErrorLines = computed(() => readableErrors(this.castErrors()));
+  /** Actor suggestions for adding an actor by hand (decision D4). */
+  protected readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
 
   readonly entry = signal<Entry | null>(null);
   readonly notFound = signal(false);
@@ -197,6 +201,15 @@ export class DetailPage implements OnInit {
 
   savePersonOptions(edit: PersonOptionsEdit): void {
     this.castChange(this.personOptions.save(edit.person.id, edit.change));
+  }
+
+  /** Adds an actor by hand (decision D4). */
+  addRole(request: NewRoleRequest): void {
+    this.withEntry((id) => this.castChange(this.castService.add(id, request)));
+  }
+
+  searchActors(q: string): void {
+    this.actors.search(q);
   }
 
   private loadWatchData(e: Entry): void {

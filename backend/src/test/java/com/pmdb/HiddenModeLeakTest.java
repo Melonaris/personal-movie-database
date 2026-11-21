@@ -292,6 +292,7 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/entries/{id}/watchthroughs/{wid}",
 					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
 			// step 13: roles and actors
+			Map.entry("POST /api/entries/{id}/cast", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("PATCH /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("PUT /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
@@ -957,9 +958,22 @@ class HiddenModeLeakTest {
 			calls.add(new Call("remove picture " + person, api.delete(normal, "/api/people/" + person + "/picture"),
 					api.delete(normal, "/api/people/" + none + "/picture")));
 		}
+		// D4: adding a role to a hidden entry, or by hand with an actor normal mode can't see
+		String byName = "{\"person\":{\"name\":\"Someone\"}}";
+		calls.add(new Call("add to a hidden entry",
+				api.send(normal, HttpMethod.POST, "/api/entries/" + hiddenMovie + "/cast", byName),
+				api.send(normal, HttpMethod.POST, "/api/entries/" + none + "/cast", byName)));
 		for (Call c : calls) {
 			assertThat(c.unseen().getStatus()).as(c.name()).isEqualTo(404);
 			assertThat(EntryApi.whole(c.unseen())).as(c.name()).isEqualTo(EntryApi.whole(c.missing()));
+		}
+		for (UUID person : List.of(hiddenActor, onlyOnHiddenActor, onlyInTrashActor)) {
+			MockHttpServletResponse unseen = api.send(normal, HttpMethod.POST, "/api/entries/" + visibleMovie + "/cast",
+					"{\"person\":{\"id\":\"" + person + "\"}}");
+			assertThat(unseen.getStatus()).isEqualTo(400);
+			assertThat(EntryApi.whole(unseen)).as("add " + person)
+				.isEqualTo(EntryApi.whole(api.send(normal, HttpMethod.POST, "/api/entries/" + visibleMovie + "/cast",
+						"{\"person\":{\"id\":\"" + none + "\"}}")));
 		}
 		// nothing changed
 		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(3);

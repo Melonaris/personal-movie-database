@@ -1,0 +1,18 @@
+.cast-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+
+.actor,
+.character {
+  flex: 1 1 200px;
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  font-size: 0.9em;
+  flex-basis: 100%;
+}

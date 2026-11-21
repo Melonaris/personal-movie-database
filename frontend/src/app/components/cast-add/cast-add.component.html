@@ -1,0 +1,27 @@
+<form class="cast-add" (submit)="$event.preventDefault(); submit()">
+  <mat-form-field class="actor" subscriptSizing="dynamic">
+    <mat-label>Actor</mat-label>
+    <input
+      matInput
+      class="actor-input"
+      maxlength="300"
+      [value]="name()"
+      [matAutocomplete]="auto"
+      (input)="setName($any($event.target).value)"
+    />
+  </mat-form-field>
+  <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayName" (optionSelected)="pick($event.option.value)">
+    @for (p of suggestions(); track p.id) {
+      <mat-option [value]="p">{{ p.name }} <app-item-badge [item]="p" /></mat-option>
+    }
+  </mat-autocomplete>
+  <mat-form-field class="character" subscriptSizing="dynamic">
+    <mat-label>Character</mat-label>
+    <input matInput maxlength="200" [value]="character()" (input)="character.set($any($event.target).value)" />
+  </mat-form-field>
+  <mat-checkbox class="voice" [checked]="voice()" (change)="voice.set($event.checked)">Voice</mat-checkbox>
+  <button mat-stroked-button type="submit" class="add" [disabled]="busy() || !name().trim()">Add actor</button>
+  @if (name().trim() && !picked()) {
+    <span class="hint">A new actor "{{ name().trim() }}" is created.</span>
+  }
+</form>

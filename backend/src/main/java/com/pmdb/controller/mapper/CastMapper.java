@@ -11,6 +11,8 @@ import java.util.function.Function;
 import com.pmdb.controller.dto.cast.PersonResponse;
 import com.pmdb.controller.dto.cast.PersonUpdateRequest;
 import com.pmdb.controller.dto.cast.PersonView;
+import com.pmdb.controller.dto.cast.NewRoleRequest;
+import com.pmdb.model.NewRole;
 import com.pmdb.model.RoleChange;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
@@ -59,6 +61,12 @@ public interface CastMapper {
 						r.getEpisodeCount()))
 				.toList()))
 			.toList());
+	}
+
+	/** A role added by hand (decision D4); an absent {@code voice} is false. */
+	default NewRole toNewRole(NewRoleRequest request) {
+		return new NewRole(request.person().id(), request.person().name(), request.character(),
+				Boolean.TRUE.equals(request.voice()));
 	}
 
 	/** A role edit with PATCH semantics (an absent body changes nothing). */

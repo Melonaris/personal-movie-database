@@ -236,6 +236,39 @@ class CastTest {
 				"{\"pictureUrl\":\"https://example.org/a.jpg\"}").getStatus()).isEqualTo(404);
 	}
 
+	/** Decision D4: an actor by hand, existing (by id) or new (by name), also on an entry without a TMDB id. */
+	@Test
+	void anActorIsAddedByHand() throws Exception {
+		UUID home = api.createId(normal, movie("Home video"));
+		String url = "/api/entries/" + home + "/cast";
+		MockHttpServletResponse created = api.send(normal, HttpMethod.POST, url,
+				"{\"person\":{\"name\":\" Aunt Mary \"},\"character\":\"Herself\",\"voice\":true}");
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		JsonNode role = read(created);
+		assertThat(role.at("/person/name").asString()).isEqualTo("Aunt Mary");
+		assertThat(role.get("character").asString()).isEqualTo("Herself");
+		assertThat(role.get("voice").asBoolean()).isTrue();
+		assertThat(role.has("order")).isFalse();
+		String aunt = role.at("/person/id").asString();
+		UUID other = api.createId(normal, movie("Other"));
+		assertThat(api.send(normal, HttpMethod.POST, "/api/entries/" + other + "/cast",
+				"{\"person\":{\"id\":\"" + aunt + "\"}}").getStatus()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isEqualTo(1);
+		assertThat(cast(normal, other).get(0).at("/person/id").asString()).isEqualTo(aunt);
+
+		for (String[] bad : new String[][] { { "{}", "person" }, { "{\"person\":{}}", "person" },
+				{ "{\"person\":{\"id\":\"" + aunt + "\",\"name\":\"x\"}}", "person" },
+				{ "{\"person\":{\"id\":\"" + UUID.randomUUID() + "\"}}", "person.id" },
+				{ "{\"person\":{\"name\":\"" + "x".repeat(301) + "\"}}", "person.name" },
+				{ "{\"person\":{\"name\":\"x\"},\"character\":\"" + "x".repeat(201) + "\"}", "character" } }) {
+			MockHttpServletResponse r = api.send(normal, HttpMethod.POST, url, bad[0]);
+			assertThat(r.getStatus()).as(bad[0].length() > 80 ? bad[1] : bad[0]).isEqualTo(400);
+			assertThat(read(r).get("errors").has(bad[1])).as(bad[1] + ": " + r.getContentAsString()).isTrue();
+		}
+		assertThat(api.send(normal, HttpMethod.POST, "/api/entries/" + UUID.randomUUID() + "/cast",
+				"{\"person\":{\"name\":\"x\"}}").getStatus()).isEqualTo(404);
+	}
+
 	/** Decision D2: the search-only field actor, and the actor suggestions. */
 	@Test
 	void theSearchFindsEntriesByActorAndSuggestsActors() throws Exception {
