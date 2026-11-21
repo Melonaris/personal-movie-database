@@ -365,7 +365,7 @@ How it was checked besides reading: both production builds and the build check w
 - **Why it matters:** the allowlist is the only way a real marker can slip through the check; the script's own comment asks for short and specific entries.
 - **Fix:** test first: put a tampered file with `` const m = `HIDDEN`; `` and `X.HIDDEN` into `dist/frontend/browser/` and show the check passes (wrong). Then narrow the entry to the enum's definition and its `state` comparisons: `/\b[\w$]+\[[\w$]+\.HIDDEN=\d+\]=`HIDDEN`|\bstate={1,3}[\w$]+\.HIDDEN\b/g`, and show the tampered output fails on both while the real build passes (no "allowlist entry no longer needed" warning).
 - **Layer:** frontend (build check) · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (the entry matches only the enum's definition and `state=` / `state===` checks; a tampered `chunk-TAMPER01.js` with `` `HIDDEN` `` and `X.HIDDEN` passed before and fails on both now; the real build passes without an unused-entry warning)
 
 ### R51: The architecture check only sees `.full` files in import lines, and the Docker build doesn't run it
 - **Files:** `frontend/scripts/check-architecture.mjs` 20-27 (`importsOf`), 66-69; `Dockerfile` 10; `docs/architecture.md` 184, 213, 215.

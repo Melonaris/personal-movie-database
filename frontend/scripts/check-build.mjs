@@ -30,7 +30,10 @@ const ALLOWLIST = [
   { pattern: /\bmat-mdc-autocomplete-hidden\b/g, why: "Material's closed autocomplete panel" },
   { pattern: /\bafterHidden\b/g, why: "MatTooltip's API (the paginator's tooltips)" },
   { pattern: /\.mdc-button\[hidden\]|\.mat-mdc-icon-button\[hidden\]/g, why: "Material's button styles for [hidden]" },
-  { pattern: /\b(?:[\w$]+\.)?HIDDEN\b(?:=\d+\]=`HIDDEN`)?/g, why: "the ripple's state enum (RippleState.HIDDEN); case-sensitive" },
+  {
+    pattern: /\b[\w$]+\[[\w$]+\.HIDDEN=\d+\]=`HIDDEN`|\bstate={1,3}[\w$]+\.HIDDEN\b/g,
+    why: "the ripple's state enum (RippleState.HIDDEN): its definition and the ripple's state checks; case-sensitive",
+  },
   { pattern: /,height,hidden,hreflang,/g, why: "Angular's sanitizer: the list of known HTML attributes" },
   { pattern: /[`'"]file[`'"],[`'"]hidden[`'"],[`'"]image[`'"]/g, why: 'the list of HTML input types (forms, CDK)' },
 ];
