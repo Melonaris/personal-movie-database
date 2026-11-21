@@ -1,7 +1,9 @@
 package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryListFilter;
 import com.pmdb.model.enums.EntryStatus;
@@ -142,7 +144,7 @@ public final class EntrySpecs {
 		Specification<Entry> missing = switch (field.kind()) {
 			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
 			case JOIN -> Specification.not(hasLabel(ctx, field.labelCollection(), null));
-			case COMPUTED -> throw new IllegalArgumentException("computed field " + field.key() + " has no tasks");
+			case COMPUTED, SEARCH -> throw new IllegalArgumentException("field " + field.key() + " has no tasks");
 		};
 		return Specification.where(appliesTo(field.appliesTo())).and(missing);
 	}
@@ -162,6 +164,24 @@ public final class EntrySpecs {
 			Predicate named = names == null ? cb.conjunction()
 					: cb.lower(label.get("name")).in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
 			sq.select(cb.literal(1)).where(visible, named);
+			return cb.exists(sq);
+		};
+	}
+
+	/**
+	 * The entry has a role of an actor the session may see whose name is one of {@code names} (ignoring case);
+	 * {@code names} null = any such actor (step 13, decision D2). An {@code EXISTS} subquery. In normal mode a hidden
+	 * actor never matches ({@link VisibilitySpecs#linkedPersonVisibleTo}); the entry itself is already visible.
+	 */
+	public static Specification<Entry> hasActor(SessionContext ctx, Collection<String> names) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<CastRole> role = sq.from(CastRole.class);
+			Join<CastRole, Person> person = role.join("person");
+			Predicate visible = VisibilitySpecs.linkedPersonVisibleTo(ctx, person, cb);
+			Predicate named = names == null ? cb.conjunction()
+					: cb.lower(person.get("name")).in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
+			sq.select(cb.literal(1)).where(cb.equal(role.get("entry").get("id"), root.get("id")), visible, named);
 			return cb.exists(sq);
 		};
 	}

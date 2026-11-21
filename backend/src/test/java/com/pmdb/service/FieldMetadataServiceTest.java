@@ -43,8 +43,19 @@ class FieldMetadataServiceTest {
 	void registersColumnJoinAndComputedFields() {
 		assertThat(registry.fields(true)).extracting(FieldMetadata::key).containsExactly("type", "status", "title",
 				"originalTitle", "releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes",
-				"seriesStatus", "rating", "hidden", "genre", "tag", "lastWatched", "seasonCount", "totalEpisodes",
-				"watchthroughStatus");
+				"seriesStatus", "rating", "hidden", "genre", "tag", "actor", "lastWatched", "seasonCount",
+				"totalEpisodes", "watchthroughStatus");
+		// step 13, D2: the search-only actor field: searchable, no value, no state, no task, not sortable
+		FieldMetadata actor = registry.find("actor", false).orElseThrow();
+		assertThat(actor.searchOnly()).isTrue();
+		assertThat(actor.readOnly()).isTrue();
+		assertThat(actor.stored()).isFalse();
+		assertThat(actor.hasState()).isFalse();
+		assertThat(actor.createsTask()).isFalse();
+		assertThat(actor.sortable()).isFalse();
+		assertThat(actor.supportsUnknown()).isFalse();
+		assertThat(actor.operators()).contains(Operator.EQ, Operator.NEQ, Operator.IN, Operator.HAS_VALUE,
+				Operator.IS_MISSING);
 		FieldMetadata releaseDate = registry.find("releaseDate", false).orElseThrow();
 		assertThat(releaseDate.type()).isEqualTo(FieldType.DATE);
 		assertThat(releaseDate.kind()).isEqualTo(FieldKind.COLUMN);
@@ -160,7 +171,11 @@ class FieldMetadataServiceTest {
 		List<FieldDefinition> rows = migrationRows();
 		rows.add(row("lastWatched", AppliesTo.MOVIE, false));
 		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
-				.hasMessageContaining("'lastWatched' is a computed field but has a field_definition row");
+				.hasMessageContaining("'lastWatched' is a computed or search-only field but has a field_definition row");
+		List<FieldDefinition> withActor = migrationRows();
+		withActor.add(row("actor", AppliesTo.ALL, false));
+		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, withActor))
+				.hasMessageContaining("'actor' is a computed or search-only field but has a field_definition row");
 	}
 
 	@Test

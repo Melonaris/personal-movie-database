@@ -94,6 +94,27 @@ public final class SpecificationBuilder {
 			case COLUMN -> column(c);
 			case JOIN -> label(ctx, c);
 			case COMPUTED -> computed(c);
+			case SEARCH -> actor(ctx, c);
+		};
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// The search-only field actor (step 13, decision D2)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * "Actor is ...": a role of the entry whose actor's name equals one of the values ignoring case and whose actor the
+	 * session may see (normal mode: not hidden; {@code VisibilitySpecs.linkedPersonVisibleTo}), so a hidden actor
+	 * matches nothing, exactly like a name no actor has. Names are not unique: any actor of that name matches.
+	 */
+	private static Specification<Entry> actor(SessionContext ctx, CheckedFilter.Condition c) {
+		List<String> names = c.values().stream().map(String.class::cast).toList();
+		return switch (c.op()) {
+			case EQ, IN -> EntrySpecs.hasActor(ctx, names);
+			case NEQ -> Specification.not(EntrySpecs.hasActor(ctx, names));
+			case HAS_VALUE -> EntrySpecs.hasActor(ctx, null);
+			case IS_MISSING -> Specification.not(EntrySpecs.hasActor(ctx, null));
+			default -> throw unsupported(c);
 		};
 	}
 

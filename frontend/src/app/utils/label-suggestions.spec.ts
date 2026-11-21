@@ -1,7 +1,28 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, throwError } from 'rxjs';
 import { Label, LabelKind } from '../models/label.model';
-import { labelSuggestions } from './label-suggestions';
+import { labelSuggestions, latestSuggestions } from './label-suggestions';
+
+describe('latestSuggestions', () => {
+  it('keeps the answer of the last query, and a failure keeps the list', () => {
+    const pending: Subject<{ id: string; name: string }[]>[] = [];
+    const s = TestBed.runInInjectionContext(() =>
+      latestSuggestions((q: string) => {
+        if (q === 'fail') return throwError(() => new Error('x'));
+        const response = new Subject<{ id: string; name: string }[]>();
+        pending.push(response);
+        return response;
+      }),
+    );
+    s.search('se');
+    s.search('sel');
+    pending[1].next([{ id: '2', name: 'Peter Sellers' }]);
+    pending[0].next([{ id: '1', name: 'Steven Seagal' }]);
+    expect(s.list()).toEqual([{ id: '2', name: 'Peter Sellers' }]);
+    s.search('fail');
+    expect(s.list()).toEqual([{ id: '2', name: 'Peter Sellers' }]);
+  });
+});
 
 describe('labelSuggestions', () => {
   /** A fake label search whose responses the test sends in any order. */

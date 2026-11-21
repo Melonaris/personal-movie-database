@@ -20,6 +20,11 @@ export class PersonService {
     return this.http.delete<void>(`${person(personId)}/picture`);
   }
 
+  /** Actor suggestions (decision D2): the actors the session can see whose name contains `q`, by name. */
+  search(q: string, limit = 20): Observable<Person[]> {
+    return this.http.get<Person[]>('/api/people', { params: { q, limit } });
+  }
+
   /** The person page (decision D1): the actor and the entries the session can see with its roles there. */
   entries(personId: string): Observable<PersonEntries<Entry>> {
     return this.http.get<PersonEntries<Entry>>(`${person(personId)}/entries`);

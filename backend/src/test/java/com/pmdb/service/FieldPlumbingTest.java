@@ -59,8 +59,8 @@ class FieldPlumbingTest {
 	void everyColumnAndComputedFieldIsInBothEntryResponses() {
 		List<String> missing = new ArrayList<>();
 		for (FieldMetadata f : fields()) {
-			if (f.kind() == FieldKind.JOIN) {
-				continue;
+			if (f.kind() == FieldKind.JOIN || f.searchOnly()) {
+				continue; // labels are tags / genres; a search-only field (step 13, actor) has no value
 			}
 			String property = property(f.key());
 			if (!f.fullAccessOnly() && !components(EntryResponse.class).contains(property)) {

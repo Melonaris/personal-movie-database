@@ -236,6 +236,45 @@ class CastTest {
 				"{\"pictureUrl\":\"https://example.org/a.jpg\"}").getStatus()).isEqualTo(404);
 	}
 
+	/** Decision D2: the search-only field actor, and the actor suggestions. */
+	@Test
+	void theSearchFindsEntriesByActorAndSuggestsActors() throws Exception {
+		UUID strangelove = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+		UUID other = api.createId(normal, movie("Other"));
+		JsonNode fields = ok(api.get(normal, "/api/fields"));
+		JsonNode actor = null;
+		for (JsonNode f : fields) {
+			if (f.get("key").asString().equals("actor")) {
+				actor = f;
+			}
+		}
+		assertThat(actor).isNotNull();
+		assertThat(actor.get("readOnly").asBoolean()).isTrue();
+		assertThat(actor.get("sortable").asBoolean()).isFalse();
+		assertThat(actor.get("operators").toString()).contains("EQ", "NEQ", "IN", "HAS_VALUE", "IS_MISSING");
+		assertThat(ok(api.entry(normal, strangelove)).get("fieldStates").has("actor")).as("no field state").isFalse();
+
+		for (String[] c : new String[][] { { "EQ", "\"peter SELLERS\"", strangelove.toString() },
+				{ "IN", "[\"Peter Sellers\",\"Nobody\"]", strangelove.toString() },
+				{ "NEQ", "\"Peter Sellers\"", other.toString() }, { "HAS_VALUE", null, strangelove.toString() },
+				{ "IS_MISSING", null, other.toString() } }) {
+			String cond = "{\"field\":\"actor\",\"cmp\":\"" + c[0] + "\"" + (c[1] == null ? "" : ",\"value\":" + c[1]) + "}";
+			JsonNode page = ok(api.send(normal, HttpMethod.POST, "/api/entries/search", "{\"filter\":" + cond + "}"));
+			List<String> ids = new java.util.ArrayList<>();
+			page.get("items").forEach(i -> ids.add(i.get("id").asString()));
+			assertThat(ids).as(c[0]).containsExactly(c[2]);
+		}
+		// not sortable
+		assertThat(api.send(normal, HttpMethod.POST, "/api/entries/search", "{\"sort\":[{\"field\":\"actor\"}]}")
+			.getStatus()).isEqualTo(400);
+
+		JsonNode suggestions = ok(api.get(normal, "/api/people?q=sell"));
+		assertThat(suggestions.findValuesAsString("name")).containsExactly("Peter Sellers");
+		assertThat(suggestions.get(0).has("hidden")).isFalse();
+		assertThat(ok(api.get(normal, "/api/people?q=nobody"))).isEmpty();
+	}
+
 	/** Decision D1: the person page, newest release first, entries without a date last. */
 	@Test
 	void thePersonPageListsTheActorsEntriesWithItsRoles() throws Exception {

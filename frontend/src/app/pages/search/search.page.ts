@@ -17,12 +17,13 @@ import { Label } from '../../models/label.model';
 import { QueryGroup, SavedSearch, SearchRequest, SortDir } from '../../models/search.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { PersonService } from '../../services/person.service';
 import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
 import { failureMessage, readableErrors } from '../../utils/api-error';
 import { describeEntry } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
-import { labelSuggestions } from '../../utils/label-suggestions';
+import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
 import {
   buildFilter,
   fromFilter,
@@ -61,6 +62,7 @@ export class SearchPage implements OnInit {
   private readonly searchService = inject(SearchService);
   private readonly labelService = inject(LabelService);
   private readonly savedSearchService = inject(SavedSearchService);
+  private readonly personService = inject(PersonService);
 
   readonly query = signal<QueryGroup>(newGroup('AND'));
   readonly quickText = signal('');
@@ -74,10 +76,13 @@ export class SearchPage implements OnInit {
   readonly errors = signal<string[]>([]);
   readonly saved = signal<SavedSearch[]>([]);
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
+  /** Actor suggestions for the search-only `actor` field (step 13, decision D2); actors have an id and a name too. */
+  private readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
   /** Field key → suggestions, for the query builder. */
   readonly suggestions = computed<Record<string, Label[]>>(() => ({
     tag: this.labels.tags(),
     genre: this.labels.genres(),
+    actor: this.actors.list(),
   }));
   /** Condition id → the backend's rejection of that condition in the last search, shown under the row. */
   readonly conditionErrors = signal<Record<number, string>>({});
@@ -202,6 +207,10 @@ export class SearchPage implements OnInit {
   }
 
   onLabelSearch(event: LabelSearch): void {
+    if (event.field === 'actor') {
+      this.actors.search(event.q);
+      return;
+    }
     const kind = event.field === 'tag' ? 'tag' : event.field === 'genre' ? 'genre' : null;
     if (!kind) return;
     this.labels.search(kind, event.q);

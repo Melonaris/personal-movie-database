@@ -33,11 +33,24 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 
 	/** Whether the field is stored, i.e. has a {@code field_definition} row and a state of its own. */
 	public boolean stored() {
-		return kind != FieldKind.COMPUTED;
+		return kind == FieldKind.COLUMN || kind == FieldKind.JOIN;
 	}
 
 	public boolean readOnly() {
-		return kind == FieldKind.COMPUTED;
+		return kind == FieldKind.COMPUTED || kind == FieldKind.SEARCH;
+	}
+
+	/**
+	 * Whether the field only exists for the search (step 13, decision D2: {@code actor}): no value of the entry, no
+	 * field state, not in forms, detail rows, tasks, export or sorting.
+	 */
+	public boolean searchOnly() {
+		return kind == FieldKind.SEARCH;
+	}
+
+	/** Whether the entry has a state for this field ({@code fieldStates}): every field but the search-only ones. */
+	public boolean hasState() {
+		return kind != FieldKind.SEARCH;
 	}
 
 	/**
@@ -82,7 +95,7 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		if (kind == FieldKind.COMPUTED) {
 			ops.add(Operator.HAS_VALUE);
 		}
-		else if (kind == FieldKind.JOIN) {
+		else if (kind == FieldKind.JOIN || kind == FieldKind.SEARCH) {
 			ops.add(Operator.HAS_VALUE);
 			ops.add(Operator.IS_MISSING);
 		}

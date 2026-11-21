@@ -37,3 +37,26 @@ export function labelSuggestions(
     search: (kind, q) => queries[kind].next(q),
   };
 }
+
+/** Suggestions of one kind (step 13: the actors of the search's `actor` condition): the latest answer. */
+export interface Suggestions<T> {
+  readonly list: Signal<T[]>;
+  search(q: string): void;
+}
+
+/**
+ * Like {@link labelSuggestions} for a single list, e.g. the actor suggestions (decision D2, the page passes
+ * `personService.search.bind(personService)`): an older query that hasn't answered yet is dropped; a failed search
+ * leaves the list as it was.
+ */
+export function latestSuggestions<T>(search: (q: string) => Observable<T[]>, destroyRef?: DestroyRef): Suggestions<T> {
+  const list = signal<T[]>([]);
+  const queries = new Subject<string>();
+  queries
+    .pipe(
+      switchMap((q) => search(q).pipe(catchError(() => EMPTY))),
+      takeUntilDestroyed(destroyRef),
+    )
+    .subscribe((answer) => list.set(answer));
+  return { list: list.asReadonly(), search: (q) => queries.next(q) };
+}

@@ -7,5 +7,10 @@ public enum FieldKind {
 	/** a link table (tags, genres), registered by hand */
 	JOIN,
 	/** read-only, computed from other tables, registered by hand; has no field_definition row */
-	COMPUTED
+	COMPUTED,
+	/**
+	 * search-only (step 13, decision D2: {@code actor}), registered by hand: only a search condition; no value of the
+	 * entry, no field state, no task, no field_definition row, not in forms, export or sorting
+	 */
+	SEARCH
 }

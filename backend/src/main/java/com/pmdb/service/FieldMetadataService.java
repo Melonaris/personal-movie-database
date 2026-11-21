@@ -85,6 +85,9 @@ public class FieldMetadataService {
 	/** Join fields and computed fields. They have no column on {@code entry}, so there is no annotation to read. */
 	static List<FieldMetadata> handRegistered() {
 		return List.of(join("genre", "Genres", "genres.name"), join("tag", "Tags", "tags.name"),
+				// step 13, decision D2: "actor is ..." in the search only
+				new FieldMetadata("actor", "Actor", FieldType.MULTI, FieldType.MULTI, FieldKind.SEARCH, AppliesTo.ALL,
+						true, false, false, null, null, List.of(), false, null),
 				computed("lastWatched", "Last watched", FieldType.DATE, AppliesTo.MOVIE, List.of()),
 				computed("seasonCount", "Seasons", FieldType.NUMBER, AppliesTo.SERIES, List.of()),
 				computed("totalEpisodes", "Total episodes", FieldType.NUMBER, AppliesTo.SERIES, List.of()),
@@ -180,8 +183,8 @@ public class FieldMetadataService {
 			FieldDefinition row = rows.get(f.key());
 			if (!f.stored()) {
 				if (row != null) {
-					errors.add("'" + f.key() + "' is a computed field but has a field_definition row;"
-							+ " computed fields hold no value of their own and must not have one");
+					errors.add("'" + f.key() + "' is a computed or search-only field but has a field_definition row;"
+							+ " such fields hold no value of their own and must not have one");
 				}
 				result.put(f.key(), f);
 				continue;

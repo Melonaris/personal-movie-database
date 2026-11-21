@@ -234,7 +234,11 @@ class HiddenModeLeakTest {
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
-				"/api/people/{id}/entries");
+				"/api/people/{id}/entries", "/api/people");
+		// actor suggestions (D2) never offer an actor normal mode can't see
+		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
+		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
+		assertThat(read(api.get(full, "/api/people?q=" + SECRET))).hasSize(3);
 		// the preview really ran and left out the hidden genre (TMDB's Crime, linked to the hidden genre row)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres").toString())
 			.contains("Drama")
@@ -689,6 +693,23 @@ class HiddenModeLeakTest {
 		}
 		// everything visible and live: one entry, counted once
 		assertThat(read(search(normal, null)).get("total").asLong()).isEqualTo(1);
+		// step 13, D2: an actor normal mode can't see matches nothing, exactly like a name no actor has
+		String secretActor = "\"" + SECRET + " actor\"";
+		for (String value : List.of(secretActor, "\"" + SECRET + " only-hidden-actor\"", "\"" + SECRET
+				+ " only-trashed-actor\"")) {
+			for (String cmp : List.of("EQ", "NEQ", "IN")) {
+				String v = cmp.equals("IN") ? "[" + value + "]" : value;
+				String none = cmp.equals("IN") ? "[\"nonexistent\"]" : "\"nonexistent\"";
+				MockHttpServletResponse r = search(normal, cond("actor", cmp, v));
+				assertNoTrace("actor " + cmp + " " + value, r);
+				assertThat(r.getContentAsString()).as("actor " + cmp + " " + value)
+					.isEqualTo(search(normal, cond("actor", cmp, none)).getContentAsString());
+			}
+		}
+		assertThat(read(search(normal, cond("actor", "HAS_VALUE", null))).get("total").asLong())
+			.as("the visible movie's only actor is hidden").isZero();
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("actor", "EQ", secretActor)))))
+			.containsExactly("Heat");
 		// a hidden tag's or genre's name matches nothing, exactly like a name that doesn't exist
 		for (String field : List.of("tag", "genre")) {
 			String name = field.equals("tag") ? secretTag : secretGenre;

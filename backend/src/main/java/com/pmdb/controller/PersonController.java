@@ -8,6 +8,7 @@ import com.pmdb.controller.mapper.EntryMapper;
 import com.pmdb.model.SessionContext;
 import com.pmdb.service.PersonService;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code /api/people/{id}} itself: that is the full-only {@code FullAccessPersonController}, which must answer every
  * other session exactly like an unknown path (no 405 from a method this controller maps).
  * <ul>
+ * <li>{@code GET /api/people?q=&limit=}: actor suggestions (decision D2), the actors the session can see</li>
  * <li>{@code GET /api/people/{id}/entries}: the person page (decision D1): the actor and every live entry the session
  * can see with a role of it</li>
  * <li>{@code PUT /api/people/{id}/picture} {@code {pictureUrl}}: sets or changes the picture (http / https, at most
@@ -46,6 +49,13 @@ public class PersonController {
 		this.people = people;
 		this.mapper = mapper;
 		this.entries = entries;
+	}
+
+	/** Actor suggestions (decision D2): the actors the session can see whose name contains {@code q}, by name. */
+	@GetMapping
+	public List<PersonView> search(SessionContext ctx, @RequestParam(required = false) String q,
+			@RequestParam(defaultValue = "20") int limit) {
+		return mapper.toViews(ctx, people.search(ctx, q, limit));
 	}
 
 	@GetMapping("/{id}/entries")

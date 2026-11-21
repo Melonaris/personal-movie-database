@@ -175,6 +175,15 @@ describe('SearchPage', () => {
     page_().onLabelSearch({ field: 'title', q: 'x' });
   });
 
+  it('asks for actor suggestions for the actor condition (step 13, D2)', async () => {
+    await render(NORMAL_FIELDS);
+    page_().onLabelSearch({ field: 'actor', q: 'sell' });
+    const req = http.expectOne((r) => r.url === '/api/people');
+    expect(req.request.params.get('q')).toBe('sell');
+    req.flush([{ id: 'p1', name: 'Peter Sellers' }]);
+    expect(page_().suggestions()['actor']).toEqual([{ id: 'p1', name: 'Peter Sellers' }]);
+  });
+
   describe('saved searches', () => {
     const SAVED: SavedSearch = {
       id: 's1',

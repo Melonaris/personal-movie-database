@@ -315,8 +315,10 @@ class SearchServiceTest {
 
 	@Test
 	void everyComputedFieldHasASearchRule() {
-		assertThat(metadata.fields(true).stream().filter(f -> f.readOnly()).map(f -> f.key()))
+		assertThat(metadata.fields(true).stream().filter(f -> f.readOnly() && !f.searchOnly()).map(f -> f.key()))
 			.containsExactlyInAnyOrderElementsOf(SpecificationBuilder.COMPUTED_FIELDS);
+		// step 13, D2: the one search-only field, with its own rule (SpecificationBuilder.actor)
+		assertThat(metadata.fields(true).stream().filter(f -> f.searchOnly()).map(f -> f.key())).containsExactly("actor");
 	}
 
 	@Test
