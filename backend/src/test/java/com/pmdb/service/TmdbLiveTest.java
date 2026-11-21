@@ -76,6 +76,12 @@ class TmdbLiveTest {
 		});
 		assertThat(heat.seasons()).isNull();
 		assertThat(heat.seriesStatus()).isNull();
+		// step 13: the cast comes with the details request, each actor with a role key
+		assertThat(heat.cast()).hasSizeGreaterThan(20).first().satisfies(m -> {
+			assertThat(m.name()).isNotBlank();
+			assertThat(m.order()).isZero();
+			assertThat(m.roles()).isNotEmpty().allSatisfy(r -> assertThat(r.tmdbRoleKey()).isNotBlank());
+		});
 	}
 
 	@Test
@@ -93,6 +99,9 @@ class TmdbLiveTest {
 			assertThat(s.episodeCount()).isPositive();
 		});
 		assertThat(bb.seasons()).extracting(SeasonInfo::seasonNumber).isSorted().doesNotHaveDuplicates();
+		// step 13: the cast of all seasons, with episode counts
+		assertThat(bb.cast()).isNotEmpty().first().satisfies(m -> assertThat(m.roles()).allSatisfy(
+				r -> assertThat(r.episodeCount()).isPositive()));
 	}
 
 	/**
