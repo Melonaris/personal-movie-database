@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { SESSION_CHANNEL } from '../../services/auth.service';
 import { PageLoadService } from '../../services/page-load.service';
 import { LoginPage } from './login.page';
 
@@ -18,7 +19,8 @@ describe('LoginPage', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: PageLoadService, useValue: { load } },
+        { provide: PageLoadService, useValue: { load, reload: vi.fn() } },
+        { provide: SESSION_CHANNEL, useValue: null },
       ],
     });
     http = TestBed.inject(HttpTestingController);

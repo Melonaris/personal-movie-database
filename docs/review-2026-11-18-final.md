@@ -386,7 +386,8 @@ How it was checked besides reading: both production builds and the build check w
 - **Benefit:** the full build and its rendered data disappear from every tab as soon as the session changes in one, which is what decision 4 meant. Small for a single-user app on localhost.
 - **Recommendation:** optional; do it if the browser is ever shared, otherwise document it next to residual risk 5.
 - **Layer:** frontend · **Size:** M · **Depends on:** none
-- Status: open (needs the user's go)
+- User decision (2026-11-21): apply
+- Status: done (`AuthService` posts `changed` on the `BroadcastChannel` `session` (token `SESSION_CHANNEL`, null where the browser has none) after a login and when the session this page had confirmed ends (logout, 401); every other tab loads its page again (`PageLoadService.reload`: the current URL, the login page loads the library instead). No loops: a page that is already being replaced neither posts nor loads again, and a 401 posts only if this page had confirmed the session (a tab another tab loaded again never had). Specs first in `auth.service.spec.ts` (6 new, failing on "not posted" / "not reloaded" before the fix) and a new `page-load.service.spec.ts`; both production builds open the channel `session` and the build check passes. Manual check on an isolated Compose stack with two tabs: full logout in A → B reloaded into the normal login; normal login in A → B on the normal library; full login in A without logout → B on the full library; session deleted in the DB, then a 401 in A → both on the normal login; no further page loads in either tab afterwards)
 
 ### Step 12 review notes → findings
 

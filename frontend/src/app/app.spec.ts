@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
-import { AuthService } from './services/auth.service';
+import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
 
 describe('App', () => {
@@ -14,7 +14,8 @@ describe('App', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: PageLoadService, useValue: { load: vi.fn() } },
+        { provide: PageLoadService, useValue: { load: vi.fn(), reload: vi.fn() } },
+        { provide: SESSION_CHANNEL, useValue: null },
       ],
     }).compileComponents();
   });

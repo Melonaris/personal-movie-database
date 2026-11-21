@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { authInterceptor } from '../interceptors/auth.interceptor';
 import { FULL_FIELDS } from '../testing/test-entries';
-import { AuthService } from './auth.service';
+import { AuthService, SESSION_CHANNEL } from './auth.service';
 import { FieldService } from './field.service';
 import { PageLoadService } from './page-load.service';
 
@@ -13,22 +13,41 @@ describe('AuthService', () => {
   let auth: AuthService;
   let http: HttpTestingController;
   let load: ReturnType<typeof vi.fn>;
+  let reload: ReturnType<typeof vi.fn>;
+  // A real channel per test with a name of its own (specs of other files run in parallel); `otherTab` is a second
+  // channel on it, as another tab of the app would have.
+  let channel: BroadcastChannel;
+  let otherTab: BroadcastChannel;
+  let posted: ReturnType<typeof vi.spyOn>;
+  let received: unknown[];
 
   beforeEach(() => {
     load = vi.fn();
+    reload = vi.fn();
+    const name = `test-${crypto.randomUUID()}`;
+    channel = new BroadcastChannel(name);
+    otherTab = new BroadcastChannel(name);
+    received = [];
+    otherTab.onmessage = (event: MessageEvent) => received.push(event.data);
+    posted = vi.spyOn(channel, 'postMessage');
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        { provide: PageLoadService, useValue: { load } },
+        { provide: PageLoadService, useValue: { load, reload } },
+        { provide: SESSION_CHANNEL, useValue: channel },
       ],
     });
     auth = TestBed.inject(AuthService);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    channel.close();
+    otherTab.close();
+  });
 
   async function login(status: number): Promise<string> {
     const result = auth.login('secret');
@@ -37,6 +56,19 @@ describe('AuthService', () => {
     expect(req.request.body).toEqual({ password: 'secret' });
     req.flush(null, { status, statusText: String(status) });
     return result;
+  }
+
+  /** The session the guard confirmed when this page was loaded. */
+  async function confirmedSession(): Promise<void> {
+    const ok = firstValueFrom(auth.check());
+    http.expectOne('/api/auth/session').flush(null, { status: 204, statusText: 'No Content' });
+    expect(await ok).toBe(true);
+  }
+
+  function apiCallAnswers401(): Promise<unknown> {
+    const call = firstValueFrom(TestBed.inject(HttpClient).get('/api/entries')).catch(() => 'failed');
+    http.expectOne('/api/entries').flush(null, { status: 401, statusText: 'Unauthorized' });
+    return call;
   }
 
   it('a successful login marks the session as logged in and loads the app again', async () => {
@@ -52,6 +84,8 @@ describe('AuthService', () => {
     expect(await login(429)).toBe('limited');
     expect(await login(500)).toBe('error');
     expect(load).not.toHaveBeenCalled();
+    // nothing changed, so the other tabs aren't told
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it('checks the session with the backend', async () => {
@@ -66,10 +100,11 @@ describe('AuthService', () => {
     expect(auth.loggedIn()).toBe(false);
     // the session check itself never reloads (it is how the guard finds out)
     expect(load).not.toHaveBeenCalled();
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it('logout calls the backend, forgets the session and the field list, and loads the login page', async () => {
-    await login(204);
+    await confirmedSession();
     const fields = TestBed.inject(FieldService);
     const loaded = firstValueFrom(fields.load());
     http.expectOne('/api/fields').flush(FULL_FIELDS);
@@ -79,7 +114,7 @@ describe('AuthService', () => {
     await out;
     expect(auth.loggedIn()).toBe(false);
     expect(fields.fields()).toEqual([]);
-    expect(load).toHaveBeenLastCalledWith('/login');
+    expect(load).toHaveBeenCalledExactlyOnceWith('/login');
   });
 
   it('logout loads the login page even when the backend is gone', async () => {
@@ -90,11 +125,67 @@ describe('AuthService', () => {
   });
 
   it('a 401 from any API call ends the session and loads the login page', async () => {
-    await login(204);
-    const call = firstValueFrom(TestBed.inject(HttpClient).get('/api/entries')).catch(() => 'failed');
-    http.expectOne('/api/entries').flush(null, { status: 401, statusText: 'Unauthorized' });
-    expect(await call).toBe('failed');
+    await confirmedSession();
+    expect(await apiCallAnswers401()).toBe('failed');
     expect(auth.loggedIn()).toBe(false);
-    expect(load).toHaveBeenLastCalledWith('/login');
+    expect(load).toHaveBeenCalledExactlyOnceWith('/login');
+  });
+
+  describe('other tabs (review R52)', () => {
+    it('a login tells the other tabs exactly once', async () => {
+      await login(204);
+      expect(posted).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(received).toHaveLength(1));
+    });
+
+    it('a logout tells the other tabs exactly once', async () => {
+      await confirmedSession();
+      const out = auth.logout();
+      http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+      await out;
+      expect(posted).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(received).toHaveLength(1));
+    });
+
+    it('a 401 of the session this page confirmed tells the other tabs exactly once', async () => {
+      await confirmedSession();
+      await apiCallAnswers401();
+      await apiCallAnswers401();
+      expect(posted).toHaveBeenCalledOnce();
+      expect(load).toHaveBeenCalledExactlyOnceWith('/login');
+    });
+
+    it('a message from another tab loads the page again, and nothing that follows tells the other tabs', async () => {
+      await confirmedSession();
+      otherTab.postMessage('changed');
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(posted).not.toHaveBeenCalled();
+      // a request still running when the message came now answers 401: the page is already being loaded again
+      await apiCallAnswers401();
+      expect(posted).not.toHaveBeenCalled();
+      expect(load).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('a 401 without a session this page confirmed (a tab another tab loaded again) tells no one', async () => {
+      await apiCallAnswers401();
+      expect(load).toHaveBeenCalledExactlyOnceWith('/login');
+      expect(posted).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('SESSION_CHANNEL', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is a channel with a neutral name, and none where the browser has no BroadcastChannel', () => {
+    const channel = TestBed.inject(SESSION_CHANNEL);
+    expect(channel).toBeInstanceOf(BroadcastChannel);
+    expect(channel?.name).toBe('session');
+    channel?.close();
+    TestBed.resetTestingModule();
+
+    vi.stubGlobal('BroadcastChannel', undefined);
+    expect(TestBed.inject(SESSION_CHANNEL)).toBeNull();
   });
 });
