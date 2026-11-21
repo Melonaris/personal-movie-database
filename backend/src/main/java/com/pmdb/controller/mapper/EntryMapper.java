@@ -1,6 +1,7 @@
 package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.PageResponse;
+import com.pmdb.controller.dto.cast.CastPickRequest;
 import com.pmdb.controller.dto.entry.EntryRequest;
 import com.pmdb.controller.dto.entry.EntryResponse;
 import com.pmdb.controller.dto.entry.EntryView;
@@ -9,6 +10,7 @@ import com.pmdb.controller.dto.entry.FullSimilarEntryResponse;
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.entry.SimilarEntryResponse;
 import com.pmdb.controller.dto.entry.SimilarEntryView;
+import com.pmdb.model.CastPick;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.SeasonInfo;
@@ -71,8 +73,12 @@ public interface EntryMapper {
 
 	@Mapping(target = "present", source = "request.presentFields")
 	@Mapping(target = "hidden", source = "hiddenFlag")
-	@Mapping(target = "addCast", ignore = true) // the request property follows in step 13.6
 	EntryInput toInput(EntryRequest request, Boolean hiddenFlag);
+
+	/** One {@code addCast} item; an absent {@code voice} is false. */
+	default CastPick toPick(CastPickRequest pick) {
+		return new CastPick(pick.tmdbRoleKey(), pick.character(), Boolean.TRUE.equals(pick.voice()));
+	}
 
 	SeasonInfo toSeason(SeasonDto season);
 

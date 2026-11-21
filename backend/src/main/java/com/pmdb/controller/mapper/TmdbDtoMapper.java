@@ -2,9 +2,11 @@ package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.tmdb.FullTmdbPreviewResponse;
+import com.pmdb.controller.dto.tmdb.TmdbCastMemberDto;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbGenreDto;
 import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
+import com.pmdb.controller.dto.tmdb.TmdbRoleDto;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
 import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
 import com.pmdb.model.SeasonInfo;
@@ -53,7 +55,24 @@ public interface TmdbDtoMapper {
 				: values.genres().stream().map(g -> new TmdbGenreDto(g.tmdbGenreId(), g.name())).toList();
 	}
 
-	TmdbDiffResponse toDiff(TmdbDiff diff);
+	/** The comparison screen: the two sides without a cast (the cast is no field), the cast and attached keys apart. */
+	default TmdbDiffResponse toDiff(TmdbDiff diff) {
+		return new TmdbDiffResponse(diff.entryId(), diff.tmdbId(), diff.differing(), side(diff.current()),
+				side(diff.tmdb()), toCast(diff.cast()), diff.attachedRoleKeys().stream().sorted().toList());
+	}
+
+	/** One side of the comparison screen: {@link #toValues} without {@code cast}. */
+	@Mapping(target = "genres", expression = "java(genres(values))")
+	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
+	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
+	@Mapping(target = "cast", ignore = true)
+	TmdbValuesResponse side(TmdbValues values);
+
+	List<TmdbCastMemberDto> toCast(List<TmdbValues.CastMember> cast);
+
+	TmdbCastMemberDto toCastMember(TmdbValues.CastMember member);
+
+	TmdbRoleDto toRole(TmdbValues.Role role);
 
 	default Integer year(LocalDate date) {
 		return date == null ? null : date.getYear();

@@ -2,6 +2,7 @@ package com.pmdb.controller.dto.entry;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.pmdb.controller.dto.cast.CastPickRequest;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -32,6 +34,9 @@ import java.util.Set;
  * {@code genre}; when both are present, the entry gets the union. Needs the entry's {@code tmdbId}.</li>
  * <li>{@code seasons}: series only; replaces all seasons of the series (null or empty removes them). Not a field:
  * {@code seasonCount} and {@code totalEpisodes} are computed from them.</li>
+ * <li>{@code addCast} (step 13): roles picked from the TMDB cast of the entry's TMDB title
+ * ({@code [{tmdbRoleKey, character, voice}]}, at most 200), only ever added; not a field. The server resolves every key
+ * against TMDB (see {@code CastService.resolve}).</li>
  * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
  * <li>{@code hidden}: full mode only. Kept as the raw JSON value and only interpreted for a full session (see the
  * entry mapper): a typed {@code Boolean} would turn {@code "hidden":"x"} into a 400 in normal mode and so reveal the
@@ -79,6 +84,9 @@ public class EntryRequest {
 	private List<@NotNull(message = "must only contain TMDB genre ids") @Min(value = 1, message = "must only contain TMDB genre ids") Integer> tmdbGenreIds;
 
 	private List<@Valid SeasonDto> seasons;
+
+	@Size(max = 200, message = "must have at most 200 items")
+	private List<@NotNull(message = "must not be null") @Valid CastPickRequest> addCast;
 
 	private Set<@NotBlank(message = "must only contain field keys") String> unknownFields;
 
@@ -228,6 +236,15 @@ public class EntryRequest {
 	public void setSeasons(List<SeasonDto> seasons) {
 		this.seasons = seasons;
 		present("seasons");
+	}
+
+	public List<CastPickRequest> getAddCast() {
+		return addCast;
+	}
+
+	/** Not a field (no field key in {@link #getPresentFields()}): roles to add, null or empty = none. */
+	public void setAddCast(List<CastPickRequest> addCast) {
+		this.addCast = addCast;
 	}
 
 	public Set<String> getUnknownFields() {

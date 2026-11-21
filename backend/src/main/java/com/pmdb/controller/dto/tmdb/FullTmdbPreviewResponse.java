@@ -15,6 +15,6 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FullTmdbPreviewResponse(EntryType type, Integer tmdbId, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		List<TmdbGenreDto> genres, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes, boolean hidden)
-		implements TmdbPreviewView {
+		List<TmdbGenreDto> genres, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes,
+		List<TmdbCastMemberDto> cast, boolean hidden) implements TmdbPreviewView {
 }

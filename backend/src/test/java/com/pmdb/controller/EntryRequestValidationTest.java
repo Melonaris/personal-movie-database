@@ -2,13 +2,19 @@ package com.pmdb.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.pmdb.controller.dto.cast.CastPickRequest;
 import com.pmdb.controller.dto.entry.EntryRequest;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.field.EntryField;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.lang.reflect.Field;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
@@ -37,6 +43,31 @@ class EntryRequestValidationTest {
 							f.isAnnotationPresent(Max.class) ? f.getAnnotation(Max.class).value() : null)));
 		assertThat(declared).isNotEmpty();
 		assertThat(request).isEqualTo(declared);
+	}
+
+	/** Step 13: {@code addCast} items (at most 200; a key of at most 100 characters; a character of at most 200). */
+	@Test
+	void addCastIsValidated() {
+		try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+			Validator validator = factory.getValidator();
+			EntryRequest ok = new EntryRequest();
+			ok.setAddCast(List.of(new CastPickRequest("abc#1", "x".repeat(200), null),
+					new CastPickRequest("k".repeat(100), null, true)));
+			assertThat(validator.validate(ok)).isEmpty();
+			assertThat(ok.getPresentFields()).as("no field").isEmpty();
+
+			EntryRequest bad = new EntryRequest();
+			bad.setAddCast(Arrays.asList(new CastPickRequest(" ", null, null), new CastPickRequest("k".repeat(101), null,
+					null), new CastPickRequest("k", "x".repeat(201), null), null));
+			assertThat(validator.validate(bad)).extracting(v -> v.getPropertyPath().toString())
+				.containsExactlyInAnyOrder("addCast[0].tmdbRoleKey", "addCast[1].tmdbRoleKey", "addCast[2].character",
+						"addCast[3].<list element>");
+
+			EntryRequest tooMany = new EntryRequest();
+			tooMany.setAddCast(Collections.nCopies(201, new CastPickRequest("k", null, null)));
+			assertThat(validator.validate(tooMany)).extracting(v -> v.getPropertyPath().toString())
+				.containsExactly("addCast");
+		}
 	}
 
 	private static String bounds(Long min, Long max) {

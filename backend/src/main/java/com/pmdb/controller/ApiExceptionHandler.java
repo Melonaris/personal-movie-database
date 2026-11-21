@@ -51,8 +51,12 @@ public class ApiExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
-	/** Request properties whose mistyped values are reported with their full position. */
-	private static final java.util.Set<String> POSITIONED = java.util.Set.of("entries", "filter", "sort");
+	/**
+	 * Request properties whose mistyped or invalid values are reported with their full position (import files, search
+	 * trees, and since step 13 the picked roles {@code addCast[i]} and the import's actors {@code people[i]}).
+	 */
+	private static final java.util.Set<String> POSITIONED = java.util.Set.of("entries", "filter", "sort", "addCast",
+			"people");
 
 	private final FieldMetadataService metadata;
 
@@ -69,10 +73,11 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ResponseEntity<ErrorResponse> invalidRequest(MethodArgumentNotValidException e) {
 		Map<String, String> errors = new LinkedHashMap<>();
-		e.getBindingResult()
-			.getFieldErrors()
-			.forEach(f -> errors.putIfAbsent(fieldKey(f.getField()), labelled(fieldKey(f.getField()),
-					f.getDefaultMessage())));
+		for (var f : e.getBindingResult().getFieldErrors()) {
+			String key = fieldKey(f.getField());
+			// lists whose items the user must find again keep the position, e.g. addCast[3].tmdbRoleKey
+			errors.putIfAbsent(POSITIONED.contains(key) ? f.getField() : key, labelled(key, f.getDefaultMessage()));
+		}
 		return badRequest(errors);
 	}
 

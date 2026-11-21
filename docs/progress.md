@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13, sub-task 13.6 (controllers, DTOs, mappers, leak tests). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.7 (frontend cast picker). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -162,7 +162,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 13.3 PersonRepository, CastRoleRepository, VisibilitySpecs (personVisibleTo, personHiddenFrom, castVisibleTo, linkedPersonVisibleTo), CastSpecs, ArchitectureTest (`GUARDED_REPOSITORIES`), `VisibilitySpecsTest` actor cases
 - [x] 13.4 TMDB credits (append_to_response), TmdbMapper cast, recorded fixtures (re-recorded details + two-role movie + animated titles with voice roles). Recorded 2026-11-21 from the real TMDB: movie-949, 120, tv-1396, 100088 again with their cast (and the search fixtures; no exact-value test changed), new movie-935 (Dr. Strangelove: one "A / B / C" text), movie-862 (Toy Story: voice), tv-61617 (Over the Garden Wall: animated series, episode counts, actors in several roles). TMDB lists no actor as two credits in any title checked (935, 816, 9327, 9602, 9820, 165, 2757, 458723, 181886, 762, 83542, 11898, 103328: always one "A / B" text), so that form is the derived edge fixture movie-990200 (from 935, in the recorder).
 - [x] 13.5 Services: CastService, PersonService, TmdbService cast, EntryService addCast (also `TmdbTitles`: the one place that fetches a TMDB title, used by `TmdbService`, `LabelService` and `CastService`; `PictureUrls`: the URL rule; `CastServiceTest`, `PictureUrlsTest`)
-- [ ] 13.6 Controllers, DTOs, mappers (incl. @FullAccessOnly PATCH /api/people/{id}), HiddenModeLeakTest (seed, WRITE_ENDPOINT_TESTS, FULL_ONLY_ENDPOINTS)
+- [x] 13.6 Controllers, DTOs, mappers (incl. @FullAccessOnly PATCH /api/people/{id}), HiddenModeLeakTest (seed, WRITE_ENDPOINT_TESTS, FULL_ONLY_ENDPOINTS). `CastController`, `PersonController`, `FullAccessPersonController`, `controller/dto/cast/`, `CastMapper`; the role DTO is one type carrying a `PersonView` (normal `PersonResponse` / full `FullPersonResponse`) instead of two role DTOs; Bean Validation errors of `addCast` keep their position (`ApiExceptionHandler.POSITIONED`); `CastTest`, leak test seed with a hidden actor, an actor only on a hidden entry and one only on a trashed entry, residual risks 4 and 7 tests
 - [ ] 13.7 Frontend: cast picker on the preview and the refresh page
 - [ ] 13.8 Frontend: entry page cast, pictures and stand-in, person-options slot (.full) + service, build check
 - [ ] 13.9 Export and import (file version 2)

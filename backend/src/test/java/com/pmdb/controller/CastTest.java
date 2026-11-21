@@ -1,0 +1,262 @@
+package com.pmdb.controller;
+
+import static com.pmdb.controller.EntryApi.body;
+import static com.pmdb.controller.EntryApi.movie;
+import static com.pmdb.controller.EntryApi.ok;
+import static com.pmdb.controller.EntryApi.read;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.TmdbWireMockConfiguration;
+import com.pmdb.security.AuthTestSupport;
+import jakarta.servlet.http.Cookie;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The cast API end to end (plan.md → Feature 5, step 13): picking roles in the add flow and on the comparison screen,
+ * the entry page's roles, editing and removing them, pictures, and hiding an actor in full mode. The hidden-mode
+ * checklist cases are in HiddenModeLeakTest, the service rules in CastServiceTest.
+ */
+@Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
+@SpringBootTest
+@AutoConfigureMockMvc
+class CastTest {
+
+	/** Dr. Strangelove (935): Peter Sellers' three characters. */
+	static final String MANDRAKE = "52fe4290c3a36847f80287ad#1";
+
+	static final String MUFFLEY = "52fe4290c3a36847f80287ad#2";
+
+	static final String STRANGELOVE = "52fe4290c3a36847f80287ad#3";
+
+	/** Over the Garden Wall (61617): Elijah Wood as Wirt (voice, 10 episodes). */
+	static final String WIRT = "5469f8fbeaeb816b58003226";
+
+	@Autowired
+	MockMvc mvc;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	EntryApi api;
+
+	Cookie normal;
+
+	Cookie full;
+
+	@BeforeEach
+	void login() throws Exception {
+		TestData.wipe(jdbc);
+		api = new EntryApi(mvc);
+		normal = AuthTestSupport.normal(mvc);
+		full = AuthTestSupport.full(mvc);
+	}
+
+	@AfterEach
+	void clean() {
+		TestData.wipe(jdbc);
+	}
+
+	private static Map<String, Object> pick(String key, String character, boolean voice) {
+		Map<String, Object> pick = new LinkedHashMap<>();
+		pick.put("tmdbRoleKey", key);
+		pick.put("character", character);
+		pick.put("voice", voice);
+		return pick;
+	}
+
+	private JsonNode cast(Cookie session, UUID entry) throws Exception {
+		return ok(api.get(session, "/api/entries/" + entry + "/cast"));
+	}
+
+	@Test
+	void theAddFlowAttachesTheTickedRolesOnlyAndTheEntryPageListsThem() throws Exception {
+		JsonNode preview = ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=935"));
+		JsonNode sellers = preview.get("cast").get(0);
+		assertThat(sellers.get("name").asString()).isEqualTo("Peter Sellers");
+		assertThat(sellers.get("order").asInt()).isZero();
+		assertThat(sellers.get("roles").findValuesAsString("tmdbRoleKey")).containsExactly(MANDRAKE, MUFFLEY, STRANGELOVE);
+		assertThat(sellers.get("roles").get(0).get("voice").asBoolean()).isFalse();
+		assertThat(sellers.has("profilePath")).as("no photos in the picking list").isFalse();
+
+		// two roles of one actor ticked, one with the voice flag changed and its character edited
+		JsonNode created = api.createFromPreview(normal, "MOVIE", 935, Map.of("addCast",
+				List.of(pick(MANDRAKE, "Group Capt. Lionel Mandrake", false), pick(STRANGELOVE, " Dr. S ", true))));
+		UUID id = UUID.fromString(created.get("id").asString());
+		assertThat(created.has("cast")).as("the entry response is unchanged").isFalse();
+
+		JsonNode roles = cast(normal, id);
+		assertThat(roles).hasSize(2);
+		assertThat(roles.findValuesAsString("character")).containsExactly("Dr. S", "Group Capt. Lionel Mandrake");
+		assertThat(roles.get(0).get("voice").asBoolean()).isTrue();
+		assertThat(roles.get(0).get("order").asInt()).isZero();
+		assertThat(roles.get(0).has("episodeCount")).isFalse();
+		JsonNode person = roles.get(0).get("person");
+		assertThat(person.get("name").asString()).isEqualTo("Peter Sellers");
+		assertThat(person.get("tmdbPersonId").asInt()).isEqualTo(12446);
+		assertThat(person.get("tmdbProfilePath").asString()).startsWith("/");
+		assertThat(person.has("pictureUrl")).isFalse();
+		assertThat(person.has("hidden")).isFalse();
+		assertThat(roles.get(1).at("/person/id")).isEqualTo(person.get("id"));
+		// full mode's actor carries its flag
+		assertThat(cast(full, id).get(0).at("/person/hidden").asBoolean()).isFalse();
+	}
+
+	@Test
+	void anAnimatedSeriesKeepsVoiceRolesAndEpisodeCounts() throws Exception {
+		JsonNode preview = ok(api.get(normal, "/api/tmdb/preview?type=SERIES&tmdbId=61617"));
+		JsonNode wirt = preview.get("cast").get(0).get("roles").get(0);
+		assertThat(wirt.get("character").asString()).isEqualTo("Wirt");
+		assertThat(wirt.get("voice").asBoolean()).isTrue();
+		assertThat(wirt.get("episodeCount").asInt()).isEqualTo(10);
+		JsonNode created = api.createFromPreview(normal, "SERIES", 61617,
+				Map.of("addCast", List.of(pick(WIRT, "Wirt", true))));
+		JsonNode role = cast(normal, UUID.fromString(created.get("id").asString())).get(0);
+		assertThat(role.get("episodeCount").asInt()).isEqualTo(10);
+		assertThat(role.get("voice").asBoolean()).isTrue();
+		assertThat(role.at("/person/name").asString()).isEqualTo("Elijah Wood");
+	}
+
+	@Test
+	void theComparisonScreenShowsAttachedRolesAndAttachesMoreWithTheSameSave() throws Exception {
+		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+		JsonNode diff = ok(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
+		assertThat(diff.get("differing")).isEmpty();
+		assertThat(diff.get("cast")).as("the Cast section also when no field differs").hasSize(20);
+		assertThat(diff.get("attachedRoleKeys").toString()).isEqualTo("[\"" + MANDRAKE + "\"]");
+		assertThat(diff.get("current").has("cast")).isFalse();
+		assertThat(diff.get("tmdb").has("cast")).isFalse();
+
+		MockHttpServletResponse updated = api.update(normal, id,
+				body().with("addCast", List.of(pick(MUFFLEY, "Muffley", false), pick(MANDRAKE, "again", true))));
+		assertThat(updated.getStatus()).as(updated.getContentAsString()).isEqualTo(200);
+		assertThat(cast(normal, id).findValuesAsString("character")).containsExactlyInAnyOrder("Mandrake", "Muffley");
+		assertThat(ok(api.get(normal, "/api/entries/" + id + "/tmdb-diff")).get("attachedRoleKeys")).hasSize(2);
+		// the task endpoint takes the same request
+		MockHttpServletResponse task = api.send(normal, HttpMethod.PATCH, "/api/entries/" + id + "/fields",
+				body().with("addCast", List.of(pick(STRANGELOVE, null, false))).json());
+		assertThat(task.getStatus()).as(task.getContentAsString()).isEqualTo(200);
+		assertThat(cast(normal, id)).hasSize(3);
+	}
+
+	@Test
+	void addCastErrorsAreKeyedAndNothingIsSaved() throws Exception {
+		record Case(String body, String key) {
+		}
+		for (Case c : List.of(
+				new Case(movie("No TMDB").with("addCast", List.of(pick(MANDRAKE, null, false))).json(), "addCast"),
+				new Case(movie("Unknown").known("tmdbId", 1).with("addCast", List.of(pick(MANDRAKE, null, false))).json(),
+						"tmdbId"),
+				new Case(movie("Foreign key").known("tmdbId", 935)
+					.with("addCast", List.of(pick(MANDRAKE, null, false), pick("not-a-role", null, false)))
+					.json(), "addCast[1].tmdbRoleKey"),
+				new Case(movie("Blank key").known("tmdbId", 935).with("addCast", List.of(Map.of("tmdbRoleKey", " ")))
+					.json(), "addCast[0].tmdbRoleKey"),
+				new Case(movie("Long").known("tmdbId", 935)
+					.with("addCast", List.of(pick(MANDRAKE, "x".repeat(201), false)))
+					.json(), "addCast[0].character"))) {
+			MockHttpServletResponse r = api.send(normal, HttpMethod.POST, "/api/entries", c.body());
+			assertThat(r.getStatus()).as(c.key()).isEqualTo(400);
+			assertThat(read(r).get("errors").has(c.key())).as(c.key() + ": " + r.getContentAsString()).isTrue();
+		}
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isZero();
+	}
+
+	@Test
+	void rolesAreEditedAndRemovedOnTheEntryPage() throws Exception {
+		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+		String role = cast(normal, id).get(0).get("id").asString();
+		String url = "/api/entries/" + id + "/cast/" + role;
+
+		JsonNode voice = ok(api.send(normal, HttpMethod.PATCH, url, "{\"voice\":true}"));
+		assertThat(voice.get("character").asString()).isEqualTo("Mandrake");
+		assertThat(voice.get("voice").asBoolean()).isTrue();
+		JsonNode cleared = ok(api.send(normal, HttpMethod.PATCH, url, "{\"character\":null}"));
+		assertThat(cleared.has("character")).isFalse();
+		assertThat(cleared.get("voice").asBoolean()).isTrue();
+		MockHttpServletResponse tooLong = api.send(normal, HttpMethod.PATCH, url,
+				"{\"character\":\"" + "x".repeat(201) + "\"}");
+		assertThat(tooLong.getStatus()).isEqualTo(400);
+		assertThat(read(tooLong).get("errors").has("character")).isTrue();
+		// another entry's role, a nonexistent one, a malformed id
+		UUID other = api.createId(normal, movie("Other"));
+		assertThat(api.send(normal, HttpMethod.PATCH, "/api/entries/" + other + "/cast/" + role, "{}").getStatus())
+			.isEqualTo(404);
+		assertThat(api.delete(normal, "/api/entries/" + id + "/cast/" + UUID.randomUUID()).getStatus()).isEqualTo(404);
+
+		assertThat(api.delete(normal, url).getStatus()).isEqualTo(204);
+		assertThat(cast(normal, id)).isEmpty();
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).as("the actor stays").isEqualTo(1);
+		assertThat(api.get(normal, "/api/entries/" + UUID.randomUUID() + "/cast").getStatus()).isEqualTo(404);
+	}
+
+	@Test
+	void picturesAreSetChangedAndRemovedByUrl() throws Exception {
+		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, null, false)))).get("id").asString());
+		String person = cast(normal, id).get(0).at("/person/id").asString();
+		String url = "/api/people/" + person + "/picture";
+
+		JsonNode set = ok(api.send(normal, HttpMethod.PUT, url, "{\"pictureUrl\":\"https://example.org/a.jpg\"}"));
+		assertThat(set.get("pictureUrl").asString()).isEqualTo("https://example.org/a.jpg");
+		assertThat(set.has("hidden")).isFalse();
+		ok(api.send(normal, HttpMethod.PUT, url, "{\"pictureUrl\":\"http://example.org/b.png\"}"));
+		assertThat(cast(normal, id).get(0).at("/person/pictureUrl").asString()).isEqualTo("http://example.org/b.png");
+
+		// Bean Validation and the service give the same answer
+		String message = "{\"errors\":{\"pictureUrl\":\"must be an http or https URL of at most 2000 characters\"}}";
+		for (String bad : List.of("{\"pictureUrl\":\"javascript:alert(1)\"}", "{}", "{\"pictureUrl\":\"\"}",
+				"{\"pictureUrl\":\"https://user:pw@example.org/a.jpg\"}",
+				"{\"pictureUrl\":\"https://example.org/" + "a".repeat(1981) + "\"}")) {
+			MockHttpServletResponse r = api.send(normal, HttpMethod.PUT, url, bad);
+			assertThat(r.getStatus()).as(bad.length() > 100 ? "long" : bad).isEqualTo(400);
+			assertThat(r.getContentAsString()).as(bad.length() > 100 ? "long" : bad).isEqualTo(message);
+		}
+		assertThat(api.delete(normal, url).getStatus()).isEqualTo(204);
+		assertThat(cast(normal, id).get(0).get("person").has("pictureUrl")).isFalse();
+		assertThat(api.send(normal, HttpMethod.PUT, "/api/people/" + UUID.randomUUID() + "/picture",
+				"{\"pictureUrl\":\"https://example.org/a.jpg\"}").getStatus()).isEqualTo(404);
+	}
+
+	@Test
+	void fullModeHidesAnActorAndNormalModeNoLongerSeesIt() throws Exception {
+		UUID id = UUID.fromString(api.createFromPreview(full, "MOVIE", 935,
+				Map.of("addCast", List.of(pick(MANDRAKE, null, false)))).get("id").asString());
+		String person = cast(full, id).get(0).at("/person/id").asString();
+		JsonNode hidden = ok(api.send(full, HttpMethod.PATCH, "/api/people/" + person, "{\"hidden\":true}"));
+		assertThat(hidden.get("hidden").asBoolean()).isTrue();
+		assertThat(cast(full, id).get(0).at("/person/hidden").asBoolean()).isTrue();
+		assertThat(cast(normal, id)).isEmpty();
+		// a malformed value is full mode's 400; no body changes nothing
+		assertThat(api.send(full, HttpMethod.PATCH, "/api/people/" + person, "{\"hidden\":\"x\"}").getStatus())
+			.isEqualTo(400);
+		assertThat(ok(api.send(full, HttpMethod.PATCH, "/api/people/" + person, null)).get("hidden").asBoolean())
+			.isTrue();
+		assertThat(ok(api.send(full, HttpMethod.PATCH, "/api/people/" + person, "{\"hidden\":false}")).get("hidden")
+			.asBoolean()).isFalse();
+		assertThat(cast(normal, id)).hasSize(1);
+		// the entry itself never was hidden
+		assertThat(api.entry(normal, id).getStatus()).isEqualTo(200);
+		assertThat(api.send(full, HttpMethod.PATCH, "/api/people/" + UUID.randomUUID(), "{\"hidden\":true}")
+			.getStatus()).isEqualTo(404);
+	}
+
+}

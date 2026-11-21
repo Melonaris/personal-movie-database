@@ -91,6 +91,26 @@ class HiddenModeLeakTest {
 
 	UUID hiddenGenre;
 
+	UUID visibleTrashed;
+
+	/** Step 13: a hidden actor (TMDB's Al Pacino, Heat's first-billed) with a role on the visible movie. */
+	UUID hiddenActor;
+
+	UUID hiddenActorRole;
+
+	/** A visible-flagged actor (TMDB's Robert De Niro, with a picture) whose only role is on the hidden movie. */
+	UUID onlyOnHiddenActor;
+
+	UUID onlyOnHiddenRole;
+
+	/** A visible-flagged actor whose only role is on a visible entry in the trash. */
+	UUID onlyInTrashActor;
+
+	/** Heat (949): Al Pacino's and Robert De Niro's TMDB role keys. */
+	static final String PACINO_ROLE = "52fe4292c3a36847f80291f5";
+
+	static final String DE_NIRO_ROLE = "52fe4292c3a36847f80291f9";
+
 	@BeforeEach
 	void seed() throws Exception {
 		TestData.wipe(jdbc);
@@ -125,8 +145,30 @@ class HiddenModeLeakTest {
 				hiddenMovie);
 
 		// a visible entry in the trash, so the trash isn't trivially empty
-		UUID visibleTrashed = api.createId(normal, movie("Ronin"));
+		visibleTrashed = api.createId(normal, movie("Ronin"));
 		api.delete(normal, "/api/entries/" + visibleTrashed);
+
+		// step 13: actors normal mode can't see (names and characters with the marker)
+		hiddenActor = person(1158, SECRET + " actor", true, null);
+		hiddenActorRole = role(visibleMovie, hiddenActor, SECRET + " character", PACINO_ROLE);
+		onlyOnHiddenActor = person(380, SECRET + " only-hidden-actor", false, "https://example.org/" + SECRET + ".jpg");
+		onlyOnHiddenRole = role(hiddenMovie, onlyOnHiddenActor, SECRET + " role", DE_NIRO_ROLE);
+		onlyInTrashActor = person(null, SECRET + " only-trashed-actor", false, null);
+		role(visibleTrashed, onlyInTrashActor, SECRET + " trashed role", null);
+	}
+
+	private UUID person(Integer tmdbPersonId, String name, boolean isHidden, String pictureUrl) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into person (id, tmdb_person_id, name, hidden, picture_url) values (?, ?, ?, ?, ?)", id,
+				tmdbPersonId, name, isHidden, pictureUrl);
+		return id;
+	}
+
+	private UUID role(UUID entry, UUID person, String character, String roleKey) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order, tmdb_role_key)"
+				+ " values (?, ?, ?, ?, 0, ?)", id, entry, person, character, roleKey);
+		return id;
 	}
 
 	@AfterEach
@@ -169,7 +211,8 @@ class HiddenModeLeakTest {
 					continue;
 				}
 				for (String query : SAMPLE_QUERY.getOrDefault(pattern, List.of(""))) {
-					for (UUID id : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, hiddenTag, hiddenGenre)) {
+					for (UUID id : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, hiddenTag, hiddenGenre, hiddenActor,
+							onlyOnHiddenActor, onlyInTrashActor)) {
 						String url = pattern.replace("{id}", id.toString()) + (query.isEmpty() ? "" : "?" + query);
 						MockHttpServletResponse r = api.get(normal, url);
 						assertNoTrace("GET " + url, r);
@@ -190,7 +233,7 @@ class HiddenModeLeakTest {
 		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
-				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches");
+				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast");
 		// the preview really ran and left out the hidden genre (TMDB's Crime, linked to the hidden genre row)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("genres").toString())
 			.contains("Drama")
@@ -242,7 +285,12 @@ class HiddenModeLeakTest {
 			Map.entry("POST /api/entries/{id}/watchthroughs/{wid}/abandon",
 					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
 			Map.entry("DELETE /api/entries/{id}/watchthroughs/{wid}",
-					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"));
+					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
+			// step 13: roles and actors
+			Map.entry("PATCH /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			Map.entry("DELETE /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			Map.entry("PUT /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			Map.entry("DELETE /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"));
 
 	@Test
 	void everyWriteEndpointHasANormalModeLeakTest() throws Exception {
@@ -279,7 +327,8 @@ class HiddenModeLeakTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/** "METHOD pattern" of every endpoint only a full session can use. */
-	static final Set<String> FULL_ONLY_ENDPOINTS = Set.of("PATCH /api/tags/{id}", "PATCH /api/genres/{id}");
+	static final Set<String> FULL_ONLY_ENDPOINTS = Set.of("PATCH /api/tags/{id}", "PATCH /api/genres/{id}",
+			"PATCH /api/people/{id}");
 
 	@Autowired
 	FullAccessHandlerMapping fullOnlyMappings;
@@ -299,7 +348,7 @@ class HiddenModeLeakTest {
 				HttpMethod.PATCH, HttpMethod.DELETE, HttpMethod.OPTIONS);
 		for (String endpoint : found) {
 			String pattern = endpoint.substring(endpoint.indexOf(' ') + 1);
-			for (UUID id : List.of(crime, hiddenTag, hiddenGenre, UUID.randomUUID())) {
+			for (UUID id : List.of(crime, hiddenTag, hiddenGenre, hiddenActor, onlyOnHiddenActor, UUID.randomUUID())) {
 				String url = pattern.replace("{id}", id.toString());
 				String unknown = "/api/zz-unknown/" + id;
 				for (HttpMethod method : methods) {
@@ -318,6 +367,8 @@ class HiddenModeLeakTest {
 		assertThat(jdbc.queryForObject("select count(*) from genre where hidden", Integer.class)).isEqualTo(1);
 		assertThat(patchLabel(full, "tags", crime, "{}").getStatus()).isEqualTo(200);
 		assertThat(patchLabel(full, "genres", hiddenGenre, "{}").getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isEqualTo(1);
+		assertThat(patchLabel(full, "people", hiddenActor, "{}").getStatus()).isEqualTo(200);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -804,6 +855,122 @@ class HiddenModeLeakTest {
 		assertThat(read(api.entry(full, hiddenSeries)).at("/seasonCount").asInt()).isEqualTo(1);
 		assertThat(api.entry(normal, hiddenSeries).getStatus()).isEqualTo(404);
 		assertNoTrace("list", api.get(normal, "/api/entries?type=SERIES"));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Checklist (step 13, Feature 5): "a hidden actor, and an actor that only hidden or trashed entries have a role of,
+	// don't exist: they are not in any entry's cast, not in the TMDB preview's or comparison screen's cast (left out
+	// before the first 20 are taken), ...; every endpoint that takes a person id answers their id with the bare 404 of
+	// an unknown id"; "person DTOs have no hidden property". More in CastTest and CastServiceTest.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void actorsNormalModeCannotSeeAreInNoCastPreviewOrComparisonScreen() throws Exception {
+		MockHttpServletResponse heat = api.get(normal, "/api/entries/" + visibleMovie + "/cast");
+		assertNoTrace("cast of the visible movie", heat);
+		assertThat(read(heat)).as("the hidden actor's role is not listed").isEmpty();
+		assertThat(api.get(full, "/api/entries/" + visibleMovie + "/cast").getContentAsString()).contains(SECRET)
+			.contains("\"hidden\":true");
+
+		// the TMDB preview and the comparison screen leave out TMDB's Al Pacino (his actor is hidden); still 20
+		for (String url : List.of("/api/tmdb/preview?type=MOVIE&tmdbId=949", "/api/entries/" + visibleMovie + "/tmdb-diff")) {
+			var normalCast = read(api.get(normal, url)).get("cast");
+			assertThat(normalCast).as(url).hasSize(20);
+			assertThat(normalCast.findValuesAsString("name")).as(url).doesNotContain("Al Pacino").contains("Henry Rollins");
+			assertThat(normalCast.toString()).as(url).doesNotContain(PACINO_ROLE);
+			var fullCast = read(api.get(full, url)).get("cast");
+			assertThat(fullCast.get(0).get("name").asString()).as(url).isEqualTo("Al Pacino");
+		}
+		var diff = read(api.get(normal, "/api/entries/" + visibleMovie + "/tmdb-diff"));
+		assertThat(diff.get("attachedRoleKeys")).as("the hidden actor's role key is not attached in normal mode").isEmpty();
+		assertThat(read(api.get(full, "/api/entries/" + visibleMovie + "/tmdb-diff")).get("attachedRoleKeys").toString())
+			.contains(PACINO_ROLE);
+		// a visible-flagged actor only a hidden entry uses is still offered by the preview (TMDB data; nothing local)
+		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("cast").get(0).get("name")
+			.asString()).isEqualTo("Robert De Niro");
+	}
+
+	@Test
+	void everyOperationOnAnActorNormalModeCannotSeeIsA404() throws Exception {
+		UUID none = UUID.randomUUID();
+		String picture = "{\"pictureUrl\":\"https://example.org/new.jpg\"}";
+		record Call(String name, MockHttpServletResponse unseen, MockHttpServletResponse missing) {
+		}
+		List<Call> calls = new ArrayList<>();
+		for (String[] role : new String[][] { { visibleMovie.toString(), hiddenActorRole.toString() },
+				{ hiddenMovie.toString(), onlyOnHiddenRole.toString() } }) {
+			String url = "/api/entries/" + role[0] + "/cast/";
+			calls.add(new Call("edit role " + role[1],
+					api.send(normal, HttpMethod.PATCH, url + role[1], "{\"character\":\"x\"}"),
+					api.send(normal, HttpMethod.PATCH, url + none, "{\"character\":\"x\"}")));
+			calls.add(new Call("remove role " + role[1], api.delete(normal, url + role[1]), api.delete(normal, url + none)));
+		}
+		for (UUID person : List.of(hiddenActor, onlyOnHiddenActor, onlyInTrashActor)) {
+			calls.add(new Call("set picture " + person,
+					api.send(normal, HttpMethod.PUT, "/api/people/" + person + "/picture", picture),
+					api.send(normal, HttpMethod.PUT, "/api/people/" + none + "/picture", picture)));
+			calls.add(new Call("remove picture " + person, api.delete(normal, "/api/people/" + person + "/picture"),
+					api.delete(normal, "/api/people/" + none + "/picture")));
+		}
+		for (Call c : calls) {
+			assertThat(c.unseen().getStatus()).as(c.name()).isEqualTo(404);
+			assertThat(EntryApi.whole(c.unseen())).as(c.name()).isEqualTo(EntryApi.whole(c.missing()));
+		}
+		// nothing changed
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(3);
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast where character_name = 'x'", Integer.class))
+			.isZero();
+		assertThat(jdbc.queryForObject("select picture_url from person where id = ?", String.class, onlyOnHiddenActor))
+			.contains(SECRET);
+		// a normal-mode write response never carries hidden
+		UUID visibleActor = person(null, "Visible actor", false, null);
+		UUID visibleRole = role(visibleMovie, visibleActor, "Plain", null);
+		assertNoTrace("edit a visible role", api.send(normal, HttpMethod.PATCH,
+				"/api/entries/" + visibleMovie + "/cast/" + visibleRole, "{\"voice\":true}"));
+		assertNoTrace("set a picture",
+				api.send(normal, HttpMethod.PUT, "/api/people/" + visibleActor + "/picture", picture));
+	}
+
+	/**
+	 * Residual risk 4 (plan.md Feature 3, approved 2026-11-21): a normal-mode {@code addCast} naming the TMDB role of an
+	 * actor that is hidden (the preview never offers it; a hand-made request) links the hidden actor's row, never a
+	 * visible duplicate, and the role is never shown: the entry comes back without the role it asked for.
+	 */
+	@Test
+	void residualRisk4AttachingAHiddenActorsTmdbRoleLinksItSilentlyAndNeverShowsIt() throws Exception {
+		MockHttpServletResponse created = api.create(normal, movie("Heat again").known("tmdbId", 949)
+			.with("addCast", List.of(Map.of("tmdbRoleKey", PACINO_ROLE, "character", "Hanna"))));
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		assertNoTrace("create", created);
+		UUID id = UUID.fromString(read(created).get("id").asString());
+		assertThat(read(api.get(normal, "/api/entries/" + id + "/cast"))).isEmpty();
+		assertThat(jdbc.queryForObject("select count(*) from person where tmdb_person_id = 1158", Integer.class))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("select person_id from entry_cast where entry_id = ?", UUID.class, id))
+			.isEqualTo(hiddenActor);
+	}
+
+	/**
+	 * Residual risk 7 (plan.md Feature 3, accepted by the user 2026-11-21): attaching the TMDB role of a visible-flagged
+	 * actor that only hidden or trashed entries use links that actor, which from then on is visible, with its existing
+	 * name and the picture full mode gave it. One shared picture per actor for both modes.
+	 */
+	@Test
+	void residualRisk7LinkingAnActorOnlyHiddenOrTrashedEntriesUseGivesItsPicture() throws Exception {
+		MockHttpServletResponse created = api.create(normal, movie("Heat again").known("tmdbId", 949)
+			.with("addCast", List.of(Map.of("tmdbRoleKey", DE_NIRO_ROLE, "character", "McCauley"))));
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		UUID id = UUID.fromString(read(created).get("id").asString());
+		var role = read(api.get(normal, "/api/entries/" + id + "/cast")).get(0);
+		assertThat(role.at("/person/id").asString()).isEqualTo(onlyOnHiddenActor.toString());
+		assertThat(role.at("/person/name").asString()).as("the existing name, not TMDB's").isEqualTo(
+				SECRET + " only-hidden-actor");
+		assertThat(role.at("/person/pictureUrl").asString()).isEqualTo("https://example.org/" + SECRET + ".jpg");
+		assertThat(role.at("/person").has("hidden")).isFalse();
+		assertThat(jdbc.queryForObject("select count(*) from person where tmdb_person_id = 380", Integer.class))
+			.isEqualTo(1);
+		// the hidden entry's role stays hidden
+		assertThat(read(api.get(normal, "/api/entries/" + id + "/cast"))).hasSize(1);
 	}
 
 	/** Small bridge to the helper in another package. */
