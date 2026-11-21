@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** all build steps (1–12, 3R, R) are done. Open: the user's backup of the real DB before the first start (runs V2–V4); ideas in docs/future-features.md only on request
+- **Next:** Step 13 design written; waiting for the user's approval and decisions D1–D4 (plan.md → Feature 5 "Open decisions"; also the closest reading for normal-mode linking of an existing actor, residual risks 4 and 7). After that: step 13 from 13.1. Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -153,6 +153,33 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - [x] 12.10 Self-review of step 12's code
 - [x] Step 12 done criteria verified (backend and frontend suites green, both production builds and the build check green, also inside the Docker build; the manual check found no full-mode trace in a normal session, see Session 26)
 
+### Step 13: Actors (cast) (opus, high)
+- [x] Design written (plan.md Feature 5, build-steps.md steps 13 and 14; commit `step 13: design for actors (awaiting the user's approval)`)
+- [ ] User approved the design and decided D1–D4 (record the answers here and in plan.md Feature 5)
+- [ ] 13.1 Design note in architecture.md ("Cast (actors)"), D1–D4 decisions in plan.md
+- [ ] 13.2 V5__cast.sql + entities Person, CastRole
+- [ ] 13.3 PersonRepository, CastRoleRepository, VisibilitySpecs (personVisibleTo, personHiddenFrom, castVisibleTo), ArchitectureTest
+- [ ] 13.4 TMDB credits (append_to_response), TmdbMapper cast, recorded fixtures (re-recorded details + two-role movie + animated titles with voice roles)
+- [ ] 13.5 Services: CastService, PersonService, TmdbService cast, EntryService addCast
+- [ ] 13.6 Controllers, DTOs, mappers (incl. @FullAccessOnly PATCH /api/people/{id}), HiddenModeLeakTest (seed, WRITE_ENDPOINT_TESTS, FULL_ONLY_ENDPOINTS)
+- [ ] 13.7 Frontend: cast picker on the preview and the refresh page
+- [ ] 13.8 Frontend: entry page cast, pictures and stand-in, person-options slot (.full) + service, build check
+- [ ] 13.9 Export and import (file version 2)
+- [ ] 13.10 D1 person page (only if approved)
+- [ ] 13.11 D2 actor search condition (only if approved)
+- [ ] 13.12 D3 TMDB photo suggestion (only if approved)
+- [ ] 13.13 D4 actor by hand (only if approved)
+- [ ] 13.14 Docs
+- [ ] 13.15 Manual check on a throwaway run
+- [ ] 13.16 Self-review of step 13's code
+- [ ] Step 13 done criteria verified
+
+### Step 14: Review of the actors feature (fable or opus, high; fixes per wave)
+- [ ] 14.1 Review written to docs/review-<date>-actors.md (R54 and up, in waves)
+- [ ] 14.2 User approved findings and waves
+- [ ] 14.3 Approved waves applied (one subagent per wave, `review R<n>:` commits)
+- [ ] Step 14 done criteria verified
+
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
 
@@ -185,6 +212,11 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+### Session 30: Step 13 design (opus, docs only)
+- New feature from the user's spec (2026-11-21): actors (cast). Written: plan.md Feature 5 (plus Data model `person` / `entry_cast` for V5, Feature 3 leak checklist and residual risks 1, 4 widened and a new 7, Feature 4 credits, Trash, Backup & export, Build order 11–14, Key files, Verification), build-steps.md steps 13 and 14, these checklists. No code changed.
+- **Waiting for the user:** approval of the design and decisions D1 (person page), D2 (actor search condition), D3 (TMDB photo as a one-click suggestion), D4 (actor by hand). Also to confirm with the approval: the closest reading for normal-mode linking of an existing actor by TMDB person id (linked whether hidden or not, like TMDB genres) and the new residual risk 7 (a visible-flagged actor only hidden or trashed entries use comes back with its picture).
+- **Closest readings in the design** (to confirm or change with the approval): tables named `person` / `entry_cast` (crew can reuse `person`); roles are no field (no task, no field state, not in /api/fields); a character text "A / B" is split into one row per character (role keys `<credit_id>#<n>`); every `(voice)` token is removed, not only a trailing one; "first 20 actors" = 20 actors after leaving out hidden ones, each with all its roles; the comparison screen doesn't offer TMDB's changes to attached roles; `addCast` accepts any role of the title; the actor's name is TMDB's at the first link and isn't edited; actors without roles stay (no clean-up); TMDB's person `adult` flag is not read (except for D3's photo); the hide UI needs a `.full` service, so `check-architecture.mjs` must allow `HttpClient` in `services/*.service.full.ts`.
 
 ### Session 29: Step 11, R53 applied (opus)
 - **R53** (S, found during R52's manual check, user approved the fix 2026-11-21; `review R53: …`): a failed navigation (a page's lazily loaded file is gone for the session) makes the tab load its page again. `app.config.ts` `withNavigationErrorHandler` → `AuthService.pageFailedToLoad` (the reload path of a message from another tab: `leaving`, `PageLoadService.reload`), only once the router has shown a route. Spec first (`app.config.spec.ts`, on the real `appConfig`). R53 in the review file, architecture.md ("A page that fails to load").
