@@ -2,13 +2,13 @@ package com.pmdb.repository;
 
 import static com.pmdb.repository.spec.VisibilitySpecs.castVisibleTo;
 
+import com.pmdb.model.RolePair;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.repository.spec.CastSpecs;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,7 +18,7 @@ import org.springframework.data.jpa.repository.Query;
 /**
  * Roles (step 13). Read only through the methods that take a {@link SessionContext}; they add
  * {@code VisibilitySpecs.castVisibleTo(ctx)}: the role's entry is visible to the session and, in normal mode, its actor
- * is not hidden. The one deliberate exception is {@link #roleKeysOf} (the duplicate skip, never returned).
+ * is not hidden. The one deliberate exception is {@link #rolePairsOf} (the duplicate skip, never returned).
  */
 public interface CastRoleRepository extends JpaRepository<CastRole, UUID>, JpaSpecificationExecutor<CastRole> {
 
@@ -60,18 +60,19 @@ public interface CastRoleRepository extends JpaRepository<CastRole, UUID>, JpaSp
 	}
 
 	/**
-	 * <b>For the duplicate skip only:</b> every TMDB role key the entry has a role for, <i>also a hidden actor's</i>, so
-	 * attaching a TMDB role the entry already has adds nothing (and says nothing) in either mode. The caller loaded the
-	 * entry through the same session; the keys are never returned to the client.
+	 * <b>For the duplicate skip only:</b> the actor and character of every role of the entry, <i>also a hidden
+	 * actor's</i>, so attaching a TMDB pick the entry already has (same actor, same character) adds nothing (and says
+	 * nothing) in either mode (review R60). The caller loaded the entry through the same session; the pairs are never
+	 * returned to the client.
 	 */
-	default Set<String> roleKeysOf(SessionContext ctx, UUID entryId) {
+	default List<RolePair> rolePairsOf(SessionContext ctx, UUID entryId) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
-		return Set.copyOf(roleKeys(entryId));
+		return rolePairs(entryId);
 	}
 
-	/** Use {@link #roleKeysOf}. */
-	@Query("select r.tmdbRoleKey from CastRole r where r.entry.id = :entryId and r.tmdbRoleKey is not null")
-	List<String> roleKeys(UUID entryId);
+	/** Use {@link #rolePairsOf}. */
+	@Query("select new com.pmdb.model.RolePair(r.person.id, r.characterName) from CastRole r where r.entry.id = :entryId")
+	List<RolePair> rolePairs(UUID entryId);
 
 	/** Deletes a role the caller got from {@link #findOwned} (so the session may see it). */
 	default void remove(SessionContext ctx, CastRole role) {

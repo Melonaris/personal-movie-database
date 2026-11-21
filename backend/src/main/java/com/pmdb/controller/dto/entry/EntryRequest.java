@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Create ({@code POST /api/entries}) and update ({@code PATCH /api/entries/{id}}) body.
@@ -35,8 +36,11 @@ import java.util.Set;
  * <li>{@code seasons}: series only; replaces all seasons of the series (null or empty removes them). Not a field:
  * {@code seasonCount} and {@code totalEpisodes} are computed from them.</li>
  * <li>{@code addCast} (step 13): roles picked from the TMDB cast of the entry's TMDB title
- * ({@code [{tmdbRoleKey, character, voice}]}, at most 200), only ever added; not a field. The server resolves every key
- * against TMDB (see {@code CastService.resolve}).</li>
+ * ({@code [{tmdbPersonId, tmdbCharacter, character, voice}]}, at most 200), only ever added, never one the entry
+ * already has; not a field. The server resolves every pick against TMDB (see {@code CastService.resolve}).</li>
+ * <li>{@code removeCast} (review R60): ids of the entry's roles to remove (the comparison screen's unticked attached
+ * roles; at most 200; update only). An id that is no role of the entry the session may see changes nothing; not a
+ * field.</li>
  * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
  * <li>{@code hidden}: full mode only. Kept as the raw JSON value and only interpreted for a full session (see the
  * entry mapper): a typed {@code Boolean} would turn {@code "hidden":"x"} into a 400 in normal mode and so reveal the
@@ -87,6 +91,9 @@ public class EntryRequest {
 
 	@Size(max = 200, message = "must have at most 200 items")
 	private List<@NotNull(message = "must not be null") @Valid CastPickRequest> addCast;
+
+	@Size(max = 200, message = "must have at most 200 items")
+	private List<@NotNull(message = "must only contain role ids") UUID> removeCast;
 
 	private Set<@NotBlank(message = "must only contain field keys") String> unknownFields;
 
@@ -245,6 +252,15 @@ public class EntryRequest {
 	/** Not a field (no field key in {@link #getPresentFields()}): roles to add, null or empty = none. */
 	public void setAddCast(List<CastPickRequest> addCast) {
 		this.addCast = addCast;
+	}
+
+	public List<UUID> getRemoveCast() {
+		return removeCast;
+	}
+
+	/** Not a field (no field key in {@link #getPresentFields()}): ids of roles to remove, null or empty = none. */
+	public void setRemoveCast(List<UUID> removeCast) {
+		this.removeCast = removeCast;
 	}
 
 	public Set<String> getUnknownFields() {

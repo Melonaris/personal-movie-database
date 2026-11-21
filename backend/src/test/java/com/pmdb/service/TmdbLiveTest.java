@@ -76,11 +76,11 @@ class TmdbLiveTest {
 		});
 		assertThat(heat.seasons()).isNull();
 		assertThat(heat.seriesStatus()).isNull();
-		// step 13: the cast comes with the details request, each actor with a role key
+		// step 13: the cast comes with the details request, each actor with its roles
 		assertThat(heat.cast()).hasSizeGreaterThan(20).first().satisfies(m -> {
 			assertThat(m.name()).isNotBlank();
 			assertThat(m.order()).isZero();
-			assertThat(m.roles()).isNotEmpty().allSatisfy(r -> assertThat(r.tmdbRoleKey()).isNotBlank());
+			assertThat(m.roles()).isNotEmpty().allSatisfy(r -> assertThat(r.character()).isNotBlank());
 		});
 	}
 

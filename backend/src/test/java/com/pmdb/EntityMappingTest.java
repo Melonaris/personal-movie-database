@@ -101,13 +101,13 @@ class EntityMappingTest {
 		Person sellers = new Person(12446, "Peter Sellers", "/profile.jpg");
 		sellers.setPictureUrl("https://example.org/sellers.jpg");
 		em.persist(sellers);
-		em.persist(new CastRole(movie, sellers, "Group Capt. Lionel Mandrake", false, 0, null, "abc#1"));
-		em.persist(new CastRole(movie, sellers, "Dr. Strangelove", true, 0, null, "abc#3"));
+		em.persist(new CastRole(movie, sellers, "Group Capt. Lionel Mandrake", false, 0, null));
+		em.persist(new CastRole(movie, sellers, "Dr. Strangelove", true, 0, null));
 		em.flush();
 		em.clear();
 
 		List<CastRole> roles = em
-			.createQuery("select r from CastRole r join fetch r.person where r.entry.id = :id order by r.tmdbRoleKey",
+			.createQuery("select r from CastRole r join fetch r.person where r.entry.id = :id order by r.voice",
 					CastRole.class)
 			.setParameter("id", movie.getId())
 			.getResultList();

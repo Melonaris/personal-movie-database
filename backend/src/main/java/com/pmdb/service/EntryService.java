@@ -122,7 +122,8 @@ public class EntryService {
 	/**
 	 * Creates an entry. {@code type} and {@code title} are required, and every applicable field that needs input must
 	 * be given a value or be marked unknown, so a new entry starts without a task. {@code hidden} is only taken from a
-	 * full session; a normal-mode entry is always visible.
+	 * full session; a normal-mode entry is always visible. {@code removeCast} has nothing to remove on a new entry and
+	 * is ignored.
 	 */
 	public EntryWithStates create(SessionContext ctx, EntryInput input) {
 		boolean full = ctx.fullAccess();
@@ -173,11 +174,14 @@ public class EntryService {
 		columns.run();
 		labels.apply(ctx, entry, input);
 		applySeasons(ctx, entry, input);
+		// the comparison screen's unticked attached roles go first, so the same save can tick another one
+		cast.detach(ctx, entry, input.removeCast());
 		cast.attach(ctx, entry, roles);
 		if (ctx.fullAccess() && input.hidden() != null) {
 			entry.setHidden(input.hidden());
 		}
-		if (input.mentionsAnything() || !input.addCast().isEmpty() || (ctx.fullAccess() && input.hidden() != null)) {
+		if (input.mentionsAnything() || !input.addCast().isEmpty() || !input.removeCast().isEmpty()
+				|| (ctx.fullAccess() && input.hidden() != null)) {
 			entry.touch(); // also when only a marker, a label link or a role changed
 		}
 		return withStates(ctx, entry);

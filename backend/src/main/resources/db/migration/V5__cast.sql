@@ -8,10 +8,11 @@
 --   actor is never stored twice, also not when it is hidden.
 -- * Actors are never deleted: entry_cast -> person is ON DELETE RESTRICT, and
 --   deleting an entry (ON DELETE CASCADE) only removes its roles.
--- * There is deliberately no unique constraint on the roles (entry, role key) or
---   (entry, person, character): a constraint error when normal mode attaches a
---   role a hidden actor already has would reveal the hidden actor. The service
---   skips duplicates instead.
+-- * A role is identified by its actor and its character (review R60: no TMDB
+--   role key). There is deliberately no unique constraint on (entry, person,
+--   character): a constraint error when normal mode attaches a role a hidden
+--   actor already has would reveal the hidden actor, and a role added by hand
+--   may repeat one. The service skips a TMDB pick the entry already has instead.
 -- * The CHECKs keep the database no looser than the API (which checks more,
 --   e.g. no user info in a picture URL).
 -- ---------------------------------------------------------------------------
@@ -38,12 +39,10 @@ CREATE TABLE entry_cast (
     voice          BOOLEAN     NOT NULL DEFAULT false,
     billing_order  INTEGER,
     episode_count  INTEGER,
-    tmdb_role_key  TEXT,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT entry_cast_character_check CHECK (char_length(character_name) <= 200),
     CONSTRAINT entry_cast_billing_order_check CHECK (billing_order >= 0),
-    CONSTRAINT entry_cast_episode_count_check CHECK (episode_count >= 0),
-    CONSTRAINT entry_cast_role_key_check CHECK (char_length(tmdb_role_key) <= 100)
+    CONSTRAINT entry_cast_episode_count_check CHECK (episode_count >= 0)
 );
 
 CREATE INDEX entry_cast_entry_idx ON entry_cast (entry_id);

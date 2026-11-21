@@ -94,7 +94,7 @@ public abstract class ImportMapper {
 		}
 		EntryInput input = new EntryInput(e.type(), e.status(), e.title(), e.originalTitle(), e.releaseDate(),
 				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.rating(), null,
-				null, null, seasons, null, e.unknownFields(), full ? HiddenFlag.parse(e.hidden()) : null, present);
+				null, null, seasons, null, null, e.unknownFields(), full ? HiddenFlag.parse(e.hidden()) : null, present);
 		return new ImportedEntry(input, e.createdAt(), labels(full, e.tags()), labels(full, e.genres()),
 				e.watchEvents() == null ? List.of() : e.watchEvents().stream().map(this::toWatchEvent).toList(),
 				e.watchthroughs() == null ? List.of() : e.watchthroughs().stream().map(this::toWatchthrough).toList(),
@@ -102,7 +102,7 @@ public abstract class ImportMapper {
 						: e.cast()
 							.stream()
 							.map(r -> new ImportedEntry.Role(r.person(), r.character(), Boolean.TRUE.equals(r.voice()),
-									r.order(), r.episodeCount(), r.tmdbRoleKey()))
+									r.order(), r.episodeCount()))
 							.toList());
 	}
 

@@ -9,6 +9,7 @@ import com.pmdb.model.RoleChange;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
+import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
@@ -17,7 +18,9 @@ import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.PersonRepository;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Hidden mode: roles are only ever reached through {@code CastRoleRepository}'s session methods, so normal mode never
  * lists, changes or removes a hidden actor's role (a 404 like a nonexistent one). TMDB actors are linked by TMDB person
  * id <i>whether hidden or not</i> ({@code PersonRepository.findForLinking}), so there is never a visible duplicate of
- * a hidden actor (residual risks 4 and 7); a role key the entry already has is skipped silently.
+ * a hidden actor (residual risks 4 and 7); a pick the entry already has (same actor, same character) is skipped
+ * silently.
  * <p>
  * Depends on no other service but {@link TmdbTitles}, so {@code EntryService} and {@code TmdbService} can use it; it
  * loads entries through the repository itself.
@@ -103,7 +107,7 @@ public class CastService {
 	 * Adds a role by hand (decision D4), on any entry the session can see, with or without a TMDB id: an existing actor
 	 * the session can see (by id; any other id is the 400 {@code person.id} of an unknown one) or a new actor by name
 	 * (always created new: no matching by name, so normal mode can't learn a name only hidden entries use). The role has
-	 * no role key, billing order or episode count. No duplicate check: a hand-made role is the user's choice.
+	 * no billing order or episode count. No duplicate check: a hand-made role is the user's choice.
 	 */
 	public CastRole add(SessionContext ctx, UUID entryId, NewRole role) {
 		Entry entry = load(ctx, entryId);
@@ -123,21 +127,23 @@ public class CastService {
 			}
 			person = people.save(new Person(null, name, null));
 		}
-		return roles.save(new CastRole(entry, person, character, role.voice(), null, null, null));
+		return roles.save(new CastRole(entry, person, character, role.voice(), null, null));
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
-	// addCast: picks from the TMDB cast, on create and update
+	// addCast and removeCast: the picks of the preview and the comparison screen, on create and update
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/**
 	 * Resolves the picks against TMDB's credits of the title {@code tmdbId} (the cached details request in the
-	 * session's mode) and checks them; writes nothing. Errors go into {@code errors}, so the caller fails the whole
-	 * create or update: picks without a TMDB id ({@code addCast}), a title TMDB doesn't know or, in normal mode, an adult
-	 * one ({@code tmdbId}), a key that is not a role of the title ({@code addCast[i].tmdbRoleKey}), a character that is
-	 * too long ({@code addCast[i].character}). TMDB unreachable is the 503 ({@code TmdbUnavailableException}). Any role
-	 * of the title is accepted, not only those of the first 20 actors. No picks: nothing to do (and no TMDB request).
-	 * Runs inside the caller's create or update.
+	 * session's mode) and checks them; writes nothing. A pick names a TMDB role by its actor's TMDB person id and TMDB's
+	 * character, compared by {@link CharacterNames} (review R60). Errors go into {@code errors}, so the caller fails the
+	 * whole create or update: picks without a TMDB id ({@code addCast}), a title TMDB doesn't know or, in normal mode,
+	 * an adult one ({@code tmdbId}), an actor that is not in the title's cast ({@code addCast[i].tmdbPersonId}), a
+	 * character that is no role of that actor ({@code addCast[i].tmdbCharacter}), a character that is too long
+	 * ({@code addCast[i].character}). TMDB unreachable is the 503 ({@code TmdbUnavailableException}). Any role of the
+	 * title is accepted, not only those of the first 20 actors. No picks: nothing to do (and no TMDB request). Runs
+	 * inside the caller's create or update.
 	 */
 	public List<ResolvedRole> resolve(SessionContext ctx, EntryType type, Integer tmdbId, List<CastPick> picks,
 			Map<String, String> errors) {
@@ -159,10 +165,19 @@ public class CastService {
 		List<ResolvedRole> resolved = new ArrayList<>();
 		for (int i = 0; i < picks.size(); i++) {
 			CastPick pick = picks.get(i);
-			Optional<TmdbValues.CastRef> ref = pick.tmdbRoleKey() == null ? Optional.empty()
-					: title.role(pick.tmdbRoleKey());
-			if (ref.isEmpty()) {
-				errors.put("addCast[" + i + "].tmdbRoleKey", "is not a role of this title on TMDB");
+			Optional<CastMember> member = pick.tmdbPersonId() == null ? Optional.empty()
+					: title.castMember(pick.tmdbPersonId());
+			if (member.isEmpty()) {
+				errors.put("addCast[" + i + "].tmdbPersonId", "is not an actor of this title on TMDB");
+				continue;
+			}
+			Optional<Role> role = member.get()
+				.roles()
+				.stream()
+				.filter(r -> CharacterNames.same(r.character(), pick.tmdbCharacter()))
+				.findFirst();
+			if (role.isEmpty()) {
+				errors.put("addCast[" + i + "].tmdbCharacter", "is not a role of this actor on TMDB");
 				continue;
 			}
 			String character = trimmed(pick.character());
@@ -170,31 +185,48 @@ public class CastService {
 				errors.put("addCast[" + i + "].character", "must be at most " + MAX_CHARACTER + " characters");
 				continue;
 			}
-			resolved.add(new ResolvedRole(ref.get().member(), ref.get().role(), character, pick.voice()));
+			resolved.add(new ResolvedRole(member.get(), role.get(), character, pick.voice()));
 		}
 		return resolved;
 	}
 
 	/**
 	 * Attaches resolved picks to a saved entry: each actor is linked by TMDB person id, hidden or not, or created with
-	 * TMDB's name and (decision D3) profile path; an existing actor keeps its name, picture and profile path. A role
-	 * key the entry already has a role for (also a hidden actor's) or that repeats in the picks is skipped, silently.
-	 * The role takes TMDB's billing order and (series) episode count, and the user's character and voice flag.
+	 * TMDB's name and (decision D3) profile path; an existing actor keeps its name, picture and profile path. A pick
+	 * the entry already has a role for, i.e. a role of the same actor with the same character ignoring case and extra
+	 * spaces ({@link CharacterNames}; checked against <i>every</i> role of the entry, also a hidden actor's), or that
+	 * repeats in the picks, is skipped silently: never a duplicate, never an "already exists" (review R60). The role
+	 * takes TMDB's billing order and (series) episode count, and the user's character and voice flag.
 	 */
 	public void attach(SessionContext ctx, Entry entry, List<ResolvedRole> resolved) {
 		if (resolved.isEmpty()) {
 			return;
 		}
-		Set<String> keys = new HashSet<>(roles.roleKeysOf(ctx, entry.getId()));
+		Set<String> pairs = roles.rolePairsOf(ctx, entry.getId())
+			.stream()
+			.map(p -> CharacterNames.pair(p.personId(), p.character()))
+			.collect(Collectors.toCollection(HashSet::new));
 		for (ResolvedRole r : resolved) {
-			if (!keys.add(r.role().tmdbRoleKey())) {
-				continue;
-			}
 			CastMember member = r.member();
 			Person person = people.findForLinking(ctx, member.tmdbPersonId())
 				.orElseGet(() -> people.save(new Person(member.tmdbPersonId(), member.name(), member.profilePath())));
+			if (!pairs.add(CharacterNames.pair(person.getId(), r.character()))) {
+				continue;
+			}
 			roles.save(new CastRole(entry, person, r.character(), r.voice(), member.order(),
-					entry.getType() == EntryType.SERIES ? r.role().episodeCount() : null, r.role().tmdbRoleKey()));
+					entry.getType() == EntryType.SERIES ? r.role().episodeCount() : null));
+		}
+	}
+
+	/**
+	 * Removes the entry's roles with these ids ({@code removeCast}: the comparison screen's unticked attached roles,
+	 * review R60). Only roles the session may see are reached ({@code findOwned}): in normal mode an id of a hidden
+	 * actor's role, like one of another entry's role or of no role at all, changes nothing and is answered the same
+	 * way as a role that is already gone. The actors stay.
+	 */
+	public void detach(SessionContext ctx, Entry entry, List<UUID> roleIds) {
+		for (UUID id : new LinkedHashSet<>(roleIds)) {
+			roles.findOwned(ctx, entry.getId(), id).ifPresent(role -> roles.remove(ctx, role));
 		}
 	}
 
@@ -214,14 +246,30 @@ public class CastService {
 		return cast.stream().filter(m -> !hidden.contains(m.tmdbPersonId())).limit(SHOWN_ACTORS).toList();
 	}
 
-	/** The role keys of the entry's roles the session may see (the comparison screen shows them as attached). */
+	/**
+	 * The comparison screen's cast: every TMDB role with the ids of the entry's roles <i>the session may see</i> that
+	 * are that role (same actor by TMDB person id, same character ignoring case and extra spaces; review R60), so
+	 * normal mode never sees a hidden actor's role as attached. A role whose character was changed on the entry page
+	 * is not recognised (accepted by the user).
+	 */
 	@Transactional(readOnly = true)
-	public Set<String> attachedRoleKeys(SessionContext ctx, UUID entryId) {
-		return roles.findForEntry(ctx, entryId)
-			.stream()
-			.map(CastRole::getTmdbRoleKey)
-			.filter(k -> k != null)
-			.collect(Collectors.toUnmodifiableSet());
+	public List<CastMember> withAttached(SessionContext ctx, UUID entryId, List<CastMember> cast) {
+		Map<String, List<UUID>> byPair = new HashMap<>();
+		for (CastRole role : roles.findForEntry(ctx, entryId)) {
+			Integer tmdbPersonId = role.getPerson().getTmdbPersonId();
+			if (tmdbPersonId != null) {
+				byPair.computeIfAbsent(CharacterNames.tmdbPair(tmdbPersonId, role.getCharacterName()),
+						k -> new ArrayList<>())
+					.add(role.getId());
+			}
+		}
+		return cast.stream()
+			.map(m -> m.withRoles(m.roles()
+				.stream()
+				.map(r -> r.withAttached(
+						byPair.getOrDefault(CharacterNames.tmdbPair(m.tmdbPersonId(), r.character()), List.of())))
+				.toList()))
+			.toList();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

@@ -45,14 +45,22 @@ class CastServiceTest {
 
 	static final SessionContext FULL = SessionContext.FULL;
 
-	/** Dr. Strangelove (935): Peter Sellers' "Group Capt. Lionel Mandrake / President Merkin Muffley / Dr. Strangelove". */
-	static final String MANDRAKE = "52fe4290c3a36847f80287ad#1";
+	/**
+	 * Dr. Strangelove (935): Peter Sellers' "Group Capt. Lionel Mandrake / President Merkin Muffley / Dr. Strangelove",
+	 * TMDB's characters, which identify his roles with his TMDB person id (review R60).
+	 */
+	static final String MANDRAKE = "Group Capt. Lionel Mandrake";
 
-	static final String MUFFLEY = "52fe4290c3a36847f80287ad#2";
+	static final String MUFFLEY = "President Merkin Muffley";
 
-	static final String STRANGELOVE = "52fe4290c3a36847f80287ad#3";
+	static final String STRANGELOVE = "Dr. Strangelove";
 
 	static final int SELLERS = 12446;
+
+	/** A pick of one of Peter Sellers' TMDB roles, with the user's character and voice flag. */
+	static CastPick sellers(String tmdbCharacter, String character, boolean voice) {
+		return new CastPick(SELLERS, tmdbCharacter, character, voice);
+	}
 
 	@Autowired
 	EntryService entries;
@@ -91,15 +99,14 @@ class CastServiceTest {
 
 	@Test
 	void picksAreAttachedWithTmdbsActorAndOrderAndTheUsersCharacterAndVoice() {
-		UUID id = strangelove(NORMAL, new CastPick(MANDRAKE, "  Group Capt. Lionel Mandrake ", false),
-				new CastPick(STRANGELOVE, "Strangelove himself", true));
+		UUID id = strangelove(NORMAL, sellers(MANDRAKE, "  Group Capt. Lionel Mandrake ", false),
+				sellers(STRANGELOVE, "Strangelove himself", true));
 
 		List<CastRole> roles = cast.list(NORMAL, id);
 		assertThat(roles).extracting(CastRole::getCharacterName)
 			.containsExactlyInAnyOrder("Group Capt. Lionel Mandrake", "Strangelove himself");
-		assertThat(roles).extracting(CastRole::getTmdbRoleKey).containsExactlyInAnyOrder(MANDRAKE, STRANGELOVE);
 		CastRole voice = roles.stream().filter(CastRole::isVoice).findFirst().orElseThrow();
-		assertThat(voice.getTmdbRoleKey()).isEqualTo(STRANGELOVE);
+		assertThat(voice.getCharacterName()).isEqualTo("Strangelove himself");
 		assertThat(roles).allSatisfy(r -> {
 			assertThat(r.getBillingOrder()).isZero();
 			assertThat(r.getEpisodeCount()).isNull();
@@ -115,15 +122,15 @@ class CastServiceTest {
 	void addCastOnAnUpdateResolvesAgainstTheNewTmdbId() {
 		// Heat (949) is stored, but the update moves the entry to Dr. Strangelove (935): its role is the one resolved
 		UUID id = entries.create(NORMAL, movie("Heat").set("tmdbId", 949).build()).entry().getId();
-		entries.update(NORMAL, id, input().set("tmdbId", 935).addCast(new CastPick(MANDRAKE, null, false)).build());
-		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getTmdbRoleKey).containsExactly(MANDRAKE);
+		entries.update(NORMAL, id, input().set("tmdbId", 935).addCast(sellers(MANDRAKE, "Mandrake", false)).build());
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getCharacterName).containsExactly("Mandrake");
 
 		// without a TMDB id after the update there is nothing to resolve against
 		assertThatThrownBy(() -> entries.update(NORMAL, id,
-				input().set("tmdbId", null).addCast(new CastPick(MUFFLEY, null, false)).build()))
+				input().set("tmdbId", null).addCast(sellers(MUFFLEY, null, false)).build()))
 			.isInstanceOfSatisfying(FieldValidationException.class,
 					e -> assertThat(e.errors()).containsEntry("addCast", "needs the entry's TMDB id"));
-		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getTmdbRoleKey).containsExactly(MANDRAKE);
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getCharacterName).containsExactly("Mandrake");
 	}
 
 	@Test
@@ -137,25 +144,28 @@ class CastServiceTest {
 
 	@Test
 	void anyErrorFailsTheWholeCreateAndWritesNothing() {
-		assertThatThrownBy(() -> strangelove(NORMAL, new CastPick(MANDRAKE, null, false),
-				new CastPick("not-a-key", null, false), new CastPick(MUFFLEY, "x".repeat(201), false)))
+		assertThatThrownBy(() -> strangelove(NORMAL, sellers(MANDRAKE, null, false),
+				sellers("Not his character", null, false), sellers(MUFFLEY, "x".repeat(201), false),
+				new CastPick(null, MANDRAKE, null, false)))
 			.isInstanceOfSatisfying(FieldValidationException.class,
-					e -> assertThat(e.errors()).containsOnlyKeys("addCast[1].tmdbRoleKey", "addCast[2].character"));
-		// a role of another title (Heat's Al Pacino) is not a role of this one
-		assertThatThrownBy(() -> strangelove(NORMAL, new CastPick("52fe4292c3a36847f80291f5", null, false)))
+					e -> assertThat(e.errors()).containsOnlyKeys("addCast[1].tmdbCharacter", "addCast[2].character",
+							"addCast[3].tmdbPersonId"));
+		// an actor of another title (Heat's Al Pacino) is not an actor of this one
+		assertThatThrownBy(() -> strangelove(NORMAL, new CastPick(1158, "Lt. Vincent Hanna", null, false)))
 			.isInstanceOfSatisfying(FieldValidationException.class,
-					e -> assertThat(e.errors()).containsOnlyKeys("addCast[0].tmdbRoleKey"));
+					e -> assertThat(e.errors()).containsOnlyKeys("addCast[0].tmdbPersonId"));
+
 		assertThatThrownBy(() -> entries.create(NORMAL,
-				movie("No TMDB").addCast(new CastPick(MANDRAKE, null, false)).build()))
+				movie("No TMDB").addCast(sellers(MANDRAKE, null, false)).build()))
 			.isInstanceOfSatisfying(FieldValidationException.class,
 					e -> assertThat(e.errors()).containsEntry("addCast", "needs the entry's TMDB id"));
 		assertThatThrownBy(() -> entries.create(NORMAL,
-				movie("Unknown").set("tmdbId", 1).addCast(new CastPick(MANDRAKE, null, false)).build()))
+				movie("Unknown").set("tmdbId", 1).addCast(sellers(MANDRAKE, null, false)).build()))
 			.isInstanceOfSatisfying(FieldValidationException.class,
 					e -> assertThat(e.errors()).containsEntry("tmdbId", "TMDB has no MOVIE with this id"));
 		// in normal mode an adult title answers like one TMDB doesn't know
 		assertThatThrownBy(() -> entries.create(NORMAL,
-				movie("Adult").set("tmdbId", 990100).addCast(new CastPick(MANDRAKE, null, false)).build()))
+				movie("Adult").set("tmdbId", 990100).addCast(sellers(MANDRAKE, null, false)).build()))
 			.isInstanceOfSatisfying(FieldValidationException.class,
 					e -> assertThat(e.errors()).containsEntry("tmdbId", "TMDB has no MOVIE with this id"));
 		assertThat(count("entry")).isZero();
@@ -164,48 +174,99 @@ class CastServiceTest {
 
 		UUID id = strangelove(NORMAL);
 		assertThatThrownBy(() -> entries.update(NORMAL, id, input().set("title", "Changed")
-			.addCast(new CastPick(MANDRAKE, null, false), new CastPick("nope", null, false))
+			.addCast(sellers(MANDRAKE, null, false), new CastPick(1, "nope", null, false))
 			.build())).isInstanceOf(FieldValidationException.class);
 		assertThat(entries.get(NORMAL, id).entry().getTitle()).isEqualTo("Dr. Strangelove");
 		assertThat(count("entry_cast")).isZero();
+
+		// TMDB's character is compared ignoring case and extra spaces
+		assertThat(cast.list(NORMAL, strangelove(NORMAL, sellers("  dr.  STRANGELOVE ", null, false)))).hasSize(1);
 	}
 
+	/**
+	 * Review R60: a pick of a pair the entry has (a role of the same actor with the same character, ignoring case and
+	 * extra spaces; no character is a character of its own) or that repeats in the request is skipped silently.
+	 */
 	@Test
-	void aKeyTheEntryHasOrThatRepeatsCountsOnce() {
-		UUID id = strangelove(NORMAL, new CastPick(MANDRAKE, "first", false), new CastPick(MANDRAKE, "again", true));
-		entries.update(NORMAL, id, input().addCast(new CastPick(MANDRAKE, "third", true),
-				new CastPick(MUFFLEY, null, false)).build());
-		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getCharacterName).containsExactlyInAnyOrder("first", null);
-		assertThat(count("entry_cast")).isEqualTo(2);
+	void aPairTheEntryHasOrThatRepeatsCountsOnce() {
+		UUID id = strangelove(NORMAL, sellers(MANDRAKE, "Mandrake", false), sellers(MANDRAKE, " MANDRAKE ", true),
+				sellers(MUFFLEY, "mandrake", false));
+		entries.update(NORMAL, id, input().addCast(sellers(MANDRAKE, "mAnDrAkE", true), sellers(MUFFLEY, null, false),
+				sellers(STRANGELOVE, " ", false), sellers(STRANGELOVE, "Dr.  Strangelove", false)).build());
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getCharacterName)
+			.containsExactlyInAnyOrder("Mandrake", null, "Dr.  Strangelove");
+		assertThat(count("entry_cast")).isEqualTo(3);
+		// a role added by hand counts too
+		cast.add(NORMAL, id, new NewRole(cast.list(NORMAL, id).getFirst().getPerson().getId(), null, "Narrator", false));
+		entries.update(NORMAL, id, input().addCast(sellers(MUFFLEY, "narrator", false)).build());
+		assertThat(count("entry_cast")).isEqualTo(4);
+	}
+
+	/**
+	 * Review R60: {@code removeCast} removes the entry's roles the session may see, before {@code addCast}, so one save
+	 * can untick a role and tick another; in normal mode a hidden actor's role, another entry's role and an unknown id
+	 * change nothing.
+	 */
+	@Test
+	void removeCastRemovesOnlyRolesTheSessionMaySee() {
+		UUID id = strangelove(FULL, sellers(MANDRAKE, "Mandrake", false), sellers(MUFFLEY, "Muffley", false));
+		UUID other = strangelove(NORMAL, sellers(STRANGELOVE, null, false));
+		List<CastRole> roles = cast.list(FULL, id);
+		UUID mandrake = roles.stream().filter(r -> "Mandrake".equals(r.getCharacterName())).findFirst().orElseThrow()
+			.getId();
+		UUID muffley = roles.stream().filter(r -> "Muffley".equals(r.getCharacterName())).findFirst().orElseThrow()
+			.getId();
+		UUID otherRole = cast.list(NORMAL, other).getFirst().getId();
+
+		// another entry's role and an unknown id: nothing
+		entries.update(NORMAL, id, input().removeCast(otherRole, UUID.randomUUID()).build());
+		assertThat(count("entry_cast")).isEqualTo(3);
+		// untick Muffley and tick it again in the same save: removed first, then added anew
+		entries.update(NORMAL, id, input().removeCast(muffley, mandrake, mandrake)
+			.addCast(sellers(MUFFLEY, "Muffley", true))
+			.build());
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getCharacterName, CastRole::isVoice)
+			.containsExactly(tuple("Muffley", true));
+		assertThat(cast.list(NORMAL, id).getFirst().getId()).isNotEqualTo(muffley);
+		assertThat(count("person")).as("the actor stays").isEqualTo(1);
+
+		// a hidden actor's role: untouched by normal mode, removed by full mode
+		UUID kept = cast.list(NORMAL, id).getFirst().getId();
+		people.setHidden(FULL, cast.list(FULL, id).getFirst().getPerson().getId(), true);
+		entries.update(NORMAL, id, input().removeCast(kept).build());
+		assertThat(cast.list(FULL, id)).hasSize(1);
+		entries.update(FULL, id, input().removeCast(kept).build());
+		assertThat(cast.list(FULL, id)).isEmpty();
+		assertThat(count("entry_cast")).isEqualTo(1);
 	}
 
 	/** Residual risk 4: normal mode links a hidden actor's row (never a visible duplicate) and never shows the role. */
 	@Test
 	void normalModeLinksAHiddenActorSilentlyAndNeverShowsItsRole() {
-		UUID first = strangelove(FULL, new CastPick(MANDRAKE, null, false));
+		UUID first = strangelove(FULL, sellers(MANDRAKE, null, false));
 		Person sellers = cast.list(FULL, first).getFirst().getPerson();
 		people.setHidden(FULL, sellers.getId(), true);
 
-		UUID second = strangelove(NORMAL, new CastPick(MUFFLEY, null, false));
+		UUID second = strangelove(NORMAL, sellers(MUFFLEY, "Muffley", false));
 		assertThat(cast.list(NORMAL, second)).isEmpty();
 		assertThat(cast.list(FULL, second)).singleElement()
 			.satisfies(r -> assertThat(r.getPerson().getId()).isEqualTo(sellers.getId()));
 		assertThat(count("person")).isEqualTo(1);
-		// the hidden actor's key on the entry is skipped like any attached key, also in normal mode
-		entries.update(NORMAL, second, input().addCast(new CastPick(MUFFLEY, "again", false)).build());
+		// the hidden actor's pair on the entry is skipped like any attached pair, also in normal mode (no error)
+		entries.update(NORMAL, second, input().addCast(sellers(MUFFLEY, " MUFFLEY ", false)).build());
 		assertThat(count("entry_cast")).isEqualTo(2);
 	}
 
 	@Test
 	void anExistingActorKeepsItsNameAndPicture() {
-		UUID first = strangelove(NORMAL, new CastPick(MANDRAKE, null, false));
+		UUID first = strangelove(NORMAL, sellers(MANDRAKE, null, false));
 		UUID person = cast.list(NORMAL, first).getFirst().getPerson().getId();
 		people.setPicture(NORMAL, person, "https://example.org/sellers.jpg");
 		em.flush();
 		jdbc.update("update person set name = 'P. Sellers' where id = ?", person);
 		em.clear();
 
-		UUID second = strangelove(NORMAL, new CastPick(MUFFLEY, null, false));
+		UUID second = strangelove(NORMAL, sellers(MUFFLEY, null, false));
 		Person linked = cast.list(NORMAL, second).getFirst().getPerson();
 		assertThat(linked.getId()).isEqualTo(person);
 		assertThat(linked.getName()).isEqualTo("P. Sellers");
@@ -215,20 +276,20 @@ class CastServiceTest {
 	@Test
 	void seriesRolesGetTheirEpisodeCount() {
 		UUID id = entries.create(NORMAL, series("Over the Garden Wall").set("tmdbId", 61617)
-			.addCast(new CastPick("5469f8fbeaeb816b58003226", "Wirt", true),
-					new CastPick("5f85c8e9a1a9ba0036465e8b", "Quincy Endicott", true))
+			.addCast(new CastPick(109, "Wirt", "Wirt", true), new CastPick(8930, "Quincy Endicott", "Quincy", true),
+					new CastPick(8930, "Adelaide", null, true))
 			.build()).entry().getId();
-		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getEpisodeCount).containsExactly(10, 1);
-		assertThat(cast.list(NORMAL, id)).extracting(r -> r.getPerson().getName())
-			.containsExactly("Elijah Wood", "John Cleese");
+		assertThat(cast.list(NORMAL, id)).extracting(CastRole::getEpisodeCount).containsExactly(10, 1, 1);
+		assertThat(cast.list(NORMAL, id)).extracting(r -> r.getPerson().getName(), CastRole::getCharacterName)
+			.containsExactlyInAnyOrder(tuple("Elijah Wood", "Wirt"), tuple("John Cleese", null), tuple("John Cleese", "Quincy"));
 	}
 
 	/** Decision D3: the profile path of a cast member TMDB flags adult is never stored. */
 	@Test
 	void anAdultFlaggedCastMemberGetsNoProfilePath() {
 		UUID id = entries.create(FULL, series("Breaking Bad").set("tmdbId", 1396)
-			.addCast(new CastPick("52783571760ee3046f026795", null, false),
-					new CastPick("52542282760ee313280017f9", null, false))
+			.addCast(new CastPick(1063149, "Public Defender", null, false),
+					new CastPick(17419, "Walter White", null, false))
 			.build()).entry().getId();
 		assertThat(cast.list(FULL, id)).extracting(r -> r.getPerson().getName(), r -> r.getPerson().getTmdbProfilePath())
 			.containsExactly(tuple("Bryan Cranston", "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg"), tuple("Eric Price", null));
@@ -240,7 +301,7 @@ class CastServiceTest {
 
 	@Test
 	void aRoleIsEditedWithPatchSemanticsAndRemovedWithoutItsActor() {
-		UUID id = strangelove(NORMAL, new CastPick(MANDRAKE, "Mandrake", false));
+		UUID id = strangelove(NORMAL, sellers(MANDRAKE, "Mandrake", false));
 		UUID role = cast.list(NORMAL, id).getFirst().getId();
 
 		assertThat(cast.update(NORMAL, id, role, new RoleChange(false, null, true)).getCharacterName())
@@ -265,7 +326,7 @@ class CastServiceTest {
 
 	@Test
 	void normalModeNeverReachesAHiddenActorsRoleOrAHiddenEntrysRoles() {
-		UUID id = strangelove(FULL, new CastPick(MANDRAKE, null, false), new CastPick(MUFFLEY, null, false));
+		UUID id = strangelove(FULL, sellers(MANDRAKE, "Mandrake", false), sellers(MUFFLEY, "Muffley", false));
 		List<CastRole> roles = cast.list(FULL, id);
 		people.setHidden(FULL, roles.getFirst().getPerson().getId(), true);
 		UUID role = roles.getFirst().getId();
@@ -276,13 +337,13 @@ class CastServiceTest {
 		assertThat(count("entry_cast")).isEqualTo(2);
 
 		UUID hidden = entries.create(FULL, movie("Secret").set("tmdbId", 935).hidden(true)
-			.addCast(new CastPick(STRANGELOVE, null, false)).build()).entry().getId();
+			.addCast(sellers(STRANGELOVE, null, false)).build()).entry().getId();
 		assertThatThrownBy(() -> cast.list(NORMAL, hidden)).isInstanceOf(NotFoundException.class);
 	}
 
 	@Test
 	void rolesSurviveTheTrashAndGoWithThePermanentDeleteWhileTheActorStays() {
-		UUID id = strangelove(NORMAL, new CastPick(MANDRAKE, null, false), new CastPick(MUFFLEY, null, false));
+		UUID id = strangelove(NORMAL, sellers(MANDRAKE, "Mandrake", false), sellers(MUFFLEY, "Muffley", false));
 		trash.moveToTrash(NORMAL, id);
 		assertThatThrownBy(() -> cast.list(NORMAL, id)).isInstanceOf(NotFoundException.class);
 		assertThat(count("entry_cast")).isEqualTo(2);
@@ -301,7 +362,7 @@ class CastServiceTest {
 
 	@Test
 	void anActorIsAddedByHandAsAnExistingVisibleOneOrANewOne() {
-		UUID withTmdb = strangelove(NORMAL, new CastPick(MANDRAKE, null, false));
+		UUID withTmdb = strangelove(NORMAL, sellers(MANDRAKE, null, false));
 		UUID sellers = cast.list(NORMAL, withTmdb).getFirst().getPerson().getId();
 		UUID plain = entries.create(NORMAL, movie("Home video").build()).entry().getId();
 
@@ -309,7 +370,6 @@ class CastServiceTest {
 		assertThat(existing.getPerson().getId()).isEqualTo(sellers);
 		assertThat(existing.getCharacterName()).isEqualTo("Uncle");
 		assertThat(existing.isVoice()).isTrue();
-		assertThat(existing.getTmdbRoleKey()).isNull();
 		assertThat(existing.getBillingOrder()).isNull();
 
 		CastRole created = cast.add(NORMAL, plain, new NewRole(null, "  Aunt Mary ", null, false));
@@ -367,13 +427,39 @@ class CastServiceTest {
 		assertThat(tmdb.preview(NORMAL, EntryType.SERIES, 61617).cast()).hasSize(20);
 	}
 
+	/** The ids of the attached roles of each TMDB role, per Peter Sellers' role in the cast (none if he isn't in it). */
+	private static List<List<UUID>> sellersAttached(TmdbDiff diff) {
+		return diff.cast()
+			.stream()
+			.filter(m -> m.tmdbPersonId() == SELLERS)
+			.flatMap(m -> m.roles().stream())
+			.map(TmdbValues.Role::attachedRoleIds)
+			.toList();
+	}
+
+	/**
+	 * Review R60: a TMDB role is attached when the entry has a role of the same actor (by TMDB person id) with the same
+	 * character, ignoring case and extra spaces, also one added by hand; only roles the session may see count.
+	 */
 	@Test
-	void theDiffCarriesTheCastAndTheAttachedRoleKeysTheSessionMaySee() {
-		UUID id = strangelove(FULL, new CastPick(MANDRAKE, null, false));
+	void theDiffMarksTheRolesTheEntryHasThatTheSessionMaySee() {
+		UUID id = strangelove(FULL, sellers(MANDRAKE, " group capt.  lionel MANDRAKE", false),
+				sellers(MUFFLEY, "Muffley", false));
+		UUID mandrake = cast.list(FULL, id).stream().filter(r -> !"Muffley".equals(r.getCharacterName())).findFirst()
+			.orElseThrow()
+			.getId();
+		UUID sellersId = cast.list(FULL, id).getFirst().getPerson().getId();
+		UUID byHand = cast.add(FULL, id, new NewRole(sellersId, null, "DR. STRANGELOVE", false)).getId();
 		cast.add(FULL, id, new NewRole(null, "Hand-made", null, false));
 		TmdbDiff diff = tmdb.diff(NORMAL, id);
-		assertThat(diff.attachedRoleKeys()).as("a role without key is not a TMDB role").containsExactly(MANDRAKE);
+		assertThat(sellersAttached(diff)).as("Muffley was renamed: not recognised")
+			.containsExactly(List.of(mandrake), List.of(), List.of(byHand));
 		assertThat(diff.cast()).hasSize(20);
+		assertThat(diff.cast().stream().filter(m -> m.tmdbPersonId() != SELLERS).flatMap(m -> m.roles().stream()))
+			.allSatisfy(r -> assertThat(r.attachedRoleIds()).isEmpty());
+		assertThat(tmdb.preview(NORMAL, EntryType.MOVIE, 935).cast().getFirst().roles())
+			.as("the preview has no entry")
+			.allSatisfy(r -> assertThat(r.attachedRoleIds()).isEmpty());
 		assertThat(diff.differing()).doesNotContain("cast");
 		assertThat(diff.tmdb().cast()).as("the diff sides carry no cast").isEmpty();
 		people.setHidden(FULL, cast.list(FULL, id).stream()
@@ -383,9 +469,11 @@ class CastServiceTest {
 			.getPerson()
 			.getId(), true);
 		TmdbDiff normal = tmdb.diff(NORMAL, id);
-		assertThat(normal.attachedRoleKeys()).isEmpty();
 		assertThat(normal.cast()).extracting(CastMember::name).doesNotContain("Peter Sellers").hasSize(20);
-		assertThat(tmdb.diff(FULL, id).attachedRoleKeys()).containsExactly(MANDRAKE);
+		assertThat(normal.cast().stream().flatMap(m -> m.roles().stream()))
+			.allSatisfy(r -> assertThat(r.attachedRoleIds()).isEmpty());
+		assertThat(sellersAttached(tmdb.diff(FULL, id))).containsExactly(List.of(mandrake), List.of(),
+				List.of(byHand));
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -394,7 +482,7 @@ class CastServiceTest {
 
 	@Test
 	void picturesFollowTheUrlRule() {
-		UUID id = strangelove(NORMAL, new CastPick(MANDRAKE, null, false));
+		UUID id = strangelove(NORMAL, sellers(MANDRAKE, null, false));
 		UUID person = cast.list(NORMAL, id).getFirst().getPerson().getId();
 		assertThat(people.setPicture(NORMAL, person, " HTTPS://example.org/a.jpg ").getPictureUrl())
 			.isEqualTo("HTTPS://example.org/a.jpg");
@@ -413,7 +501,7 @@ class CastServiceTest {
 
 	@Test
 	void onlyFullModeHidesAnActorAndAHiddenActorDoesNotExistInNormalMode() {
-		UUID id = strangelove(NORMAL, new CastPick(MANDRAKE, null, false));
+		UUID id = strangelove(NORMAL, sellers(MANDRAKE, null, false));
 		UUID person = cast.list(NORMAL, id).getFirst().getPerson().getId();
 		assertThatThrownBy(() -> people.setHidden(NORMAL, person, true)).isInstanceOf(NotFoundException.class);
 		assertThat(people.get(NORMAL, person).isHidden()).isFalse();

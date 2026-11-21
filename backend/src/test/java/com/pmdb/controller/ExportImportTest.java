@@ -118,14 +118,14 @@ class ExportImportTest {
 		// voice role; a hand-made actor with an episode count on Lost. Not for normal mode: a hidden actor on Heat, an
 		// actor only on the hidden movie, one only on the trashed entry, one without any role.
 		UUID sellers = person(12446, "Peter Sellers", false, "https://example.org/sellers.jpg", "/sellers.jpg");
-		role(heat, sellers, "Mandrake", false, 0, null, "c1#1");
-		role(heat, sellers, "Dr. Strangelove", true, 0, null, "c1#2");
+		role(heat, sellers, "Mandrake", false, 0, null);
+		role(heat, sellers, "Dr. Strangelove", true, 0, null);
 		UUID aunt = person(null, "Aunt Mary", false, null, null);
-		role(lost, aunt, null, true, null, 3, null);
-		role(heat, person(99, SECRET + " actor", true, null, null), SECRET + " character", false, 1, null, "c9");
+		role(lost, aunt, null, true, null, 3);
+		role(heat, person(99, SECRET + " actor", true, null, null), SECRET + " character", false, 1, null);
 		role(secretMovie, person(98, SECRET + " only-hidden-actor", false, "https://example.org/" + SECRET + ".jpg", null),
-				"x", false, 0, null, "c8");
-		role(trashed, person(null, SECRET + " only-trashed-actor", false, null, null), null, false, null, null, null);
+				"x", false, 0, null);
+		role(trashed, person(null, SECRET + " only-trashed-actor", false, null, null), null, false, null, null);
 		person(null, SECRET + " roleless", false, null, null);
 	}
 
@@ -136,11 +136,9 @@ class ExportImportTest {
 		return id;
 	}
 
-	private void role(UUID entry, UUID person, String character, boolean voice, Integer order, Integer episodes,
-			String key) {
-		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, voice, billing_order, episode_count,"
-				+ " tmdb_role_key) values (?, ?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), entry, person, character, voice,
-				order, episodes, key);
+	private void role(UUID entry, UUID person, String character, boolean voice, Integer order, Integer episodes) {
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, voice, billing_order, episode_count)"
+				+ " values (?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), entry, person, character, voice, order, episodes);
 	}
 
 	/**
@@ -233,7 +231,7 @@ class ExportImportTest {
 		assertThat(heatCast.findValuesAsString("character")).containsExactly("Dr. Strangelove", "Mandrake",
 				SECRET + " character");
 		assertThat(heatCast.get(0).toString()).isEqualTo("{\"person\":\"" + sellers.get("id").asString()
-				+ "\",\"character\":\"Dr. Strangelove\",\"voice\":true,\"order\":0,\"tmdbRoleKey\":\"c1#2\"}");
+				+ "\",\"character\":\"Dr. Strangelove\",\"voice\":true,\"order\":0}");
 		assertThat(lost.get("cast").get(0).get("episodeCount").asInt()).isEqualTo(3);
 		assertThat(entryOf(export, SECRET + " movie").get("cast")).hasSize(1);
 	}
@@ -593,7 +591,8 @@ class ExportImportTest {
 				+ "\"https://example.org/theirs.jpg\"},{\"id\":\"b\",\"name\":\"Aunt Mary\",\"pictureUrl\":\" https://example.org/m.jpg \"},"
 				+ "{\"id\":\"c\",\"name\":\"Aunt Mary\"}",
 				"{\"type\":\"MOVIE\",\"title\":\"Film\",\"cast\":[{\"person\":\"a\",\"character\":\" Mandrake \",\"voice\":true,"
-						+ "\"order\":0,\"tmdbRoleKey\":\"k1\"},{\"person\":\"a\",\"tmdbRoleKey\":\"k1\"},{\"person\":\"b\"},"
+						+ "\"order\":0,\"tmdbRoleKey\":\"k1\"},{\"person\":\"a\",\"character\":\"MANDRAKE\",\"tmdbRoleKey\":\"k2\"},"
+						+ "{\"person\":\"b\"},"
 						+ "{\"person\":\"c\"}]}");
 		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
 		assertThat(jdbc.queryForObject("select name || ' ' || picture_url from person where id = ?", String.class,
@@ -602,10 +601,12 @@ class ExportImportTest {
 			.as("names are never matched").isEqualTo(2);
 		assertThat(jdbc.queryForObject("select count(*) from person where picture_url = 'https://example.org/m.jpg'",
 				Integer.class)).isEqualTo(1);
-		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).as("a repeated key counts once")
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class))
+			.as("a repeated role (same actor, same character ignoring case and spaces) counts once (R60)")
 			.isEqualTo(3);
-		assertThat(jdbc.queryForObject("select character_name from entry_cast where tmdb_role_key = 'k1'", String.class))
-			.isEqualTo("Mandrake");
+		// a file exported before R60 carries tmdbRoleKey: ignored, it still imports
+		assertThat(jdbc.queryForObject("select character_name from entry_cast where person_id = ?", String.class,
+				existing)).isEqualTo("Mandrake");
 	}
 
 	/** A hand-merged file lists one TMDB person twice: both entries share one actor row (no unique violation). */
@@ -613,8 +614,8 @@ class ExportImportTest {
 	void twoFileActorsWithOneTmdbIdBecomeOneActor() throws Exception {
 		JsonNode file = fileV2("{\"id\":\"a\",\"tmdbPersonId\":12446,\"name\":\"Peter Sellers\"},"
 				+ "{\"id\":\"b\",\"tmdbPersonId\":12446,\"name\":\"P. Sellers\"}",
-				"{\"type\":\"MOVIE\",\"title\":\"Film\",\"cast\":[{\"person\":\"a\",\"tmdbRoleKey\":\"k1\"},"
-						+ "{\"person\":\"b\",\"tmdbRoleKey\":\"k2\"}]}");
+				"{\"type\":\"MOVIE\",\"title\":\"Film\",\"cast\":[{\"person\":\"a\",\"character\":\"A\"},"
+						+ "{\"person\":\"b\",\"character\":\"B\"}]}");
 		MockHttpServletResponse r = post(normal, "/api/import", file);
 		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
 		assertThat(jdbc.queryForObject("select count(*) from person where tmdb_person_id = 12446", Integer.class))
@@ -638,10 +639,12 @@ class ExportImportTest {
 			assertThat(errors.has("people[0].id")).isFalse();
 			for (String key : List.of("people[1].id", "people[1].name", "people[1].pictureUrl", "people[1].tmdbPersonId",
 					"people[1].tmdbProfilePath", "people[2].id", "entries[0].cast[1].person", "entries[0].cast[1].order",
-					"entries[0].cast[1].episodeCount", "entries[0].cast[1].character", "entries[0].cast[1].tmdbRoleKey",
+					"entries[0].cast[1].episodeCount", "entries[0].cast[1].character",
 					"entries[1].cast[0].episodeCount")) {
 				assertThat(errors.has(key)).as(url + " " + key + ": " + errors).isTrue();
 			}
+			assertThat(errors.has("entries[0].cast[1].tmdbRoleKey")).as("an old file's role key is ignored (R60)")
+				.isFalse();
 			assertThat(errors.has("entries[0].cast[0].person")).isFalse();
 		}
 		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).as("all or nothing").isZero();

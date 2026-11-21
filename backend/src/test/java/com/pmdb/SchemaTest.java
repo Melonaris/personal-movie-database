@@ -176,10 +176,7 @@ class SchemaTest {
 		assertRefused("negative episode count", () -> jdbc.update(
 				"insert into entry_cast (id, entry_id, person_id, episode_count) values (?, ?, ?, -1)",
 				UUID.randomUUID(), entry, person));
-		assertRefused("long role key", () -> jdbc.update(
-				"insert into entry_cast (id, entry_id, person_id, tmdb_role_key) values (?, ?, ?, ?)",
-				UUID.randomUUID(), entry, person, "k".repeat(101)));
-		// no unique constraint on roles: the same role twice is allowed (the service skips duplicates)
+		// no unique constraint on roles: the same role twice is allowed (the service skips a TMDB pick the entry has)
 		role(entry, person, "Same", 0);
 		role(entry, person, "Same", 0);
 	}
@@ -204,8 +201,8 @@ class SchemaTest {
 	}
 
 	private void role(UUID entry, UUID person, String character, Integer order) {
-		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order, tmdb_role_key)"
-				+ " values (?, ?, ?, ?, ?, 'k')", UUID.randomUUID(), entry, person, character, order);
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order)"
+				+ " values (?, ?, ?, ?, ?)", UUID.randomUUID(), entry, person, character, order);
 	}
 
 	private UUID movie(String title) {

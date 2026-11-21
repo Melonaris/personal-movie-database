@@ -77,7 +77,8 @@ public interface EntryMapper {
 
 	/** One {@code addCast} item; an absent {@code voice} is false. */
 	default CastPick toPick(CastPickRequest pick) {
-		return new CastPick(pick.tmdbRoleKey(), pick.character(), Boolean.TRUE.equals(pick.voice()));
+		return new CastPick(pick.tmdbPersonId(), pick.tmdbCharacter(), pick.character(),
+				Boolean.TRUE.equals(pick.voice()));
 	}
 
 	SeasonInfo toSeason(SeasonDto season);

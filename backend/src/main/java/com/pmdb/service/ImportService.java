@@ -221,9 +221,6 @@ public class ImportService {
 			else if (r.episodeCount() != null && r.episodeCount() < 0) {
 				errors.put(prefix + "episodeCount", "must be at least 0");
 			}
-			if (r.tmdbRoleKey() != null && (r.tmdbRoleKey().isBlank() || r.tmdbRoleKey().length() > 100)) {
-				errors.put(prefix + "tmdbRoleKey", "must be 1 to 100 characters");
-			}
 		}
 	}
 
@@ -314,12 +311,13 @@ public class ImportService {
 			through.setCurrentEpisode(w.currentEpisode());
 			watchthroughs.save(through);
 		}
-		// roles; a TMDB role key repeated on the entry counts once
-		Set<String> keys = new HashSet<>();
+		// roles; a role repeated on the entry (same file actor, same character ignoring case and extra spaces) counts
+		// once, like addCast's duplicate skip (review R60)
+		Set<String> pairs = new HashSet<>();
 		for (ImportedEntry.Role r : e.cast()) {
-			if (r.tmdbRoleKey() == null || keys.add(r.tmdbRoleKey())) {
-				roles.save(new CastRole(entry, actors.get(r.person()), clean(r.character()), r.voice(), r.order(),
-						r.episodeCount(), r.tmdbRoleKey()));
+			Person person = actors.get(r.person());
+			if (pairs.add(CharacterNames.pair(person.getId(), r.character()))) {
+				roles.save(new CastRole(entry, person, clean(r.character()), r.voice(), r.order(), r.episodeCount()));
 			}
 		}
 	}

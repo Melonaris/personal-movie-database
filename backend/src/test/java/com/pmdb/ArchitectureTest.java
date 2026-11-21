@@ -327,7 +327,7 @@ class ArchitectureTest {
 	static final java.util.Map<String, Set<String>> LINK_ONLY_CALLERS = java.util.Map.of(
 			"GenreRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
 			"PersonRepository.findForLinking", Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService"),
-			"CastRoleRepository.roleKeysOf", Set.of("com.pmdb.service.CastService"));
+			"CastRoleRepository.rolePairsOf", Set.of("com.pmdb.service.CastService"));
 
 	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = classes().should(
 			new ArchCondition<JavaClass>("call the link-only repository methods only from the services that link") {

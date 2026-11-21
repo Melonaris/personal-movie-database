@@ -2,7 +2,6 @@ package com.pmdb.model;
 
 import com.pmdb.model.TmdbValues.CastMember;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -10,16 +9,15 @@ import java.util.UUID;
  * ({@code differing}, field keys plus {@code seasons}, in field order), and both sides of exactly those fields
  * ({@code current} and {@code tmdb}; every other value is null). Season data is compared as a whole.
  * <p>
- * Step 13: {@code cast} is TMDB's cast for the session (the first 20 actors, hidden ones left out in normal mode) and
- * {@code attachedRoleKeys} the role keys of the entry's roles the session may see; the cast is never part of
- * {@code differing}.
+ * Step 13: {@code cast} is TMDB's cast for the session (the first 20 actors, hidden ones left out in normal mode), each
+ * role with the ids of the entry's roles the session may see that are that TMDB role ({@code Role.attachedRoleIds},
+ * review R60); the cast is never part of {@code differing}.
  */
 public record TmdbDiff(UUID entryId, int tmdbId, List<String> differing, TmdbValues current, TmdbValues tmdb,
-		List<CastMember> cast, Set<String> attachedRoleKeys) {
+		List<CastMember> cast) {
 
 	public TmdbDiff {
 		cast = List.copyOf(cast);
-		attachedRoleKeys = Set.copyOf(attachedRoleKeys);
 	}
 
 }

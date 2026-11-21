@@ -75,7 +75,7 @@ public class ApiExceptionHandler {
 		Map<String, String> errors = new LinkedHashMap<>();
 		for (var f : e.getBindingResult().getFieldErrors()) {
 			String key = fieldKey(f.getField());
-			// lists whose items the user must find again keep the position, e.g. addCast[3].tmdbRoleKey
+			// lists whose items the user must find again keep the position, e.g. addCast[3].tmdbPersonId
 			errors.putIfAbsent(POSITIONED.contains(key) ? f.getField() : key, labelled(key, f.getDefaultMessage()));
 		}
 		return badRequest(errors);

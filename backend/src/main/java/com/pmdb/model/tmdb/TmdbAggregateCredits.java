@@ -19,8 +19,7 @@ public record TmdbAggregateCredits(List<Member> cast) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record Role(@JsonProperty("credit_id") String creditId, String character,
-			@JsonProperty("episode_count") Integer episodeCount) {
+	public record Role(String character, @JsonProperty("episode_count") Integer episodeCount) {
 	}
 
 }

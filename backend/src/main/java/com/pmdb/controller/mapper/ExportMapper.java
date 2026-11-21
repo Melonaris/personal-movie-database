@@ -56,7 +56,7 @@ public interface ExportMapper {
 	/** A role; {@code person} is the actor's id, a reference to the file's {@code people}. */
 	default ExportRole toRole(CastRole role) {
 		return new ExportRole(role.getPerson().getId(), role.getCharacterName(), role.isVoice(), role.getBillingOrder(),
-				role.getEpisodeCount(), role.getTmdbRoleKey());
+				role.getEpisodeCount());
 	}
 
 	default ExportEntryView toView(SessionContext ctx, ExportedEntry entry) {

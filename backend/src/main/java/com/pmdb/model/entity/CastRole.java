@@ -18,10 +18,12 @@ import java.util.UUID;
  * {@code entry_cast}. The same actor can have several roles on one entry. Entry data like the seasons, not a field.
  * <ul>
  * <li>{@code characterName}: null = no character; {@code voice}: a voice role.</li>
- * <li>{@code billingOrder} (TMDB's {@code order}, 0 = first-billed), {@code episodeCount} (series, TMDB's
- * {@code aggregate_credits}) and {@code tmdbRoleKey} (which TMDB role this is: its {@code credit_id}, or
- * {@code <credit_id>#<n>} for a part of a split character) come from TMDB; null for a role added by hand.</li>
+ * <li>{@code billingOrder} (TMDB's {@code order}, 0 = first-billed) and {@code episodeCount} (series, TMDB's
+ * {@code aggregate_credits}) come from TMDB; null for a role added by hand.</li>
  * </ul>
+ * Which TMDB role a role is follows from its actor and its character (review R60): the comparison screen counts a TMDB
+ * role as attached when the entry has a role of the same actor with the same character, ignoring case and extra
+ * spaces ({@code CharacterNames}); there is no TMDB role key.
  * Deleting the entry deletes its roles ({@code ON DELETE CASCADE}); the actor stays.
  */
 @Entity
@@ -49,9 +51,6 @@ public class CastRole {
 
 	private Integer episodeCount;
 
-	@Column(updatable = false)
-	private String tmdbRoleKey;
-
 	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -59,14 +58,13 @@ public class CastRole {
 	}
 
 	public CastRole(Entry entry, Person person, String characterName, boolean voice, Integer billingOrder,
-			Integer episodeCount, String tmdbRoleKey) {
+			Integer episodeCount) {
 		this.entry = entry;
 		this.person = person;
 		this.characterName = characterName;
 		this.voice = voice;
 		this.billingOrder = billingOrder;
 		this.episodeCount = episodeCount;
-		this.tmdbRoleKey = tmdbRoleKey;
 	}
 
 	@PrePersist
@@ -110,10 +108,6 @@ public class CastRole {
 
 	public Integer getEpisodeCount() {
 		return episodeCount;
-	}
-
-	public String getTmdbRoleKey() {
-		return tmdbRoleKey;
 	}
 
 	public Instant getCreatedAt() {

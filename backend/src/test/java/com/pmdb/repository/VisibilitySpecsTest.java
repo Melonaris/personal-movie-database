@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.model.RolePair;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
@@ -396,9 +397,13 @@ class VisibilitySpecsTest {
 			.containsExactlyInAnyOrder(first, shown, noOrder, inTrash);
 		assertThat(roles.findAllVisible(FULL)).hasSize(6);
 
-		// the duplicate skip sees every key of the entry, also a hidden actor's
-		assertThat(roles.roleKeysOf(NORMAL, visible)).containsExactlyInAnyOrder("k-" + shown, "k-" + first,
-				"k-" + ofHiddenActor, "k-" + noOrder);
+		// the duplicate skip sees every role of the entry, also a hidden actor's (review R60: actor and character)
+		assertThat(roles.rolePairsOf(NORMAL, visible)).extracting(RolePair::character)
+			.containsExactlyInAnyOrder("Shown", "First", "Of hidden actor", "No order");
+		assertThat(roles.rolePairsOf(NORMAL, visible)).filteredOn(p -> p.character().equals("Of hidden actor"))
+			.extracting(RolePair::personId)
+			.containsExactly(hiddenActor);
+		assertThatThrownBy(() -> roles.rolePairsOf(null, visible)).isInstanceOf(NullPointerException.class);
 		assertThatThrownBy(() -> roles.findForEntry(null, visible)).isInstanceOf(NullPointerException.class);
 	}
 
@@ -411,8 +416,8 @@ class VisibilitySpecsTest {
 
 	private UUID role(UUID entryId, UUID personId, String character, Integer order) {
 		UUID id = UUID.randomUUID();
-		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order, tmdb_role_key)"
-				+ " values (?, ?, ?, ?, ?, ?)", id, entryId, personId, character, order, "k-" + id);
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order)"
+				+ " values (?, ?, ?, ?, ?)", id, entryId, personId, character, order);
 		return id;
 	}
 

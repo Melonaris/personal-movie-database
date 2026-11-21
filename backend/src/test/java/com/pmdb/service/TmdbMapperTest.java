@@ -130,21 +130,21 @@ class TmdbMapperTest {
 		assertThat(pacino.tmdbPersonId()).isEqualTo(1158);
 		assertThat(pacino.order()).isZero();
 		assertThat(pacino.profilePath()).isEqualTo("/m8HAAjq1T75JypKk0v1FFQn4ysZ.jpg");
-		assertThat(pacino.roles()).containsExactly(new Role("52fe4292c3a36847f80291f5", "Lt. Vincent Hanna", false, null));
+		assertThat(pacino.roles()).containsExactly(new Role("Lt. Vincent Hanna", false, null));
 	}
 
 	@Test
-	void severalCharactersInOneTextAreOneRoleEachWithNumberedKeys() {
+	void severalCharactersInOneTextAreOneRoleEach() {
 		CastMember sellers = mapper.movie(client.movie(false, 935)).cast().getFirst();
 		assertThat(sellers.name()).isEqualTo("Peter Sellers");
 		assertThat(sellers.roles()).containsExactly(
-				new Role("52fe4290c3a36847f80287ad#1", "Group Capt. Lionel Mandrake", false, null),
-				new Role("52fe4290c3a36847f80287ad#2", "President Merkin Muffley", false, null),
-				new Role("52fe4290c3a36847f80287ad#3", "Dr. Strangelove", false, null));
-		// the keys are computed the same way every time, so the server resolves a key the client sends back
-		assertThat(mapper.movie(client.movie(true, 935)).role("52fe4290c3a36847f80287ad#3")).hasValueSatisfying(
-				ref -> assertThat(ref.member().tmdbPersonId()).isEqualTo(sellers.tmdbPersonId()));
-		assertThat(mapper.movie(client.movie(true, 935)).role("52fe4290c3a36847f80287ad")).isEmpty();
+				new Role("Group Capt. Lionel Mandrake", false, null),
+				new Role("President Merkin Muffley", false, null),
+				new Role("Dr. Strangelove", false, null));
+		// the server finds the actor again by TMDB person id (review R60: actor and character identify a role)
+		assertThat(mapper.movie(client.movie(true, 935)).castMember(sellers.tmdbPersonId()))
+			.hasValueSatisfying(m -> assertThat(m.roles()).isEqualTo(sellers.roles()));
+		assertThat(mapper.movie(client.movie(true, 935)).castMember(1)).isEmpty();
 	}
 
 	/** Derived edge fixture: TMDB's other form, one person with two credits (see TmdbFixtureRecorder). */
@@ -156,9 +156,22 @@ class TmdbMapperTest {
 		assertThat(sellers.name()).isEqualTo("Peter Sellers");
 		assertThat(sellers.order()).isZero();
 		assertThat(sellers.roles()).containsExactly(
-				new Role("52fe4290c3a36847f80287ad", "Group Capt. Lionel Mandrake", false, null),
-				new Role("990200000000000000000002#1", "President Merkin Muffley", false, null),
-				new Role("990200000000000000000002#2", "Dr. Strangelove", false, null));
+				new Role("Group Capt. Lionel Mandrake", false, null),
+				new Role("President Merkin Muffley", false, null),
+				new Role("Dr. Strangelove", false, null));
+	}
+
+	/** Review R60: a role is its actor and its character, so a character TMDB repeats for one actor is one role. */
+	@Test
+	void aCharacterRepeatedForOneActorIsOneRole() {
+		TmdbCredits credits = new TmdbCredits(List.of(new TmdbCredits.Credit(7, "Actor", "Hanna (voice)", 0, false, null),
+				new TmdbCredits.Credit(7, "Actor", " HANNA  / Other", 1, false, null),
+				new TmdbCredits.Credit(8, "Someone else", "Hanna", 2, false, null)));
+		List<CastMember> cast = mapper
+			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits))
+			.cast();
+		assertThat(cast.getFirst().roles()).containsExactly(new Role("Hanna", true, null), new Role("Other", false, null));
+		assertThat(cast.get(1).roles()).containsExactly(new Role("Hanna", false, null));
 	}
 
 	@Test
@@ -166,11 +179,11 @@ class TmdbMapperTest {
 		List<CastMember> toyStory = mapper.movie(client.movie(false, 862)).cast();
 		assertThat(toyStory.getFirst().name()).isEqualTo("Tom Hanks");
 		assertThat(toyStory.getFirst().roles()).singleElement()
-			.isEqualTo(new Role("52fe4284c3a36847f8024f95", "Woody", true, null));
+			.isEqualTo(new Role("Woody", true, null));
 		// "Shark / Rocky Gibraltar (voice)": the token is in the second part only (plan.md: per split part)
 		CastMember angel = toyStory.stream().filter(m -> m.name().equals("Jack Angel")).findFirst().orElseThrow();
-		assertThat(angel.roles()).containsExactly(new Role("5aa599ad9251412787027f71#1", "Shark", false, null),
-				new Role("5aa599ad9251412787027f71#2", "Rocky Gibraltar", true, null));
+		assertThat(angel.roles()).containsExactly(new Role("Shark", false, null),
+				new Role("Rocky Gibraltar", true, null));
 	}
 
 	@Test
@@ -178,21 +191,20 @@ class TmdbMapperTest {
 		List<CastMember> cast = mapper.series(client.series(false, 61617)).cast();
 		assertThat(cast).hasSize(28);
 		assertThat(cast.getFirst().name()).isEqualTo("Elijah Wood");
-		assertThat(cast.getFirst().roles()).containsExactly(new Role("5469f8fbeaeb816b58003226", "Wirt", true, 10));
+		assertThat(cast.getFirst().roles()).containsExactly(new Role("Wirt", true, 10));
 		assertThat(member(cast, "John Cleese").roles()).containsExactly(
-				new Role("5f85c8e9a1a9ba0036465e8b", "Quincy Endicott", true, 1),
-				new Role("5f85c9606082eb0037e8ab44", "Adelaide", true, 1));
+				new Role("Quincy Endicott", true, 1),
+				new Role("Adelaide", true, 1));
 		// every "(voice)" token goes, also in the middle; spaces tidied
 		assertThat(member(cast, "Sam Marin").roles().getFirst())
-			.isEqualTo(new Role("5f85c821f3b49a0033b2f911", "Hay Wagon Driver (uncredited)", true, 1));
-		// a split series role: its parts share the episode count
-		assertThat(member(cast, "Emily Brundige").roles()).containsExactly(
-				new Role("5f85ef6fa1c59d00360e44a6", "Sara", true, 1),
-				new Role("5f85cd3b8258fc0034a72dbc#1", "Sara", false, 1),
-				new Role("5f85cd3b8258fc0034a72dbc#2", "Additional Voices", true, 1));
+			.isEqualTo(new Role("Hay Wagon Driver (uncredited)", true, 1));
+		// a split series role: its parts share the episode count; "Sara" again (from "Sara / Additional Voices") is
+		// the same character of the same actor, so it is one role, the first (review R60)
+		assertThat(member(cast, "Emily Brundige").roles()).containsExactly(new Role("Sara", true, 1),
+				new Role("Additional Voices", true, 1));
 
 		List<CastMember> bb = mapper.series(client.series(false, 1396)).cast();
-		assertThat(bb.getFirst().roles()).containsExactly(new Role("52542282760ee313280017f9", "Walter White", false, 62));
+		assertThat(bb.getFirst().roles()).containsExactly(new Role("Walter White", false, 62));
 		assertThat(bb).extracting(CastMember::order).isSortedAccordingTo(Comparator.naturalOrder());
 	}
 
@@ -210,20 +222,19 @@ class TmdbMapperTest {
 		assertThat(mapper.series(client.series(true, 990110)).cast()).isEmpty();
 		assertThat(mapper.movie(client.movie(false, 550000)).cast()).isEmpty();
 
-		TmdbCredits credits = new TmdbCredits(List.of(new TmdbCredits.Credit(null, "No id", "x", 0, "c1", false, null),
-				new TmdbCredits.Credit(7, " ", "x", 1, "c2", false, null),
-				new TmdbCredits.Credit(8, "No credit id", "x", 2, null, false, null),
-				new TmdbCredits.Credit(9, "Later", "", null, "c4", false, "not-a-path"),
-				new TmdbCredits.Credit(10, "Only voice", "(Voice)", 3, "c5", false, "/ok.jpg"),
-				new TmdbCredits.Credit(11, "Adult", "x", 4, "c6", true, "/adult.jpg")));
+		TmdbCredits credits = new TmdbCredits(List.of(new TmdbCredits.Credit(null, "No id", "x", 0, false, null),
+				new TmdbCredits.Credit(7, " ", "x", 1, false, null),
+				new TmdbCredits.Credit(9, "Later", "", null, false, "not-a-path"),
+				new TmdbCredits.Credit(10, "Only voice", "(Voice)", 3, false, "/ok.jpg"),
+				new TmdbCredits.Credit(11, "Adult", "x", 4, true, "/adult.jpg")));
 		List<CastMember> cast = mapper
 			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits))
 			.cast();
 		assertThat(cast).extracting(CastMember::name).containsExactly("Only voice", "Adult", "Later");
-		assertThat(cast.getFirst().roles()).containsExactly(new Role("c5", null, true, null));
+		assertThat(cast.getFirst().roles()).containsExactly(new Role(null, true, null));
 		assertThat(cast.getFirst().profilePath()).isEqualTo("/ok.jpg");
 		assertThat(cast.get(1).profilePath()).isNull();
-		assertThat(cast.get(2).roles()).containsExactly(new Role("c4", null, false, null));
+		assertThat(cast.get(2).roles()).containsExactly(new Role(null, false, null));
 		assertThat(cast.get(2).profilePath()).as("not a path the schema accepts").isNull();
 		assertThat(mapper.movie(new TmdbMovie(5, "x", null, null, null, null, null, null, null, null,
 				new TmdbCredits(null))).cast()).isEmpty();

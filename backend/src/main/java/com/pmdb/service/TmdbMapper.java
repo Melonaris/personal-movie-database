@@ -66,13 +66,10 @@ public class TmdbMapper {
 	/** Several characters in one text: "Austin Powers / Dr. Evil". */
 	private static final String SPLIT = " / ";
 
-	/** The longest role key the {@code entry_cast} CHECK accepts. */
-	private static final int MAX_ROLE_KEY = 100;
-
 	/**
 	 * A movie's {@code credits.cast}: one item per credit. Credits of the same person (TMDB lists an actor with two
 	 * characters as two credits) are grouped under one actor, whose order is the lowest of them; roles keep TMDB's order
-	 * of the credits. No episode counts.
+	 * of the credits, a character the actor already has is left out ({@link #distinct}). No episode counts.
 	 */
 	private static List<CastMember> movieCast(TmdbCredits credits) {
 		if (credits == null || credits.cast() == null) {
@@ -80,7 +77,7 @@ public class TmdbMapper {
 		}
 		Map<Integer, List<TmdbCredits.Credit>> byPerson = new LinkedHashMap<>();
 		for (TmdbCredits.Credit c : credits.cast()) {
-			if (c != null && c.id() != null && text(c.name()) != null && validKey(c.creditId())) {
+			if (c != null && c.id() != null && text(c.name()) != null) {
 				byPerson.computeIfAbsent(c.id(), id -> new ArrayList<>()).add(c);
 			}
 		}
@@ -92,16 +89,19 @@ public class TmdbMapper {
 			TmdbCredits.Credit first = sorted.getFirst();
 			List<Role> roles = new ArrayList<>();
 			for (TmdbCredits.Credit c : sorted) {
-				roles.addAll(roles(c.creditId(), c.character(), null));
+				roles.addAll(roles(c.character(), null));
 			}
 			boolean adult = sorted.stream().anyMatch(c -> Boolean.TRUE.equals(c.adult()));
 			result.add(new CastMember(first.id(), personName(first.name()), first.order(),
-					profilePath(adult, sorted.stream().map(TmdbCredits.Credit::profilePath)), roles));
+					profilePath(adult, sorted.stream().map(TmdbCredits.Credit::profilePath)), distinct(roles)));
 		}
 		return sortByOrder(result);
 	}
 
-	/** A series' {@code aggregate_credits.cast}: one item per person, one role per TMDB role with its episode count. */
+	/**
+	 * A series' {@code aggregate_credits.cast}: one item per person, one role per TMDB role with its episode count (a
+	 * character the actor already has is left out, {@link #distinct}).
+	 */
 	private static List<CastMember> seriesCast(TmdbAggregateCredits credits) {
 		if (credits == null || credits.cast() == null) {
 			return List.of();
@@ -114,46 +114,54 @@ public class TmdbMapper {
 			}
 			List<Role> roles = new ArrayList<>();
 			for (TmdbAggregateCredits.Role r : m.roles() == null ? List.<TmdbAggregateCredits.Role>of() : m.roles()) {
-				if (r != null && validKey(r.creditId())) {
-					roles.addAll(roles(r.creditId(), r.character(), nonNegative(r.episodeCount())));
+				if (r != null) {
+					roles.addAll(roles(r.character(), nonNegative(r.episodeCount())));
 				}
 			}
 			if (!roles.isEmpty()) {
 				result.add(new CastMember(m.id(), personName(m.name()), m.order(),
-						profilePath(Boolean.TRUE.equals(m.adult()), Stream.of(m.profilePath())), roles));
+						profilePath(Boolean.TRUE.equals(m.adult()), Stream.of(m.profilePath())), distinct(roles)));
 			}
 		}
 		return sortByOrder(result);
 	}
 
 	/**
-	 * The roles of one TMDB credit (or series role): one per character, split at {@code " / "}. The key of an unsplit
-	 * one is the {@code credit_id}, the parts of a split one are {@code <credit_id>#1}, {@code #2}, ... in text order.
-	 * Per part: every "(voice)" token is removed and makes the voice suggestion true; empty is no character.
+	 * The roles of one TMDB credit (or series role): one per character, split at {@code " / "}, in text order. Per
+	 * part: every "(voice)" token is removed and makes the voice suggestion true; empty is no character. A role is
+	 * identified by its actor and its character (review R60), so there is no role key.
 	 */
-	static List<Role> roles(String creditId, String character, Integer episodeCount) {
-		String id = creditId.strip();
+	static List<Role> roles(String character, Integer episodeCount) {
 		if (character == null || !character.contains(SPLIT)) {
-			return List.of(role(id, character, episodeCount));
+			return List.of(role(character, episodeCount));
 		}
-		String[] parts = character.split(SPLIT, -1);
 		List<Role> roles = new ArrayList<>();
-		for (int i = 0; i < parts.length; i++) {
-			roles.add(role(id + "#" + (i + 1), parts[i], episodeCount));
+		for (String part : character.split(SPLIT, -1)) {
+			roles.add(role(part, episodeCount));
 		}
 		return roles;
 	}
 
-	private static Role role(String key, String character, Integer episodeCount) {
+	/**
+	 * One role per character of an actor (review R60: actor and character identify a role, compared by
+	 * {@link CharacterNames}): a character TMDB lists again for the same actor (two credits, or "Sara" and "Sara /
+	 * Additional Voices") is left out, the first one with its voice suggestion and episode count stays.
+	 */
+	private static List<Role> distinct(List<Role> roles) {
+		Set<String> seen = new HashSet<>();
+		return roles.stream().filter(r -> seen.add(CharacterNames.key(r.character()))).toList();
+	}
+
+	private static Role role(String character, Integer episodeCount) {
 		if (character == null) {
-			return new Role(key, null, false, episodeCount);
+			return new Role(null, false, episodeCount);
 		}
 		boolean voice = VOICE.matcher(character).find();
 		String cleaned = VOICE.matcher(character).replaceAll(" ").replaceAll("\\s+", " ").strip();
 		if (cleaned.length() > 200) {
 			cleaned = cleaned.substring(0, 200).strip(); // the entry_cast CHECK; TMDB's texts are far shorter
 		}
-		return new Role(key, cleaned.isEmpty() ? null : cleaned, voice, episodeCount);
+		return new Role(cleaned.isEmpty() ? null : cleaned, voice, episodeCount);
 	}
 
 	/** Billing order ascending (none last), then name, then TMDB's own order (the sort is stable). */
@@ -162,11 +170,6 @@ public class TmdbMapper {
 			.sorted(Comparator.comparing(CastMember::order, Comparator.nullsLast(Comparator.naturalOrder()))
 				.thenComparing(CastMember::name))
 			.toList();
-	}
-
-	/** A credit id that gives keys the {@code entry_cast} CHECK accepts (with room for a {@code #n} suffix). */
-	private static boolean validKey(String creditId) {
-		return text(creditId) != null && creditId.strip().length() <= MAX_ROLE_KEY - 4;
 	}
 
 	/** TMDB's profile path (decision D3), but never for a person TMDB flags {@code adult}, and only a well-formed one. */

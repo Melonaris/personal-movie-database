@@ -55,10 +55,10 @@ public interface TmdbDtoMapper {
 				: values.genres().stream().map(g -> new TmdbGenreDto(g.tmdbGenreId(), g.name())).toList();
 	}
 
-	/** The comparison screen: the two sides without a cast (the cast is no field), the cast and attached keys apart. */
+	/** The comparison screen: the two sides without a cast (the cast is no field), the cast with its attached roles. */
 	default TmdbDiffResponse toDiff(TmdbDiff diff) {
 		return new TmdbDiffResponse(diff.entryId(), diff.tmdbId(), diff.differing(), side(diff.current()),
-				side(diff.tmdb()), toCast(diff.cast()), diff.attachedRoleKeys().stream().sorted().toList());
+				side(diff.tmdb()), toCast(diff.cast()));
 	}
 
 	/** One side of the comparison screen: {@link #toValues} without {@code cast}. */

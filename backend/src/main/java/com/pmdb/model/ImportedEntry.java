@@ -31,8 +31,7 @@ public record ImportedEntry(EntryInput input, Instant createdAt, List<Label> tag
 	}
 
 	/** A role of the file: {@code person} is the id of an actor of the file. */
-	public record Role(String person, String character, boolean voice, Integer order, Integer episodeCount,
-			String tmdbRoleKey) {
+	public record Role(String person, String character, boolean voice, Integer order, Integer episodeCount) {
 	}
 
 	public record Watchthrough(LocalDate startedOn, LocalDate finishedOn, WatchthroughStatus status,

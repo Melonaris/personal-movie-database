@@ -14,8 +14,8 @@ import java.util.List;
 public record TmdbCredits(List<Credit> cast) {
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record Credit(Integer id, String name, String character, Integer order,
-			@JsonProperty("credit_id") String creditId, Boolean adult, @JsonProperty("profile_path") String profilePath) {
+	public record Credit(Integer id, String name, String character, Integer order, Boolean adult,
+			@JsonProperty("profile_path") String profilePath) {
 	}
 
 }

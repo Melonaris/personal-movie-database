@@ -51,22 +51,26 @@ class EntryRequestValidationTest {
 		try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
 			Validator validator = factory.getValidator();
 			EntryRequest ok = new EntryRequest();
-			ok.setAddCast(List.of(new CastPickRequest("abc#1", "x".repeat(200), null),
-					new CastPickRequest("k".repeat(100), null, true)));
+			ok.setAddCast(List.of(new CastPickRequest(1, "x".repeat(200), "x".repeat(200), null),
+					new CastPickRequest(2, null, null, true)));
+			ok.setRemoveCast(Collections.nCopies(200, java.util.UUID.randomUUID()));
 			assertThat(validator.validate(ok)).isEmpty();
 			assertThat(ok.getPresentFields()).as("no field").isEmpty();
 
 			EntryRequest bad = new EntryRequest();
-			bad.setAddCast(Arrays.asList(new CastPickRequest(" ", null, null), new CastPickRequest("k".repeat(101), null,
-					null), new CastPickRequest("k", "x".repeat(201), null), null));
+			bad.setAddCast(Arrays.asList(new CastPickRequest(null, "x", null, null),
+					new CastPickRequest(1, "x".repeat(201), null, null), new CastPickRequest(1, "x", "x".repeat(201), null),
+					null));
+			bad.setRemoveCast(Arrays.asList(java.util.UUID.randomUUID(), null));
 			assertThat(validator.validate(bad)).extracting(v -> v.getPropertyPath().toString())
-				.containsExactlyInAnyOrder("addCast[0].tmdbRoleKey", "addCast[1].tmdbRoleKey", "addCast[2].character",
-						"addCast[3].<list element>");
+				.containsExactlyInAnyOrder("addCast[0].tmdbPersonId", "addCast[1].tmdbCharacter", "addCast[2].character",
+						"addCast[3].<list element>", "removeCast[1].<list element>");
 
 			EntryRequest tooMany = new EntryRequest();
-			tooMany.setAddCast(Collections.nCopies(201, new CastPickRequest("k", null, null)));
+			tooMany.setAddCast(Collections.nCopies(201, new CastPickRequest(1, null, null, null)));
+			tooMany.setRemoveCast(Collections.nCopies(201, java.util.UUID.randomUUID()));
 			assertThat(validator.validate(tooMany)).extracting(v -> v.getPropertyPath().toString())
-				.containsExactly("addCast");
+				.containsExactlyInAnyOrder("addCast", "removeCast");
 		}
 	}
 

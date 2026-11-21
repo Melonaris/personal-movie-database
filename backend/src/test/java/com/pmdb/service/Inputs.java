@@ -26,6 +26,8 @@ final class Inputs {
 
 	private final List<CastPick> addCast = new ArrayList<>();
 
+	private final List<java.util.UUID> removeCast = new ArrayList<>();
+
 	static Inputs input() {
 		return new Inputs();
 	}
@@ -80,12 +82,19 @@ final class Inputs {
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
 				(Integer) values.get("rating"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
-				(List<Integer>) values.get("tmdbGenreIds"), null, addCast, unknown, hidden, present);
+				(List<Integer>) values.get("tmdbGenreIds"), null, addCast, removeCast, unknown, hidden,
+				present);
 	}
 
 	/** Roles picked from the TMDB cast ({@code addCast}, step 13): no field key, not in {@code present}. */
 	Inputs addCast(CastPick... picks) {
 		addCast.addAll(List.of(picks));
+		return this;
+	}
+
+	/** Roles to remove ({@code removeCast}, review R60): no field key, not in {@code present}. */
+	Inputs removeCast(java.util.UUID... roleIds) {
+		removeCast.addAll(List.of(roleIds));
 		return this;
 	}
 

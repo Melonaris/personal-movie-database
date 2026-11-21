@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * What TMDB knows about one movie or series, mapped to the entry's fields (see {@code TmdbMapper}). A null value means
@@ -43,18 +44,33 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 			roles = List.copyOf(roles);
 		}
 
+		public CastMember withRoles(List<Role> changed) {
+			return new CastMember(tmdbPersonId, name, order, profilePath, changed);
+		}
+
 	}
 
 	/**
-	 * One TMDB role: its key ({@code credit_id}, or {@code <credit_id>#<n>} for the n-th character of a split text),
-	 * the character without "(voice)" (null = none), whether TMDB marks it a voice role, and for series the episode
-	 * count.
+	 * One TMDB role: the character without "(voice)" (null = none; with its actor it identifies the role, review R60),
+	 * whether TMDB marks it a voice role, and for series the episode count. {@code attachedRoleIds}: only on the
+	 * comparison screen, the ids of the entry's roles the session may see that are this TMDB role (same actor, same
+	 * character ignoring case and extra spaces); empty everywhere else.
 	 */
-	public record Role(String tmdbRoleKey, String character, boolean voice, Integer episodeCount) {
-	}
+	public record Role(String character, boolean voice, Integer episodeCount, List<UUID> attachedRoleIds) {
 
-	/** A TMDB role found by its key, with its actor. */
-	public record CastRef(CastMember member, Role role) {
+		public Role {
+			attachedRoleIds = attachedRoleIds == null ? List.of() : List.copyOf(attachedRoleIds);
+		}
+
+		/** A TMDB role as TMDB has it (not attached to anything). */
+		public Role(String character, boolean voice, Integer episodeCount) {
+			this(character, voice, episodeCount, List.of());
+		}
+
+		public Role withAttached(List<UUID> roleIds) {
+			return new Role(character, voice, episodeCount, roleIds);
+		}
+
 	}
 
 	/** The genres; empty when there are none (or when this is a diff side without genres). */
@@ -78,16 +94,9 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 				seriesStatus, genres, seasons, adultOrSoftcore, filtered);
 	}
 
-	/** The TMDB role with this key and its actor, if the title has one (any role, not only the first 20 actors'). */
-	public Optional<CastRef> role(String tmdbRoleKey) {
-		for (CastMember member : cast) {
-			for (Role role : member.roles()) {
-				if (role.tmdbRoleKey().equals(tmdbRoleKey)) {
-					return Optional.of(new CastRef(member, role));
-				}
-			}
-		}
-		return Optional.empty();
+	/** The actor of TMDB's cast with this TMDB person id, if the title has it (any actor, not only the first 20). */
+	public Optional<CastMember> castMember(int tmdbPersonId) {
+		return cast.stream().filter(m -> m.tmdbPersonId() == tmdbPersonId).findFirst();
 	}
 
 	/**

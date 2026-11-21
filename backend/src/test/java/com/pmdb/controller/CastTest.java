@@ -37,15 +37,12 @@ import tools.jackson.databind.JsonNode;
 @AutoConfigureMockMvc
 class CastTest {
 
-	/** Dr. Strangelove (935): Peter Sellers' three characters. */
-	static final String MANDRAKE = "52fe4290c3a36847f80287ad#1";
+	/** Dr. Strangelove (935): Peter Sellers' (12446) three characters on TMDB. */
+	static final String MANDRAKE = "Group Capt. Lionel Mandrake";
 
-	static final String MUFFLEY = "52fe4290c3a36847f80287ad#2";
+	static final String MUFFLEY = "President Merkin Muffley";
 
-	static final String STRANGELOVE = "52fe4290c3a36847f80287ad#3";
-
-	/** Over the Garden Wall (61617): Elijah Wood as Wirt (voice, 10 episodes). */
-	static final String WIRT = "5469f8fbeaeb816b58003226";
+	static final String STRANGELOVE = "Dr. Strangelove";
 
 	@Autowired
 	MockMvc mvc;
@@ -72,12 +69,19 @@ class CastTest {
 		TestData.wipe(jdbc);
 	}
 
-	private static Map<String, Object> pick(String key, String character, boolean voice) {
+	/** One addCast item: TMDB's actor and TMDB's character (review R60), plus the user's character and voice. */
+	private static Map<String, Object> pick(int tmdbPersonId, String tmdbCharacter, String character, boolean voice) {
 		Map<String, Object> pick = new LinkedHashMap<>();
-		pick.put("tmdbRoleKey", key);
+		pick.put("tmdbPersonId", tmdbPersonId);
+		pick.put("tmdbCharacter", tmdbCharacter);
 		pick.put("character", character);
 		pick.put("voice", voice);
 		return pick;
+	}
+
+	/** A pick of one of Peter Sellers' TMDB roles on Dr. Strangelove. */
+	private static Map<String, Object> sellers(String tmdbCharacter, String character, boolean voice) {
+		return pick(12446, tmdbCharacter, character, voice);
 	}
 
 	private JsonNode cast(Cookie session, UUID entry) throws Exception {
@@ -89,24 +93,34 @@ class CastTest {
 			.toInstant();
 	}
 
-	/** plan.md "As built": only an update with addCast changes the entry's updatedAt, the role calls never do. */
+	/**
+	 * plan.md "As built": only an update with addCast or removeCast changes the entry's updatedAt, the role calls never
+	 * do.
+	 */
 	@Test
 	void onlyAddCastTouchesTheEntry() throws Exception {
 		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+				Map.of("addCast", List.of(sellers(MANDRAKE, "Mandrake", false)))).get("id").asString());
 		java.time.Instant before = updatedAt(id);
 
 		Thread.sleep(20);
-		assertThat(api.update(normal, id, body().with("addCast", List.of(pick(MUFFLEY, null, false)))).getStatus())
+		assertThat(api.update(normal, id, body().with("addCast", List.of(sellers(MUFFLEY, null, false)))).getStatus())
 			.isEqualTo(200);
 		java.time.Instant afterAdd = updatedAt(id);
 		assertThat(afterAdd).as("a pick that is attached").isAfter(before);
 
 		Thread.sleep(20);
-		assertThat(api.update(normal, id, body().with("addCast", List.of(pick(MUFFLEY, null, false)))).getStatus())
+		assertThat(api.update(normal, id, body().with("addCast", List.of(sellers(MUFFLEY, null, false)))).getStatus())
 			.isEqualTo(200);
 		java.time.Instant afterSkipped = updatedAt(id);
 		assertThat(afterSkipped).as("also when every pick is skipped as already attached").isAfter(afterAdd);
+
+		Thread.sleep(20);
+		assertThat(api.update(normal, id, body().with("removeCast", List.of(UUID.randomUUID().toString())))
+			.getStatus()).isEqualTo(200);
+		java.time.Instant afterRemove = updatedAt(id);
+		assertThat(afterRemove).as("removeCast too, also when nothing was removed").isAfter(afterSkipped);
+		afterSkipped = afterRemove;
 
 		Thread.sleep(20);
 		String url = "/api/entries/" + id + "/cast";
@@ -125,13 +139,13 @@ class CastTest {
 		JsonNode sellers = preview.get("cast").get(0);
 		assertThat(sellers.get("name").asString()).isEqualTo("Peter Sellers");
 		assertThat(sellers.get("order").asInt()).isZero();
-		assertThat(sellers.get("roles").findValuesAsString("tmdbRoleKey")).containsExactly(MANDRAKE, MUFFLEY, STRANGELOVE);
+		assertThat(sellers.get("roles").findValuesAsString("character")).containsExactly(MANDRAKE, MUFFLEY, STRANGELOVE);
 		assertThat(sellers.get("roles").get(0).get("voice").asBoolean()).isFalse();
 		assertThat(sellers.has("profilePath")).as("no photos in the picking list").isFalse();
 
 		// two roles of one actor ticked, one with the voice flag changed and its character edited
 		JsonNode created = api.createFromPreview(normal, "MOVIE", 935, Map.of("addCast",
-				List.of(pick(MANDRAKE, "Group Capt. Lionel Mandrake", false), pick(STRANGELOVE, " Dr. S ", true))));
+				List.of(sellers(MANDRAKE, "Group Capt. Lionel Mandrake", false), sellers(STRANGELOVE, " Dr. S ", true))));
 		UUID id = UUID.fromString(created.get("id").asString());
 		assertThat(created.has("cast")).as("the entry response is unchanged").isFalse();
 
@@ -160,7 +174,7 @@ class CastTest {
 		assertThat(wirt.get("voice").asBoolean()).isTrue();
 		assertThat(wirt.get("episodeCount").asInt()).isEqualTo(10);
 		JsonNode created = api.createFromPreview(normal, "SERIES", 61617,
-				Map.of("addCast", List.of(pick(WIRT, "Wirt", true))));
+				Map.of("addCast", List.of(pick(109, "Wirt", "Wirt", true))));
 		JsonNode role = cast(normal, UUID.fromString(created.get("id").asString())).get(0);
 		assertThat(role.get("episodeCount").asInt()).isEqualTo(10);
 		assertThat(role.get("voice").asBoolean()).isTrue();
@@ -170,24 +184,92 @@ class CastTest {
 	@Test
 	void theComparisonScreenShowsAttachedRolesAndAttachesMoreWithTheSameSave() throws Exception {
 		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+				Map.of("addCast", List.of(sellers(MANDRAKE, MANDRAKE, false)))).get("id").asString());
 		JsonNode diff = ok(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
 		assertThat(diff.get("differing")).isEmpty();
 		assertThat(diff.get("cast")).as("the Cast section also when no field differs").hasSize(20);
-		assertThat(diff.get("attachedRoleKeys").toString()).isEqualTo("[\"" + MANDRAKE + "\"]");
+		assertThat(sellersOnTheDiff(id).get(0).get("attachedRoleIds")).hasSize(1);
 		assertThat(diff.get("current").has("cast")).isFalse();
 		assertThat(diff.get("tmdb").has("cast")).isFalse();
 
 		MockHttpServletResponse updated = api.update(normal, id,
-				body().with("addCast", List.of(pick(MUFFLEY, "Muffley", false), pick(MANDRAKE, "again", true))));
+				body().with("addCast", List.of(sellers(MUFFLEY, MUFFLEY, false), sellers(MANDRAKE, " group capt. LIONEL mandrake ", true))));
 		assertThat(updated.getStatus()).as(updated.getContentAsString()).isEqualTo(200);
-		assertThat(cast(normal, id).findValuesAsString("character")).containsExactlyInAnyOrder("Mandrake", "Muffley");
-		assertThat(ok(api.get(normal, "/api/entries/" + id + "/tmdb-diff")).get("attachedRoleKeys")).hasSize(2);
+		assertThat(cast(normal, id).findValuesAsString("character")).containsExactlyInAnyOrder(MANDRAKE, MUFFLEY);
+		assertThat(sellersOnTheDiff(id).findValues("attachedRoleIds")).hasSize(2);
 		// the task endpoint takes the same request
 		MockHttpServletResponse task = api.send(normal, HttpMethod.PATCH, "/api/entries/" + id + "/fields",
-				body().with("addCast", List.of(pick(STRANGELOVE, null, false))).json());
+				body().with("addCast", List.of(sellers(STRANGELOVE, null, false))).json());
 		assertThat(task.getStatus()).as(task.getContentAsString()).isEqualTo(200);
 		assertThat(cast(normal, id)).hasSize(3);
+	}
+
+	/** The TMDB roles of Peter Sellers on the comparison screen of the entry. */
+	private JsonNode sellersOnTheDiff(UUID id) throws Exception {
+		JsonNode cast = ok(api.get(normal, "/api/entries/" + id + "/tmdb-diff")).get("cast");
+		for (JsonNode m : cast) {
+			if (m.get("tmdbPersonId").asInt() == 12446) {
+				return m.get("roles");
+			}
+		}
+		throw new AssertionError("no Peter Sellers in " + cast);
+	}
+
+	/**
+	 * R60 (the user's design): a TMDB role counts as attached when the entry has a role of the same actor with the same
+	 * character ignoring case and extra spaces; the comparison screen gets the ids of those roles, unticking sends them
+	 * as removeCast in the same save, and a pair the entry already has is never added twice.
+	 */
+	@Test
+	void aRoleOfTheSameActorAndCharacterIsAttachedAndUntickingRemovesIt() throws Exception {
+		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935, Map.of("addCast",
+				List.of(sellers("Group Capt. Lionel Mandrake", "  group capt.   LIONEL mandrake ", false))))
+			.get("id")
+			.asString());
+		String mandrake = cast(normal, id).get(0).get("id").asString();
+		JsonNode roles = sellersOnTheDiff(id);
+		assertThat(roles.findValuesAsString("character")).containsExactly("Group Capt. Lionel Mandrake",
+				"President Merkin Muffley", "Dr. Strangelove");
+		assertThat(roles.get(0).get("attachedRoleIds").toString()).isEqualTo("[\"" + mandrake + "\"]");
+		assertThat(roles.get(1).has("attachedRoleIds")).isFalse();
+		assertThat(roles.get(0).has("tmdbRoleKey")).as("no role keys any more").isFalse();
+		assertThat(ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=935")).get("cast").get(0).get("roles")
+			.get(0)
+			.has("attachedRoleIds")).as("the preview has no entry").isFalse();
+
+		// the same pair again (other spaces and case) is skipped silently; another one is added
+		MockHttpServletResponse again = api.update(normal, id, body().with("addCast",
+				List.of(sellers("Group Capt. Lionel Mandrake", "GROUP CAPT. LIONEL MANDRAKE", true),
+						sellers("President Merkin Muffley", "President Merkin Muffley", false))));
+		assertThat(again.getStatus()).as(again.getContentAsString()).isEqualTo(200);
+		assertThat(cast(normal, id).findValuesAsString("character")).containsExactlyInAnyOrder(
+				"group capt.   LIONEL mandrake", "President Merkin Muffley");
+
+		// unticking Mandrake removes its role in the same save that ticks Dr. Strangelove
+		MockHttpServletResponse changed = api.update(normal, id, body().with("removeCast", List.of(mandrake))
+			.with("addCast", List.of(sellers("Dr. Strangelove", "Dr. Strangelove", false))));
+		assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
+		assertThat(cast(normal, id).findValuesAsString("character")).containsExactlyInAnyOrder(
+				"President Merkin Muffley", "Dr. Strangelove");
+		roles = sellersOnTheDiff(id);
+		assertThat(roles.get(0).has("attachedRoleIds")).isFalse();
+		assertThat(roles.get(1).get("attachedRoleIds")).hasSize(1);
+		assertThat(roles.get(2).get("attachedRoleIds")).hasSize(1);
+
+		// a character renamed on the entry page is not recognised (accepted): TMDB's role shows unticked
+		String muffley = roles.get(1).get("attachedRoleIds").get(0).asString();
+		ok(api.send(normal, HttpMethod.PATCH, "/api/entries/" + id + "/cast/" + muffley, "{\"character\":\"Merkin\"}"));
+		assertThat(sellersOnTheDiff(id).get(1).has("attachedRoleIds")).isFalse();
+
+		// an id that is no role of this entry (unknown, or already removed) changes nothing
+		MockHttpServletResponse unknown = api.update(normal, id,
+				body().with("removeCast", List.of(UUID.randomUUID().toString(), mandrake)));
+		assertThat(unknown.getStatus()).as(unknown.getContentAsString()).isEqualTo(200);
+		assertThat(cast(normal, id)).hasSize(2);
+		// a malformed id is a 400 like any mistyped value
+		MockHttpServletResponse malformed = api.update(normal, id, body().with("removeCast", List.of("nope")));
+		assertThat(malformed.getStatus()).isEqualTo(400);
+		assertThat(read(malformed).get("errors").has("removeCast")).as(malformed.getContentAsString()).isTrue();
 	}
 
 	@Test
@@ -195,16 +277,22 @@ class CastTest {
 		record Case(String body, String key) {
 		}
 		for (Case c : List.of(
-				new Case(movie("No TMDB").with("addCast", List.of(pick(MANDRAKE, null, false))).json(), "addCast"),
-				new Case(movie("Unknown").known("tmdbId", 1).with("addCast", List.of(pick(MANDRAKE, null, false))).json(),
+				new Case(movie("No TMDB").with("addCast", List.of(sellers(MANDRAKE, null, false))).json(), "addCast"),
+				new Case(movie("Unknown").known("tmdbId", 1).with("addCast", List.of(sellers(MANDRAKE, null, false))).json(),
 						"tmdbId"),
-				new Case(movie("Foreign key").known("tmdbId", 935)
-					.with("addCast", List.of(pick(MANDRAKE, null, false), pick("not-a-role", null, false)))
-					.json(), "addCast[1].tmdbRoleKey"),
-				new Case(movie("Blank key").known("tmdbId", 935).with("addCast", List.of(Map.of("tmdbRoleKey", " ")))
-					.json(), "addCast[0].tmdbRoleKey"),
+				new Case(movie("Not his role").known("tmdbId", 935)
+					.with("addCast", List.of(sellers(MANDRAKE, null, false), sellers("Not a role", null, false)))
+					.json(), "addCast[1].tmdbCharacter"),
+				new Case(movie("Another title's actor").known("tmdbId", 935)
+					.with("addCast", List.of(pick(1158, "Lt. Vincent Hanna", null, false)))
+					.json(), "addCast[0].tmdbPersonId"),
+				new Case(movie("No actor").known("tmdbId", 935).with("addCast", List.of(Map.of("tmdbCharacter", "x")))
+					.json(), "addCast[0].tmdbPersonId"),
+				new Case(movie("Long TMDB character").known("tmdbId", 935)
+					.with("addCast", List.of(sellers("x".repeat(201), null, false)))
+					.json(), "addCast[0].tmdbCharacter"),
 				new Case(movie("Long").known("tmdbId", 935)
-					.with("addCast", List.of(pick(MANDRAKE, "x".repeat(201), false)))
+					.with("addCast", List.of(sellers(MANDRAKE, "x".repeat(201), false)))
 					.json(), "addCast[0].character"))) {
 			MockHttpServletResponse r = api.send(normal, HttpMethod.POST, "/api/entries", c.body());
 			assertThat(r.getStatus()).as(c.key()).isEqualTo(400);
@@ -217,7 +305,7 @@ class CastTest {
 	@Test
 	void rolesAreEditedAndRemovedOnTheEntryPage() throws Exception {
 		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+				Map.of("addCast", List.of(sellers(MANDRAKE, "Mandrake", false)))).get("id").asString());
 		String role = cast(normal, id).get(0).get("id").asString();
 		String url = "/api/entries/" + id + "/cast/" + role;
 
@@ -246,7 +334,7 @@ class CastTest {
 	@Test
 	void picturesAreSetChangedAndRemovedByUrl() throws Exception {
 		UUID id = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, null, false)))).get("id").asString());
+				Map.of("addCast", List.of(sellers(MANDRAKE, null, false)))).get("id").asString());
 		String person = cast(normal, id).get(0).at("/person/id").asString();
 		String url = "/api/people/" + person + "/picture";
 
@@ -308,7 +396,7 @@ class CastTest {
 	@Test
 	void theSearchFindsEntriesByActorAndSuggestsActors() throws Exception {
 		UUID strangelove = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false)))).get("id").asString());
+				Map.of("addCast", List.of(sellers(MANDRAKE, "Mandrake", false)))).get("id").asString());
 		UUID other = api.createId(normal, movie("Other"));
 		JsonNode fields = ok(api.get(normal, "/api/fields"));
 		JsonNode actor = null;
@@ -347,7 +435,7 @@ class CastTest {
 	@Test
 	void thePersonPageListsTheActorsEntriesWithItsRoles() throws Exception {
 		UUID strangelove = UUID.fromString(api.createFromPreview(normal, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, "Mandrake", false), pick(MUFFLEY, "Muffley", false))))
+				Map.of("addCast", List.of(sellers(MANDRAKE, "Mandrake", false), sellers(MUFFLEY, "Muffley", false))))
 			.get("id")
 			.asString());
 		String person = cast(normal, strangelove).get(0).at("/person/id").asString();
@@ -376,7 +464,7 @@ class CastTest {
 	@Test
 	void fullModeHidesAnActorAndNormalModeNoLongerSeesIt() throws Exception {
 		UUID id = UUID.fromString(api.createFromPreview(full, "MOVIE", 935,
-				Map.of("addCast", List.of(pick(MANDRAKE, null, false)))).get("id").asString());
+				Map.of("addCast", List.of(sellers(MANDRAKE, null, false)))).get("id").asString());
 		String person = cast(full, id).get(0).at("/person/id").asString();
 		JsonNode hidden = ok(api.send(full, HttpMethod.PATCH, "/api/people/" + person, "{\"hidden\":true}"));
 		assertThat(hidden.get("hidden").asBoolean()).isTrue();

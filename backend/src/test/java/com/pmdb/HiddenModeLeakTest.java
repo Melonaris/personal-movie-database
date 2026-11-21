@@ -106,10 +106,10 @@ class HiddenModeLeakTest {
 	/** A visible-flagged actor whose only role is on a visible entry in the trash. */
 	UUID onlyInTrashActor;
 
-	/** Heat (949): Al Pacino's and Robert De Niro's TMDB role keys. */
-	static final String PACINO_ROLE = "52fe4292c3a36847f80291f5";
+	/** Heat (949): Al Pacino's and Robert De Niro's characters on TMDB (with their TMDB person ids 1158 and 380). */
+	static final String PACINO_CHARACTER = "Lt. Vincent Hanna";
 
-	static final String DE_NIRO_ROLE = "52fe4292c3a36847f80291f9";
+	static final String DE_NIRO_CHARACTER = "Neil McCauley";
 
 	@BeforeEach
 	void seed() throws Exception {
@@ -150,11 +150,11 @@ class HiddenModeLeakTest {
 
 		// step 13: actors normal mode can't see (names and characters with the marker)
 		hiddenActor = person(1158, SECRET + " actor", true, null);
-		hiddenActorRole = role(visibleMovie, hiddenActor, SECRET + " character", PACINO_ROLE);
+		hiddenActorRole = role(visibleMovie, hiddenActor, SECRET + " character");
 		onlyOnHiddenActor = person(380, SECRET + " only-hidden-actor", false, "https://example.org/" + SECRET + ".jpg");
-		onlyOnHiddenRole = role(hiddenMovie, onlyOnHiddenActor, SECRET + " role", DE_NIRO_ROLE);
+		onlyOnHiddenRole = role(hiddenMovie, onlyOnHiddenActor, SECRET + " role");
 		onlyInTrashActor = person(null, SECRET + " only-trashed-actor", false, null);
-		role(visibleTrashed, onlyInTrashActor, SECRET + " trashed role", null);
+		role(visibleTrashed, onlyInTrashActor, SECRET + " trashed role");
 	}
 
 	private UUID person(Integer tmdbPersonId, String name, boolean isHidden, String pictureUrl) {
@@ -164,10 +164,10 @@ class HiddenModeLeakTest {
 		return id;
 	}
 
-	private UUID role(UUID entry, UUID person, String character, String roleKey) {
+	private UUID role(UUID entry, UUID person, String character) {
 		UUID id = UUID.randomUUID();
-		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order, tmdb_role_key)"
-				+ " values (?, ?, ?, ?, 0, ?)", id, entry, person, character, roleKey);
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order)"
+				+ " values (?, ?, ?, ?, 0)", id, entry, person, character);
 		return id;
 	}
 
@@ -259,16 +259,21 @@ class HiddenModeLeakTest {
 
 	private static final String ME = "com.pmdb.HiddenModeLeakTest#";
 
-	/** "METHOD pattern" of a write endpoint → "fully.qualified.TestClass#testMethod" that covers it in normal mode. */
+	/**
+	 * "METHOD pattern" of a write endpoint → "fully.qualified.TestClass#testMethod" that covers it in normal mode
+	 * (several separated by commas when one endpoint has several parts, e.g. the entry update's removeCast, R60).
+	 */
 	static final Map<String, String> WRITE_ENDPOINT_TESTS = Map.ofEntries(
 			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty"),
-			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
+					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes"),
 			Map.entry("POST /api/entries/search", ME + "theSearchInNormalModeReturnsNoTraceOfHiddenData"),
-			Map.entry("PATCH /api/entries/{id}/fields", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
+			Map.entry("PATCH /api/entries/{id}/fields", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
+					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole"),
 			Map.entry("POST /api/saved-searches", ME + "savedSearchesMadeInFullModeNeverShowUpInNormalMode"),
 			Map.entry("DELETE /api/saved-searches/{id}", ME + "savedSearchesMadeInFullModeNeverShowUpInNormalMode"),
 			Map.entry("POST /api/import/preview",
@@ -318,11 +323,13 @@ class HiddenModeLeakTest {
 			.isSubsetOf(WRITE_ENDPOINT_TESTS.keySet());
 		assertThat(WRITE_ENDPOINT_TESTS.keySet()).as("listed endpoints that no longer exist").isSubsetOf(found);
 		for (Map.Entry<String, String> e : WRITE_ENDPOINT_TESTS.entrySet()) {
-			String[] parts = e.getValue().split("#");
-			Class<?> type = Class.forName(parts[0]);
-			boolean exists = Arrays.stream(type.getDeclaredMethods())
-				.anyMatch(m -> m.getName().equals(parts[1]) && m.isAnnotationPresent(Test.class));
-			assertThat(exists).as(e.getKey() + " names the test " + e.getValue() + ", which doesn't exist").isTrue();
+			for (String test : e.getValue().split(",")) {
+				String[] parts = test.split("#");
+				Class<?> type = Class.forName(parts[0]);
+				boolean exists = Arrays.stream(type.getDeclaredMethods())
+					.anyMatch(m -> m.getName().equals(parts[1]) && m.isAnnotationPresent(Test.class));
+				assertThat(exists).as(e.getKey() + " names the test " + test + ", which doesn't exist").isTrue();
+			}
 		}
 	}
 
@@ -900,14 +907,15 @@ class HiddenModeLeakTest {
 			var normalCast = read(api.get(normal, url)).get("cast");
 			assertThat(normalCast).as(url).hasSize(20);
 			assertThat(normalCast.findValuesAsString("name")).as(url).doesNotContain("Al Pacino").contains("Henry Rollins");
-			assertThat(normalCast.toString()).as(url).doesNotContain(PACINO_ROLE);
+			assertThat(normalCast.toString()).as(url).doesNotContain(PACINO_CHARACTER);
 			var fullCast = read(api.get(full, url)).get("cast");
 			assertThat(fullCast.get(0).get("name").asString()).as(url).isEqualTo("Al Pacino");
 		}
-		var diff = read(api.get(normal, "/api/entries/" + visibleMovie + "/tmdb-diff"));
-		assertThat(diff.get("attachedRoleKeys")).as("the hidden actor's role key is not attached in normal mode").isEmpty();
-		assertThat(read(api.get(full, "/api/entries/" + visibleMovie + "/tmdb-diff")).get("attachedRoleKeys").toString())
-			.contains(PACINO_ROLE);
+		assertThat(api.get(normal, "/api/entries/" + visibleMovie + "/tmdb-diff").getContentAsString())
+			.as("no role is attached in normal mode (the hidden actor's role is the entry's only one)")
+			.doesNotContain("attachedRoleIds");
+		assertThat(api.get(full, "/api/entries/" + visibleMovie + "/tmdb-diff").getContentAsString())
+			.contains(PACINO_CHARACTER);
 		// a visible-flagged actor only a hidden entry uses is still offered by the preview (TMDB data; nothing local)
 		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("cast").get(0).get("name")
 			.asString()).isEqualTo("Robert De Niro");
@@ -920,9 +928,9 @@ class HiddenModeLeakTest {
 	@Test
 	void thePersonPageListsOnlyVisibleEntries() throws Exception {
 		UUID actor = person(5576, "Val Kilmer", false, null);
-		role(visibleMovie, actor, "Chris", null);
-		role(hiddenMovie, actor, SECRET + " role of a visible actor", null);
-		role(visibleTrashed, actor, SECRET + " trashed role", null);
+		role(visibleMovie, actor, "Chris");
+		role(hiddenMovie, actor, SECRET + " role of a visible actor");
+		role(visibleTrashed, actor, SECRET + " trashed role");
 		MockHttpServletResponse page = api.get(normal, "/api/people/" + actor + "/entries");
 		assertNoTrace("person page", page);
 		var json = read(page);
@@ -983,11 +991,63 @@ class HiddenModeLeakTest {
 			.contains(SECRET);
 		// a normal-mode write response never carries hidden
 		UUID visibleActor = person(null, "Visible actor", false, null);
-		UUID visibleRole = role(visibleMovie, visibleActor, "Plain", null);
+		UUID visibleRole = role(visibleMovie, visibleActor, "Plain");
 		assertNoTrace("edit a visible role", api.send(normal, HttpMethod.PATCH,
 				"/api/entries/" + visibleMovie + "/cast/" + visibleRole, "{\"voice\":true}"));
 		assertNoTrace("set a picture",
 				api.send(normal, HttpMethod.PUT, "/api/people/" + visibleActor + "/picture", picture));
+	}
+
+	/**
+	 * R60: the comparison screen's save ({@code PATCH /api/entries/{id}} and {@code /fields} with {@code removeCast}
+	 * and {@code addCast}) never touches a hidden actor's role in normal mode and never says it exists: a
+	 * {@code removeCast} id of a hidden actor's role (or of a hidden entry's role) changes nothing and answers like an
+	 * unknown id; an {@code addCast} pair a hidden actor already has on the entry is skipped silently like any
+	 * attached pair (no "already exists"); the comparison screen marks no hidden actor's role as attached.
+	 */
+	@Test
+	void theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole() throws Exception {
+		// the hidden actor (TMDB's Al Pacino) also has TMDB's own character on the visible movie
+		UUID hanna = role(visibleMovie, hiddenActor, PACINO_CHARACTER);
+		int before = jdbc.queryForObject("select count(*) from entry_cast", Integer.class);
+
+		for (String path : List.of("", "/fields")) {
+			String url = "/api/entries/" + visibleMovie + path;
+			MockHttpServletResponse removeHidden = api.send(normal, HttpMethod.PATCH, url,
+					body().with("removeCast", List.of(hiddenActorRole.toString(), hanna.toString(),
+							onlyOnHiddenRole.toString())).json());
+			MockHttpServletResponse removeUnknown = api.send(normal, HttpMethod.PATCH, url,
+					body().with("removeCast", List.of(UUID.randomUUID().toString())).json());
+			assertThat(removeHidden.getStatus()).as(path + removeHidden.getContentAsString()).isEqualTo(200);
+			assertThat(removeUnknown.getStatus()).isEqualTo(200);
+			assertNoTrace("removeCast " + path, removeHidden);
+			assertThat(read(removeHidden).toString().replaceAll("\"updatedAt\":\"[^\"]*\"", ""))
+				.as("like an unknown id")
+				.isEqualTo(read(removeUnknown).toString().replaceAll("\"updatedAt\":\"[^\"]*\"", ""));
+
+			MockHttpServletResponse duplicate = api.send(normal, HttpMethod.PATCH, url, body().with("addCast",
+					List.of(Map.of("tmdbPersonId", 1158, "tmdbCharacter", PACINO_CHARACTER, "character",
+							" lt. VINCENT  hanna"))).json());
+			assertThat(duplicate.getStatus()).as(duplicate.getContentAsString()).isEqualTo(200);
+			assertNoTrace("addCast of a pair the hidden actor has " + path, duplicate);
+		}
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).as("nothing removed or added")
+			.isEqualTo(before);
+		assertThat(read(api.get(normal, "/api/entries/" + visibleMovie + "/cast"))).isEmpty();
+
+		// only full mode sees the hidden actor's role as attached
+		assertThat(api.get(normal, "/api/entries/" + visibleMovie + "/tmdb-diff").getContentAsString())
+			.doesNotContain("attachedRoleIds")
+			.doesNotContain(hanna.toString())
+			.doesNotContain(hiddenActorRole.toString());
+		assertThat(read(api.get(full, "/api/entries/" + visibleMovie + "/tmdb-diff")).get("cast").get(0).get("roles")
+			.get(0)
+			.get("attachedRoleIds")
+			.toString()).isEqualTo("[\"" + hanna + "\"]");
+		// full mode removes it
+		assertThat(api.update(full, visibleMovie, body().with("removeCast", List.of(hanna.toString()))).getStatus())
+			.isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(before - 1);
 	}
 
 	/**
@@ -998,7 +1058,7 @@ class HiddenModeLeakTest {
 	@Test
 	void residualRisk4AttachingAHiddenActorsTmdbRoleLinksItSilentlyAndNeverShowsIt() throws Exception {
 		MockHttpServletResponse created = api.create(normal, movie("Heat again").known("tmdbId", 949)
-			.with("addCast", List.of(Map.of("tmdbRoleKey", PACINO_ROLE, "character", "Hanna"))));
+			.with("addCast", List.of(Map.of("tmdbPersonId", 1158, "tmdbCharacter", PACINO_CHARACTER, "character", "Hanna"))));
 		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
 		assertNoTrace("create", created);
 		UUID id = UUID.fromString(read(created).get("id").asString());
@@ -1017,7 +1077,7 @@ class HiddenModeLeakTest {
 	@Test
 	void residualRisk7LinkingAnActorOnlyHiddenOrTrashedEntriesUseGivesItsPicture() throws Exception {
 		MockHttpServletResponse created = api.create(normal, movie("Heat again").known("tmdbId", 949)
-			.with("addCast", List.of(Map.of("tmdbRoleKey", DE_NIRO_ROLE, "character", "McCauley"))));
+			.with("addCast", List.of(Map.of("tmdbPersonId", 380, "tmdbCharacter", DE_NIRO_CHARACTER, "character", "McCauley"))));
 		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
 		UUID id = UUID.fromString(read(created).get("id").asString());
 		var role = read(api.get(normal, "/api/entries/" + id + "/cast")).get(0);

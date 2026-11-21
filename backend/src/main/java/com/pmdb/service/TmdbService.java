@@ -110,8 +110,8 @@ public class TmdbService {
 			.map(TmdbField::key)
 			.toList();
 		Set<String> keys = Set.copyOf(differing);
-		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys), tmdb.cast(),
-				cast.attachedRoleKeys(ctx, entryId));
+		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys),
+				cast.withAttached(ctx, entryId, tmdb.cast()));
 	}
 
 	/**
