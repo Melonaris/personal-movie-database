@@ -345,7 +345,7 @@ Details of the build that the text above leaves open (also in progress.md, Sessi
 8. **Backup & export:** backup scripts, JSON export and import.
 9. **Polish:** saved searches, final ports and hosting setup for backend and frontend.
 10. **Adult search switch for TMDB:** adult titles only in full mode (Feature 4, "Adult titles").
-11. **Final review and fixes** (review-2026-11-18-final.md).
+11. **Final review and fixes** (archive/review-2026-11-18-final.md).
 12. **Frontend split into a normal and a full build** (architecture.md → "Normal and full build").
 13. **Actors (cast):** Feature 5 (migration V5, TMDB credits, picking roles on the preview and the comparison screen, the entry page's cast with pictures, hiding actors, export and import), plus decisions D1–D4 (all approved 2026-11-21).
 14. **Review of the actors feature** and the approved fixes.

@@ -11,6 +11,8 @@
     "pretest": "node scripts/check-architecture.mjs",
     "test": "ng test --watch=false && ng test --configuration full --watch=false",
     "posttest": "npm run check:build",
+    "test:quick": "ng test --watch=false",
+    "test:quick:full": "ng test --configuration full --watch=false",
     "check:build": "ng build && ng build --configuration production,full && node scripts/check-build.mjs"
   },
   "private": true,

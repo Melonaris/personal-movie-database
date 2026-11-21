@@ -1,0 +1,220 @@
+# Finished build steps (archive)
+
+Moved out of [build-steps.md](../build-steps.md) on 2026-11-21: the step descriptions of steps 1 to 10, 3R and 12, all done. Their checklists and session notes are in [progress-archive.md](progress-archive.md). Read only when the history of a step matters.
+
+## Step 1: Scaffold
+**Model:** sonnet · **Effort:** medium · **Plan sections:** Stack & repo layout, Configuration & secrets
+
+- 1.1 `git init`, `.gitignore` (Java, Node, IDE files, `.env`, `backend/.env`), `README.md` with how to run.
+- 1.2 `docker-compose.yml`: postgres:17 with the named volume `pmdb-pgdata`, credentials from `.env`. `.env.example`.
+- 1.3 Spring Boot backend (Maven, Java 21+): Web, Data JPA, Security, Validation, Flyway, Postgres driver. `application.yml` with placeholders only, `spring.config.import: optional:file:.env[.properties]`. Empty `V1__init.sql` placeholder so Flyway runs.
+- 1.4 `hash-password` command, plus the startup checks for missing, invalid or identical password hashes.
+- 1.5 Angular app (standalone, signals, Angular Material), routing shell with empty pages for list, detail, add, search, tasks, trash, login. `proxy.conf.json` forwarding `/api`.
+- 1.6 Testcontainers set up in the backend, with one smoke test that starts the app against Postgres.
+
+**Done when:** `docker compose up -d`, the backend and `ng serve` all start; the smoke test passes; `.env` is not tracked by git.
+
+## Step 2: Fields foundation
+**Model:** opus · **Effort:** high · **Plan sections:** Data model, Feature 1 (everything except "Tasks are computed")
+
+- 2.1 `V1__init.sql`: the full schema from the data model (every table, index, `pg_trgm`, foreign keys, cascades), plus `field_definition` rows for all base fields.
+- 2.2 JPA entities for every table.
+- 2.3 `@EntryField` annotation, `FieldType` (all types with their operators and rules), `FieldRegistry` including computed fields, and the startup check against `field_definition`.
+- 2.4 `FieldStateService`: KNOWN / UNKNOWN / MISSING, the consistency rules, and the API shape `{state, value}`.
+- 2.5 `GET /api/fields`.
+- 2.6 Frontend: the field-list service and the reusable "value or unknown" input component with the per-type unknown display.
+- 2.7 Tests: field states, consistency rules, the startup check, and the component tests.
+
+**Done when:** all tests pass; the startup check fails on a deliberately broken mapping.
+
+## Step 3: Auth, hidden mode, entry CRUD, trash
+**Model:** fable · **Effort:** high · **Plan sections:** Feature 3, Trash, Watch status (the status field only)
+
+- 3.1 Login: checks both hashes, session table, opaque token in an HttpOnly cookie, 8-hour fixed expiry, logout, in-memory rate limiting, cleanup job for expired sessions.
+- 3.2 `SessionContext`, `SessionAuthFilter`, Hibernate `visibleOnly` filter, `VisibilityFilterInterceptor`, and the shared repository layer that requires `SessionContext`.
+- 3.3 Separate normal and full DTOs; `hidden` is only readable and writable in full mode.
+- 3.4 Entry CRUD (create with every empty field confirmed, update through `FieldStateService`, get, list with Watchlist / Watched / Status needs input filters), 404 for hidden entries in normal mode.
+- 3.5 Tags and genres with their own `hidden` flag: visibility rules, autocomplete, unique (`name`, `hidden`), normal-mode edits keep hidden links.
+- 3.6 Trash: soft delete, trash list, restore, permanent delete, empty trash.
+- 3.7 Frontend: login page, list and detail pages, edit form generated from `/api/fields`, full-mode icon, hide toggles only when the `hidden` property is present, trash page.
+- 3.8 Tests: the whole hidden-mode leak checklist from plan.md, session expiry, trash.
+
+**Done when:** every item of the leak checklist has a passing test.
+
+## Step 3R: Refactor to a layered architecture
+**Model:** opus · **Effort:** high · **Plan sections:** Feature 3 (hidden-mode rules and leak checklist), Feature 1 (field states), Key files
+
+Added by the user after step 3. No new features: behavior stays the same in backend and frontend; only tests are adapted to the new API shape, packages and folders.
+
+### Why
+The step 3 backend groups code by feature and runs every entry through a generic, reflection-based field engine: raw `JsonNode` request bodies plus `EntryRequestReader`, `Map<String, FieldValue>` everywhere, `RegisteredField.set()` writing entity fields via `java.lang.reflect`, hand-written JPQL strings, and hidden filtering done twice (a custom `HibernateJpaDialect` subclass plus a static security-context lookup). The frontend mixes a by-type `pages/` folder with by-feature folders (`auth/`, `entries/`, `fields/`), keeps templates and styles inline in the `.ts` files, and puts test fixtures next to application code.
+
+Target: a normal, readable Spring and Angular application: package by layer, typed DTOs, plain service classes, Spring Data repositories, one hidden-filter mechanism, dynamic queries via Specifications, and a by-type frontend layout.
+
+### Backend: target package layout (`com.pmdb`)
+- `controller/`: thin `@RestController`s. Only HTTP concerns: read and validate the request DTO, call one service method, map the result to a response DTO. No business logic, no repository access, no `JsonNode`.
+  - `controller/dto/`: request and response records, grouped by resource (entry, auth, label, field, trash). DTOs are the API contract and live only here. Never JPA entities, never used outside the controller layer.
+  - `controller/mapper/`: entity / model → response DTO, and request DTO → service input. MapStruct, or plain mapper classes if MapStruct is a problem. This is where the response type is chosen by mode: `FullEntryResponse` (with `hidden`) for full sessions, `EntryResponse` (without `hidden`) for normal sessions.
+- `service/`: plain `@Service` classes, no interfaces (`EntryService`, `FieldStateService`, `LabelService`, `TrashService`, `AuthService`, `FieldMetadataService`, ...). All business rules live here: field states and unknown markers; hidden-link rules for tags and genres; "hidden only writable in full mode"; create requires every applicable field to be confirmed; trash rules. Services take and return model types (entities, enums, plain model records such as a service input or `EntryWithStates`). They never import anything from `controller/`.
+- `model/`:
+  - `model/entity/`: JPA entities
+  - `model/enums/`: enums
+  - `model/field/`: non-entity domain types: `FieldState`, `FieldType`, `Operator`, `AppliesTo`, `FieldMetadata` (key, label, type, appliesTo, needsInput, operators, min/max, enum values, unknown display), and the `@EntryField` annotation
+- `repository/`: Spring Data JPA interfaces (`JpaRepository` + `JpaSpecificationExecutor`). No string-built JPQL; custom queries via `@Query` or Specifications.
+  - `repository/spec/`: Specifications as reusable building blocks: `VisibilitySpecs.visibleTo(SessionContext)` (hidden filter for entries; same idea for tags and genres), `notDeleted()` / `inTrash()`, `EntrySpecs` for the list quick filters. Step 6 (dynamic search) builds its query tree out of these, so they must compose.
+- Supporting packages (cross-cutting, not a layer):
+  - `security/`: session cookie, `SessionAuthFilter`, `SessionContext` and its argument resolver, rate limiter, session cleanup job, password hash command and startup check
+  - `config/`: Spring configuration only
+  - `exception/`: exception types plus one `@RestControllerAdvice` with a single consistent error format
+
+### Backend: layer rules
+- Allowed dependencies: controller → service → repository. Every layer may use `model/`. Controllers never touch repositories. Services and repositories never import `controller/` (so never a DTO).
+- `SessionContext` is passed explicitly from the controller to every service and repository call that returns entries, tags, genres or counts.
+- The field registry (`FieldMetadataService`) only holds metadata, for `GET /api/fields`, the startup check, search and tasks. No reflection reads or writes of entity values anywhere.
+- An ArchUnit test enforces these rules: no feature packages, controller → service → repository, nothing outside `controller/` uses `controller.dto`.
+
+### Frontend: target layout (`frontend/src/app/`)
+- `models/`: interfaces and types only, matching the backend request and response DTOs (entry, field, label, trash). No logic.
+- `services/`: the only place that uses `HttpClient` (auth, entry, field, label, trash).
+- `pages/<name>/`: one folder per route (login, list, detail, add, trash, search, tasks), each with `.ts`, `.html`, `.scss` and `.spec.ts`. Pages load data through services and compose components.
+- `components/<name>/`: reusable components (entry-form, label-chips, value-or-unknown, hidden-icon). Inputs and outputs only; they never call services that hit the API.
+- `guards/`, `interceptors/`, `utils/` (field-format)
+- `testing/`: test fixtures only, never imported by application code.
+- Separate `.html` and `.scss` files for every page and component, except trivially small ones.
+- No feature folders (`auth/`, `entries/`, `fields/`) remain.
+
+### Rules
+- API shape:
+  - Requests are typed DTOs, e.g. `EntryRequest { type, status, title, originalTitle, releaseDate, description, runtimeMinutes, seriesStatus, tags, genres, Set<String> unknownFields, Boolean hidden }`, validated with Bean Validation (`@NotBlank`, `@Min`, `@Max`, ...).
+  - Responses: `EntryResponse` with typed fields plus a map `fieldStates {key: KNOWN|UNKNOWN|MISSING}`. `FullEntryResponse` additionally has `hidden`. Same pattern for tag/genre responses (`hidden` only in full mode).
+  - PATCH semantics: only fields present in the request change. Pick a clean typed way to express "present" (e.g. `JsonNullable` or an explicit set of changed keys) and document the choice.
+- Hidden mode keeps exactly the rules in plan.md → Feature 3 and the leak checklist:
+  - `hidden` is ignored on writes unless the session is full (enforced in the service, not only by the DTO); normal mode never sees a `hidden` property, a 403 or an "already exists"
+  - hidden entries answer 404 in normal mode
+  - normal-mode edits keep hidden tag/genre links
+  - the trash shows only visible entries in normal mode
+  - in the frontend, the full-mode icon and hide toggles stay driven only by the presence of the `hidden` property
+  - every repository access that returns entries, tags, genres or counts goes through `VisibilitySpecs.visibleTo(ctx)` or a repository method taking `SessionContext`. Remove `VisibilityJpaDialect` and `SessionContext.current()` / `currentIsRestricted()`.
+- The leak-checklist tests from step 3.8 are the guarantee: they must all still exist and pass after the refactor. Adapt them to the new API shape, never weaken or delete one.
+- Field states and unknown markers keep the semantics in plan.md (KNOWN / UNKNOWN / MISSING, consistency rules, create requires every applicable `needs_input` field confirmed).
+- Do NOT change `V1__init.sql` or any other applied migration (applied to the user's dev DB; Flyway would fail on the checksum). The schema stays as is.
+
+### Sub-tasks
+- 3R.1 Write `docs/architecture.md`: backend (the four layers and supporting packages, the layer rules, where DTOs and mappers live and why, how hidden filtering works, how Specifications compose, how field states are computed and mapped); frontend (the by-type layout and its rules: who may use `HttpClient`, pages vs. components, `testing/`); the checklist for adding a new field (migration + `field_definition` row, entity, request/response DTO, mapper, metadata, frontend model). Commit before touching code.
+- 3R.2 `model/`: entities, enums and field domain types moved and cleaned up.
+- 3R.3 `repository/`: Spring Data repositories plus Specifications; remove `VisibilityJpaDialect`.
+- 3R.4 `service/`: `FieldMetadataService` without reflection writes; `FieldStateService` against typed entities; entry, label, trash, auth services.
+- 3R.5 `controller/`: `dto/`, `mapper/`, thin controllers; `exception/` with `@RestControllerAdvice`; security code moved into `security/`.
+- 3R.6 ArchUnit test for the layer rules.
+- 3R.7 Frontend: move to the by-type layout, split inline templates and styles into `.html`/`.scss` files, update models and services to the new API shape, fix all pages, components and tests.
+- 3R.8 Full test run, backend and frontend, including every leak-checklist test. Manual smoke check: log in with both passwords; create, edit and hide an entry; check it's invisible in normal mode; trash and restore it.
+- 3R.9 Docs: update plan.md (API shape, the parts of the architecture that changed, the frontend file names in "Key files"); CLAUDE.md: add a short "Architecture rules" section pointing to `docs/architecture.md`, stating that all later steps must follow it in backend and frontend; build-steps.md: update steps 4 to 9 wherever they name old classes, packages or frontend folders.
+
+**Done when:**
+- Backend and frontend tests are green, every leak-checklist test still exists, and the ArchUnit test passes.
+- Backend: no class outside `repository/` builds JPQL strings; no reflection writes of entity fields remain; `VisibilityJpaDialect` is gone; no DTO is used outside `controller/`, and no entity is returned from a controller.
+- Frontend: no `auth/`, `entries/` or `fields/` folders; `HttpClient` is used only in `services/`; components never call API services; pages and non-trivial components have separate `.html` and `.scss` files.
+- `docs/architecture.md` exists and matches the code.
+- Final report: what moved where (backend and frontend), the PATCH choice, and anything that deviates from plan.md.
+
+## Step 4: TMDB and add flow
+**Model:** opus · **Effort:** high · **Plan sections:** Feature 4
+
+- 4.1 `service/TmdbClient` (RestClient, `en-US`, Caffeine cache) and `service/TmdbMapper` for movies and series, including seasons and airing status; TMDB response types are service-internal model records, the API responses are DTOs in `controller/dto/tmdb/`.
+- 4.2 `GET /api/entries/similar` (pg_trgm via a native `@Query` in `EntryRepository` behind a `SessionContext` method, visible entries only), `GET /api/tmdb/search`, `GET /api/tmdb/preview` (saves nothing).
+- 4.3 `GET /api/entries/{id}/tmdb-diff` and taking over selected values (a normal `PATCH /api/entries/{id}` with an `EntryRequest`), including season data.
+- 4.4 Frontend add stepper in `pages/add/` (steps as components in `components/`, TMDB calls in `services/tmdb.service.ts`): title check → TMDB search → TMDB id check → preview with apply/overwrite/unknown per field and a live card → save. Manual entry path.
+- 4.5 Frontend comparison screen for refresh.
+- 4.6 Tests: WireMock with recorded TMDB responses (movie and series), the duplicate check including hidden entries, the preview saving nothing, the diff listing only differing fields.
+
+**Done when:** a movie and a series can be added from TMDB end to end; tests pass.
+
+## Step 5: Watch tracking
+**Model:** sonnet · **Effort:** medium · **Plan sections:** watch_event, watchthrough, Watch status
+
+- 5.1 Watch events (movies only) and the computed `lastWatched` (already read by `ComputedValuesService`; writes in `service/WatchEventService`).
+- 5.2 Watchthroughs: start, update progress checked against `series_season`, finish, abandon, only one IN_PROGRESS per entry.
+- 5.3 Automatic status change to WATCHED (also removes the unknown marker).
+- 5.4 Frontend (`components/`, `services/watch.service.ts`): watch log on movie detail, watchthrough panel with "S2E5 of 8 · 13/24 episodes", "Continue watching" view.
+- 5.5 Tests from the plan's watch tracking section, including the hidden filter on "continue watching".
+
+**Done when:** tests pass; status changes automatically.
+
+## Step 6: Dynamic search
+**Model:** fable · **Effort:** high · **Plan sections:** Feature 2
+
+- 6.1 `FilterNode` (sealed, Jackson polymorphic; request DTO in `controller/dto/search/`, mapped to a model filter tree for the service), validation of fields and operators against `FieldMetadataService`, depth and node count.
+- 6.2 `SpecificationBuilder` (in `repository/spec/`, composed from `EntrySpecs` and run through `EntryRepository.findLive(ctx, spec, pageable)`): every operator, including HAS_VALUE / IS_UNKNOWN / IS_MISSING, join fields with `EXISTS`, computed fields, sorting and paging; trash and hidden filters always applied; hidden tags and genres match nothing in normal mode.
+- 6.3 `POST /api/entries/search`.
+- 6.4 Frontend: recursive `components/query-group/` (`QueryGroupComponent`), `pages/search/`, operator and value widgets per field type, quick title search, results list.
+- 6.5 Tests: every operator, nested AND/OR, rejected input, the hidden and trash cases, and component tests for the query builder.
+
+**Done when:** all search tests pass, including the hidden-mode cases.
+
+## Step 7: Tasks
+**Model:** opus · **Effort:** medium · **Plan sections:** Feature 1 → "Tasks are computed, not stored"
+
+- 7.1 `service/TaskService`: the missing-field query as a `SessionContext` repository method / Specification (`applies_to`, `needs_input`, `NOT EXISTS` on markers, trash and hidden excluded).
+- 7.2 `GET /api/tasks` (grouped counts per field, list of entries) and `PATCH /api/entries/{id}/fields` (same `EntryRequest` and PATCH semantics as `PATCH /api/entries/{id}`, can delegate to it).
+- 7.3 Frontend (`pages/tasks/`, `services/task.service.ts`): task inbox, quick-fill mode, the "Refresh from TMDB" button opening the comparison screen.
+- 7.4 Demo migration `V3__add_rating.sql` (`rating`, version 3; V2 is review finding R25's label migration), following the add-a-field checklist in architecture.md (entity, accessor, DTOs, frontend model), and the end-to-end check that tasks appear.
+- 7.5 Tests from the plan's tasks section.
+
+**Done when:** after the V3 migration, every existing entry shows a rating task; filling it in or marking it unknown removes it.
+
+## Step 8: Backup and export
+**Model:** sonnet · **Effort:** medium · **Plan sections:** Backup & export
+
+- 8.1 `scripts/backup.sh` and `scripts/restore.sh` (pg_dump / pg_restore against the container, timestamped files).
+- 8.2 `GET /api/export` (mode-dependent contents: separate normal / full export DTOs chosen in the mapper, like the entry responses).
+- 8.3 `POST /api/import` with preview and confirm; `hidden` ignored in normal mode (read raw and only interpreted for full sessions, enforced in the service).
+- 8.4 Frontend: export and import pages.
+- 8.5 Tests: export → wipe → import round trip; the normal-mode export contains nothing hidden.
+
+**Done when:** the round trip test passes, and a backup can be restored into a fresh volume.
+
+## Step 9: Polish
+**Model:** sonnet · **Effort:** medium
+
+- 9.1 Saved searches (store the filter JSON).
+- 9.2 Frontend error display for the API error format (`controller/ApiExceptionHandler`: 400 `{errors}`, bare 404 / 401 / 429; check new endpoints use it).
+- 9.3 Run the full manual end-to-end check from plan.md → Verification and fix what it finds.
+- 9.4 Final ports and hosting setup for backend and frontend, as the user decides at that point. Ask before choosing.
+
+**Done when:** the manual end-to-end check passes.
+
+## Step 10: Adult search switch for TMDB
+**Model:** opus · **Effort:** high · **Plan sections:** Feature 3, Feature 4
+
+- 10.1 TMDB search: `include_adult=false` in normal mode (as now), `include_adult=true` in full mode, taken from the `SessionContext`. The TMDB cache key includes the mode, so results never cross modes.
+- 10.2 Preview, tmdb-diff and refresh: in normal mode, a TMDB title flagged `adult` answers exactly like a nonexistent TMDB id (same status and body).
+- 10.3 Full mode only: the add preview pre-ticks "hidden" when TMDB flags the title `adult` or `softcore`; the user can untick it. Normal mode never sees this.
+- 10.4 Update docs/plan.md (Feature 3 and 4) and docs/architecture.md if needed.
+- 10.5 Tests:
+  - normal-mode search never returns adult results and never sends `include_adult=true`; full-mode search does
+  - a normal-mode preview or diff of an adult id equals the nonexistent-id response
+  - cache separation between modes
+  - the hidden pre-tick in full mode
+  - the normal-mode cases added to the leak-checklist tests
+- 10.6 Self-review of step 10's code.
+
+**Done when:** all tests pass, including the leak checklist; in a full-mode session an adult title can be found and added with "hidden" pre-ticked, and in normal mode it can be neither found nor opened by id.
+
+## Step 12: Frontend split into a normal and a full build
+**Model:** opus · **Effort:** high · **Runs after:** 11.3b · **Plan sections:** Context item 3, Feature 3 (leak checklist, residual risks)
+
+Goal: a normal session, or someone who isn't logged in, can't learn from anything the browser loads (JavaScript, CSS, HTML, source maps, file names) or from the API surface that a full mode or hiding exists. Hidden data is already protected; this protects the existence of the feature. One codebase, two builds: no copied frontend.
+
+- 12.1 Design note first: a section "Normal and full build" in docs/architecture.md: how full-mode code is kept out of the normal build, how the backend serves the builds, caching, the dev workflow, and the rule for future features (full-mode UI only in the designated full-mode components or files). Commit before code.
+- 12.2 Extract every full-mode piece into its own small components or files, each with an empty normal-build stand-in: hide toggles, the hidden icon and its tooltip, the "Only hidden" filter, the label hide action; the full-mode preview property for the pre-ticked hidden toggle (adult / softcore) and the code reading it; anything else found by searching for hidden, canHide, adult and softcore. Pages and shared components only use these through the designated files.
+- 12.3 Two Angular build configurations (normal and full) using fileReplacements and/or compile-time constants (define), so the normal build contains no full-mode code, texts or property names. No source maps in either production build.
+- 12.4 Build check: extend the R28 frontend architecture script, or add one next to it, run by npm test and by the Docker build. After a normal production build it searches the output for full-mode markers (e.g. hidden, Hidden, canHide, onlyHidden, adult, softcore, and the full build's file names) and fails on any hit. Prove it fails once by deliberately importing a full-mode component, then revert.
+- 12.5 Backend serving (config/, security/, as architecture.md allows): the same URLs for everyone; unauthenticated and normal sessions get the normal build (it contains the login page); full sessions get the full build; a non-full request for any full-build file gets exactly the same bare 404 as an unknown path; index.html with `Cache-Control: no-store`, hashed assets may be cached; the frontend does a full page reload after login and logout so the right build loads. The Dockerfile builds both variants into the image. The SPA fallback never shadows `/api/**`.
+- 12.6 API surface (R30 item 1): in normal mode, `PATCH /api/tags/{id}` and `/api/genres/{id}` answer exactly like an unknown path, and list endpoints don't accept or mention a hidden parameter. Check every other endpoint and parameter for full-only meaning and do the same.
+- 12.7 Tests: backend: as a normal session and without a session, every full-build file and the full-only endpoints are byte-identical to an unknown path; full sessions get the full index.html; cache headers; `HiddenModeLeakTest` and `WRITE_ENDPOINT_TESTS` updated. Frontend: specs for both variants; the build check from 12.4.
+- 12.8 Docs: finish R30 (reword plan.md Context item 3 to what is now guaranteed, remove or adjust the residual risk the split closes); update architecture.md, CLAUDE.md Commands (how to build and serve each variant, ng serve per configuration) and the add-a-field checklist if affected.
+- 12.9 Manual check with a throwaway run (never the real DB): logged out and as a normal session, devtools → Sources and Network, search the loaded files for the markers: none found; log in as full: hide toggle, icon and filter work; log out and in as normal: the full build is gone after the reload.
+- 12.10 Self-review of step 12's code.
+
+**Done when:** all tests and both builds are green, the build check passes, and the manual check finds no full-mode trace in a normal session.
+
