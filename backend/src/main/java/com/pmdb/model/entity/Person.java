@@ -9,6 +9,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * An actor (plan.md → Feature 5), stored once and shared by all entries with a role of it ({@link CastRole}). Named
@@ -25,9 +26,12 @@ import java.util.UUID;
  * <li>{@code hidden}: only full mode sets it; a hidden actor doesn't exist in normal mode, and neither does one that no
  * visible, live entry has a role of.</li>
  * </ul>
+ * {@code @DynamicUpdate}: an update only writes the columns that changed, so a normal-mode picture change never writes
+ * {@code hidden}.
  */
 @Entity
 @Table(name = "person")
+@DynamicUpdate
 public class Person {
 
 	@Id
