@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 13, sub-task 13.3 (repositories and specs). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
+- **Next:** Step 13, sub-task 13.4 (TMDB credits, mapper, recorded fixtures). The user approved the design and decided D1–D4 on 2026-11-21 (recorded); the design note is in architecture.md → "Cast (actors)". Steps 1–12, 3R and R are done. Still open: the user's backup of the real DB before the first start (runs V2–V4, after step 13 also V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -159,7 +159,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
   - **Decisions 2026-11-21:** D1 person page: yes (`/people/:id`, `GET /api/people/{id}/entries`, linked from the entry page; hidden or only-hidden actors → bare 404). D2 "actor is …" search condition: yes (search-only field with name suggestions). D3 TMDB profile photo: the user's own design ("it previews the image on tmdb (in greyscale) and i can chose to apply it or to keep empty or to enter my own url to an image and it will then use what i chose in the future when showing the actor"): `tmdb_profile_path` stored, greyscale preview in the open picture input with *Use TMDB photo* / *Keep empty* / own URL; nothing applied without the choice; no profile path for cast members TMDB flags `adult`. D4 add an actor by hand: yes, now (`POST /api/entries/{id}/cast`). Residual risk 7 accepted (one shared picture per actor for both modes). Normal-mode linking of an existing actor by TMDB person id even when hidden, never duplicated: approved as designed.
 - [x] 13.1 Design note in architecture.md ("Cast (actors)"), D1–D4 decisions in plan.md (decisions: 13.0)
 - [x] 13.2 V5__cast.sql + entities Person, CastRole (`SchemaTest` V5 cases, `EntityMappingTest.actorsAndRolesRoundTrip`, `CastMigrationTest`)
-- [ ] 13.3 PersonRepository, CastRoleRepository, VisibilitySpecs (personVisibleTo, personHiddenFrom, castVisibleTo), ArchitectureTest
+- [x] 13.3 PersonRepository, CastRoleRepository, VisibilitySpecs (personVisibleTo, personHiddenFrom, castVisibleTo, linkedPersonVisibleTo), CastSpecs, ArchitectureTest (`GUARDED_REPOSITORIES`), `VisibilitySpecsTest` actor cases
 - [ ] 13.4 TMDB credits (append_to_response), TmdbMapper cast, recorded fixtures (re-recorded details + two-role movie + animated titles with voice roles)
 - [ ] 13.5 Services: CastService, PersonService, TmdbService cast, EntryService addCast
 - [ ] 13.6 Controllers, DTOs, mappers (incl. @FullAccessOnly PATCH /api/people/{id}), HiddenModeLeakTest (seed, WRITE_ENDPOINT_TESTS, FULL_ONLY_ENDPOINTS)

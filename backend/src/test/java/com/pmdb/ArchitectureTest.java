@@ -14,9 +14,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.repository.AuthSessionRepository;
+import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.FieldDefinitionRepository;
 import com.pmdb.repository.GenreRepository;
+import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SavedSearchRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.TagRepository;
@@ -198,7 +200,8 @@ class ArchitectureTest {
 	/** The repositories whose reads must always carry the session's visibility. */
 	static final Set<String> GUARDED_REPOSITORIES = Stream
 		.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
-				WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class)
+				WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class,
+				PersonRepository.class, CastRoleRepository.class)
 		.map(Class::getName)
 		.collect(Collectors.toSet());
 

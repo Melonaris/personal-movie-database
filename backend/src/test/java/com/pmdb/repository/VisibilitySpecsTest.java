@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
@@ -75,9 +77,16 @@ class VisibilitySpecsTest {
 		hiddenTrashed = insert("Hidden trashed", true, true);
 	}
 
+	@Autowired
+	PersonRepository people;
+
+	@Autowired
+	CastRoleRepository roles;
+
 	@AfterEach
 	void wipe() {
 		jdbc.update("delete from entry");
+		jdbc.update("delete from person");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
 	}
@@ -302,6 +311,109 @@ class VisibilitySpecsTest {
 		assertThat(genres.tmdbGenreIdsHiddenFrom(NORMAL, List.of(80, 18, 99))).containsExactly(80);
 		assertThat(genres.tmdbGenreIdsHiddenFrom(FULL, List.of(80, 18, 99))).isEmpty();
 		assertThat(genres.tmdbGenreIdsHiddenFrom(NORMAL, List.of())).isEmpty();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Actors and roles (step 13): personVisibleTo, personHiddenFrom, castVisibleTo
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void actorsExistInNormalModeOnlyIfNotHiddenAndOnAVisibleLiveEntry() {
+		UUID onVisible = person(1, "On visible", false);
+		role(visible, onVisible, "A", 0);
+		UUID hiddenActor = person(2, "Hidden actor", true);
+		role(visible, hiddenActor, "B", 1);
+		UUID onlyOnHidden = person(3, "Only on hidden", false);
+		role(hidden, onlyOnHidden, "C", 0);
+		UUID onlyInTrash = person(4, "Only in trash", false);
+		role(visibleTrashed, onlyInTrash, "D", 0);
+		UUID hiddenAndVisible = person(5, "On hidden and visible", false);
+		role(hidden, hiddenAndVisible, "E", 0);
+		role(visible, hiddenAndVisible, "F", 2);
+		UUID noRole = person(6, "Without role", false);
+
+		assertThat(people.find(NORMAL, onVisible)).isPresent();
+		assertThat(people.find(NORMAL, hiddenAndVisible)).isPresent();
+		for (UUID none : List.of(hiddenActor, onlyOnHidden, onlyInTrash, noRole)) {
+			assertThat(people.find(NORMAL, none)).as(none.toString()).isEmpty();
+		}
+		// by name: "On hidden and visible" before "On visible"
+		assertThat(people.search(NORMAL, null, 50)).extracting(Person::getId)
+			.containsExactly(hiddenAndVisible, onVisible);
+		assertThat(people.search(NORMAL, "VISIBLE", 50)).extracting(Person::getId)
+			.containsExactly(hiddenAndVisible, onVisible);
+		assertThat(people.findAllVisible(NORMAL)).extracting(Person::getId).containsExactly(hiddenAndVisible, onVisible);
+
+		// full mode: every actor, also without a role
+		assertThat(people.findAllVisible(FULL)).hasSize(6);
+		assertThat(people.find(FULL, noRole)).isPresent();
+		assertThat(people.search(FULL, null, 2)).hasSize(2);
+
+		// the TMDB cast's filter: only the hidden flag counts, only in normal mode
+		assertThat(people.tmdbPersonIdsHiddenFrom(NORMAL, List.of(1, 2, 3, 99))).containsExactly(2);
+		assertThat(people.tmdbPersonIdsHiddenFrom(FULL, List.of(1, 2, 3))).isEmpty();
+		assertThat(people.tmdbPersonIdsHiddenFrom(NORMAL, List.of())).isEmpty();
+
+		// linking finds a TMDB person whether hidden or not, in either mode
+		assertThat(people.findForLinking(NORMAL, 2)).map(Person::getId).contains(hiddenActor);
+		assertThat(people.findForLinking(NORMAL, 3)).map(Person::getId).contains(onlyOnHidden);
+		assertThat(people.findForLinking(NORMAL, 99)).isEmpty();
+		assertThatThrownBy(() -> people.findForLinking(null, 2)).isInstanceOf(NullPointerException.class);
+		assertThatThrownBy(() -> people.find(null, onVisible)).isInstanceOf(NullPointerException.class);
+	}
+
+	@Test
+	void rolesAreVisibleOnlyOnVisibleEntriesWithAnActorThatIsNotHidden() {
+		UUID actor = person(1, "Actor", false);
+		UUID hiddenActor = person(2, "Hidden actor", true);
+		UUID shown = role(visible, actor, "Shown", 1);
+		UUID first = role(visible, actor, "First", 0);
+		UUID ofHiddenActor = role(visible, hiddenActor, "Of hidden actor", 2);
+		UUID onHidden = role(hidden, actor, "On hidden entry", 0);
+		UUID inTrash = role(visibleTrashed, actor, "In trash", 0);
+		UUID noOrder = role(visible, actor, "No order", null);
+
+		assertThat(roles.findForEntry(NORMAL, visible)).extracting(CastRole::getId).containsExactly(first, shown, noOrder);
+		assertThat(roles.findForEntry(FULL, visible)).extracting(CastRole::getId)
+			.containsExactly(first, shown, ofHiddenActor, noOrder);
+		assertThat(roles.findForEntry(NORMAL, hidden)).isEmpty();
+		assertThat(roles.findForEntry(FULL, hidden)).extracting(CastRole::getId).containsExactly(onHidden);
+
+		assertThat(roles.findOwned(NORMAL, visible, shown)).isPresent();
+		assertThat(roles.findOwned(NORMAL, visible, ofHiddenActor)).isEmpty();
+		assertThat(roles.findOwned(NORMAL, hidden, onHidden)).isEmpty();
+		assertThat(roles.findOwned(FULL, visible, ofHiddenActor)).isPresent();
+		// a role is only reachable through its own entry
+		assertThat(roles.findOwned(FULL, visible, onHidden)).isEmpty();
+
+		assertThat(roles.findForPerson(NORMAL, actor)).extracting(CastRole::getId).containsExactly(first, shown, noOrder);
+		assertThat(roles.findForPerson(FULL, actor)).extracting(CastRole::getId)
+			.containsExactlyInAnyOrder(first, shown, noOrder, onHidden)
+			.doesNotContain(inTrash);
+		assertThat(roles.findForPerson(NORMAL, hiddenActor)).isEmpty();
+
+		assertThat(roles.findAllVisible(NORMAL)).extracting(CastRole::getId)
+			.containsExactlyInAnyOrder(first, shown, noOrder, inTrash);
+		assertThat(roles.findAllVisible(FULL)).hasSize(6);
+
+		// the duplicate skip sees every key of the entry, also a hidden actor's
+		assertThat(roles.roleKeysOf(NORMAL, visible)).containsExactlyInAnyOrder("k-" + shown, "k-" + first,
+				"k-" + ofHiddenActor, "k-" + noOrder);
+		assertThatThrownBy(() -> roles.findForEntry(null, visible)).isInstanceOf(NullPointerException.class);
+	}
+
+	private UUID person(int tmdbPersonId, String name, boolean isHidden) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into person (id, tmdb_person_id, name, hidden) values (?, ?, ?, ?)", id, tmdbPersonId, name,
+				isHidden);
+		return id;
+	}
+
+	private UUID role(UUID entryId, UUID personId, String character, Integer order) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into entry_cast (id, entry_id, person_id, character_name, billing_order, tmdb_role_key)"
+				+ " values (?, ?, ?, ?, ?, ?)", id, entryId, personId, character, order, "k-" + id);
+		return id;
 	}
 
 	private UUID watchEvent(UUID entryId, String watchedOn) {

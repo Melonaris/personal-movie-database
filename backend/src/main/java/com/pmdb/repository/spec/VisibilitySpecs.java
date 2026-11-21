@@ -1,8 +1,10 @@
 package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SavedSearch;
 import com.pmdb.model.entity.Tag;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -26,6 +28,9 @@ import org.springframework.data.jpa.domain.Specification;
  * non-deleted entry carries it. Otherwise a tag created in full mode for a hidden entry would show up in normal
  * mode.</li>
  * <li>Saved searches: normal mode sees only the ones created in normal mode ({@link #savedSearchVisibleTo}).</li>
+ * <li>Actors and roles (step 13): normal mode sees an actor only if it is not hidden and a visible, live entry has a
+ * role of it ({@link #personVisibleTo}); a role only if its entry is visible and its actor is not hidden
+ * ({@link #castVisibleTo}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */
@@ -108,6 +113,62 @@ public final class VisibilitySpecs {
 			return cb.conjunction();
 		}
 		return cb.isFalse(label.get("hidden"));
+	}
+
+	/**
+	 * Actors the session may see (step 13). Normal mode: the actor is not hidden itself <b>and</b> a role of it is on a
+	 * live entry the session may see (an {@code EXISTS} subquery), so an actor that only hidden or trashed entries have
+	 * a role of doesn't exist there, like a label only such entries carry. Full mode: every actor, also one without any
+	 * role.
+	 */
+	public static Specification<Person> personVisibleTo(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> {
+			Subquery<Integer> used = query.subquery(Integer.class);
+			Root<CastRole> role = used.from(CastRole.class);
+			Join<CastRole, Entry> entry = role.join("entry");
+			used.select(cb.literal(1))
+				.where(cb.equal(role.get("person").get("id"), root.get("id")), cb.isNull(entry.get("deletedAt")),
+						ownerVisibleTo(ctx, entry, cb));
+			return cb.and(cb.isFalse(root.get("hidden")), cb.exists(used));
+		};
+	}
+
+	/**
+	 * Actors the session must not be shown although TMDB lists them (the TMDB cast of the preview and the comparison
+	 * screen, see {@code PersonRepository.tmdbPersonIdsHiddenFrom}): in normal mode the hidden ones, in full mode none.
+	 */
+	public static Specification<Person> personHiddenFrom(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return (root, query, cb) -> cb.disjunction();
+		}
+		return (root, query, cb) -> cb.isTrue(root.get("hidden"));
+	}
+
+	/**
+	 * Roles the session may see: the role's entry is one the session may see ({@link #ownerVisibleTo}) and, in normal
+	 * mode, its actor is not hidden. Callers add the entry or entries and their liveness ({@code CastSpecs}).
+	 */
+	public static Specification<CastRole> castVisibleTo(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> cb.and(ownerVisibleTo(ctx, root.get("entry"), cb),
+				linkedPersonVisibleTo(ctx, root.join("person"), cb));
+	}
+
+	/**
+	 * For an actor joined from a role of an entry the session may already see (the search's {@code actor} condition,
+	 * {@link #castVisibleTo}): the actor counts only if the session may see it. Normal mode: not hidden; full mode:
+	 * always. A hidden actor therefore matches nothing in normal mode, exactly like a name no actor has.
+	 */
+	public static Predicate linkedPersonVisibleTo(SessionContext ctx, From<?, ?> person, CriteriaBuilder cb) {
+		if (requireContext(ctx).fullAccess()) {
+			return cb.conjunction();
+		}
+		return cb.isFalse(person.get("hidden"));
 	}
 
 	/** {@code collection} is the attribute of {@link Entry} that holds the label ("tags" or "genres"). */
