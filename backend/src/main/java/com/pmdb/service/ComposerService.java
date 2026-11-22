@@ -47,9 +47,8 @@ public class ComposerService {
 	 * What the input does to the entry's composer, checked before anything is written (errors go into {@code errors}):
 	 * empty when the input doesn't mention {@code composer}. {@code tmdbComposerId} is looked up among the composers of
 	 * the entry's TMDB title ({@code tmdbId}: the entry's TMDB id after the write); the name rules (length, not both)
-	 * are {@code FieldStateService}'s.
+	 * are {@code FieldStateService}'s. Writes nothing; it runs inside the entry's write (no transaction of its own).
 	 */
-	@Transactional(readOnly = true)
 	public Optional<ComposerPick> resolve(SessionContext ctx, EntryType type, Integer tmdbId, EntryInput input,
 			Map<String, String> errors) {
 		if (!input.present().contains("composer") || errors.containsKey("composer")) {
@@ -105,7 +104,11 @@ public class ComposerService {
 			}
 			return existing;
 		}
-		return composers.save(new Composer(name, tmdbPersonId));
+		// insert unless another save created it in the meantime (never a unique violation), then read the one row
+		composers.createIfAbsent(ctx, name, tmdbPersonId);
+		return (tmdbPersonId == null ? Optional.<Composer>empty() : composers.findForLinking(ctx, tmdbPersonId))
+			.or(() -> composers.findForLinking(ctx, name))
+			.orElseThrow();
 	}
 
 }

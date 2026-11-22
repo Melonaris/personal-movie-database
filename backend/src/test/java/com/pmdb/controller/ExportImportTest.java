@@ -480,6 +480,28 @@ class ExportImportTest {
 			.isEqualTo(1);
 	}
 
+	/**
+	 * Step 15 review, finding 1: residual risk 6 through the import. A file composer whose name (ignoring case) or TMDB
+	 * person id a composer only a hidden or trashed entry names has links that row; the entry gets its spelling and no
+	 * second row is created.
+	 */
+	@Test
+	void residualRisk6AnImportedComposerOnlyHiddenEntriesNameGetsItsExistingSpelling() throws Exception {
+		seed();
+		JsonNode file = fileV3("{\"id\":\"a\",\"name\":\"" + (SECRET + " composer").toUpperCase() + "\"},"
+				+ "{\"id\":\"b\",\"name\":\"Other spelling\",\"tmdbPersonId\":77},"
+				+ "{\"id\":\"c\",\"name\":\"" + (SECRET + " only-trashed composer").toUpperCase() + "\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"By name\",\"composer\":\"a\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"By TMDB id\",\"composer\":\"b\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Trashed one\",\"composer\":\"c\"}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode export = export(normal);
+		assertThat(export.get("composers").findValuesAsString("name")).contains(SECRET + " composer",
+				SECRET + " only-trashed composer");
+		assertThat(export.get("composers").findValuesAsString("name")).doesNotContain("Other spelling");
+		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).as("nothing new").isEqualTo(5);
+	}
+
 	/** Covers {@code POST /api/import/preview} and {@code POST /api/import} in the HiddenModeLeakTest's write list. */
 	@Test
 	void normalModeImportAndPreviewNeverRevealHiddenEntries() throws Exception {

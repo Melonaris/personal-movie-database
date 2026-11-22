@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.TmdbWireMockConfiguration;
+import com.pmdb.model.SessionContext;
+import com.pmdb.repository.ComposerRepository;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
@@ -22,6 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -39,6 +42,12 @@ class ComposerTest {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	ComposerRepository composerRepository;
+
+	@Autowired
+	TransactionTemplate tx;
 
 	EntryApi api;
 
@@ -301,6 +310,59 @@ class ComposerTest {
 		assertThat(taken.get("composer").asString()).isEqualTo("ELLIOT GOLDENTHAL");
 		diff = read(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
 		assertThat(diff.get("differing").toString()).doesNotContain("composer");
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Step 15 review
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** Review finding 2: names are lowered by the database on both sides, like the unique index. */
+	@Test
+	void namesWithNonAsciiCharactersLinkIgnoringCaseLikeTheUniqueIndex() throws Exception {
+		for (String[] pair : new String[][] { { "İstanbul Ensemble", "İSTANBUL ENSEMBLE" }, { "Ärger Quartett", "ÄRGER QUARTETT" },
+				{ "Ólafur Arnalds", "ólafur arnalds" } }) {
+			assertThat(api.create(normal, movie(pair[0]).known("composer", pair[0])).getStatus()).isEqualTo(201);
+			MockHttpServletResponse r = api.create(normal, movie(pair[1]).known("composer", pair[1]));
+			assertThat(r.getStatus()).as(pair[1] + ": " + r.getContentAsString()).isEqualTo(201);
+			assertThat(read(r).get("composer").asString()).isEqualTo(pair[0]);
+		}
+		assertThat(composers()).isEqualTo(3);
+	}
+
+	/**
+	 * Review finding 3: creating a composer that another save created in the meantime (the same name in any case, or the
+	 * same TMDB person id) is no unique violation; the one row stays.
+	 */
+	@Test
+	void creatingAComposerThatExistsAlreadyIsNoUniqueViolation() throws Exception {
+		api.create(normal, movie("A").known("composer", "Howard Shore"));
+		tx.executeWithoutResult(s -> {
+			composerRepository.createIfAbsent(SessionContext.NORMAL, "HOWARD SHORE", null);
+			composerRepository.createIfAbsent(SessionContext.NORMAL, "Howard Shore", 117);
+		});
+		jdbc.update("update composer set tmdb_person_id = 117");
+		tx.executeWithoutResult(s -> composerRepository.createIfAbsent(SessionContext.NORMAL, "Someone else", 117));
+		assertThat(jdbc.queryForList("select name || ':' || tmdb_person_id from composer", String.class))
+			.containsExactly("Howard Shore:117");
+		// and a new one is created
+		tx.executeWithoutResult(s -> composerRepository.createIfAbsent(SessionContext.NORMAL, "New One", null));
+		assertThat(composers()).isEqualTo(2);
+	}
+
+	/**
+	 * Review finding 1: residual risk 6 through TMDB. A TMDB composer whose TMDB person id a composer only a hidden entry
+	 * names has is linked to that row, and the entry shows its spelling; never a second row, never an error.
+	 */
+	@Test
+	void residualRisk6ATmdbComposerOnlyAHiddenEntryNamesKeepsItsSpelling() throws Exception {
+		UUID hidden = api.createId(full, movie("zzsecret movie").with("hidden", true));
+		jdbc.update("insert into composer (id, name, tmdb_person_id) values (?, 'zzsecret goldenthal', 5581)",
+				UUID.randomUUID());
+		jdbc.update("update entry set composer_id = (select id from composer) where id = ?", hidden);
+		assertThat(read(api.get(normal, "/api/composers"))).as("not offered").isEmpty();
+		JsonNode heat = api.createFromPreview(normal, "MOVIE", 949, java.util.Map.of("tmdbComposerId", 5581));
+		assertThat(heat.get("composer").asString()).isEqualTo("zzsecret goldenthal");
+		assertThat(composers()).isEqualTo(1);
 	}
 
 	@Test

@@ -6,13 +6,13 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.repository.spec.LabelSpecs;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 /**
@@ -53,14 +53,33 @@ public interface ComposerRepository extends JpaRepository<Composer, UUID>, JpaSp
 	 */
 	default Optional<Composer> findForLinking(SessionContext ctx, String name) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
-		return findByLowerName(name.toLowerCase(Locale.ROOT));
+		return findByLowerName(name);
+	}
+
+	/**
+	 * Creates the composer unless one with this name (ignoring case) or TMDB person id exists, so creating one is never
+	 * a unique violation, also when two saves create the same new composer at the same time (step 15 review). Writes
+	 * only; the caller reads the row with {@code findForLinking}.
+	 */
+	default void createIfAbsent(SessionContext ctx, String name, Integer tmdbPersonId) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		insertIfAbsent(UUID.randomUUID(), name, tmdbPersonId);
 	}
 
 	/** Use {@link #findForLinking(SessionContext, int)}. */
 	Optional<Composer> findByTmdbPersonId(Integer tmdbPersonId);
 
-	/** Use {@link #findForLinking(SessionContext, String)}; the unique index is on {@code lower(name)}. */
-	@Query("select c from Composer c where lower(c.name) = :lowerName")
-	Optional<Composer> findByLowerName(String lowerName);
+	/**
+	 * Use {@link #findForLinking(SessionContext, String)}. Lowered by the database on both sides, exactly like the unique
+	 * index on {@code lower(name)} (Java's lowercasing differs from Postgres' for some characters, step 15 review).
+	 */
+	@Query("select c from Composer c where lower(c.name) = lower(:name)")
+	Optional<Composer> findByLowerName(String name);
+
+	/** Use {@link #createIfAbsent}. {@code on conflict do nothing} covers both unique indexes. */
+	@Modifying
+	@Query(value = "insert into composer (id, name, tmdb_person_id) values (:id, :name, cast(:tmdbPersonId as integer))"
+			+ " on conflict do nothing", nativeQuery = true)
+	int insertIfAbsent(UUID id, String name, Integer tmdbPersonId);
 
 }
