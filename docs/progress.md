@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 15 (composer), sub-task 15.1 waits for the user's approval of the design. Still open: the user's backup of the real DB before the first start (runs V2–V6)
+- **Next:** step 15 (composer), next sub-task 15.2. Still open: the user's backup of the real DB before the first start (runs V2–V6)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -15,7 +15,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 Steps 1 to 14 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
 ### Step 15: Composer (opus, high, one session without subagents)
-- [~] 15.1 Design in the docs, user approval
+- [x] 15.1 Design in the docs, user approval (approved 2026-11-22: "Yes, build it")
 - [ ] 15.2 Database and model (V6, `Composer`, repository, `composerVisibleTo`)
 - [ ] 15.3 The REFERENCE field, entry request / response, `GET /api/composers`, leak test
 - [ ] 15.4 Search and sort
