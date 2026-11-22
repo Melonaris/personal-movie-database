@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 14, sub-task 14.3 wave 3 (then waves 4–5; R55b is in wave 4). Still open: the user's backup of the real DB before the first start (runs V2–V5)
+- **Next:** Step 14, sub-task 14.3 wave 4 (opus, high: R62, R55b; then wave 5). Still open: the user's backup of the real DB before the first start (runs V2–V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -42,7 +42,7 @@ Steps 1 to 12 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [ ] 14.3 Approved waves applied (one subagent per wave, `review R<n>:` commits):
   - [x] wave 1 (sonnet, medium): R54, R55 items 1/2/4/5, R56, R57
   - [x] wave 2 (sonnet, medium): R58, R59
-  - [ ] wave 3 (opus, high): R60 (user's design), R61
+  - [x] wave 3 (opus, high): R60 (user's design), R61
   - [ ] wave 4 (opus, high): R62, R55b
   - [ ] wave 5 (sonnet, medium): R63
 - [ ] Step 14 done criteria verified
@@ -90,7 +90,14 @@ Newest first. One entry per session or interruption: what was done, what is half
 
 Older notes (sessions 1 to 29) are in [progress-archive.md](archive/progress-archive.md).
 
-### Session 32: Step 14.3 waves 1 and 2 (sonnet)
+### Session 32: Step 14.3 waves 1 and 2 (sonnet), wave 3 (opus)
+Wave 3 (opus, high; interrupted once by the usage limit after the backend part, resumed without loss): R60 with the user's design (f3baee2 backend, 9dcee88 frontend, 43cea3f docs and status), R61 (cf06c60).
+- **R60:** no TMDB role keys (`V5__cast.sql` edited in place, allowed: it has not run on the real DB; no unique index added). A TMDB role is its actor (TMDB person id) and character; `service/CharacterNames` compares ignoring case and extra spaces (one helper for the attached check, the duplicate skip and the import). Picks are `{tmdbPersonId, tmdbCharacter, character, voice}`; the diff's TMDB roles carry `attachedRoleIds` (only roles the session may see); the entry update takes `removeCast` (role ids). The frontend gets the attached state from the server and does not repeat the rule.
+- **Closest readings (plan.md Feature 5 "As built (review R60)"):** `tmdbCharacter` in the pick so the server finds TMDB's role (episode count) even when the user edited the character; the duplicate skip compares the user's character against *every* role of the entry via the link-only `CastRoleRepository.rolePairsOf` (replaces `roleKeysOf`; the ArchUnit rule, architecture.md and the one CLAUDE.md mention updated, as allowed for this wave), silently, so a hidden actor's role is never revealed; `removeCast` is a field of the existing update (`PATCH /api/entries/{id}` and `/fields`), ignored on create, and an id the session can't use (a hidden actor's role, another entry's, unknown, already removed) is skipped silently, answered like an unknown id; `WRITE_ENDPOINT_TESTS` now allows several tests per endpoint and lists the new `theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole` for both; a character TMDB repeats for one actor is one role (the first); no character equals only no character; D4 keeps "no duplicate check"; the import ignores an old v2 file's `tmdbRoleKey` (no version bump) and counts a repeated actor + character once (replaces the repeated-key rule; a D4 duplicate pair is merged by a round trip); either `addCast` or `removeCast` touches `updatedAt`.
+- **R61:** an actor is created when a role of an imported entry names it or no entry of the file names it; actors only skipped entries name are left out (Review notes → Step 13 item 3 marked fixed).
+- New tests that failed before their fix: `CastTest.aRoleOfTheSameActorAndCharacterIsAttachedAndUntickingRemovesIt` and `HiddenModeLeakTest.theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole` (400 for the new pick shape), the frontend cast specs (compile errors on the new API), `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated` (Actor B was created).
+- Full backend `./mvnw test`: 468 tests, 0 failures, 5 skipped live. Frontend `npm test -- --watch=false`: normal 285 passed + 25 skipped, full 300 passed + 10 skipped, both production builds, the architecture check and the build check green.
+
 Wave 2: R58 (`Person` is `@DynamicUpdate`; new non-transactional `PersonUpdateTest` with two real transactions, it failed before), R59 (frontend `checkedPictureUrl` refuses what `java.net.URI` refuses; the three-plus-two bad URLs and the `@`-in-path URL in both spec lists, the frontend spec failed before; `isPictureUrl` removed, `MAX_PICTURE_URL` un-exported; plan.md rule sentence). Full backend `./mvnw test`: 460 tests, 0 failures, 5 skipped live. Frontend: normal 284 passed + 25 skipped, full 299 passed + 10 skipped, both builds, architecture check and build check green.
 
 Wave 1:
