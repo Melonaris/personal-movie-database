@@ -147,7 +147,7 @@ These change where code lives but not what the app does. They are optional; take
 - **Options:** (a) keep (the design's reading; the plan names the formula); (b) sort through a Criteria subquery in `SpecificationBuilder` / a repository fragment only when `watchStarted` is asked for (no cost for other loads, but a second sort mechanism and a harder tie-break with Spring Data's `Sort`); (c) remove the unused getter only.
 - **Recommendation:** (a) plus (c): remove the getter if nothing needs it, and revisit (b) only if the library grows into the tens of thousands.
 - **Layer:** backend · **Size:** S for (c) · **Needs a decision** for (b)
-- Status: done (options (a)+(c), the user's choice: the `@Formula` stays, the unused `Entry.getWatchStarted()` is removed (no test or reflection check reads it; `SearchSortOnlyKeysTest`, `EntityMappingTest`, `FieldPlumbingTest`, `ArchitectureTest` green); (b) only if the library grows into the tens of thousands)
+- Status: done (9f84d62; options (a)+(c), the user's choice: the `@Formula` stays, the unused `Entry.getWatchStarted()` is removed (no test or reflection check reads it; `SearchSortOnlyKeysTest`, `EntityMappingTest`, `FieldPlumbingTest`, `ArchitectureTest` green); (b) only if the library grows into the tens of thousands)
 
 ---
 
