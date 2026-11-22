@@ -14,7 +14,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #000;
+  background: var(--pmdb-backdrop);
 
   iframe {
     position: absolute;

@@ -20,7 +20,7 @@
 }
 
 .role.ticked {
-  background: var(--mat-sys-surface-container-low, rgba(0, 0, 0, 0.03));
+  background: var(--mat-sys-surface-container-low);
 }
 
 .character {
@@ -30,7 +30,7 @@
 .attached,
 .episodes,
 .no-cast {
-  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  color: var(--mat-sys-on-surface-variant);
   font-size: 0.9em;
 }
 

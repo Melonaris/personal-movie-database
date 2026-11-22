@@ -18,9 +18,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px dashed var(--mat-sys-outline, rgba(0, 0, 0, 0.4));
-  background: var(--mat-sys-surface-container, #eee);
-  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  border: 1px dashed var(--mat-sys-outline);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
   cursor: pointer;
   padding: 0;
 }
@@ -62,7 +62,7 @@ span.stand-in {
 }
 
 .form-error {
-  color: var(--mat-sys-error, #b3261e);
+  color: var(--mat-sys-error);
   margin: 0;
   flex-basis: 100%;
 }

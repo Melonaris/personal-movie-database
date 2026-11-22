@@ -1,0 +1,110 @@
+// The dark Material theme of "Cinema night" (plan.md → Feature 9 "Look: tokens", step 18.3).
+//
+// `mat.theme` sets up the dark theme (typography, density, elevation, shape); its generated colours are then all
+// replaced: `mat.theme-overrides` maps every Material colour role onto a `--pmdb-*` token of `_tokens.scss`, and the
+// component overrides below read tokens only. This file has no colour value of its own (decision U6), so a light
+// token set later restyles Material as well.
+@use '@angular/material' as mat;
+
+@mixin theme {
+  @include mat.theme(
+    (
+      color: (
+        theme-type: dark,
+        primary: mat.$orange-palette,
+        tertiary: mat.$yellow-palette,
+      ),
+      typography: (
+        plain-family: Roboto,
+        brand-family: Roboto,
+        regular-weight: 400,
+        medium-weight: 500,
+        bold-weight: 500,
+      ),
+      density: 0,
+    )
+  );
+
+  @include mat.theme-overrides(
+    (
+      background: var(--pmdb-page),
+      on-background: var(--pmdb-text),
+      surface: var(--pmdb-page),
+      surface-dim: var(--pmdb-page),
+      surface-bright: var(--pmdb-raised),
+      surface-container-lowest: var(--pmdb-page),
+      surface-container-low: var(--pmdb-raised),
+      surface-container: var(--pmdb-raised),
+      surface-container-high: var(--pmdb-dialog),
+      surface-container-highest: var(--pmdb-control),
+      surface-variant: var(--pmdb-control),
+      on-surface: var(--pmdb-text),
+      on-surface-variant: var(--pmdb-text-secondary),
+      inverse-surface: var(--pmdb-text-title),
+      inverse-on-surface: var(--pmdb-page),
+      inverse-primary: var(--pmdb-amber),
+      outline: var(--pmdb-border-input),
+      outline-variant: var(--pmdb-hairline),
+      scrim: var(--pmdb-backdrop),
+      shadow: var(--pmdb-backdrop),
+      surface-tint: var(--pmdb-amber),
+      primary: var(--pmdb-amber),
+      on-primary: var(--pmdb-on-amber),
+      primary-container: var(--pmdb-pill-watching-bg),
+      on-primary-container: var(--pmdb-amber),
+      primary-fixed: var(--pmdb-amber),
+      primary-fixed-dim: var(--pmdb-amber),
+      on-primary-fixed: var(--pmdb-on-amber),
+      on-primary-fixed-variant: var(--pmdb-on-amber),
+      secondary: var(--pmdb-text-secondary),
+      on-secondary: var(--pmdb-page),
+      secondary-container: var(--pmdb-border-warm),
+      on-secondary-container: var(--pmdb-text),
+      secondary-fixed: var(--pmdb-border-warm),
+      secondary-fixed-dim: var(--pmdb-border-warm),
+      on-secondary-fixed: var(--pmdb-text),
+      on-secondary-fixed-variant: var(--pmdb-text),
+      tertiary: var(--pmdb-amber),
+      on-tertiary: var(--pmdb-on-amber),
+      tertiary-container: var(--pmdb-note-duplicate-bg),
+      on-tertiary-container: var(--pmdb-note-duplicate-text),
+      tertiary-fixed: var(--pmdb-note-duplicate-bg),
+      tertiary-fixed-dim: var(--pmdb-note-duplicate-bg),
+      on-tertiary-fixed: var(--pmdb-note-duplicate-text),
+      on-tertiary-fixed-variant: var(--pmdb-note-duplicate-text),
+      error: var(--pmdb-note-error-text),
+      on-error: var(--pmdb-note-error-bg),
+      error-container: var(--pmdb-note-error-bg),
+      on-error-container: var(--pmdb-note-error-text),
+    )
+  );
+
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: var(--pmdb-raised),
+      container-text-color: var(--pmdb-text),
+    )
+  );
+  @include mat.menu-overrides(
+    (
+      container-color: var(--pmdb-menu-bg),
+    )
+  );
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--pmdb-dialog),
+      container-shape: var(--pmdb-radius-dialog),
+    )
+  );
+  // Buttons are controls (10 px); an outlined button is identified by its text, so its border is decorative.
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--pmdb-radius-control),
+      outlined-container-shape: var(--pmdb-radius-control),
+      text-container-shape: var(--pmdb-radius-control),
+      tonal-container-shape: var(--pmdb-radius-control),
+      protected-container-shape: var(--pmdb-radius-control),
+      outlined-outline-color: var(--pmdb-border),
+    )
+  );
+}

@@ -1,42 +1,93 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
-@use '@angular/material' as mat;
+// Global styles. The look of "Cinema night" (plan.md → Feature 9, step 18.3) is defined once in src/styles/: the
+// tokens (every colour value of the app), the motion tokens with the reduced-motion block, and the dark Material
+// theme that reads the tokens. Everything below uses tokens only (no colour value outside src/styles/, checked by
+// scripts/check-architecture.mjs).
+@use 'styles/tokens';
+@use 'styles/motion';
+@use 'styles/theme';
 
 html {
   height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
-      ),
-      typography: Roboto,
-      density: 0,
-    )
-  );
+  @include theme.theme;
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+  background-color: var(--pmdb-page);
+  color: var(--pmdb-text);
   font: var(--mat-sys-body-medium);
-
-  // Reset the user agent margin.
   margin: 0;
   height: 100%;
 }
-/* You can add global styles to this file, and also import other style files */
+
+// Roboto 400 and 500 only: nothing asks the browser for a bold it would have to fake.
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+b,
+strong,
+th {
+  font-weight: var(--pmdb-weight-medium);
+}
+
+h1,
+h2,
+h3 {
+  color: var(--pmdb-text-title);
+}
+
+a {
+  color: var(--pmdb-amber);
+}
+
+::placeholder {
+  color: var(--pmdb-text-placeholder);
+}
+
+// The dialog's backdrop (the CDK's own is a fixed translucent black).
+.cdk-overlay-dark-backdrop {
+  background: var(--pmdb-backdrop-dim);
+}
+
+// The focus ring everywhere (plan.md → Feature 9 "Look: effects and transitions"): the 3 px amber glow, keyboard
+// focus only. Not on elements that show focus their own way: inputs in a Material form field (the field's outline
+// turns amber), menu items and options (Material's state layer), and elements focused by script only (tabindex -1,
+// e.g. a dialog's container).
+:focus-visible {
+  outline: none;
+  box-shadow: var(--pmdb-focus-ring);
+}
+.mat-mdc-form-field :focus-visible,
+.mat-mdc-menu-item:focus-visible,
+.mat-mdc-option:focus-visible,
+[tabindex='-1']:focus-visible {
+  box-shadow: none;
+}
+// Forced colours drop box shadows: the focus is a 2 px outline there.
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+// Primary buttons (one per view, `mat-flat-button`): amber (the theme's primary), lifting 1 px with the amber shadow
+// on hover. The moves and durations are motion tokens, so nothing moves under reduced motion.
+.mat-mdc-unelevated-button:not(.mat-mdc-button-disabled) {
+  transition:
+    transform var(--pmdb-motion-fast) ease,
+    box-shadow var(--pmdb-motion-fast) ease;
+
+  &:hover {
+    transform: var(--pmdb-move-button-hover);
+    box-shadow: var(--pmdb-hover-shadow);
+  }
+  &:hover:focus-visible {
+    box-shadow: var(--pmdb-focus-ring), var(--pmdb-hover-shadow);
+  }
+}
 
 // Review R55b: in the actor suggestions the option's text fills the row, so the picture icon sits at its right end
 // (the names stay aligned) and the thumbnail can open next to it. Material's option text is not part of the app's

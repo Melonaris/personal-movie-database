@@ -110,6 +110,22 @@ for (const file of srcFiles.filter((f) => /\.(?:ts|html|scss|css)$/.test(f) && !
   }
 }
 
+// No colour value in a stylesheet outside src/styles/ (step 18.3, decision U6): every colour is a token of
+// src/styles/_tokens.scss; components (and styles.scss) use the tokens or Material's --mat-sys-* variables, which the
+// theme maps onto them. Comments are left out; `color-mix()` of tokens is allowed.
+const COLOUR_VALUE =
+  /(?<![\w&-])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi;
+const withoutComments = (text) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+for (const file of srcFiles.filter((f) => f.endsWith('.scss') && !f.startsWith('styles/'))) {
+  const lines = withoutComments(fs.readFileSync(path.join(srcRoot, file), 'utf8')).split('\n');
+  lines.forEach((line, i) => {
+    for (const match of line.matchAll(COLOUR_VALUE)) {
+      fail(`src/${file}:${i + 1}`, `colour value ${match[0]} outside src/styles/; use a --pmdb-* token (src/styles/_tokens.scss)`);
+    }
+  });
+}
+
 // Every full-build file has its normal stand-in and is one of the full configuration's fileReplacements, and every
 // replacement names existing files (docs/architecture.md → "Normal and full build").
 const angular = JSON.parse(fs.readFileSync(path.join(root, '..', '..', 'angular.json'), 'utf8'));

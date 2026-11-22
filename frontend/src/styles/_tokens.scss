@@ -1,0 +1,84 @@
+// The design tokens of "Cinema night" (plan.md → Feature 9 "Look: tokens", step 18.3).
+//
+// Rule (decision U6): every colour value of the app exists only here. Components use these tokens or Material's
+// `--mat-sys-*` variables, which `_theme.scss` maps onto these tokens; `scripts/check-architecture.mjs` refuses a
+// colour value (hex, `rgb(`, `hsl(` ...) in any `.scss` outside `src/styles/`. The app ships dark only. A light
+// variant later is a second set of these properties (with `color-scheme: light`) behind a switch (a
+// `prefers-color-scheme` block or a `data-theme` attribute) and its own contrast check, with no component change.
+//
+// Contrast (WCAG 2.2 AA) is in plan.md → Feature 9 "Contrast"; three values differ from the spec on purpose
+// (approved): the placeholder, the editable input border and the card's rating badge.
+
+:root {
+  color-scheme: dark;
+
+  // Surfaces
+  --pmdb-page: #11131a;
+  --pmdb-raised: #171a23; // the top bar and raised surfaces
+  --pmdb-control: #1b1e28; // input and control background
+  --pmdb-inset: #11131a; // inputs inside dialogs
+  --pmdb-dialog: #171a23;
+  --pmdb-backdrop: #0b0c11; // behind a dialog (dimmed, below), and the trailer's letterbox
+  --pmdb-backdrop-dim: color-mix(in srgb, var(--pmdb-backdrop) 70%, transparent);
+
+  // Borders
+  --pmdb-hairline: #262a36;
+  --pmdb-border: #2b3040; // controls identified otherwise (a button by its text, a select by its arrow)
+  --pmdb-border-warm: #3a3220; // hover / active
+  --pmdb-border-menu: #2e3342;
+  --pmdb-border-input: #636a7d; // editable text inputs (non-text contrast 3:1; instead of the controls' border)
+
+  // Text
+  --pmdb-text: #e8e6df;
+  --pmdb-text-title: #f3f1ea;
+  --pmdb-text-secondary: #a9a69c;
+  --pmdb-text-muted: #8d8a80;
+  --pmdb-text-placeholder: #8a877d; // 4.5:1 on every surface (instead of the spec's #6f6c63)
+
+  // Accent
+  --pmdb-amber: #f5b942;
+  --pmdb-on-amber: #2a1c00;
+  --pmdb-amber-end: #ff8a3d; // the progress gradient's end
+  --pmdb-progress: linear-gradient(90deg, var(--pmdb-amber), var(--pmdb-amber-end));
+  --pmdb-glow: rgba(245, 185, 66, 0.15); // the focus ring
+  --pmdb-glow-strong: rgba(245, 185, 66, 0.35); // the primary button's hover shadow
+  --pmdb-focus-ring: 0 0 0 3px var(--pmdb-glow);
+  --pmdb-hover-shadow: 0 4px 14px var(--pmdb-glow-strong);
+
+  // Status pills (Watched only on the add flow's Preview card; the library shows no Watched pill)
+  --pmdb-pill-watching-bg: #3a2f12;
+  --pmdb-pill-watching-text: var(--pmdb-amber);
+  --pmdb-pill-watchlist-bg: #23283a;
+  --pmdb-pill-watchlist-text: #9fb3ff;
+  --pmdb-pill-watched-bg: #16301f;
+  --pmdb-pill-watched-text: #7fd6a0;
+
+  // Overlays
+  --pmdb-badge-bg: rgba(10, 11, 16, 0.75); // the card's rating badge over the poster (instead of the spec's .55)
+
+  // Notes and the menu
+  --pmdb-note-duplicate-bg: #2a2312;
+  --pmdb-note-duplicate-border: #4a3c17;
+  --pmdb-note-duplicate-text: #f0d9a6;
+  --pmdb-note-strong-bg: #2e1a12; // the strong warning: the same TMDB title
+  --pmdb-note-strong-border: #5a2e1a;
+  --pmdb-note-strong-text: #ffc4a8;
+  --pmdb-note-error-bg: #2e1616;
+  --pmdb-note-error-border: #5a2424;
+  --pmdb-note-error-text: #ffb3b3;
+  --pmdb-menu-bg: #1d212c;
+  --pmdb-menu-hover: #2a2f3d;
+  --pmdb-menu-hover-text: var(--pmdb-amber);
+
+  // Radii
+  --pmdb-radius-control: 10px;
+  --pmdb-radius-dense: 8px; // inputs in dense forms
+  --pmdb-radius-card: 12px;
+  --pmdb-radius-dialog: 16px;
+  --pmdb-radius-pill: 999px;
+
+  // Type: Roboto 400 and 500 only (index.html loads just these), sentence case, no serif
+  --pmdb-font: Roboto, sans-serif;
+  --pmdb-weight-regular: 400;
+  --pmdb-weight-medium: 500;
+}

@@ -1,5 +1,5 @@
 .error {
-  color: var(--mat-sys-error, #b3261e);
+  color: var(--mat-sys-error);
 }
 
 .error p {
@@ -30,7 +30,7 @@
 }
 
 .meta {
-  color: var(--mat-sys-on-surface-variant, #555);
+  color: var(--mat-sys-on-surface-variant);
   margin-left: 8px;
 }
 

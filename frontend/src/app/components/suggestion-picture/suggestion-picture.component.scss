@@ -17,7 +17,7 @@
   border: none;
   border-radius: 50%;
   background: none;
-  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .suggestion-picture-button {
@@ -26,12 +26,8 @@
 
 .suggestion-picture-button:hover,
 .suggestion-picture-button[aria-expanded='true'] {
-  background: var(--mat-sys-surface-container-high, #e8e8e8);
-  color: var(--mat-sys-primary, #005cbb);
-}
-
-.suggestion-picture-button:focus-visible {
-  outline: 2px solid var(--mat-sys-primary, #005cbb);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-primary);
 }
 
 .suggestion-no-picture {

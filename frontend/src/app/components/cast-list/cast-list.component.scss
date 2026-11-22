@@ -28,7 +28,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .voice-mark {
@@ -51,5 +51,5 @@
 }
 
 .empty {
-  color: var(--mat-sys-on-surface-variant, rgba(0, 0, 0, 0.6));
+  color: var(--mat-sys-on-surface-variant);
 }

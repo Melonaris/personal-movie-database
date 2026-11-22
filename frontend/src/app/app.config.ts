@@ -1,5 +1,7 @@
+import { DOCUMENT } from '@angular/common';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { AnimationsConfig, MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Router, provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { routes } from './app.routes';
 import { authInterceptor } from './interceptors/auth.interceptor';
@@ -16,10 +18,21 @@ function onNavigationError(): void {
   }
 }
 
+/**
+ * Material's own animations are off when the user asks for reduced motion (step 18.3; the app's own effects follow
+ * the motion tokens of styles/_motion.scss). Checked once, when the app starts.
+ */
+function materialAnimations(): AnimationsConfig {
+  const view = inject(DOCUMENT).defaultView;
+  const reduce = typeof view?.matchMedia === 'function' && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return { animationsDisabled: reduce };
+}
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withNavigationErrorHandler(onNavigationError)),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    { provide: MATERIAL_ANIMATIONS, useFactory: materialAnimations },
   ]
 };

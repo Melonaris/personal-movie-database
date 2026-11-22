@@ -1,6 +1,7 @@
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Router } from '@angular/router';
 import { appConfig } from './app.config';
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
@@ -71,5 +72,35 @@ describe('appConfig: a page that fails to load (review R53)', () => {
 
     expect(load).toHaveBeenCalledExactlyOnceWith('/login');
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('appConfig: Material animations and reduced motion (step 18.3)', () => {
+  // jsdom has no matchMedia; the provider asks the document's window.
+  const view = document.defaultView as unknown as { matchMedia?: unknown };
+
+  function animationsWith(matchMedia: unknown) {
+    view.matchMedia = matchMedia;
+    TestBed.configureTestingModule({
+      providers: [...appConfig.providers, provideHttpClientTesting(), { provide: SESSION_CHANNEL, useValue: null }],
+    });
+    return TestBed.inject(MATERIAL_ANIMATIONS);
+  }
+
+  afterEach(() => delete view.matchMedia);
+
+  it('switches them off when the user asks for reduced motion', () => {
+    const matchMedia = vi.fn((query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
+
+    expect(animationsWith(matchMedia)).toEqual({ animationsDisabled: true });
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+  });
+
+  it('keeps them on otherwise', () => {
+    expect(animationsWith(vi.fn(() => ({ matches: false })))).toEqual({ animationsDisabled: false });
+  });
+
+  it('keeps them on where the browser has no matchMedia', () => {
+    expect(animationsWith(undefined)).toEqual({ animationsDisabled: false });
   });
 });
