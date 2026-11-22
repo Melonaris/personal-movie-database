@@ -4,6 +4,7 @@ import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.export.ExportResponse;
 import com.pmdb.controller.dto.export.ImportEntry;
 import com.pmdb.controller.dto.export.ImportLabel;
+import com.pmdb.controller.dto.export.ImportPerson;
 import com.pmdb.controller.dto.export.ImportPreviewResponse;
 import com.pmdb.controller.dto.export.ImportRequest;
 import com.pmdb.controller.dto.export.ImportWatchEvent;
@@ -16,8 +17,11 @@ import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.ImportedPerson;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.mapstruct.Mapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,18 +42,26 @@ public abstract class ImportMapper {
 
 	/**
 	 * The file's actors and entries, in order (their positions are what the errors, the preview's duplicates and
-	 * {@code skip} refer to). An actor's {@code hidden} is only read for a full session.
+	 * {@code skip} refer to). An actor's {@code hidden} is only read for a full session; every malformed one of the
+	 * file is reported together, keyed by its position (e.g. {@code people[1].hidden}, {@code entries[0].tags[0].hidden}).
 	 */
 	public ImportFile toImported(SessionContext ctx, ImportRequest request) {
 		checkVersion(request);
 		boolean full = ctx.fullAccess();
-		List<ImportedPerson> people = request.people() == null ? List.of()
-				: request.people()
-					.stream()
-					.map(p -> new ImportedPerson(p.id(), p.tmdbPersonId(), p.name(), p.pictureUrl(), p.tmdbProfilePath(),
-							full && Boolean.TRUE.equals(HiddenFlag.parse(p.hidden()))))
-					.toList();
-		return new ImportFile(people, request.entries().stream().map(e -> toImported(ctx, e)).toList());
+		Map<String, String> errors = new LinkedHashMap<>();
+		List<ImportedPerson> people = new ArrayList<>();
+		List<ImportPerson> filePeople = request.people() == null ? List.of() : request.people();
+		for (int i = 0; i < filePeople.size(); i++) {
+			ImportPerson p = filePeople.get(i);
+			people.add(new ImportedPerson(p.id(), p.tmdbPersonId(), p.name(), p.pictureUrl(), p.tmdbProfilePath(),
+					full && Boolean.TRUE.equals(hiddenAt("people[" + i + "]", p.hidden(), errors))));
+		}
+		List<ImportedEntry> entries = new ArrayList<>();
+		for (int i = 0; i < request.entries().size(); i++) {
+			entries.add(toImported(ctx, "entries[" + i + "]", request.entries().get(i), errors));
+		}
+		throwIfAny(errors);
+		return new ImportFile(people, entries);
 	}
 
 	/** The preview in the session's shape: the duplicates carry no {@code hidden} property in normal mode. */
@@ -74,7 +86,15 @@ public abstract class ImportMapper {
 		}
 	}
 
-	public ImportedEntry toImported(SessionContext ctx, ImportEntry e) {
+	/** One entry of the file, at {@code index} of its {@code entries}. */
+	public ImportedEntry toImported(SessionContext ctx, int index, ImportEntry e) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		ImportedEntry imported = toImported(ctx, "entries[" + index + "]", e, errors);
+		throwIfAny(errors);
+		return imported;
+	}
+
+	private ImportedEntry toImported(SessionContext ctx, String position, ImportEntry e, Map<String, String> errors) {
 		boolean full = ctx.fullAccess();
 		Set<String> present = new LinkedHashSet<>();
 		addIfGiven(present, "type", e.type());
@@ -94,8 +114,9 @@ public abstract class ImportMapper {
 		}
 		EntryInput input = new EntryInput(e.type(), e.status(), e.title(), e.originalTitle(), e.releaseDate(),
 				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.rating(), null,
-				null, null, seasons, null, null, e.unknownFields(), full ? HiddenFlag.parse(e.hidden()) : null, present);
-		return new ImportedEntry(input, e.createdAt(), labels(full, e.tags()), labels(full, e.genres()),
+				null, null, seasons, null, null, e.unknownFields(), full ? hiddenAt(position, e.hidden(), errors) : null, present);
+		return new ImportedEntry(input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
+				labels(full, position + ".genres", e.genres(), errors),
 				e.watchEvents() == null ? List.of() : e.watchEvents().stream().map(this::toWatchEvent).toList(),
 				e.watchthroughs() == null ? List.of() : e.watchthroughs().stream().map(this::toWatchthrough).toList(),
 				e.cast() == null ? List.of()
@@ -112,12 +133,36 @@ public abstract class ImportMapper {
 		}
 	}
 
-	private static List<ImportedEntry.Label> labels(boolean full, List<ImportLabel> labels) {
-		return labels == null ? List.of()
-				: labels.stream()
-					.map(l -> new ImportedEntry.Label(l.name(), l.tmdbGenreId(),
-							full && Boolean.TRUE.equals(HiddenFlag.parse(l.hidden()))))
-					.toList();
+	private static List<ImportedEntry.Label> labels(boolean full, String position, List<ImportLabel> labels,
+			Map<String, String> errors) {
+		List<ImportedEntry.Label> result = new ArrayList<>();
+		for (int i = 0; labels != null && i < labels.size(); i++) {
+			ImportLabel l = labels.get(i);
+			result.add(new ImportedEntry.Label(l.name(), l.tmdbGenreId(),
+					full && Boolean.TRUE.equals(hiddenAt(position + "[" + i + "]", l.hidden(), errors))));
+		}
+		return result;
+	}
+
+	/**
+	 * {@link HiddenFlag#parse} for the value at {@code position} of the file: a malformed one is collected keyed
+	 * {@code position + ".hidden"} (with the same message) instead of the bare {@code hidden}. Only called for a full
+	 * session.
+	 */
+	private static Boolean hiddenAt(String position, Object raw, Map<String, String> errors) {
+		try {
+			return HiddenFlag.parse(raw);
+		}
+		catch (FieldValidationException ex) {
+			ex.errors().values().forEach(message -> errors.put(position + ".hidden", message));
+			return null;
+		}
+	}
+
+	private static void throwIfAny(Map<String, String> errors) {
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
+		}
 	}
 
 	abstract SeasonInfo toSeason(SeasonDto season);

@@ -128,7 +128,7 @@ class FieldPlumbingTest {
 		}
 		ImportEntry entry = ImportEntry.class.getDeclaredConstructor(types).newInstance(values);
 
-		Set<String> present = new ImportMapperImpl().toImported(SessionContext.NORMAL, entry).input().present();
+		Set<String> present = new ImportMapperImpl().toImported(SessionContext.NORMAL, 0, entry).input().present();
 
 		List<String> expected = fields().stream()
 			.filter(f -> f.kind() == FieldKind.COLUMN && !"hidden".equals(f.key()))

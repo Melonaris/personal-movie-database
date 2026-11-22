@@ -688,6 +688,27 @@ class ExportImportTest {
 	}
 
 	/**
+	 * R62: a malformed {@code hidden} (full mode only) names its place in the file like every other import error; normal
+	 * mode ignores the values.
+	 */
+	@Test
+	void aMalformedHiddenIsReportedWithItsPosition() throws Exception {
+		JsonNode file = fileV2("{\"id\":\"a\",\"name\":\"Fine\",\"hidden\":false},{\"id\":\"b\",\"name\":\"B\",\"hidden\":\"x\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"M\",\"hidden\":1,\"tags\":[{\"name\":\"t\",\"hidden\":\"yes\"}],"
+						+ "\"genres\":[{\"name\":\"g\",\"hidden\":true}],\"cast\":[{\"person\":\"a\"}]}");
+		for (String url : List.of("/api/import/preview", "/api/import")) {
+			MockHttpServletResponse r = post(full, url, file);
+			assertThat(r.getStatus()).as(url).isEqualTo(400);
+			JsonNode errors = read(r).get("errors");
+			assertThat(errors.propertyNames()).as(url + " " + errors)
+				.containsExactlyInAnyOrder("people[1].hidden", "entries[0].hidden", "entries[0].tags[0].hidden");
+			assertThat(errors.get("people[1].hidden").asString()).isEqualTo("Hidden must be true or false");
+		}
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).as("all or nothing").isZero();
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+	}
+
+	/**
 	 * Residual risks 4 and 7 (plan.md Feature 3, approved / accepted 2026-11-21) in the import: an imported actor with
 	 * the TMDB id of a hidden actor links the hidden one (its role is never shown); one with the TMDB id of a
 	 * visible-flagged actor only a hidden entry uses links that actor, which then shows its existing name and picture.

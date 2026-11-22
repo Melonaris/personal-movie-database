@@ -140,7 +140,7 @@ Bugs and leak risks; each starts with a failing test.
 - **What's wrong:** for a full session `HiddenFlag.parse` turns a `hidden` that is not a boolean into the 400 `{"hidden": "Hidden must be true or false"}`. In an import that key names neither the actor (`people[57]`), the entry nor the label, so the user can't find it in a large file; every other import error carries its position (R43 did this for mistyped values). Step 13 adds the actors' `hidden` to the two existing cases. Full mode only (normal mode never reads the value), so nothing leaks; an export always writes booleans, so it needs a hand-edited file.
 - **Fix:** test first: `ExportImportTest.aMalformedHiddenIsReportedWithItsPosition` (full session): `people[1].hidden: "x"`, `entries[0].hidden: 1`, `entries[0].tags[0].hidden: "yes"` → 400 with exactly the keys `people[1].hidden`, `entries[0].hidden`, `entries[0].tags[0].hidden`; the same file in normal mode → 200. Then map with indices in `ImportMapper` and a helper `hiddenAt(String position, Object raw)` that catches the `FieldValidationException` of `HiddenFlag.parse` and throws one keyed `position + ".hidden"` with the same message (`labels` gets its list's position prefix, e.g. `entries[0].tags`). Collect all of them into one `FieldValidationException` if that is simple; the first is enough otherwise.
 - **Layer:** controller · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (this commit): all malformed `hidden` values of the file are collected into one 400 (`ImportMapper.hiddenAt`); `toImported` for one entry now takes its index (`FieldPlumbingTest` adjusted)
 
 ---
 
