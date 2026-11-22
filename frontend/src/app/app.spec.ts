@@ -70,6 +70,14 @@ describe('App', () => {
     http.expectNone('/api/tasks');
   });
 
+  it('the brand link has no aria-label that could differ from its visible text', async () => {
+    fixture.detectChanges();
+    const brand = el().querySelector('a.brand')!;
+    expect(brand.hasAttribute('aria-label')).toBe(false);
+    expect(brand.textContent).toContain('Movie Database');
+    expect(brand.textContent).toContain('PMDB');
+  });
+
   describe('the bar once logged in', () => {
     it('has Library, Tasks, More and Logout, and none of the old links', async () => {
       await loggedIn();

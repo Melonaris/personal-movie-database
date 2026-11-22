@@ -34,7 +34,7 @@ Make the docs match the code first.
 - **What's wrong:** the link has `aria-label="Movie Database, library"` while the visible text is "Movie Database" on desktop and "PMDB" at phone width (the other span is `display: none`, so its `aria-hidden` is moot). WCAG 2.5.3 (label in name): a voice-control user who says "click PMDB" gets nothing.
 - **Fix:** drop the `aria-label`, keep both spans and let the visible one speak (the hidden one is `display: none`, so a screen reader reads only what is shown); if "library" is wanted, add it as `.sr-only` text after the spans. Extend the app spec: the link's text contains its name.
 - **Layer:** frontend (shell) · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done
 
 ---
 
