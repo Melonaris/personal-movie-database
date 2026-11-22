@@ -104,7 +104,7 @@ These change where code lives but not what the app does. They are optional; take
 - **What's wrong:** a screen reader announces "Quick filter, group" and then "Quick filter, radio group". The outer group adds nothing.
 - **Fix:** remove the `role` and `aria-label` of the `div` (it stays the scroll container). Add `tabindex="0"` and an `aria-label` to the scroll container only if the toggles can't all be reached by Tab (they can; no change needed).
 - **Layer:** frontend · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done
 
 ### R74: Nothing announces that the list changed
 - **Files:** `frontend/src/app/pages/list/list.page.html`, `list.page.ts`, `list.page.spec.ts`.

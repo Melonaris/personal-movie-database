@@ -46,7 +46,7 @@
   />
 }
 
-<div class="quick-filters" role="group" aria-label="Quick filter">
+<div class="quick-filters">
   <mat-button-toggle-group [value]="state().filter" (change)="setFilter($event.value)" aria-label="Quick filter">
     @for (f of quickFilters; track f.value) {
       <mat-button-toggle [value]="f.value" [attr.data-filter]="f.value">{{ f.label }}</mat-button-toggle>
