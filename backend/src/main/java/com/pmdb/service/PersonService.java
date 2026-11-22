@@ -69,12 +69,6 @@ public class PersonService {
 		return person;
 	}
 
-	/** An actor the session may see. */
-	@Transactional(readOnly = true)
-	public Person get(SessionContext ctx, UUID id) {
-		return load(ctx, id);
-	}
-
 	/**
 	 * The person page (decision D1): the actor (404 if the session can't see it) and every live entry the session can
 	 * see with a role of it, with its roles there; newest release first, entries without a release date last, then title

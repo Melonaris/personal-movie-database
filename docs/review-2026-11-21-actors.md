@@ -157,7 +157,7 @@ Only code that waves 2-4 don't change.
   3. `CastMapper`'s imports are out of order (`EntryView`, `EntryWithStates`, `PersonEntries` and `java.util.function.Function` between the DTO imports, `NewRoleRequest` after `PersonView`).
   4. `ExportResponse.READABLE_VERSIONS` uses a fully qualified `java.util.Set`; import it.
 - **Layer:** service, controller, tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (this commit): all four items applied; ArchitectureTest has no rule against the DTO to `service/` constant use.
 
 ---
 

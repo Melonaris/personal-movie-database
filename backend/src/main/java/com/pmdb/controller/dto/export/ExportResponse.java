@@ -2,6 +2,7 @@ package com.pmdb.controller.dto.export;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The export file (and the shape the import reads back). {@code version} is the file format: 2 since step 13, with
@@ -14,6 +15,6 @@ public record ExportResponse(int version, Instant exportedAt, List<ExportPersonV
 	public static final int VERSION = 2;
 
 	/** The file format versions the import accepts. */
-	public static final java.util.Set<Integer> READABLE_VERSIONS = java.util.Set.of(1, 2);
+	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2);
 
 }

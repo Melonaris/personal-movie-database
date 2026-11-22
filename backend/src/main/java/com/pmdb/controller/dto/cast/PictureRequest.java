@@ -1,6 +1,7 @@
 package com.pmdb.controller.dto.cast;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.pmdb.service.PictureUrls;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -12,10 +13,8 @@ import jakarta.validation.constraints.Size;
  * 400 {@code pictureUrl} message.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record PictureRequest(@NotNull(message = MESSAGE) @Size(max = 2000, message = MESSAGE)
-		@Pattern(regexp = "(?i)\\s*https?://\\S+\\s*", message = MESSAGE) String pictureUrl) {
-
-	/** The service's message ({@code PictureUrls.MESSAGE}), so Bean Validation and the service answer alike. */
-	static final String MESSAGE = "must be an http or https URL of at most 2000 characters";
+public record PictureRequest(@NotNull(message = PictureUrls.MESSAGE) @Size(max = PictureUrls.MAX_LENGTH,
+		message = PictureUrls.MESSAGE) @Pattern(regexp = "(?i)\\s*https?://\\S+\\s*",
+				message = PictureUrls.MESSAGE) String pictureUrl) {
 
 }

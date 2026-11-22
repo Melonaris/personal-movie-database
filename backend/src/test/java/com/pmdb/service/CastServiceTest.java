@@ -20,6 +20,7 @@ import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Person;
+import com.pmdb.repository.PersonRepository;
 import com.pmdb.model.enums.EntryType;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -72,6 +73,9 @@ class CastServiceTest {
 	PersonService people;
 
 	@Autowired
+	PersonRepository personRepository;
+
+	@Autowired
 	TrashService trash;
 
 	@Autowired
@@ -82,6 +86,11 @@ class CastServiceTest {
 
 	@Autowired
 	EntityManager em;
+
+	/** The actor as the session sees it; 404 like the person page when it can't. */
+	private Person actor(SessionContext ctx, UUID id) {
+		return personRepository.find(ctx, id).orElseThrow(NotFoundException::new);
+	}
 
 	private UUID strangelove(SessionContext ctx, CastPick... picks) {
 		return entries.create(ctx, movie("Dr. Strangelove").set("tmdbId", 935).addCast(picks).build()).entry().getId();
@@ -492,9 +501,9 @@ class CastServiceTest {
 				.isInstanceOfSatisfying(FieldValidationException.class, e -> assertThat(e.errors())
 					.containsExactly(java.util.Map.entry("pictureUrl", PictureUrls.MESSAGE)));
 		}
-		assertThat(people.get(NORMAL, person).getPictureUrl()).isEqualTo("HTTPS://example.org/a.jpg");
+		assertThat(actor(NORMAL, person).getPictureUrl()).isEqualTo("HTTPS://example.org/a.jpg");
 		people.removePicture(NORMAL, person);
-		assertThat(people.get(NORMAL, person).getPictureUrl()).isNull();
+		assertThat(actor(NORMAL, person).getPictureUrl()).isNull();
 		assertThatThrownBy(() -> people.setPicture(NORMAL, UUID.randomUUID(), "https://example.org/a.jpg"))
 			.isInstanceOf(NotFoundException.class);
 	}
@@ -504,9 +513,9 @@ class CastServiceTest {
 		UUID id = strangelove(NORMAL, sellers(MANDRAKE, null, false));
 		UUID person = cast.list(NORMAL, id).getFirst().getPerson().getId();
 		assertThatThrownBy(() -> people.setHidden(NORMAL, person, true)).isInstanceOf(NotFoundException.class);
-		assertThat(people.get(NORMAL, person).isHidden()).isFalse();
+		assertThat(actor(NORMAL, person).isHidden()).isFalse();
 		assertThat(people.setHidden(FULL, person, true).isHidden()).isTrue();
-		assertThatThrownBy(() -> people.get(NORMAL, person)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> actor(NORMAL, person)).isInstanceOf(NotFoundException.class);
 		assertThatThrownBy(() -> people.setPicture(NORMAL, person, "https://example.org/a.jpg"))
 			.isInstanceOf(NotFoundException.class);
 		assertThat(people.setHidden(FULL, person, null).isHidden()).as("null changes nothing").isTrue();
