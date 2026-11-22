@@ -2,7 +2,7 @@ import { TestKey } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
-import { NewRoleRequest, Person } from '../../models/cast.model';
+import { CastRole, NewRoleRequest, Person } from '../../models/cast.model';
 import { CastAddComponent } from './cast-add.component';
 
 describe('CastAddComponent', () => {
@@ -38,6 +38,67 @@ describe('CastAddComponent', () => {
     expect(el().querySelector('.hint')?.textContent).toContain('A new actor "Aunt Mary" is created.');
     expect(cmp().submit()).toBe(true);
     expect(added).toEqual([{ person: { name: 'Aunt Mary' }, character: null, voice: false }]);
+  });
+
+  describe('a pair the entry already has (D4, the user follow-up of 2026-11-22)', () => {
+    const sellers: Person = { id: 'p1', name: 'Peter Sellers' };
+    const roles: CastRole[] = [
+      { id: 'r1', person: sellers, character: 'Group Capt. Lionel Mandrake', voice: false },
+      { id: 'r2', person: sellers, voice: true },
+    ];
+    let duplicates: CastRole[];
+
+    async function renderWithCast() {
+      await render();
+      fixture.componentRef.setInput('roles', roles);
+      duplicates = [];
+      cmp().duplicate.subscribe((r) => duplicates.push(r));
+    }
+
+    function add(person: Person | string, character: string): boolean {
+      if (typeof person === 'string') {
+        cmp().setName(person);
+      } else {
+        cmp().pick(person);
+      }
+      cmp()['character'].set(character);
+      return cmp().submit();
+    }
+
+    it.each([' group capt.  LIONEL mandrake ', 'GROUP CAPT. LIONEL\tMANDRAKE'])(
+      'is not emitted but named, and the form keeps it: "%s"',
+      async (character) => {
+        await renderWithCast();
+        expect(add(sellers, character)).toBe(false);
+        expect(added).toEqual([]);
+        expect(duplicates.map((r) => r.id)).toEqual(['r1']);
+        expect(cmp()['picked']()).toEqual(sellers);
+        expect(cmp()['character']()).toBe(character);
+      },
+    );
+
+    it('no character is the role without a character', async () => {
+      await renderWithCast();
+      expect(add(sellers, '   ')).toBe(false);
+      expect(add(sellers, '')).toBe(false);
+      expect(duplicates.map((r) => r.id)).toEqual(['r2', 'r2']);
+      expect(added).toEqual([]);
+    });
+
+    it('another character, another actor or a new name is added', async () => {
+      await renderWithCast();
+      expect(add(sellers, 'Dr. Strangelove')).toBe(true);
+      expect(add({ id: 'p2', name: 'George C. Scott' }, 'Group Capt. Lionel Mandrake')).toBe(true);
+      expect(add({ id: 'p2', name: 'George C. Scott' }, '')).toBe(true);
+      expect(add('Peter Sellers', 'Group Capt. Lionel Mandrake')).toBe(true);
+      expect(duplicates).toEqual([]);
+      expect(added).toEqual([
+        { person: { id: 'p1' }, character: 'Dr. Strangelove', voice: false },
+        { person: { id: 'p2' }, character: 'Group Capt. Lionel Mandrake', voice: false },
+        { person: { id: 'p2' }, character: null, voice: false },
+        { person: { name: 'Peter Sellers' }, character: 'Group Capt. Lionel Mandrake', voice: false },
+      ]);
+    });
   });
 
   it('adds nothing without a name', async () => {

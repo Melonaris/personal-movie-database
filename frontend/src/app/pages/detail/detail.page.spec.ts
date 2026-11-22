@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { CastRole } from '../../models/cast.model';
 import { Entry } from '../../models/entry.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
@@ -403,6 +405,35 @@ describe('DetailPage', () => {
       expect(el().querySelector('[data-role=r9] .name')?.textContent).toContain('Aunt Mary');
       fixture.componentInstance.searchActors('aun');
       http.expectOne((r) => r.url === '/api/people').flush([{ id: 'p9', name: 'Aunt Mary' }]);
+    });
+
+    it('says an actor + character pair is already in the cast and sends nothing (D4 follow-up)', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Dr. Strangelove'), tmdbId: 935 }, {
+        cast: [...roles, { id: 'r3', person: sellers, voice: false }],
+      });
+      const messages: string[] = [];
+      fixture.componentInstance.alert = (m) => messages.push(m);
+      const add = fixture.debugElement.query(By.directive(CastAddComponent)).componentInstance as CastAddComponent;
+      for (const [character, expected] of [
+        ['  mandrake ', 'Peter Sellers as Mandrake'],
+        ['DR.  STRANGELOVE', 'Peter Sellers as Dr. Strangelove'],
+        [' ', 'Peter Sellers without a character'],
+      ]) {
+        add.pick(sellers);
+        add['character'].set(character);
+        expect(add.submit()).toBe(false);
+        expect(messages.pop()).toBe(`${expected} is already in this entry's cast. It is not added again.`);
+      }
+      http.expectNone((r) => r.method === 'POST');
+      add.pick({ id: 'p2', name: 'George C. Scott' });
+      add['character'].set('Mandrake');
+      expect(add.submit()).toBe(true);
+      expect(http.expectOne((r) => r.method === 'POST').request.body).toEqual({
+        person: { id: 'p2' },
+        character: 'Mandrake',
+        voice: false,
+      });
+      expect(messages).toEqual([]);
     });
 
     it.runIf(FULL_BUILD)('full build: hides an actor through its own service', async () => {

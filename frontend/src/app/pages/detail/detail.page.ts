@@ -71,6 +71,8 @@ export class DetailPage implements OnInit {
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
+  /** Tells that an actor is already in the cast (replaceable in specs). */
+  alert: (message: string) => void = (message) => window.alert(message);
   readonly cast = signal<CastRole[]>([]);
   readonly castBusy = signal(false);
   readonly castErrors = signal<FieldErrors>({});
@@ -206,6 +208,12 @@ export class DetailPage implements OnInit {
   /** Adds an actor by hand (decision D4). */
   addRole(request: NewRoleRequest): void {
     this.withEntry((id) => this.castChange(this.castService.add(id, request)));
+  }
+
+  /** D4: the picked actor and character are already in the cast; nothing was sent (the user's follow-up, 2026-11-22). */
+  duplicateRole(role: CastRole): void {
+    const what = role.character ? `${role.person.name} as ${role.character}` : `${role.person.name} without a character`;
+    this.alert(`${what} is already in this entry's cast. It is not added again.`);
   }
 
   searchActors(q: string): void {

@@ -31,7 +31,7 @@ class CharacterNamesTest {
 			{ "Lady Macbeth", "LADY\tMACBETH", true }, { "Lady Macbeth", "Lady\nMacbeth", true },
 			{ " x", "X", true }, { "Lady Macbeth", "Lady Macduff", false }, { "Dr. Strangelove", "Dr Strangelove", false },
 			{ "Hanna", "Hanna (voice)", false }, { null, "", true }, { null, "   ", true }, { "", "\t", true },
-			{ null, "x", false }, { " ", "x", false } };
+			{ null, "x", false }, { " ", "x", false }, { " x", "x", true }, { "x ", "x", false } };
 
 	@Test
 	void theCasesTheFrontendRepeats() {

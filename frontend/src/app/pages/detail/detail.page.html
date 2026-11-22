@@ -55,8 +55,10 @@
       <app-cast-add
         [suggestions]="actors.list()"
         [busy]="castBusy()"
+        [roles]="cast()"
         (search)="searchActors($event)"
         (added)="addRole($event)"
+        (duplicate)="duplicateRole($event)"
       />
       @for (line of castErrorLines(); track $index) {
         <p class="page-error" role="alert">{{ line }}</p>
