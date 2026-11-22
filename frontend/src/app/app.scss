@@ -8,7 +8,6 @@
   display: none;
 }
 .spacer { flex: 1 1 auto; }
-a.active { text-decoration: underline; }
 main { padding: 16px; }
 
 // Phone layout (375 px): Library, Tasks, More and Logout all fit; the brand shrinks to "PMDB".
@@ -37,16 +36,18 @@ main { padding: 16px; }
   }
 }
 
-// The number of entries with open tasks, on the Tasks link; there is no badge at 0.
+// The number of entries with open tasks, on the Tasks link: an amber pill with dark text (step 18.7); there is no
+// badge at 0. Not `mat-badge`: its `mat-badge-hidden` class is a marker word of the build check.
 .task-badge {
   display: inline-block;
   min-width: 18px;
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 9px;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-amber);
+  color: var(--pmdb-on-amber);
   font: var(--mat-sys-label-small);
+  font-weight: var(--pmdb-weight-medium);
   line-height: 18px;
   text-align: center;
 }

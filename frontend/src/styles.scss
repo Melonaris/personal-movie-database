@@ -89,6 +89,44 @@ a {
   }
 }
 
+// Top bar (plan.md → Feature 9 "Look: effects and transitions", step 18.7): nav links and Logout are quiet text,
+// brighter on hover and amber with a 2 px amber underline while their route is active; the colour fades (150 ms).
+// One global rule for every text button in the bar (the shell's links and the More menu's button).
+mat-toolbar .mat-mdc-button {
+  --mat-button-text-label-text-color: var(--pmdb-text-secondary);
+  transition: color var(--pmdb-motion-fast) ease;
+
+  &:hover {
+    --mat-button-text-label-text-color: var(--pmdb-text);
+  }
+  &.active {
+    --mat-button-text-label-text-color: var(--pmdb-amber);
+    text-decoration: underline 2px var(--pmdb-amber);
+    text-underline-offset: 8px;
+  }
+}
+
+// The More menu (class `more-menu` on its `mat-menu`; Material's panel is outside the component): a fade and scale in
+// instead of Material's own (the move is a motion token, so nothing moves and the fade is instant under reduced
+// motion), a hairline border, and amber text and icon on the hovered or keyboard-focused row.
+.mat-mdc-menu-panel.more-menu {
+  border: 1px solid var(--pmdb-border-menu);
+  animation: more-menu-enter var(--pmdb-motion-base) var(--pmdb-ease-out);
+
+  .mat-mdc-menu-item:hover,
+  .mat-mdc-menu-item:focus-visible,
+  .mat-mdc-menu-item.cdk-keyboard-focused {
+    --mat-menu-item-label-text-color: var(--pmdb-menu-hover-text);
+    --mat-menu-item-icon-color: var(--pmdb-menu-hover-text);
+  }
+}
+@keyframes more-menu-enter {
+  from {
+    opacity: 0;
+    transform: var(--pmdb-move-menu-enter);
+  }
+}
+
 // Review R55b: in the actor suggestions the option's text fills the row, so the picture icon sits at its right end
 // (the names stay aligned) and the thumbnail can open next to it. Material's option text is not part of the app's
 // templates, hence a global rule, limited to the panels that ask for it.

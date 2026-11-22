@@ -85,9 +85,17 @@
       container-text-color: var(--pmdb-text),
     )
   );
+  // The More menu and any other menu: the menu tokens (step 18.7); hover and keyboard focus tint the row, the amber
+  // text and icon on those states are in styles.scss.
   @include mat.menu-overrides(
     (
       container-color: var(--pmdb-menu-bg),
+      container-shape: var(--pmdb-radius-control),
+      container-elevation-shadow: 0 12px 28px var(--pmdb-backdrop-dim),
+      item-label-text-color: var(--pmdb-text),
+      item-icon-color: var(--pmdb-text-secondary),
+      item-hover-state-layer-color: var(--pmdb-menu-hover),
+      item-focus-state-layer-color: var(--pmdb-menu-hover),
     )
   );
   @include mat.dialog-overrides(

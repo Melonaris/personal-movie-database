@@ -7,6 +7,19 @@
 }
 .title-field {
   flex: 1 1 280px;
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-control);
+  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
+  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
+  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
+  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
+  transition: box-shadow var(--pmdb-motion-fast) ease;
+
+  // the soft amber glow on hover and focus; the border itself turns amber through the tokens above
+  &:hover,
+  &:focus-within {
+    box-shadow: var(--pmdb-focus-ring);
+  }
 }
 .controls {
   display: flex;

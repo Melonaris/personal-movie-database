@@ -2,9 +2,7 @@
 :host {
   display: contents;
 }
-.nav-more.active {
-  text-decoration: underline;
-}
+// Colours and the active underline of the bar's text buttons are one global rule in src/styles.scss.
 
 // Phone layout (375 px): as tight as the bar's other buttons.
 @media (max-width: 599px) {

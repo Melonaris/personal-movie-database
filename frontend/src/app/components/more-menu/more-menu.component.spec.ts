@@ -58,6 +58,13 @@ describe('MoreMenuComponent', () => {
     expect(more().getAttribute('aria-haspopup')).toBe('menu');
   });
 
+  it('the panel carries the more-menu class that the global fade-and-scale entry and the menu colours hang on', async () => {
+    await render();
+    more().click();
+    await fixture.whenStable();
+    expect(menu()!.classList.contains('more-menu')).toBe(true);
+  });
+
   it('a click on an item goes to the page and closes the menu', async () => {
     await render();
     more().click();
