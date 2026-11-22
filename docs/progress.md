@@ -31,7 +31,7 @@ Steps 1 to 16 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [ ] 17.14 Approved review waves applied
   - [x] Wave 1 (sonnet, medium): R64, R65, U5 (old-route redirects removed, query builder toggle AND / OR)
   - [x] Wave 2 (opus, high): R66, R67, R68
-  - [ ] Wave 3 (opus, high): R70, R71
+  - [ ] Wave 3 (opus, high): R70, R71, R78 (added by the coordinator: the Library link's highlight with a query, found in wave 2)
   - [ ] Wave 4 (sonnet, medium): R73, R74, R75, R76
   - [ ] Wave 5 (opus, high): R72 (a), R77 (a)+(c)
 - [ ] 17.15 Archive

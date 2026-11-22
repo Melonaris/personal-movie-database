@@ -86,6 +86,15 @@ These change where code lives but not what the app does. They are optional; take
 
 ---
 
+### R78: The Library link loses its highlight when the URL has a query
+- **Files:** `frontend/src/app/app.html` / `app.ts` (the Library link's `routerLinkActiveOptions` `exact: true`), `app.spec.ts`.
+- **What's wrong:** found in the wave 2 browser check (coordinator added it to wave 3, 2026-11-22). `exact: true` also compares the query parameters, so `/?q=heat` (any library view with a filter, sort or page) shows no active link in the bar, although the library is open.
+- **Fix:** match the path exactly and ignore the query and fragment (`{paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored'}`); spec: the Library link is active on `/` and on `/?q=heat&filter=watching`, not on `/tasks`.
+- **Layer:** frontend (shell) · **Size:** S · **Depends on:** none
+- Status: open
+
+---
+
 ## Wave 4: accessibility and mechanical cleanup
 
 **Suggested model:** sonnet, medium effort.
