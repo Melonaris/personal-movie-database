@@ -118,7 +118,7 @@ These change where code lives but not what the app does. They are optional; take
 - **What's wrong:** on phones `100vh` is taller than the visible area while the browser's address bar is shown (and with the on-screen keyboard open), so the dialog's bottom buttons (Create, Back) can sit below the visible area until the user scrolls. The phone rule (`max-height: none` on `.add-content`, the dialog `100dvh`) covers the full-screen case, the desktop rule does not.
 - **Fix:** use `100dvh` in the desktop rule (`calc(100dvh - 160px)`), keep `vh` as the fallback line before it. Check in the browser at 375 px with the keyboard (manual).
 - **Layer:** frontend · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (the 375 px check with the keyboard is manual and not done here)
 
 ### R76: The specs reach into private members and wait on real timers
 - **Files:** `frontend/src/app/pages/list/list.page.spec.ts` (`component()['addRef']`, `['suggestions']`, `['titleEntered']`), `app.spec.ts` (two real waits of `HOVER_CLOSE_MS + 80`).
