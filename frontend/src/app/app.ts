@@ -105,10 +105,38 @@ export class App {
     clearTimeout(this.closeTimer);
     const trigger = this.more();
     if (trigger && !trigger.menuOpen) {
-      trigger.openMenu();
+      if (inMore(document.activeElement)) {
+        trigger.openMenu();
+      } else {
+        this.openKeepingFocus(trigger);
+      }
       this.hoverOpened = true;
     }
   }
+
+  /**
+   * Opens the menu without moving the keyboard focus (R66): Material's `openMenu()` always focuses the first item, and
+   * closing gives the focus to More. A hover is a pointer convenience, so whatever had the focus (a field the user types
+   * in, or nothing) keeps it; only once the focus goes into the menu or onto More does Material's restore apply again.
+   */
+  private openKeepingFocus(trigger: MatMenuTrigger): void {
+    const menu = trigger.menu;
+    if (!menu) return;
+    const focusFirstItem = menu.focusFirstItem;
+    menu.focusFirstItem = () => undefined;
+    try {
+      trigger.openMenu();
+    } finally {
+      menu.focusFirstItem = focusFirstItem;
+    }
+    trigger.restoreFocus = false;
+  }
+
+  /** The focus went onto More or into the menu: closing returns it to More again, as Material does. */
+  private readonly focusIn = (event: FocusEvent): void => {
+    const trigger = this.more();
+    if (trigger && inMore(event.target)) trigger.restoreFocus = true;
+  };
 
   /** The pointer left More or the menu: it closes after a short pause unless the pointer comes back to either. */
   protected hoverLeave(event: Event): void {
@@ -123,12 +151,13 @@ export class App {
    */
   private readonly outside = (event: Event): void => {
     const target = event.target as Element | null;
-    if (target?.closest('.mat-mdc-menu-panel, .nav-more')) return;
+    if (inMore(target)) return;
     this.more()?.closeMenu();
   };
 
   protected watchOutside(): void {
     document.addEventListener('pointerdown', this.outside, true);
+    document.addEventListener('focusin', this.focusIn, true);
   }
 
   /** A real click (not the keyboard's, which has no position) on a menu a hover opened keeps it open, once. */
@@ -140,12 +169,20 @@ export class App {
   protected unwatchOutside(): void {
     this.hoverOpened = false;
     document.removeEventListener('pointerdown', this.outside, true);
+    document.removeEventListener('focusin', this.focusIn, true);
+    const trigger = this.more();
+    if (trigger) trigger.restoreFocus = true;
   }
 
   /** Logs out; the app is then loaded again at the login page. */
   protected async logout(): Promise<void> {
     await this.auth.logout();
   }
+}
+
+/** The node is More or inside its menu. */
+function inMore(node: EventTarget | Element | null): boolean {
+  return node instanceof Element && node.closest('.mat-mdc-menu-panel, .nav-more') !== null;
 }
 
 function isMouse(event: Event): boolean {

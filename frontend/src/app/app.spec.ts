@@ -171,6 +171,52 @@ describe('App', () => {
       expect(menu()).not.toBeNull();
     });
 
+    describe('a hover does not move the keyboard focus', () => {
+      let input: HTMLInputElement;
+
+      beforeEach(() => {
+        input = document.createElement('input');
+        document.body.appendChild(input);
+      });
+
+      afterEach(() => input.remove());
+
+      it('a focused input keeps the focus while a hover opens the menu and after it closed again', async () => {
+        await loggedIn();
+        input.focus();
+        pointer(more(), 'pointerenter', 'mouse');
+        await fixture.whenStable();
+        expect(menu()).not.toBeNull();
+        await new Promise((r) => setTimeout(r, 20));
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(input);
+        pointer(more(), 'pointerleave', 'mouse');
+        await vi.waitFor(() => expect(menu()).toBeNull());
+        expect(document.activeElement).toBe(input);
+      });
+
+      it('with nothing focused, a hover leaves the focus outside the menu', async () => {
+        await loggedIn();
+        (document.activeElement as HTMLElement | null)?.blur();
+        pointer(more(), 'pointerenter', 'mouse');
+        await fixture.whenStable();
+        await new Promise((r) => setTimeout(r, 20));
+        expect(menu()).not.toBeNull();
+        expect(menu()!.contains(document.activeElement)).toBe(false);
+      });
+
+      it('once the focus went into the menu after a hover, closing it returns the focus to More as usual', async () => {
+        await loggedIn();
+        input.focus();
+        pointer(more(), 'pointerenter', 'mouse');
+        await fixture.whenStable();
+        menuItems()[0].focus();
+        menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+        await vi.waitFor(() => expect(menu()).toBeNull());
+        expect(document.activeElement).toBe(more());
+      });
+    });
+
     it('a mouse click on More right after a hover opened it keeps it open; the next click closes it', async () => {
       await loggedIn();
       pointer(more(), 'pointerenter', 'mouse');
