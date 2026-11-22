@@ -12,6 +12,7 @@ import com.pmdb.model.search.CheckedSearch;
 import com.pmdb.model.search.SearchFilter;
 import com.pmdb.model.search.SearchQuery;
 import com.pmdb.model.search.SortDirection;
+import com.pmdb.model.search.SortOnlyKey;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.spec.SpecificationBuilder;
 import java.math.BigDecimal;
@@ -41,6 +42,8 @@ import org.springframework.transaction.annotation.Transactional;
  * exactly the error of a field that doesn't exist</li>
  * <li>only the operators the field offers ({@link FieldMetadata#operators()}), and values converted to the field's
  * value type (one value, {@code [from, to]} for BETWEEN, a list for IN, none for the field-state operators)</li>
+ * <li>sort orders are sortable fields or the three sort-only keys of {@link SortOnlyKey} (not fields: not in
+ * {@code /api/fields}, never a condition)</li>
  * <li>the tree is capped at {@link #MAX_DEPTH} levels and {@link #MAX_NODES} nodes; empty groups place no
  * restriction</li>
  * </ul>
@@ -227,6 +230,16 @@ public class SearchService {
 				errors.put(path, "must be a sort order");
 				continue;
 			}
+			SortOnlyKey only = SortOnlyKey.find(s.field()).orElse(null);
+			if (only != null) {
+				if (seen.add(only.key())) {
+					result.add(CheckedSearch.Sort.of(only, s.dir() == null ? SortDirection.ASC : s.dir()));
+				}
+				else {
+					errors.put(path + ".field", only.key() + " is listed twice");
+				}
+				continue;
+			}
 			FieldMetadata field = findField(s.field(), path + ".field", full, errors);
 			if (field == null) {
 				continue;
@@ -238,7 +251,7 @@ public class SearchService {
 				errors.put(path + ".field", field.label() + " is listed twice");
 			}
 			else {
-				result.add(new CheckedSearch.Sort(field, s.dir() == null ? SortDirection.ASC : s.dir()));
+				result.add(CheckedSearch.Sort.of(field, s.dir() == null ? SortDirection.ASC : s.dir()));
 			}
 		}
 		return result;

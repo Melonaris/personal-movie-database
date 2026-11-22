@@ -215,7 +215,7 @@ class SearchServiceCheckTest {
 		CheckedSearch checked = search.check(SessionContext.NORMAL,
 				new SearchQuery(null, List.of(new SearchQuery.Sort("releaseDate", SortDirection.DESC),
 						new SearchQuery.Sort("title", null)), 2, 500));
-		assertThat(checked.sort()).extracting(s -> s.field().key(), CheckedSearch.Sort::dir)
+		assertThat(checked.sort()).extracting(CheckedSearch.Sort::key, CheckedSearch.Sort::dir)
 			.containsExactly(org.assertj.core.groups.Tuple.tuple("releaseDate", SortDirection.DESC),
 					org.assertj.core.groups.Tuple.tuple("title", SortDirection.ASC));
 		assertThat(checked.page()).isEqualTo(2);

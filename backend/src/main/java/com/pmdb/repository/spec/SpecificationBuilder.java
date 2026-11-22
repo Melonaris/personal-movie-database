@@ -77,13 +77,11 @@ public final class SpecificationBuilder {
 	public static Sort sort(List<CheckedSearch.Sort> orders) {
 		List<Order> result = new ArrayList<>();
 		for (CheckedSearch.Sort s : orders) {
-			Order o = (s.dir() == SortDirection.DESC ? Order.desc(s.field().path()) : Order.asc(s.field().path()))
-				.nullsLast();
+			Order o = (s.dir() == SortDirection.DESC ? Order.desc(s.path()) : Order.asc(s.path())).nullsLast();
 			// a reference sorts by the name it points to (composer.name, a left join: entries without one last)
-			result.add(s.field().valueType() == FieldType.TEXT || s.field().valueType() == FieldType.REFERENCE ? o.ignoreCase()
-					: o);
+			result.add(s.ignoreCase() ? o.ignoreCase() : o);
 		}
-		if (orders.stream().noneMatch(s -> s.field().key().equals("title"))) {
+		if (orders.stream().noneMatch(s -> s.key().equals("title"))) {
 			result.add(Order.asc("title").ignoreCase());
 		}
 		result.add(Order.asc("id"));

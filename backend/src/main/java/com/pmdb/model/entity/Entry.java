@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.Formula;
 
 /**
  * A movie or series. Every user-facing column carries {@link EntryField}; see FieldMetadataService.
@@ -107,6 +108,13 @@ public class Entry {
 
 	@Column(nullable = false)
 	private Instant updatedAt;
+
+	/**
+	 * The start day of the IN_PROGRESS watchthrough, if the entry has one (step 17: the search's sort-only key
+	 * {@code watchStarted}, plan.md → Feature 8). Read-only; never part of a response, a field or a filter.
+	 */
+	@Formula("(select w.started_on from watchthrough w where w.entry_id = id and w.status = 'IN_PROGRESS')")
+	private LocalDate watchStarted;
 
 	/**
 	 * The composer (step 15, plan.md → Feature 6): a REFERENCE field registered by hand (an {@code @EntryField} only sits
@@ -277,6 +285,11 @@ public class Entry {
 	/** Only for the import, which keeps the creation time of the exported entry; {@code @PrePersist} sets it otherwise. */
 	public void setCreatedAt(Instant createdAt) {
 		this.createdAt = createdAt;
+	}
+
+	/** The start day of the IN_PROGRESS watchthrough, or null. */
+	public LocalDate getWatchStarted() {
+		return watchStarted;
 	}
 
 	public Instant getUpdatedAt() {

@@ -127,6 +127,17 @@ class SearchControllerTest {
 	}
 
 	@Test
+	void theSortOnlyKeysSortButAreNoFields() throws Exception {
+		for (String key : new String[] { "createdAt", "updatedAt", "watchStarted" }) {
+			MockHttpServletResponse r = search(normal, "{\"sort\":[{\"field\":\"" + key + "\",\"dir\":\"DESC\"}]}");
+			assertThat(r.getStatus()).as(key).isEqualTo(200);
+			assertThat(read(r).get("total").asInt()).isEqualTo(3);
+			assertThat(search(normal, "{\"filter\":{\"field\":\"" + key + "\",\"cmp\":\"EQ\",\"value\":\"x\"}}")
+				.getStatus()).as("a condition on " + key).isEqualTo(400);
+		}
+	}
+
+	@Test
 	void needsASession() throws Exception {
 		assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(URL)
 			.contentType("application/json")
