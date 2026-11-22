@@ -20,21 +20,15 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, of, Subject, switchMap } from 'rxjs';
+import { AdvancedPanelComponent } from '../../components/advanced-panel/advanced-panel.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
 import { ListOptionsComponent } from '../../components/list-options/list-options.component';
-import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
-import { SavedSearchesComponent } from '../../components/saved-searches/saved-searches.component';
+import { LabelSearch } from '../../components/query-group/query-group.component';
 import { Entry } from '../../models/entry.model';
 import { EntryType } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
-import {
-  FilterCondition,
-  FilterNode,
-  QueryGroup,
-  SavedSearch,
-  SearchRequest,
-  SortDir,
-} from '../../models/search.model';
+import { FilterCondition, FilterNode, QueryGroup, SavedSearch, SearchRequest } from '../../models/search.model';
 import { ContinueWatchingItem } from '../../models/watch.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
@@ -52,11 +46,8 @@ import {
   LibraryState,
   QUICK_FILTERS,
   QuickFilter,
-  SORT_PRESETS,
   conditionCount,
   effectiveSort,
-  fieldSortKey,
-  fieldSortOf,
   libraryRequest,
   parseLibraryParams,
   sameFilter,
@@ -64,7 +55,7 @@ import {
   sortOf,
   toLibraryParams,
 } from '../../utils/library-query';
-import { buildFilter, fieldLabel, fromFilter, incompleteCount, newGroup, splitSearchErrors } from '../../utils/search-query';
+import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { formatProgress } from '../../utils/watch-format';
 import type { AddPage, AddResult } from '../add/add.page';
 
@@ -88,10 +79,10 @@ export const TYPING_DELAY_MS = 300;
     MatListModule,
     MatPaginatorModule,
     MatSelectModule,
+    AdvancedPanelComponent,
     ItemBadgeComponent,
+    LibrarySortComponent,
     ListOptionsComponent,
-    QueryGroupComponent,
-    SavedSearchesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list.page.html',
@@ -109,7 +100,6 @@ export class ListPage implements OnInit {
   private readonly dialog = inject(MatDialog);
 
   protected readonly quickFilters = QUICK_FILTERS;
-  protected readonly presets = SORT_PRESETS;
 
   /** The state the URL describes. */
   readonly state = signal<LibraryState>(DEFAULT_STATE);
@@ -142,26 +132,15 @@ export class ListPage implements OnInit {
     composer: this.labels.composers(),
     actor: this.actors.list(),
   }));
-  /** The actor suggestions have the picture on request (review R55b). */
-  protected readonly pictureFields = ['actor'];
 
   private readonly statusField = computed(() => this.fieldService.field('status'));
-  private readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
+  /** The fields the sort offers next to the presets. */
+  protected readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
   private readonly sortableKeys = computed(() => new Set(this.sortableFields().map((f) => f.key)));
   /** The fields the builder offers: the session's searchable fields from /api/fields. */
   protected readonly searchableFields = this.fieldService.searchable;
-  /** The fields the sort select offers next to the presets. */
-  protected readonly sortFields = computed(() =>
-    this.sortableFields().map((f) => ({ key: f.key, label: fieldLabel(f) })),
-  );
   /** The sort key in effect (a preset key or `<field>.asc|desc`). */
   protected readonly sortKey = computed(() => effectiveSort(this.state(), this.sortableKeys()));
-  protected readonly fieldSort = computed(() => fieldSortOf(this.sortKey()));
-  /** The select's value: a preset key, or `field:<key>` for a field sort. */
-  protected readonly sortChoice = computed(() => {
-    const field = this.fieldSort();
-    return field ? `field:${field.field}` : this.sortKey();
-  });
   /** Whether any criterion narrows the list (for the empty text). */
   protected readonly narrowed = computed(() => {
     const s = this.state();
@@ -169,7 +148,6 @@ export class ListPage implements OnInit {
   });
   /** The advanced filter of the query and the request position of each of its conditions. */
   private readonly built = computed(() => buildFilter(this.query(), this.fieldService.byKey(), ADVANCED_PATH));
-  protected readonly incomplete = computed(() => incompleteCount(this.query(), this.fieldService.byKey()));
   /** The number of complete advanced conditions in the URL ("Advanced · 2"). */
   protected readonly advancedCount = computed(() => conditionCount(this.state().adv));
   protected readonly advancedLabel = computed(() => {
@@ -318,19 +296,9 @@ export class ListPage implements OnInit {
     this.go({ type, page: 0 });
   }
 
-  /** The sort select: a preset, or a field (ascending until the direction is changed). */
-  setSortChoice(choice: string): void {
-    if (choice.startsWith('field:')) {
-      const field = choice.slice('field:'.length);
-      this.go({ sort: fieldSortKey(field, this.fieldSort()?.dir ?? 'ASC'), page: 0 });
-    } else {
-      this.go({ sort: choice, page: 0 });
-    }
-  }
-
-  setSortDir(dir: SortDir): void {
-    const field = this.fieldSort();
-    if (field) this.go({ sort: fieldSortKey(field.field, dir), page: 0 });
+  /** The sort the user picked (`components/library-sort`): a preset key or `<field>.asc|desc`. */
+  setSort(sort: string): void {
+    this.go({ sort, page: 0 });
   }
 
   setOptions(conditions: FilterCondition[]): void {

@@ -33,18 +33,6 @@
 .progress {
   color: var(--mat-sys-primary);
 }
-.advanced-panel {
-  margin-bottom: 12px;
-}
-.builder {
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
-  margin-top: 12px;
-}
-.incomplete-count {
-  margin: 0 12px 8px;
-  color: var(--mat-sys-tertiary);
-}
 
 // The quick filters stay on one line and scroll sideways when they don't fit (phone width).
 .quick-filters {

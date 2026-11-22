@@ -4,6 +4,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { By } from '@angular/platform-browser';
+import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../testing/test-entries';
 import { QueryGroup, SavedSearch } from '../../models/search.model';
@@ -43,6 +45,9 @@ describe('ListPage', () => {
   const el = () => harness.routeNativeElement as HTMLElement;
   const component = () => harness.routeDebugElement!.componentInstance as ListPage;
   const url = () => TestBed.inject(Router).url;
+  /** The sort control (`components/library-sort`); the page puts what it emits into the URL. */
+  const sorter = () =>
+    harness.routeDebugElement!.query(By.directive(LibrarySortComponent)).componentInstance as LibrarySortComponent;
 
   /** Takes the one pending search and answers it. */
   async function answer(entries: object = page([])): Promise<TestRequest> {
@@ -221,7 +226,7 @@ describe('ListPage', () => {
         ['release', { field: 'releaseDate', dir: 'DESC' }],
         ['started', { field: 'watchStarted', dir: 'DESC' }],
       ] as const) {
-        component().setSortChoice(key);
+        sorter().setSortChoice(key);
         await harness.fixture.whenStable();
         const req = await answer();
         expect(req.request.body.sort).toEqual([sort]);
@@ -231,18 +236,18 @@ describe('ListPage', () => {
 
     it('a field sort starts ascending and the toggle flips it', async () => {
       await render(NORMAL_FIELDS, page([]));
-      component().setSortChoice('field:releaseDate');
+      sorter().setSortChoice('field:releaseDate');
       await harness.fixture.whenStable();
       let req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'ASC' }]);
       expect(url()).toBe('/?sort=releaseDate.asc');
       expect(el().querySelector('.sort-dir')).not.toBeNull();
-      component().setSortDir('DESC');
+      sorter().setSortDir('DESC');
       await harness.fixture.whenStable();
       req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'DESC' }]);
       expect(url()).toBe('/?sort=releaseDate.desc');
-      component().setSortChoice('title');
+      sorter().setSortChoice('title');
       await harness.fixture.whenStable();
       await answer();
       expect(el().querySelector('.sort-dir')).toBeNull();
@@ -255,7 +260,7 @@ describe('ListPage', () => {
       let req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'watchStarted', dir: 'DESC' }]);
       expect(url()).toBe('/?filter=watching');
-      component().setSortChoice('title');
+      sorter().setSortChoice('title');
       await harness.fixture.whenStable();
       req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'title', dir: 'ASC' }]);

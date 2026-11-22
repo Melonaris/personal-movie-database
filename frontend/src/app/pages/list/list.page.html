@@ -33,29 +33,17 @@
 </form>
 
 @if (state().panel) {
-  <section id="advanced-panel" class="advanced-panel" aria-label="Advanced search">
-    <app-saved-searches
-      [searches]="saved()"
-      (load)="applySaved($event)"
-      (remove)="removeSaved($event)"
-      (save)="saveCurrent($event)"
-    />
-    <div class="builder">
-      <app-query-group
-        [(group)]="query"
-        [fields]="searchableFields()"
-        [suggestions]="suggestions()"
-        [pictureFields]="pictureFields"
-        [errors]="conditionErrors()"
-        (labelSearch)="onLabelSearch($event)"
-      />
-      @if (incomplete() > 0) {
-        <p class="incomplete-count">
-          {{ incomplete() === 1 ? '1 condition is' : incomplete() + ' conditions are' }} incomplete and left out.
-        </p>
-      }
-    </div>
-  </section>
+  <app-advanced-panel
+    [(query)]="query"
+    [fields]="searchableFields()"
+    [saved]="saved()"
+    [suggestions]="suggestions()"
+    [errors]="conditionErrors()"
+    (load)="applySaved($event)"
+    (remove)="removeSaved($event)"
+    (save)="saveCurrent($event)"
+    (labelSearch)="onLabelSearch($event)"
+  />
 }
 
 <div class="quick-filters" role="group" aria-label="Quick filter">
@@ -75,27 +63,7 @@
       <mat-option value="SERIES">Series</mat-option>
     </mat-select>
   </mat-form-field>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Sort</mat-label>
-    <mat-select class="sort-select" [value]="sortChoice()" (selectionChange)="setSortChoice($event.value)">
-      @for (p of presets; track p.key) {
-        <mat-option [value]="p.key">{{ p.label }}</mat-option>
-      }
-      @if (sortFields().length) {
-        <mat-optgroup label="By field">
-          @for (f of sortFields(); track f.key) {
-            <mat-option [value]="'field:' + f.key">{{ f.label }}</mat-option>
-          }
-        </mat-optgroup>
-      }
-    </mat-select>
-  </mat-form-field>
-  @if (fieldSort(); as field) {
-    <mat-button-toggle-group class="sort-dir" [value]="field.dir" (change)="setSortDir($event.value)" aria-label="Sort direction">
-      <mat-button-toggle value="ASC">Ascending</mat-button-toggle>
-      <mat-button-toggle value="DESC">Descending</mat-button-toggle>
-    </mat-button-toggle-group>
-  }
+  <app-library-sort [sortKey]="sortKey()" [fields]="sortableFields()" (changed)="setSort($event)" />
   <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
 </div>
 

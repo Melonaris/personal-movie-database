@@ -1,0 +1,18 @@
+<section id="advanced-panel" class="advanced-panel" aria-label="Advanced search">
+  <app-saved-searches [searches]="saved()" (load)="load.emit($event)" (remove)="remove.emit($event)" (save)="save.emit($event)" />
+  <div class="builder">
+    <app-query-group
+      [(group)]="query"
+      [fields]="fields()"
+      [suggestions]="suggestions()"
+      [pictureFields]="pictureFields"
+      [errors]="errors()"
+      (labelSearch)="labelSearch.emit($event)"
+    />
+    @if (incomplete() > 0) {
+      <p class="incomplete-count">
+        {{ incomplete() === 1 ? '1 condition is' : incomplete() + ' conditions are' }} incomplete and left out.
+      </p>
+    }
+  </div>
+</section>

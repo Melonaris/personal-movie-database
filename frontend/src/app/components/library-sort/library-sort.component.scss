@@ -1,0 +1,10 @@
+// The select and the direction toggle are items of the page's row of controls, as if they were written there.
+:host {
+  display: contents;
+}
+
+@media (max-width: 599px) {
+  mat-form-field {
+    flex: 1 1 140px;
+  }
+}
