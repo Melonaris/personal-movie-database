@@ -1,0 +1,26 @@
+// The progress track: 4 px, the hairline as its groove, the amber gradient as the fill (tokens only).
+:host {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-hairline);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pmdb-progress);
+  transition: width var(--pmdb-motion-slow) var(--pmdb-ease-out);
+}
+
+// Gradients and backgrounds are dropped in forced colours: an outline for the groove, a system colour for the fill.
+@media (forced-colors: active) {
+  :host {
+    outline: 1px solid CanvasText;
+  }
+  .fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

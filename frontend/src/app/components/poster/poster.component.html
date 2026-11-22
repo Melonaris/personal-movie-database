@@ -1,0 +1,7 @@
+@if (src(); as url) {
+  <img class="image" [src]="url" alt="" loading="lazy" decoding="async" (error)="onError()" />
+} @else {
+  <div class="placeholder" [class]="'tone-' + tone()" aria-hidden="true">
+    <span class="initials">{{ initials() }}</span>
+  </div>
+}

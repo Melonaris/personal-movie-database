@@ -1,0 +1,9 @@
+// One line, cut with an ellipsis. The host is the box that is measured (its scroll width against its own width), so it
+// must be allowed to shrink inside a flex or grid parent (`min-width: 0`).
+:host {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

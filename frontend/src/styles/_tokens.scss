@@ -56,6 +56,25 @@
   // Overlays
   --pmdb-badge-bg: rgba(10, 11, 16, 0.75); // the card's rating badge over the poster (instead of the spec's .55)
 
+  // Poster placeholders (step 18.5): eight dark pairs for `linear-gradient(160deg, <tone>, <tone>-dark)`, picked by
+  // `utils/poster-placeholder.ts` from the title. The initials (`--pmdb-text`) reach 6.4:1 or more on every colour.
+  --pmdb-poster-1: #6b4a1c; // amber
+  --pmdb-poster-1-dark: #2e1f0c;
+  --pmdb-poster-2: #6a2a38; // wine
+  --pmdb-poster-2-dark: #2c1118;
+  --pmdb-poster-3: #245656; // teal
+  --pmdb-poster-3-dark: #0f2424;
+  --pmdb-poster-4: #2c4675; // blue
+  --pmdb-poster-4-dark: #121d33;
+  --pmdb-poster-5: #4a3470; // violet
+  --pmdb-poster-5-dark: #1f1630;
+  --pmdb-poster-6: #33572f; // green
+  --pmdb-poster-6-dark: #152513;
+  --pmdb-poster-7: #454d61; // slate
+  --pmdb-poster-7-dark: #1c2029;
+  --pmdb-poster-8: #6e3b26; // rust
+  --pmdb-poster-8-dark: #2e1810;
+
   // Notes and the menu
   --pmdb-note-duplicate-bg: #2a2312;
   --pmdb-note-duplicate-border: #4a3c17;
