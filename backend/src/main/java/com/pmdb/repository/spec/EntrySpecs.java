@@ -2,6 +2,7 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.Watchthrough;
@@ -144,9 +145,28 @@ public final class EntrySpecs {
 		Specification<Entry> missing = switch (field.kind()) {
 			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
 			case JOIN -> Specification.not(hasLabel(ctx, field.labelCollection(), null));
+			case REFERENCE -> Specification.not(hasComposer(null));
 			case COMPUTED, SEARCH -> throw new IllegalArgumentException("field " + field.key() + " has no tasks");
 		};
 		return Specification.where(appliesTo(field.appliesTo())).and(missing);
+	}
+
+	/**
+	 * The entry names a composer (step 15) whose name is one of {@code names} ignoring case; {@code names} null = any
+	 * composer. An {@code EXISTS} subquery, so NEQ (its negation) also matches entries without a composer. Composers have
+	 * no hidden flag, and the entry itself is filtered by the caller, so nothing hidden is reached.
+	 */
+	public static Specification<Entry> hasComposer(Collection<String> names) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<Composer> c = sq.from(Composer.class);
+			Predicate same = cb.equal(c.get("id"), root.get("composer").get("id"));
+			sq.select(cb.literal(1))
+				.where(names == null ? same
+						: cb.and(same, cb.lower(c.get("name"))
+							.in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList())));
+			return cb.exists(sq);
+		};
 	}
 
 	/**

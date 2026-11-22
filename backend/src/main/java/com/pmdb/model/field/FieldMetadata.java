@@ -33,7 +33,7 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 
 	/** Whether the field is stored, i.e. has a {@code field_definition} row and a state of its own. */
 	public boolean stored() {
-		return kind == FieldKind.COLUMN || kind == FieldKind.JOIN;
+		return kind == FieldKind.COLUMN || kind == FieldKind.JOIN || kind == FieldKind.REFERENCE;
 	}
 
 	public boolean readOnly() {
@@ -95,7 +95,7 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		if (kind == FieldKind.COMPUTED) {
 			ops.add(Operator.HAS_VALUE);
 		}
-		else if (kind == FieldKind.JOIN || kind == FieldKind.SEARCH) {
+		else if (kind == FieldKind.JOIN || kind == FieldKind.SEARCH || kind == FieldKind.REFERENCE) {
 			ops.add(Operator.HAS_VALUE);
 			ops.add(Operator.IS_MISSING);
 		}
@@ -108,11 +108,11 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 	}
 
 	/**
-	 * Whether a search can sort by this field: searchable columns with a single, orderable value (not LONG_TEXT).
-	 * Tags, genres and computed fields can't be sorted by.
+	 * Whether a search can sort by this field: searchable columns with a single, orderable value (not LONG_TEXT), and
+	 * references (by the name they point to). Tags, genres and computed fields can't be sorted by.
 	 */
 	public boolean sortable() {
-		return searchable && kind == FieldKind.COLUMN && type != FieldType.LONG_TEXT;
+		return searchable && (kind == FieldKind.COLUMN && type != FieldType.LONG_TEXT || kind == FieldKind.REFERENCE);
 	}
 
 	public String widget() {

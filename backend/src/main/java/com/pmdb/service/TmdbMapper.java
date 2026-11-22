@@ -47,13 +47,13 @@ public class TmdbMapper {
 	public TmdbValues movie(TmdbMovie m) {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
 				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
-				flagged(m.adult(), m.softcore()), movieCast(m.credits()));
+				flagged(m.adult(), m.softcore()), movieCast(m.credits()), List.of());
 	}
 
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
-				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()));
+				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()), List.of());
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

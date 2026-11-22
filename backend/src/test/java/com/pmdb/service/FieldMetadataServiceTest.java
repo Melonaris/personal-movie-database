@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 /** FieldMetadataService without Spring: scanning, operators, mode filtering and the startup check logic. */
 class FieldMetadataServiceTest {
 
-	/** The rows the migrations insert (V1__init.sql, V3__add_rating.sql). */
+	/** The rows the migrations insert (V1__init.sql, V3__add_rating.sql, V6__composer.sql). */
 	static List<FieldDefinition> migrationRows() {
 		return new ArrayList<>(List.of(row("type", AppliesTo.ALL, true), row("status", AppliesTo.ALL, true),
 				row("title", AppliesTo.ALL, true), row("originalTitle", AppliesTo.ALL, true),
@@ -30,7 +30,7 @@ class FieldMetadataServiceTest {
 				row("runtimeMinutes", AppliesTo.MOVIE, true), row("seriesStatus", AppliesTo.SERIES, true),
 				row("rating", AppliesTo.ALL, true),
 				row("hidden", AppliesTo.ALL, false), row("genre", AppliesTo.ALL, false),
-				row("tag", AppliesTo.ALL, false)));
+				row("tag", AppliesTo.ALL, false), row("composer", AppliesTo.ALL, false)));
 	}
 
 	static FieldDefinition row(String key, AppliesTo appliesTo, boolean needsInput) {
@@ -43,7 +43,7 @@ class FieldMetadataServiceTest {
 	void registersColumnJoinAndComputedFields() {
 		assertThat(registry.fields(true)).extracting(FieldMetadata::key).containsExactly("type", "status", "title",
 				"originalTitle", "releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes",
-				"seriesStatus", "rating", "hidden", "genre", "tag", "actor", "lastWatched", "seasonCount",
+				"seriesStatus", "rating", "hidden", "genre", "tag", "composer", "actor", "lastWatched", "seasonCount",
 				"totalEpisodes", "watchthroughStatus");
 		// step 13, D2: the search-only actor field: searchable, no value, no state, no task, not sortable
 		FieldMetadata actor = registry.find("actor", false).orElseThrow();
@@ -55,6 +55,21 @@ class FieldMetadataServiceTest {
 		assertThat(actor.sortable()).isFalse();
 		assertThat(actor.supportsUnknown()).isFalse();
 		assertThat(actor.operators()).contains(Operator.EQ, Operator.NEQ, Operator.IN, Operator.HAS_VALUE,
+				Operator.IS_MISSING);
+		// step 15: the composer, a stored REFERENCE field: no unknown, no task, sortable, label-like operators
+		FieldMetadata composer = registry.find("composer", false).orElseThrow();
+		assertThat(composer.type()).isEqualTo(FieldType.REFERENCE);
+		assertThat(composer.kind()).isEqualTo(FieldKind.REFERENCE);
+		assertThat(composer.path()).isEqualTo("composer.name");
+		assertThat(composer.stored()).isTrue();
+		assertThat(composer.readOnly()).isFalse();
+		assertThat(composer.hasState()).isTrue();
+		assertThat(composer.supportsUnknown()).isFalse();
+		assertThat(composer.needsInput()).isFalse();
+		assertThat(composer.createsTask()).isFalse();
+		assertThat(composer.sortable()).isTrue();
+		assertThat(composer.widget()).isEqualTo("reference");
+		assertThat(composer.operators()).containsExactly(Operator.EQ, Operator.NEQ, Operator.IN, Operator.HAS_VALUE,
 				Operator.IS_MISSING);
 		FieldMetadata releaseDate = registry.find("releaseDate", false).orElseThrow();
 		assertThat(releaseDate.type()).isEqualTo(FieldType.DATE);

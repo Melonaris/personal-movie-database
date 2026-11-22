@@ -308,6 +308,7 @@ class ExportImportTest {
 		JsonNode before = export(normal);
 		jdbc.update("delete from entry");
 		jdbc.update("delete from person");
+		jdbc.update("delete from composer");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
 

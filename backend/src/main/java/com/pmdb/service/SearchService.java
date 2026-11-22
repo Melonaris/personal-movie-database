@@ -314,7 +314,7 @@ public class SearchService {
 	private static Object convert(FieldMetadata field, Object raw) {
 		String label = field.label();
 		return switch (field.valueType()) {
-			case TEXT, LONG_TEXT, MULTI -> {
+			case TEXT, LONG_TEXT, MULTI, REFERENCE -> {
 				if (!(raw instanceof String s) || s.isBlank()) {
 					throw new BadValue(label + " must be a non-empty text");
 				}

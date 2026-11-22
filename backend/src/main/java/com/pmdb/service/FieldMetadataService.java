@@ -82,9 +82,15 @@ public class FieldMetadataService {
 	// Hand-registered fields
 	// ---------------------------------------------------------------------------------------------------------------
 
-	/** Join fields and computed fields. They have no column on {@code entry}, so there is no annotation to read. */
+	/**
+	 * Join, reference and computed fields. They have no basic column on {@code entry}, so there is no annotation to read
+	 * ({@code composer} is a foreign key, step 15).
+	 */
 	static List<FieldMetadata> handRegistered() {
 		return List.of(join("genre", "Genres", "genres.name"), join("tag", "Tags", "tags.name"),
+				// step 15: one composer per entry, named by its name
+				new FieldMetadata("composer", "Composer", FieldType.REFERENCE, FieldType.REFERENCE, FieldKind.REFERENCE,
+						AppliesTo.ALL, true, false, false, null, null, List.of(), false, "composer.name"),
 				// step 13, decision D2: "actor is ..." in the search only
 				new FieldMetadata("actor", "Actor", FieldType.MULTI, FieldType.MULTI, FieldKind.SEARCH, AppliesTo.ALL,
 						true, false, false, null, null, List.of(), false, null),

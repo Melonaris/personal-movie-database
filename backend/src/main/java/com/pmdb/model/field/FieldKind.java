@@ -6,6 +6,11 @@ public enum FieldKind {
 	COLUMN,
 	/** a link table (tags, genres), registered by hand */
 	JOIN,
+	/**
+	 * a foreign key on {@code entry} to one row of another table, named by its name (step 15: {@code composer}),
+	 * registered by hand; stored (field_definition row), KNOWN or MISSING, never unknown
+	 */
+	REFERENCE,
 	/** read-only, computed from other tables, registered by hand; has no field_definition row */
 	COMPUTED,
 	/**

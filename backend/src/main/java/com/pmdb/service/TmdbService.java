@@ -101,7 +101,7 @@ public class TmdbService {
 		TmdbValues current = new TmdbValues(e.getType(), e.getTmdbId(), e.getTitle(), e.getOriginalTitle(),
 				e.getReleaseDate(), e.getDescription(), e.getPosterPath(), e.getRuntimeMinutes(), e.getSeriesStatus(),
 				loaded.genres().stream().map(g -> new GenreRef(g.getTmdbGenreId(), g.getName())).toList(),
-				series ? entries.seasons(ctx, entryId) : null, false, List.of());
+				series ? entries.seasons(ctx, entryId) : null, false, List.of(), List.of());
 		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
 		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 

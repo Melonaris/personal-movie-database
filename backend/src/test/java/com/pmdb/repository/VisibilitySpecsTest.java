@@ -84,12 +84,48 @@ class VisibilitySpecsTest {
 	@Autowired
 	CastRoleRepository roles;
 
+	@Autowired
+	ComposerRepository composers;
+
 	@AfterEach
 	void wipe() {
 		jdbc.update("delete from entry");
 		jdbc.update("delete from person");
+		jdbc.update("delete from composer");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
+	}
+
+	@Test
+	void composersExistInNormalModeOnlyIfAVisibleLiveEntryNamesThem() {
+		UUID shown = composer("Shown composer", 1, visible, hidden);
+		UUID onlyHidden = composer("Only hidden", 2, hidden);
+		UUID onlyTrashed = composer("Only trashed", 3, visibleTrashed, hiddenTrashed);
+		UUID unused = composer("Unused composer", null);
+
+		assertThat(composers.search(NORMAL, "", 50)).extracting(c -> c.getId()).containsExactly(shown);
+		assertThat(composers.search(NORMAL, "only", 50)).isEmpty();
+		assertThat(composers.findAllVisible(NORMAL)).extracting(c -> c.getId()).containsExactly(shown);
+		assertThat(composers.search(FULL, "", 50)).extracting(c -> c.getId())
+			.containsExactly(onlyHidden, onlyTrashed, shown, unused);
+		assertThat(composers.search(FULL, "COMPOSER", 1)).extracting(c -> c.getId()).containsExactly(shown);
+		assertThat(composers.findAllVisible(FULL)).hasSize(4);
+
+		// link-only: every composer, whether the session may see it or not
+		assertThat(composers.findForLinking(NORMAL, 2)).map(c -> c.getId()).contains(onlyHidden);
+		assertThat(composers.findForLinking(NORMAL, "ONLY TRASHED")).map(c -> c.getId()).contains(onlyTrashed);
+		assertThat(composers.findForLinking(NORMAL, "nobody")).isEmpty();
+		assertThatThrownBy(() -> composers.search(null, "", 5)).isInstanceOf(NullPointerException.class);
+		assertThatThrownBy(() -> composers.findForLinking(null, 2)).isInstanceOf(NullPointerException.class);
+	}
+
+	private UUID composer(String name, Integer tmdbPersonId, UUID... entryIds) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into composer (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		for (UUID e : entryIds) {
+			jdbc.update("update entry set composer_id = ? where id = ?", id, e);
+		}
+		return id;
 	}
 
 	private UUID insert(String title, boolean isHidden, boolean trashed) {

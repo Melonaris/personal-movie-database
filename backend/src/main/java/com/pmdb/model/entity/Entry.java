@@ -16,8 +16,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -97,6 +99,14 @@ public class Entry {
 
 	@Column(nullable = false)
 	private Instant updatedAt;
+
+	/**
+	 * The composer (step 15, plan.md → Feature 6): a REFERENCE field registered by hand (an {@code @EntryField} only sits
+	 * on basic columns), changed only through {@code ComposerService}.
+	 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "composer_id")
+	private Composer composer;
 
 	@ManyToMany
 	@JoinTable(name = "entry_genre", joinColumns = @JoinColumn(name = "entry_id"),
@@ -260,6 +270,15 @@ public class Entry {
 	/** Marks the entry as changed, e.g. when only an unknown marker changed. */
 	public void touch() {
 		updatedAt = Instant.now();
+	}
+
+	public Composer getComposer() {
+		return composer;
+	}
+
+	/** The composer or null (none); only for ComposerService, which links or creates it. */
+	public void setComposer(Composer composer) {
+		this.composer = composer;
 	}
 
 	public Set<Genre> getGenres() {

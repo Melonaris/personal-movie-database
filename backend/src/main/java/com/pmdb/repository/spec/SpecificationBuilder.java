@@ -79,7 +79,9 @@ public final class SpecificationBuilder {
 		for (CheckedSearch.Sort s : orders) {
 			Order o = (s.dir() == SortDirection.DESC ? Order.desc(s.field().path()) : Order.asc(s.field().path()))
 				.nullsLast();
-			result.add(s.field().valueType() == FieldType.TEXT ? o.ignoreCase() : o);
+			// a reference sorts by the name it points to (composer.name, a left join: entries without one last)
+			result.add(s.field().valueType() == FieldType.TEXT || s.field().valueType() == FieldType.REFERENCE ? o.ignoreCase()
+					: o);
 		}
 		if (orders.stream().noneMatch(s -> s.field().key().equals("title"))) {
 			result.add(Order.asc("title").ignoreCase());
@@ -93,6 +95,7 @@ public final class SpecificationBuilder {
 		return switch (field.kind()) {
 			case COLUMN -> column(c);
 			case JOIN -> label(ctx, c);
+			case REFERENCE -> composer(c);
 			case COMPUTED -> computed(c);
 			case SEARCH -> actor(ctx, c);
 		};
@@ -114,6 +117,22 @@ public final class SpecificationBuilder {
 			case NEQ -> Specification.not(EntrySpecs.hasActor(ctx, names));
 			case HAS_VALUE -> EntrySpecs.hasActor(ctx, null);
 			case IS_MISSING -> Specification.not(EntrySpecs.hasActor(ctx, null));
+			default -> throw unsupported(c);
+		};
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// The composer (step 15, a REFERENCE field)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** "Composer is ...": the entry's composer's name equals one of the values ignoring case; NEQ includes none. */
+	private static Specification<Entry> composer(CheckedFilter.Condition c) {
+		List<String> names = c.values().stream().map(String.class::cast).toList();
+		return switch (c.op()) {
+			case EQ, IN -> EntrySpecs.hasComposer(names);
+			case NEQ -> Specification.not(EntrySpecs.hasComposer(names));
+			case HAS_VALUE -> EntrySpecs.hasComposer(null);
+			case IS_MISSING -> Specification.not(EntrySpecs.hasComposer(null));
 			default -> throw unsupported(c);
 		};
 	}

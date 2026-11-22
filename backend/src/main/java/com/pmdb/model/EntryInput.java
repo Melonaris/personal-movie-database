@@ -17,7 +17,9 @@ import java.util.UUID;
  * </ul>
  * {@code tags} / {@code genres} are lists of names (field keys {@code tag} / {@code genre}). {@code tmdbGenreIds}
  * (null when absent) are TMDB genre ids of the entry's TMDB title, resolved to genres by {@code tmdb_genre_id}; either
- * of them present puts {@code genre} into {@code present}. {@code seasons} (series
+ * of them present puts {@code genre} into {@code present}. {@code composer} (step 15) is a composer name to link or create
+ * (blank or null clears it) and {@code tmdbComposerId} a TMDB composer of the entry's TMDB title; either of them present
+ * puts {@code composer} into {@code present}. {@code seasons} (series
  * only) replace the series' seasons when {@code present} contains {@code seasons}. {@code addCast} (step 13; null or
  * empty when absent; no field key, not in {@code present}) are roles picked from the TMDB cast of the entry's TMDB
  * title, never one the entry already has (same actor, same character). {@code removeCast} (review R60; empty when
@@ -27,7 +29,7 @@ import java.util.UUID;
  */
 public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
 		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		Integer rating, List<String> tags, List<String> genres, List<Integer> tmdbGenreIds, List<SeasonInfo> seasons,
+		Integer rating, String composer, Integer tmdbComposerId, List<String> tags, List<String> genres, List<Integer> tmdbGenreIds, List<SeasonInfo> seasons,
 		List<CastPick> addCast, List<UUID> removeCast, Set<String> unknownFields, Boolean hidden, Set<String> present) {
 
 	/** The key {@code present} carries when the request contained {@code seasons} (no field key). */

@@ -11,6 +11,7 @@ public final class TestData {
 	public static void wipe(JdbcTemplate jdbc) {
 		jdbc.update("delete from entry"); // and its roles (entry_cast cascades)
 		jdbc.update("delete from person");
+		jdbc.update("delete from composer");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
 		jdbc.update("delete from saved_search");

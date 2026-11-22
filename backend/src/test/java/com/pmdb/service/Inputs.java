@@ -80,7 +80,7 @@ final class Inputs {
 				(LocalDate) values.get("releaseDate"), (String) values.get("description"),
 				(String) values.get("posterPath"), (Integer) values.get("tmdbId"),
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
-				(Integer) values.get("rating"),
+				(Integer) values.get("rating"), (String) values.get("composer"), (Integer) values.get("tmdbComposerId"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
 				(List<Integer>) values.get("tmdbGenreIds"), null, addCast, removeCast, unknown, hidden,
 				present);

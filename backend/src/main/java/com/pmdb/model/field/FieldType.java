@@ -33,6 +33,10 @@ public enum FieldType {
 	BOOLEAN("boolean", "unknown", List.of(EQ), Set.of(Boolean.class, boolean.class)),
 	/** A set of labels (tags, genres): EQ = has this one, NEQ = doesn't have it, IN = has any of them. */
 	MULTI("chips", "unknown", List.of(EQ, NEQ, IN), Set.of()),
+	/**
+	 * One row of another table named by its name (step 15: the composer): EQ / NEQ / IN compare the name ignoring case.
+	 */
+	REFERENCE("reference", "unknown", List.of(EQ, NEQ, IN), Set.of()),
 	/** Read-only, computed from other tables. Its operators and display come from the field's value type. */
 	COMPUTED("readonly", "–", List.of(), Set.of());
 
@@ -73,9 +77,9 @@ public enum FieldType {
 		return javaTypes.contains(javaType);
 	}
 
-	/** Types that can sit on an entity column; MULTI and COMPUTED are registered by hand. */
+	/** Types that can sit on an entity column; MULTI, REFERENCE and COMPUTED are registered by hand. */
 	public boolean isColumnType() {
-		return this != MULTI && this != COMPUTED;
+		return this != MULTI && this != REFERENCE && this != COMPUTED;
 	}
 
 	public boolean isNumeric() {

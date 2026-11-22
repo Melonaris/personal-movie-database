@@ -52,7 +52,7 @@ class CastMigrationTest {
 		jdbc.update("insert into saved_search (id, name, definition, full_access) values (?, 's', '{}', false)",
 				UUID.randomUUID());
 
-		flyway("latest").migrate();
+		flyway("5").migrate();
 
 		assertThat(jdbc.queryForObject("select max(version) from flyway_schema_history where success", String.class))
 			.isEqualTo("5");

@@ -155,6 +155,19 @@ class HiddenModeLeakTest {
 		onlyOnHiddenRole = role(hiddenMovie, onlyOnHiddenActor, SECRET + " role");
 		onlyInTrashActor = person(null, SECRET + " only-trashed-actor", false, null);
 		role(visibleTrashed, onlyInTrashActor, SECRET + " trashed role");
+
+		// step 15: a composer only the hidden movie names, one only a visible entry in the trash names (its name is
+		// not secret: the trash lists that visible entry with its composer), and the visible movie's composer
+		composer(SECRET + " composer", 2949, hiddenMovie);
+		composer("Trash-only composer", null, visibleTrashed);
+		composer("Elliot Goldenthal", 5581, visibleMovie);
+	}
+
+	private UUID composer(String name, Integer tmdbPersonId, UUID entry) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into composer (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		jdbc.update("update entry set composer_id = ? where id = ?", id, entry);
+		return id;
 	}
 
 	private UUID person(Integer tmdbPersonId, String name, boolean isHidden, String pictureUrl) {
@@ -234,7 +247,7 @@ class HiddenModeLeakTest {
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
-				"/api/people/{id}/entries", "/api/people");
+				"/api/people/{id}/entries", "/api/people", "/api/composers");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -264,9 +277,11 @@ class HiddenModeLeakTest {
 	 * (several separated by commas when one endpoint has several parts, e.g. the entry update's removeCast, R60).
 	 */
 	static final Map<String, String> WRITE_ENDPOINT_TESTS = Map.ofEntries(
-			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty"),
+			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty," + ME
+					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
-					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole"),
+					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
+					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
@@ -659,6 +674,60 @@ class HiddenModeLeakTest {
 			.isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from genre where lower(name) = ?", Integer.class, genre))
 			.isEqualTo(1);
+	}
+
+	/**
+	 * Step 15: the composer's version of residual risk 6 (plan.md → Feature 3). Names are unique ignoring case and
+	 * composers have no hidden flag, so a typed name (or a TMDB person id) of a composer only a hidden entry names links
+	 * that row, and the entry shows its existing spelling; never a second row, never an error.
+	 */
+	@Test
+	void residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling() throws Exception {
+		String composer = SECRET + " composer";
+		assertThat(read(api.get(normal, "/api/composers?q=" + SECRET))).as("not offered").isEmpty();
+		MockHttpServletResponse r = api.create(normal, movie("Typed composer").known("composer", composer.toUpperCase()));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(read(r).get("composer").asString()).as("the existing spelling, not the typed one").isEqualTo(composer);
+		// the update links it the same way
+		UUID other = api.createId(normal, movie("Other"));
+		r = api.update(normal, other, EntryApi.body().known("composer", "  " + composer.toUpperCase() + " "));
+		assertThat(r.getStatus()).isEqualTo(200);
+		assertThat(read(r).get("composer").asString()).isEqualTo(composer);
+		assertThat(jdbc.queryForObject("select count(*) from composer where lower(name) = ?", Integer.class, composer))
+			.isEqualTo(1);
+		// control: a new name keeps the typed spelling
+		r = api.update(normal, other, EntryApi.body().known("composer", "Brand-New COMPOSER"));
+		assertThat(read(r).get("composer").asString()).isEqualTo("Brand-New COMPOSER");
+	}
+
+	/**
+	 * Step 15: a composer only hidden or trashed entries name doesn't exist in normal mode: not in the suggestions, and a
+	 * search condition on it matches nothing, exactly like a name no composer has.
+	 */
+	@Test
+	void composersOnlyHiddenOrTrashedEntriesNameNeverShowInNormalMode() throws Exception {
+		assertThat(read(api.get(normal, "/api/composers")).findValuesAsString("name")).containsExactly("Elliot Goldenthal");
+		assertThat(read(api.get(normal, "/api/composers?q=composer"))).isEmpty();
+		assertThat(read(api.get(full, "/api/composers")).findValuesAsString("name")).containsExactly("Elliot Goldenthal",
+				"Trash-only composer", SECRET + " composer");
+		for (String value : List.of("\"" + SECRET + " composer\"", "\"Trash-only composer\"")) {
+			for (String cmp : List.of("EQ", "NEQ", "IN")) {
+				String v = cmp.equals("IN") ? "[" + value + "]" : value;
+				String none = cmp.equals("IN") ? "[\"nonexistent\"]" : "\"nonexistent\"";
+				MockHttpServletResponse r = search(normal, cond("composer", cmp, v));
+				assertNoTrace("composer " + cmp + " " + value, r);
+				assertThat(r.getContentAsString()).as("composer " + cmp + " " + value)
+					.isEqualTo(search(normal, cond("composer", cmp, none)).getContentAsString());
+			}
+		}
+		assertThat(EntryControllerTestAccess.titles(read(search(normal, cond("composer", "HAS_VALUE", null)))))
+			.containsExactly("Heat");
+		MockHttpServletResponse sorted = api.send(normal, HttpMethod.POST, "/api/entries/search",
+				"{\"sort\":[{\"field\":\"composer\",\"dir\":\"DESC\"}]}");
+		assertThat(sorted.getStatus()).isEqualTo(200);
+		assertNoTrace("sort by composer", sorted);
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("composer", "EQ", "\"" + SECRET
+				+ " COMPOSER\""))))).containsExactly(SECRET + " movie");
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

@@ -73,7 +73,7 @@ class FieldStateServiceTest {
 		Entry movie = persistedMovie();
 		assertThat(states(movie, false).keySet()).containsExactly("type", "status", "title", "originalTitle",
 				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "rating", "genre", "tag",
-				"lastWatched");
+				"composer", "lastWatched");
 		assertThat(states(movie, true)).containsEntry("hidden", FieldState.KNOWN);
 		Entry series = new Entry(EntryType.SERIES, "Lost");
 		em.persist(series);

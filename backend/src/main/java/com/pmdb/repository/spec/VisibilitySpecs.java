@@ -2,6 +2,7 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Person;
@@ -31,6 +32,8 @@ import org.springframework.data.jpa.domain.Specification;
  * <li>Actors and roles (step 13): normal mode sees an actor only if it is not hidden and a visible, live entry has a
  * role of it ({@link #personVisibleTo}); a role only if its entry is visible and its actor is not hidden
  * ({@link #castVisibleTo}).</li>
+ * <li>Composers (step 15): no hidden flag of their own; normal mode sees a composer only if a visible, live entry names
+ * it ({@link #composerVisibleTo}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */
@@ -169,6 +172,25 @@ public final class VisibilitySpecs {
 			return cb.conjunction();
 		}
 		return cb.isFalse(person.get("hidden"));
+	}
+
+	/**
+	 * Composers the session may see (step 15). Composers have no hidden flag, but in normal mode a composer exists only if
+	 * a live entry the session may see names it (an {@code EXISTS} subquery), so one that only hidden or trashed entries
+	 * name doesn't exist there, like a label only such entries carry. Full mode: every composer, also an unused one.
+	 */
+	public static Specification<Composer> composerVisibleTo(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> {
+			Subquery<Integer> used = query.subquery(Integer.class);
+			Root<Entry> entry = used.from(Entry.class);
+			used.select(cb.literal(1))
+				.where(cb.equal(entry.get("composer").get("id"), root.get("id")), cb.isNull(entry.get("deletedAt")),
+						ownerVisibleTo(ctx, entry, cb));
+			return cb.exists(used);
+		};
 	}
 
 	/** {@code collection} is the attribute of {@link Entry} that holds the label ("tags" or "genres"). */

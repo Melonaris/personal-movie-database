@@ -15,10 +15,11 @@ import java.util.Map;
  * @param entry the entity (read its column values only; its tag and genre sets may contain hidden labels)
  * @param tags the tags the session may see, sorted by name
  * @param genres the genres the session may see, sorted by name
+ * @param composer the composer's name (step 15), or null; read inside the transaction (the association is lazy)
  * @param computed the computed fields
  * @param fieldStates KNOWN / UNKNOWN / MISSING of every field of the session's mode that applies to the entry's type
  */
-public record EntryWithStates(Entry entry, List<Tag> tags, List<Genre> genres, ComputedValues computed,
+public record EntryWithStates(Entry entry, List<Tag> tags, List<Genre> genres, String composer, ComputedValues computed,
 		Map<String, FieldState> fieldStates) {
 
 	public EntryWithStates {

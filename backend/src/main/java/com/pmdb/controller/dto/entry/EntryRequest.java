@@ -81,6 +81,13 @@ public class EntryRequest {
 	@Max(value = 10, message = "must be at most 10")
 	private Integer rating;
 
+	/** step 15: a composer name (linked ignoring case or created; blank or null clears it) */
+	private String composer;
+
+	/** step 15: TMDB's person id of one of the entry's TMDB title's composers */
+	@Min(value = 1, message = "must be at least 1")
+	private Integer tmdbComposerId;
+
 	private List<String> tags;
 
 	private List<String> genres;
@@ -206,6 +213,25 @@ public class EntryRequest {
 	public void setRating(Integer rating) {
 		this.rating = rating;
 		present("rating");
+	}
+
+	public String getComposer() {
+		return composer;
+	}
+
+	public void setComposer(String composer) {
+		this.composer = composer;
+		present("composer");
+	}
+
+	public Integer getTmdbComposerId() {
+		return tmdbComposerId;
+	}
+
+	/** Like {@code composer}, it puts the field key {@code composer} into the present fields. */
+	public void setTmdbComposerId(Integer tmdbComposerId) {
+		this.tmdbComposerId = tmdbComposerId;
+		present("composer");
 	}
 
 	public List<String> getTags() {

@@ -1,0 +1,183 @@
+package com.pmdb.controller;
+
+import static com.pmdb.controller.EntryApi.body;
+import static com.pmdb.controller.EntryApi.movie;
+import static com.pmdb.controller.EntryApi.read;
+import static com.pmdb.controller.EntryApi.series;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.TmdbWireMockConfiguration;
+import com.pmdb.security.AuthTestSupport;
+import jakarta.servlet.http.Cookie;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The composer end to end (plan.md → Feature 6, step 15): the REFERENCE field in {@code /api/fields}, setting, linking
+ * and clearing it on an entry, the suggestions, the search and sort, and TMDB's composers. The hidden-mode cases are in
+ * HiddenModeLeakTest.
+ */
+@Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
+@SpringBootTest
+@AutoConfigureMockMvc
+class ComposerTest {
+
+	@Autowired
+	MockMvc mvc;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	EntryApi api;
+
+	Cookie normal;
+
+	Cookie full;
+
+	@BeforeEach
+	void login() throws Exception {
+		TestData.wipe(jdbc);
+		api = new EntryApi(mvc);
+		normal = AuthTestSupport.normal(mvc);
+		full = AuthTestSupport.full(mvc);
+	}
+
+	@AfterEach
+	void clean() {
+		TestData.wipe(jdbc);
+	}
+
+	private int composers() {
+		return jdbc.queryForObject("select count(*) from composer", Integer.class);
+	}
+
+	@Test
+	void theComposerIsAReferenceFieldInTheFieldList() throws Exception {
+		JsonNode composer = null;
+		for (JsonNode f : read(api.get(normal, "/api/fields"))) {
+			if (f.get("key").asString().equals("composer")) {
+				composer = f;
+			}
+		}
+		assertThat(composer).isNotNull();
+		assertThat(composer.get("type").asString()).isEqualTo("REFERENCE");
+		assertThat(composer.get("widget").asString()).isEqualTo("reference");
+		assertThat(composer.get("appliesTo").asString()).isEqualTo("ALL");
+		assertThat(composer.get("needsInput").asBoolean()).isFalse();
+		assertThat(composer.get("sortable").asBoolean()).isTrue();
+		assertThat(composer.get("readOnly").asBoolean()).isFalse();
+		assertThat(composer.get("supportsUnknown").asBoolean()).isFalse();
+		assertThat(composer.get("operators").toString()).isEqualTo("[\"EQ\",\"NEQ\",\"IN\",\"HAS_VALUE\",\"IS_MISSING\"]");
+	}
+
+	@Test
+	void aComposerIsSetLinkedIgnoringCaseChangedAndCleared() throws Exception {
+		MockHttpServletResponse r = api.create(normal, movie("Heat").known("composer", "  Elliot Goldenthal "));
+		assertThat(r.getStatus()).isEqualTo(201);
+		JsonNode heat = read(r);
+		assertThat(heat.get("composer").asString()).isEqualTo("Elliot Goldenthal");
+		assertThat(heat.get("fieldStates").get("composer").asString()).isEqualTo("KNOWN");
+		UUID heatId = UUID.fromString(heat.get("id").asString());
+
+		// another entry with the same name in other case links the one composer row, with its spelling
+		JsonNode other = read(api.create(normal, series("Other").known("composer", "ELLIOT GOLDENTHAL")));
+		assertThat(other.get("composer").asString()).isEqualTo("Elliot Goldenthal");
+		assertThat(composers()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(distinct composer_id) from entry", Integer.class)).isEqualTo(1);
+
+		// change: a new name creates a composer, the old one is kept
+		r = api.update(normal, heatId, body().known("composer", "Hans Zimmer"));
+		assertThat(read(r).get("composer").asString()).isEqualTo("Hans Zimmer");
+		assertThat(composers()).isEqualTo(2);
+
+		// a PATCH without composer leaves it alone
+		assertThat(read(api.update(normal, heatId, body().known("rating", 8))).get("composer").asString())
+			.isEqualTo("Hans Zimmer");
+
+		// clear: null and blank both make it MISSING; the composer row stays
+		r = api.update(normal, heatId, body().missing("composer"));
+		assertThat(read(r).has("composer")).isFalse();
+		assertThat(read(r).get("fieldStates").get("composer").asString()).isEqualTo("MISSING");
+		api.update(normal, heatId, body().known("composer", "Hans Zimmer"));
+		r = api.update(normal, heatId, body().known("composer", "   "));
+		assertThat(read(r).has("composer")).isFalse();
+		assertThat(composers()).as("a composer no entry uses any more is kept").isEqualTo(2);
+
+		// the list and the detail carry it too
+		assertThat(read(api.entry(normal, UUID.fromString(other.get("id").asString()))).get("composer").asString())
+			.isEqualTo("Elliot Goldenthal");
+		assertThat(read(api.get(normal, "/api/entries?type=SERIES")).get("items").get(0).get("composer").asString())
+			.isEqualTo("Elliot Goldenthal");
+	}
+
+	@Test
+	void anEntryWithoutComposerHasNoTaskForIt() throws Exception {
+		UUID id = api.createId(normal, movie("No composer"));
+		JsonNode entry = read(api.entry(normal, id));
+		assertThat(entry.get("fieldStates").get("composer").asString()).isEqualTo("MISSING");
+		assertThat(read(api.get(normal, "/api/tasks")).toString()).doesNotContain("composer");
+	}
+
+	@Test
+	void badComposerValuesAreRejectedBeforeAnythingIsWritten() throws Exception {
+		MockHttpServletResponse r = api.create(normal, movie("Unknown").unknown("composer"));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("composer")).isTrue();
+
+		r = api.create(normal, movie("Too long").known("composer", "x".repeat(301)));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("composer").asString()).contains("300");
+
+		r = api.create(normal, movie("Both").known("composer", "A").with("tmdbComposerId", 5581).known("tmdbId", 949));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("composer").asString()).isEqualTo("send either composer or tmdbComposerId");
+
+		r = api.create(normal, movie("Zero").with("tmdbComposerId", 0));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(composers()).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+
+		// exactly 300 characters is fine
+		assertThat(api.create(normal, movie("Long").known("composer", "y".repeat(300))).getStatus()).isEqualTo(201);
+	}
+
+	@Test
+	void suggestionsListComposersByNameContainingTheQuery() throws Exception {
+		api.create(normal, movie("A").known("composer", "Howard Shore"));
+		api.create(normal, movie("B").known("composer", "hans zimmer"));
+		api.create(normal, movie("C").known("composer", "Randy Newman"));
+		assertThat(read(api.get(normal, "/api/composers")).findValuesAsString("name")).containsExactly("hans zimmer",
+				"Howard Shore", "Randy Newman");
+		assertThat(read(api.get(normal, "/api/composers?q=HO")).findValuesAsString("name")).containsExactly("Howard Shore");
+		assertThat(read(api.get(normal, "/api/composers?limit=1")).findValuesAsString("name")).containsExactly("hans zimmer");
+		assertThat(read(api.get(normal, "/api/composers?q=zimmer")).get(0).has("tmdbPersonId")).isFalse();
+		assertThat(read(api.get(full, "/api/composers")).get(0).has("hidden")).as("one shape for both modes").isFalse();
+	}
+
+	@Test
+	void anUnusedComposerIsOnlySuggestedInFullMode() throws Exception {
+		UUID id = api.createId(normal, movie("A").known("composer", "Howard Shore"));
+		api.update(normal, id, body().missing("composer"));
+		assertThat(read(api.get(normal, "/api/composers"))).isEmpty();
+		assertThat(read(api.get(full, "/api/composers")).findValuesAsString("name")).containsExactly("Howard Shore");
+		// typing its name again links it
+		assertThat(read(api.update(normal, id, body().known("composer", "howard shore"))).get("composer").asString())
+			.isEqualTo("Howard Shore");
+		assertThat(composers()).isEqualTo(1);
+		assertThat(List.of(read(api.get(normal, "/api/composers")).get(0).get("name").asString()))
+			.containsExactly("Howard Shore");
+	}
+
+}

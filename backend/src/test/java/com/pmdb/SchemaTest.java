@@ -181,6 +181,47 @@ class SchemaTest {
 		role(entry, person, "Same", 0);
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// V6: composer (step 15)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void composerNamesAreUniqueIgnoringCaseAndTmdbPersonsOnce() {
+		composer("Howard Shore", 117);
+		assertRefused("the same name in other case", () -> composer("HOWARD SHORE", null));
+		assertRefused("the same TMDB person twice", () -> composer("Someone else", 117));
+		composer("Hand-made one", null);
+		composer("Hand-made two", null);
+		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).isEqualTo(3);
+	}
+
+	@Test
+	void composerChecksKeepTheDatabaseNoLooserThanTheApi() {
+		assertRefused("empty name", () -> composer("", null));
+		assertRefused("name too long", () -> composer("x".repeat(301), null));
+		assertRefused("TMDB person id 0", () -> composer("Zero", 0));
+		composer("x".repeat(300), null);
+	}
+
+	@Test
+	void aComposerOfAnEntryIsKeptAndCannotBeDeleted() {
+		UUID id = movie("Heat");
+		UUID composer = composer("Elliot Goldenthal", 5581);
+		jdbc.update("update entry set composer_id = ? where id = ?", composer, id);
+		assertRefused("delete", () -> jdbc.update("delete from composer where id = ?", composer));
+		jdbc.update("delete from entry where id = ?", id);
+		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select needs_input from field_definition where field_key = 'composer'",
+				Boolean.class))
+			.isFalse();
+	}
+
+	private UUID composer(String name, Integer tmdbPersonId) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into composer (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		return id;
+	}
+
 	/**
 	 * The statement fails with a constraint violation; a savepoint keeps the test's transaction usable for the next
 	 * statement (Postgres aborts a transaction after an error).

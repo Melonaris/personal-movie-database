@@ -2,6 +2,7 @@ package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
+import com.pmdb.model.ComposerPick;
 import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryListQuery;
@@ -24,6 +25,7 @@ import com.pmdb.repository.spec.EntrySpecs;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -35,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Entry create, read, update and list. Every write goes through {@link FieldStateService} (column fields) and
- * {@link LabelService} (tags and genres), so field states stay consistent. In normal mode {@code hidden} is never
+ * {@link LabelService} (tags and genres) and {@link ComposerService} (the composer), so field states stay consistent. In normal mode {@code hidden} is never
  * read, written or mentioned; hidden entries are reported as not found.
  */
 @Service
@@ -57,8 +59,12 @@ public class EntryService {
 
 	private final CastService cast;
 
+	private final ComposerService composers;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
-			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast) {
+			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
+			ComposerService composers) {
+		this.composers = composers;
 		this.entries = entries;
 		this.fieldStates = fieldStates;
 		this.labels = labels;
@@ -136,9 +142,11 @@ public class EntryService {
 		validateSeasons(entry, input, errors);
 		// the picked roles, resolved against the TMDB title of the request (writes nothing)
 		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
+		Optional<ComposerPick> composer = composers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
+			composer.ifPresent(pick -> composers.apply(ctx, entry, pick));
 			Map<String, FieldState> states = fieldStates.states(entry, labels.visibleTags(ctx, entry),
 					labels.visibleGenres(ctx, entry), ComputedValues.NONE, full);
 			for (FieldMetadata f : fieldStates.missingInput(entry.getType(), states, full)) {
@@ -168,11 +176,13 @@ public class EntryService {
 		// the picked roles, resolved against the entry's TMDB title as it will be after this update (writes nothing)
 		Integer tmdbId = input.mentions("tmdbId") ? input.tmdbId() : entry.getTmdbId();
 		List<ResolvedRole> roles = cast.resolve(ctx, entry.getType(), tmdbId, input.addCast(), errors);
+		Optional<ComposerPick> composer = composers.resolve(ctx, entry.getType(), tmdbId, input, errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
 		columns.run();
 		labels.apply(ctx, entry, input);
+		composer.ifPresent(pick -> composers.apply(ctx, entry, pick));
 		applySeasons(ctx, entry, input);
 		// the comparison screen's unticked attached roles go first, so the same save can tick another one
 		cast.detach(ctx, entry, input.removeCast());
@@ -242,7 +252,7 @@ public class EntryService {
 			List<Tag> tags = labels.visibleTags(ctx, e);
 			List<Genre> genres = labels.visibleGenres(ctx, e);
 			ComputedValues values = computed.getOrDefault(e.getId(), ComputedValues.NONE);
-			return new EntryWithStates(e, tags, genres, values,
+			return new EntryWithStates(e, tags, genres, e.getComposer() == null ? null : e.getComposer().getName(), values,
 					fieldStates.states(e, tags, genres, values, ctx.fullAccess()));
 		}).toList();
 	}

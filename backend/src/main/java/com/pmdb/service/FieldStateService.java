@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldMappingException;
 import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Label;
 import com.pmdb.model.enums.EntryStatus;
@@ -37,7 +38,8 @@ import org.springframework.stereotype.Service;
  * from an {@link EntryInput}. No reflection. At startup the table is checked against the field metadata, so a column
  * field without an accessor (or the other way round) stops the app.
  * <p>
- * Tags and genres are validated here, but written by {@link LabelService}, which keeps hidden links. Computed fields
+ * Tags and genres are validated here, but written by {@link LabelService}, which keeps hidden links; the composer
+ * (step 15) likewise by {@link ComposerService}. Computed fields
  * are read from {@link ComputedValues} and are never written. {@code fullAccess=false} means normal mode:
  * full-access-only fields (the {@code hidden} flag) behave as if they didn't exist.
  */
@@ -135,6 +137,8 @@ public class FieldStateService {
 			result.put(f.key(), switch (f.kind()) {
 				case COLUMN -> columnState(entry, f.key());
 				case JOIN -> (f.key().equals("tag") ? tags : genres).isEmpty() ? FieldState.MISSING : FieldState.KNOWN;
+				// the composer (step 15) has no hidden flag: an entry the session sees shows its composer
+				case REFERENCE -> entry.getComposer() == null ? FieldState.MISSING : FieldState.KNOWN;
 				case COMPUTED -> COMPUTED.get(f.key()).apply(computed) == null ? FieldState.MISSING : FieldState.KNOWN;
 				case SEARCH -> throw new IllegalStateException("search-only field " + f.key() + " has no state");
 			});
@@ -216,6 +220,9 @@ public class FieldStateService {
 			else if (f.kind() == FieldKind.JOIN) {
 				validateLabels(f, input, unknown, errors);
 			}
+			else if (f.kind() == FieldKind.REFERENCE) {
+				validateComposer(f, input, unknown, errors);
+			}
 			else {
 				changes.add(prepareColumn(entry, f, COLUMNS.get(f.key()), input, unknown, errors));
 			}
@@ -232,6 +239,22 @@ public class FieldStateService {
 		List<String> names = f.key().equals("tag") ? input.tags() : input.genres();
 		if (names != null && names.stream().anyMatch(n -> n == null || n.isBlank())) {
 			errors.put(f.key(), f.label() + " must be a list of names");
+		}
+	}
+
+	/**
+	 * The composer (step 15): a name of at most {@link Composer#MAX_NAME} characters after trimming, or a TMDB composer,
+	 * not both; never unknown. Written by {@link ComposerService}.
+	 */
+	private static void validateComposer(FieldMetadata f, EntryInput input, boolean unknown, Map<String, String> errors) {
+		if (unknown) {
+			errors.put(f.key(), f.label() + " can't be unknown; leave it empty instead");
+		}
+		else if (input.composer() != null && !input.composer().isBlank() && input.tmdbComposerId() != null) {
+			errors.put(f.key(), "send either composer or tmdbComposerId");
+		}
+		else if (input.composer() != null && input.composer().strip().length() > Composer.MAX_NAME) {
+			errors.put(f.key(), f.label() + " must be at most " + Composer.MAX_NAME + " characters");
 		}
 	}
 
