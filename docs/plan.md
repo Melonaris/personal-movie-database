@@ -470,7 +470,7 @@ The Search, Continue watching and Add pages are gone (their specs with them); `G
 ### Hidden mode and the full build
 Nothing new tells normal mode something is hidden: the badge count, the progress lines and the needs-input badge come from session-filtered responses; no new property, parameter or text names hiding. Full-mode UI stays in the `*.full.*` files: `list-options` changes its output to filter conditions in both files (same API), and the build check stays green.
 
-### Decisions U1–U4 (proposed, waiting for the user's approval)
+### Decisions U1–U4 (the user approved the design on 2026-11-22)
 - **U1** Logout stays in the bar (one word); More holds Trash, Export, Import.
 - **U2** Add is a dialog (the preview and the duplicate warning need room), full screen on a phone.
 - **U3** One request path: everything through the search endpoint with fixed extra conditions; three sort-only keys in the search. No new filter query path.
