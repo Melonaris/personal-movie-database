@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** no planned step left: steps 1 to 17 are done (step 17's review waves 1 to 5 applied, step 17 archived). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 18 (UI restyle "Cinema night"): the design (18.1) is written and **awaits the user's approval** and answers to U6, U7, U8, U9 and Q1 (plan.md → Feature 9 "Decisions pending approval"); no code before that. Then 18.2. Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -13,6 +13,26 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Checklist
 
 Steps 1 to 17 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 18: UI restyle "Cinema night" (per sub-task)
+- [~] 18.1 Design (plan.md Feature 9, build-steps.md, architecture.md), user approval and U6–U9, Q1 (opus, high)
+- [ ] 18.2 Backend: similar entries with posterPath, status, watching; TMDB cast profilePath if U9 (opus, medium)
+- [ ] 18.3 Tokens, dark Material theme, motion, focus ring, colour rule in the architecture check (opus, high)
+- [ ] 18.4 Segmented control; the quick filter All · Watchlist · Watching · Watched (opus, high)
+- [ ] 18.5 Poster with placeholder, clipped text, status pill, progress track (opus, high)
+- [ ] 18.6 Library rows and cards, list / card switch, "Needs input" badge removed (opus, high)
+- [ ] 18.7 Top bar, More menu, badge, search row (sonnet, high)
+- [ ] 18.8 Add dialog shell, Title, TMDB and error screens (opus, high)
+- [ ] 18.9 Check step (opus, high)
+- [ ] 18.10 Preview step, Create moved there, U7 if approved (opus, high)
+- [ ] 18.11 Add by hand (sonnet, high)
+- [ ] 18.12 Tasks page and Quick fill, filter bar removed (sonnet, high)
+- [ ] 18.13 Other pages (sonnet, medium)
+- [ ] 18.14 Phone layout, reduced motion, contrast pass (sonnet, high)
+- [ ] 18.15 Manual check on a throwaway run (opus, medium)
+- [ ] 18.16 Review file, user picks the findings (opus, high)
+- [ ] 18.17 Approved review waves applied (per wave)
+- [ ] 18.18 Docs as built, full suites, archive (sonnet, medium)
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
@@ -54,5 +74,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+- **Session 37 (step 18.1, design; opus, high):** wrote the design of the "Cinema night" restyle from `docs/prompts/feature-ui-restyle.md` (now tracked): plan.md Feature 9 (tokens, contrast, effects, library, add dialog with Title · TMDB · Check · Preview and Add by hand, Tasks page, other pages, backend check, pending decisions), Feature 4's add flow and Feature 8's outdated text replaced, small updates in Watch status, Feature 1 (tasks UI), Feature 5 (cast in the Check step), Features 6 and 7 (composer and trailer rows); build-steps.md step 18 (18.1–18.18); architecture.md (planned components and the Check / Preview structure). Findings: the list entries already carry `posterPath` and `rating`, the episode and progress come from `GET /api/continue-watching`, genre suggestions are session-filtered, the start-watchthrough call exists; **missing**: the duplicate check's `posterPath` and `status` (18.2) and, for the spec's greyscale cast photos, TMDB's `profilePath` in the preview cast (U9); `mat-slide-toggle` can't be used (its CSS has `--mat-slide-toggle-hidden-track-*`, which the build check rejects), so the take switch is an own `role="switch"` component; contrast: the placeholder `#6f6c63` (3.2–3.5:1) and the control borders (1.3–1.4:1) fail AA, the card's rating badge at `.55` fails over bright posters; fixes proposed. `hasOpenTask` and `describeEntry` are used only by the library. Nothing built; waiting for the user's approval and answers to U6–U9 and Q1.
 
 All notes (sessions 1 to 36) are in [progress-archive.md](archive/progress-archive.md).
