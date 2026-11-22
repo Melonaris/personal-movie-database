@@ -61,7 +61,7 @@ Make the docs match the code first.
 - **What's wrong:** `?page=9` (a bookmark, or the entries on the last page were deleted or filtered away since) answers with no items and a total of, say, 5. The page then says "Nothing here yet." (no criterion set) or "Nothing matches." while the paginator says 5 entries exist.
 - **Fix:** when a response has no items, `total > 0` and `state.page > 0`, navigate (replace) to the last page that exists (`Math.ceil(total / size) - 1`). Specs: the redirect, no loop at page 0, no redirect when the list is really empty.
 - **Layer:** frontend (page) · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (the last page is computed from the response's `total`, `page` and `size`; the empty response is not shown, so no empty text flashes before the redirect)
 
 ---
 

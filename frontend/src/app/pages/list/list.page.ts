@@ -217,6 +217,13 @@ export class ListPage implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe(({ p, progress }) => {
+        // a page past the last one (a bookmark, or entries deleted or filtered away since): go to the last page that
+        // exists instead of an empty list next to a paginator that counts entries (review R68); the target is always a
+        // lower page, so this ends at the first page at the latest
+        if (p.items.length === 0 && p.total > 0 && p.page > 0 && p.size > 0) {
+          this.go({ page: Math.ceil(p.total / p.size) - 1 }, true);
+          return;
+        }
         this.entries.set(p.items);
         this.progress.set(progress);
         this.total.set(p.total);

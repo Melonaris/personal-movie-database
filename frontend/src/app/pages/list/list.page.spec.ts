@@ -361,6 +361,39 @@ describe('ListPage', () => {
       expect(req.request.body).toMatchObject({ page: 0, size: 25 });
       expect(url()).toBe('/?size=25');
     });
+
+    describe('a page past the last one', () => {
+      it('goes to the last page that exists, replacing the history entry, without the empty text', async () => {
+        const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
+        await render(NORMAL_FIELDS, { items: [], total: 120, page: 8, size: 50 }, '/?q=heat&page=9');
+        expect(el().querySelector('.empty')).toBeNull();
+        const req = await answer({ items: [normalEntry('1', 'Heat')], total: 120, page: 2, size: 50 });
+        expect(req.request.body).toMatchObject({ page: 2, size: 50 });
+        expect(url()).toBe('/?q=heat&page=3');
+        expect(navigateSpy).toHaveBeenCalledWith([], expect.objectContaining({ replaceUrl: true }));
+        expect(el().textContent).toContain('Heat');
+      });
+
+      it('goes to the first page when everything fits on it', async () => {
+        await render(NORMAL_FIELDS, { items: [], total: 5, page: 8, size: 50 }, '/?page=9');
+        const req = await answer(page([normalEntry('1', 'Heat')]));
+        expect(req.request.body.page).toBe(0);
+        expect(url()).toBe('/');
+      });
+
+      it('does nothing on the first page', async () => {
+        await render(NORMAL_FIELDS, { items: [], total: 5, page: 0, size: 50 });
+        http.expectNone(SEARCH);
+        expect(url()).toBe('/');
+      });
+
+      it('does nothing when the list is really empty', async () => {
+        await render(NORMAL_FIELDS, { items: [], total: 0, page: 2, size: 50 }, '/?page=3');
+        http.expectNone(SEARCH);
+        expect(url()).toBe('/?page=3');
+        expect(el().querySelector('.empty')?.textContent).toContain('Nothing here yet.');
+      });
+    });
   });
 
   describe('progress line and needs-input badge', () => {
