@@ -52,7 +52,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   - Tests: specs for both builds covering both icon states, that a click shows only that one picture without selecting, and the fallback on a broken image. The build check stays green.
   - Put it into the wave that fits (frontend, Wave 4) as part of R55, and size it accordingly."
 - **Split:** items 1, 2, 4, 5 (docs) stay in wave 1; item 3 becomes **R55b** in wave 4 (frontend, size M).
-- Status: items 1, 2, 4, 5 done (this commit); item 3 open as R55b in wave 4 (frontend, M)
+- Status: items 1, 2, 4, 5 done (wave 1); item 3 done as R55b (this commit; part a457506): the user's "picture on request" (`components/suggestion-picture`, `utils/suggestion-pictures.ts`, view-only `person-picture`), plan.md Feature 5 and residual risk 7, architecture.md "Cast (actors)". Closest readings: the thumbnail opens next to the icon inside the row; Escape closes the thumbnail first and the list with the next Escape; Tab reaches the icon only from a row highlighted with the arrow keys (otherwise Tab leaves the list as before), and Tab / Shift+Tab / the arrow keys on the icon return to the input; typing or the list closing closes the thumbnail; clicking the struck-through icon does nothing (not even select the row)
 
 ### R56: `LoginTest.bothLoginsHaveSimilarTiming` is flaky in a full run
 - **Files:** `backend/src/test/java/com/pmdb/controller/LoginTest.java` 199-218; `backend/src/test/java/com/pmdb/service/AuthServiceUnitTest.java` 73 (`everyLoginChecksBothHashes`); `docs/plan.md` 377 (Verification "both logins have similar timing").
