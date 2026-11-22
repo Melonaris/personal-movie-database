@@ -139,7 +139,7 @@ These change where code lives but not what the app does. They are optional; take
 - **Options:** (a) keep, and write the rule down ("a page folder may hold dialog content that is opened by another page; such a class is lazy-loaded and only imported by the opening page"); (b) a new type folder `dialogs/<name>/` for service-calling dialog content, with a check that only `pages/` import it, and move `pages/add` there; (c) a service-free `components/add-flow` driven by inputs and outputs (the page would own the calls): the biggest change, the flow has ten services calls.
 - **Recommendation:** (a) now; (b) if a second dialog of this kind appears.
 - **Layer:** docs, frontend · **Size:** S for (a), M for (b), L for (c) · **Needs a decision**
-- Status: done (option (a), the user's choice: the rule is in architecture.md → Frontend, "Dialog content"; `check-architecture.mjs` enforces it: only `app.routes.ts` and pages import from `pages/`, a page imports another page only lazily (`import type` / `import()`), from one page only, and never one that is a route)
+- Status: done (0849b08; option (a), the user's choice: the rule is in architecture.md → Frontend, "Dialog content"; `check-architecture.mjs` enforces it: only `app.routes.ts` and pages import from `pages/`, a page imports another page only lazily (`import type` / `import()`), from one page only, and never one that is a route)
 
 ### R77: Every `Entry` load evaluates the `watchStarted` subquery
 - **Files:** `backend/src/main/java/com/pmdb/model/entity/Entry.java` (the `@Formula` on `watchStarted`, its getter), `SearchSortOnlyKeysTest`.
@@ -147,7 +147,7 @@ These change where code lives but not what the app does. They are optional; take
 - **Options:** (a) keep (the design's reading; the plan names the formula); (b) sort through a Criteria subquery in `SpecificationBuilder` / a repository fragment only when `watchStarted` is asked for (no cost for other loads, but a second sort mechanism and a harder tie-break with Spring Data's `Sort`); (c) remove the unused getter only.
 - **Recommendation:** (a) plus (c): remove the getter if nothing needs it, and revisit (b) only if the library grows into the tens of thousands.
 - **Layer:** backend · **Size:** S for (c) · **Needs a decision** for (b)
-- Status: open
+- Status: done (options (a)+(c), the user's choice: the `@Formula` stays, the unused `Entry.getWatchStarted()` is removed (no test or reflection check reads it; `SearchSortOnlyKeysTest`, `EntityMappingTest`, `FieldPlumbingTest`, `ArchitectureTest` green); (b) only if the library grows into the tens of thousands)
 
 ---
 

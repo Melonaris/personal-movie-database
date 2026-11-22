@@ -111,7 +111,10 @@ public class Entry {
 
 	/**
 	 * The start day of the IN_PROGRESS watchthrough, if the entry has one (step 17: the search's sort-only key
-	 * {@code watchStarted}, plan.md → Feature 8). Read-only; never part of a response, a field or a filter.
+	 * {@code watchStarted}, plan.md → Feature 8). Read-only; never part of a response, a field or a filter. It has no
+	 * getter: only the search's sort reads it, by its path (review R77). A {@code @Formula} is part of every select of
+	 * the entity; it is one index lookup per row (the partial unique index of the IN_PROGRESS row), not measurable at a
+	 * personal library's size.
 	 */
 	@Formula("(select w.started_on from watchthrough w where w.entry_id = id and w.status = 'IN_PROGRESS')")
 	private LocalDate watchStarted;
@@ -285,11 +288,6 @@ public class Entry {
 	/** Only for the import, which keeps the creation time of the exported entry; {@code @PrePersist} sets it otherwise. */
 	public void setCreatedAt(Instant createdAt) {
 		this.createdAt = createdAt;
-	}
-
-	/** The start day of the IN_PROGRESS watchthrough, or null. */
-	public LocalDate getWatchStarted() {
-		return watchStarted;
 	}
 
 	public Instant getUpdatedAt() {
