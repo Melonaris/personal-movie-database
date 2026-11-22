@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** no planned step left (steps 1 to 16 done, step 16: the trailer). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 17.1, the design of the UI rework (plan.md → Feature 8) waits for the user's approval; then 17.2. Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -13,6 +13,23 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Checklist
 
 Steps 1 to 16 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 17: UI rework (sonnet, high)
+- [ ] 17.1 Design (plan.md Feature 8, this step), user approval
+- [ ] 17.2 Backend: sort-only keys createdAt, updatedAt, watchStarted
+- [ ] 17.3 utils/library-query (URL state, search request)
+- [ ] 17.4 Library page on the search endpoint: title, quick filters, type, sort, list-options conditions
+- [ ] 17.5 Progress line and needs-input badge
+- [ ] 17.6 Advanced panel; Search page removed
+- [ ] 17.7 Add dialog
+- [ ] 17.8 Continue watching page removed
+- [ ] 17.9 Top bar, More menu, task badge
+- [ ] 17.10 Old-route redirects and link fixes
+- [ ] 17.11 Phone layout
+- [ ] 17.12 Docs as built, full suites, manual check
+- [ ] 17.13 Review file, user picks the findings
+- [ ] 17.14 Approved review waves applied
+- [ ] 17.15 Archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.

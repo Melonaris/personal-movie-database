@@ -238,7 +238,7 @@ services/      the only place that uses HttpClient: auth, entry, field, label, t
                plus page-load (loads a URL as a new page, or the current one again, after the session changed; no HttpClient);
                trailer (step 16: opens the trailer overlay, a Material dialog; no HttpClient);
                person-options (a stand-in whose .full file is the one full-build service, see "Normal and full build")
-pages/<name>/  one folder per route: login, list, detail, add (the TMDB stepper), refresh (comparison screen), continue (Continue watching), trash, search, tasks, export, import, person (step 13, D1)
+pages/<name>/  one folder per route: login, list (the library: title search, Advanced panel, quick filters; step 17), detail, add (the TMDB stepper; since step 17 the content of the library's add dialog, not routed), refresh (comparison screen), trash, tasks, export, import, person (step 13, D1); step 17 removes continue and search (plan.md → Feature 8)
 components/<name>/  reusable components: entry-form, label-chips, value-or-unknown, similar-entries,
                tmdb-results, tmdb-preview, entry-card, tmdb-diff, watch-log, watchthrough-panel,
                query-group (recursive AND / OR group), query-condition (field, operator, value widgets), saved-searches,
@@ -278,7 +278,7 @@ Step 12 (plan.md → Context item 3). Hidden data never reaches a normal session
 
 - `components/item-badge`: stand-in renders nothing; full: the eye-off icon with its "Hidden" tooltip on an entry, tag or genre with `hidden: true` (lists, detail, chips, suggestions, similar entries, import duplicates, trash, tasks, continue watching).
 - `components/entry-options`: stand-in renders nothing; full: the hide toggle of the entry form (create and edit, not the quick fill), the TMDB preview (starting ticked when the full-mode preview says `hidden`: TMDB flags the title adult or softcore) and the detail page. The form asks it to add its part to the request (`addTo(request)`); the detail page saves what it emits (`changed`).
-- `components/list-options`: stand-in renders nothing; full: the "Only hidden" list filter, emitted as extra list parameters (`ListQuery.options`).
+- `components/list-options`: stand-in renders nothing; full: the "Only hidden" list filter, emitted as extra list parameters (`ListQuery.options`). Step 17 changes the output to extra search conditions (the library loads through the search endpoint; plan.md → Feature 8).
 - `utils/entry-options.ts`: `isEntryOption(field)`, false in the stand-in; full: the `hidden` field, which the forms and the detail rows leave to `entry-options`.
 - `components/person-options` (step 13): stand-in renders nothing; full: the "Hidden" toggle of an actor (entry page cast, person page), emitting `changed`.
 - `services/person-options.service.ts` (step 13): stand-in `save(person, change)` does nothing; full: `PATCH /api/people/{id}` with `{hidden}`. The one `.full` service: the endpoint and its body exist only in the full build, so `check-architecture.mjs` allows `HttpClient` in `services/*.service.full.ts` as well.

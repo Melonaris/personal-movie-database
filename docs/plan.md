@@ -71,7 +71,7 @@ personal-movie-database/
 - The create form and preview ask for it like any other field.
 - Logging a watch event (movie) or starting a watchthrough (series) sets the status to WATCHED automatically, from WANT_TO_WATCH or from null. Doing so also removes any unknown marker.
 - A series with an IN_PROGRESS watchthrough is shown as "watching". That's computed from the watchthrough, not a third stored status.
-- The list has quick filters for Watchlist, Watched, Currently watching and Status needs input.
+- The library has quick filters for Watchlist, Watched and Currently watching (Feature 8). A missing status is a task like any other (Tasks page).
 
 ## Feature 1: Extensible fields + tasks
 **One place to declare a field.** Each user-facing field on the `Entry` entity carries a custom annotation:
@@ -145,7 +145,7 @@ private Integer rating;
   - Comparisons such as `releaseYear < 2000` only ever see real values.
 - Deleted entries (trash) are always excluded. Hidden entries are excluded in normal mode.
 - The tree is capped at a maximum depth and node count.
-- Frontend: a recursive `QueryGroupComponent` lets you add a condition or group, pick a field from `/api/fields`, then pick an operator and a value widget that match the field type. A plain search box can add a CONTAINS-on-title condition.
+- Frontend: a recursive `QueryGroupComponent` lets you add a condition or group, pick a field from `/api/fields`, then pick an operator and a value widget that match the field type. Since step 17 the builder is the library's Advanced panel (Feature 8); the library's title search is a CONTAINS-on-title condition sent with it.
 - **Saved searches** (step 9.1): a name plus the `{filter, sort}` JSON, stored as sent (`GET|POST /api/saved-searches`, `DELETE /api/saved-searches/{id}`). The filter is checked when saved, like a search that is run. **A saved search belongs to the mode that created it:** normal mode sees only the ones created in normal mode (so a full-mode search that uses the `hidden` field or names a hidden tag is never listed, loaded or deletable there, and answers like a nonexistent id), full mode sees all. Details: [architecture.md](architecture.md) → "Saved searches".
 
 ## Feature 3: Two-password hidden mode
@@ -425,6 +425,57 @@ Nothing new: the trailer is a column of the entry, so it is only in responses fo
 - Before step 16 the app sent only Spring Security's default headers (no CSP, no Referrer-Policy).
 - Review of step 16: the overlay is named "Trailer: <title>" (the entry's on the detail and comparison pages, TMDB's on the preview; plain "Trailer" in the hand-made add form).
 
+## Feature 8: Navigation and the library page (step 17)
+Browsing, searching and adding happen on one page; rarely used pages move into a menu. No feature is lost. Before step 17 the library, Search, Continue watching and Add were separate pages, each a link in the top bar.
+
+### Top bar
+`Library` · `Tasks` · `More` · spacer · `Logout` (decision U1).
+- **Tasks** has a badge with the number of entries with open tasks (`GET /api/tasks?size=1` → `total`, the same session-filtered data as the Tasks page, so normal mode never counts a hidden entry); no badge at 0. The count is loaded after login and again after every navigation (so a quick fill, an add or an import shows up when you leave the page).
+- **More** is an Angular Material menu (`mat-menu`) with Trash, Export and Import, each with an icon. It opens on click / tap and on hover (pointer devices; leaving the trigger and the menu closes it), and with the keyboard as Material's menu does: Enter / Space opens it, the arrow keys move, Escape closes it and returns focus to More. More is highlighted while Trash, Export or Import is the active route.
+- At 375 px the bar keeps all four items (short words; the brand shrinks to an icon-sized "PMDB" if needed).
+
+### Library page (route `/`)
+Heading "Movies and series" (as today), "Library" in the bar and the tab title (decision U4). Top to bottom:
+1. **Search row:** a title input ("Search by title", filters as you type, debounced 300 ms), an **Advanced** button and an **Add** button (`+ Add`, the page's one primary button).
+2. **Advanced panel** (below the search row, collapsed by default): today's query builder (`app-query-group`) and saved searches (`app-saved-searches`) inline. Its conditions narrow the same list; there is no separate result list and no Search button (conditions apply as they become complete, debounced like the title). Incomplete conditions are left out and counted as today. While the panel is collapsed and conditions are active, the button reads "Advanced · 2" (the number of complete conditions), and a **Clear** button next to it removes them.
+3. **Quick filters:** `All` · `Watchlist` · `Watched` · `Currently watching` ("Status needs input" is gone: a missing status is a task). Next to them: Type (Movies and series / Movies / Series), Sort, and the list options slot (`app-list-options`).
+4. **List** as today (title, item badge, the description line), plus: an entry being watched (a series with an IN_PROGRESS watchthrough) shows the Continue watching page's progress line ("Watching · S1E6 of 9 · 13/24 episodes", `utils/watch-format`); an entry with open tasks gets a small "Needs input" badge (a field that applies, has `needsInput` in `/api/fields` and is MISSING in the entry's `fieldStates`, the same rule as the Tasks page). Paging as today.
+
+Everything combines with AND: title, quick filter, type, list options and the advanced conditions.
+
+### One request: the search endpoint (decision U3)
+The list is always loaded with `POST /api/entries/search`. The page builds one filter: `AND(advanced group, fixed conditions)`, where the fixed conditions are
+- title: `title CONTAINS <text>` (trimmed; left out when empty),
+- quick filter: Watchlist `status EQ WANT_TO_WATCH`, Watched `status EQ WATCHED`, Currently watching `watchthroughStatus EQ IN_PROGRESS` (equal to the list's "an IN_PROGRESS watchthrough exists": a running watchthrough is always the deciding one),
+- type: `type EQ MOVIE|SERIES`,
+- the list options' extra conditions (the slot emits filter conditions instead of list parameters; the full file emits `hidden EQ true` for "Only hidden", the stand-in nothing).
+
+All of these exist in the search today and go through `EntryRepository.findLive(ctx, ...)`, so hidden filtering needs no new query path. Error positions of the advanced conditions keep working (the advanced group is the first child; its request paths get the prefix `filter.children[0]`).
+- **Sort:** one select with the presets Title (A–Z), Recently added, Recently changed, Release date (newest first), Recently started, then every sortable field from `/api/fields` with an Ascending / Descending toggle. The search's sort check gets three **sort-only keys** that are not fields (not in `/api/fields`, not filterable): `createdAt` and `updatedAt` (entry columns) and `watchStarted` (the start day of the entry's IN_PROGRESS watchthrough, newest first, entries without one last; a read-only `@Formula` on `Entry`). The default sort is Title, and **Recently started for Currently watching** (the order of Continue watching: `WatchthroughRepository.RECENTLY_STARTED`, start day newest first; ties then go by title instead of the watchthrough's creation time, closest reading). Picking a sort by hand keeps it when the quick filter changes.
+- **Saved searches** store the advanced conditions and the sort (as today: `{filter, sort}`); title, quick filter and type are not part of them. Loading one replaces the advanced conditions and the sort and opens the panel.
+- `GET /api/entries` (the list endpoint, with `STATUS_NEEDS_INPUT`) stays in the API and its tests, but the frontend no longer calls it.
+- Trade-off (why not the other way): extending the list endpoint with the filter tree would add a second entry point into `SpecificationBuilder` (a GET with a JSON parameter or a second POST) and keep two filter vocabularies; the search already has every condition and its checks. The cost here is the three sort-only keys and one changed slot output.
+
+### Add (decision U2)
+`+ Add` opens the add flow (duplicate check, TMDB search, manual entry, TMDB id warning, preview, save; Feature 4) in a **Material dialog** over the library: wide on desktop, full screen at phone width. The flow itself is unchanged. Saving closes the dialog and opens the new entry's page (as today); "Open the existing one" does the same for that entry; Cancel / Escape closes it and the library stays as it was. The trailer overlay opens on top of it.
+
+### State in the URL
+Query parameters on `/`: `q` (title text), `filter` (`watchlist`, `watched`, `watching`; absent = all), `type` (`movie`, `series`), `sort` (a preset key or `<field>.asc|desc`; absent = the default), `page`, `size`, `adv` (the advanced filter as compact JSON, `utils/search-query` `toFilter` / `fromFilter`), `panel=advanced` (panel open), `add=1` (dialog open). Reload, back / forward and bookmarks restore the view; typing in the title input replaces the history entry instead of adding one per keystroke. An unreadable parameter is ignored (the default is used).
+
+**Old routes:** `/search` → `/?panel=advanced`, `/continue` → `/?filter=watching`, `/add` → `/?add=1` (router redirects, query parameters kept).
+
+### Removed pages and moved links
+The Search, Continue watching and Add pages are gone (their specs with them); `GET /api/continue-watching` stays and gives the progress lines. Tasks, Trash, Export, Import, the detail, refresh and person pages keep their behaviour. Links that pointed at the removed pages go to the library view that replaces them (e.g. Continue watching's empty text "Start a series on its page" becomes the library's empty text for Currently watching).
+
+### Hidden mode and the full build
+Nothing new tells normal mode something is hidden: the badge count, the progress lines and the needs-input badge come from session-filtered responses; no new property, parameter or text names hiding. Full-mode UI stays in the `*.full.*` files: `list-options` changes its output to filter conditions in both files (same API), and the build check stays green.
+
+### Decisions U1–U4 (proposed, waiting for the user's approval)
+- **U1** Logout stays in the bar (one word); More holds Trash, Export, Import.
+- **U2** Add is a dialog (the preview and the duplicate warning need room), full screen on a phone.
+- **U3** One request path: everything through the search endpoint with fixed extra conditions; three sort-only keys in the search. No new filter query path.
+- **U4** Heading "Movies and series", "Library" in the bar and the tab title.
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").
@@ -458,6 +509,7 @@ Nothing new: the trailer is a column of the entry, so it is only in responses fo
 14. **Review of the actors feature** and the approved fixes.
 15. **Composer:** Feature 6 (migration V6, the REFERENCE field, TMDB composer on the preview and the comparison screen, form and search, export file version 3).
 16. **Trailer:** Feature 7 (migration V7, the TRAILER field, TMDB videos, the trailer overlay on the form, preview, comparison screen and detail page, security headers, export file version 4).
+17. **UI rework:** Feature 8 (one library page with title search, Advanced panel, quick filters and the add dialog; top bar Library, Tasks, More, Logout).
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.
