@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
@@ -24,6 +25,7 @@ import { PersonOptionsService } from '../../services/person-options.service';
 import { PersonService } from '../../services/person.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
 import { Season } from '../../models/tmdb.model';
@@ -45,6 +47,7 @@ import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestio
   imports: [
     MatButtonModule,
     MatChipsModule,
+    MatIconModule,
     RouterLink,
     CastAddComponent,
     CastListComponent,
@@ -68,6 +71,7 @@ export class DetailPage implements OnInit {
   private readonly castService = inject(CastService);
   private readonly personService = inject(PersonService);
   private readonly personOptions = inject(PersonOptionsService);
+  private readonly trailers = inject(TrailerService);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -113,7 +117,11 @@ export class DetailPage implements OnInit {
     }
     return this.fieldService
       .fieldsFor(e.type)
-      .filter((f) => f.widget !== 'chips' && !isEntryOption(f) && f.key !== 'title' && e.fieldStates[f.key])
+      // the trailer (step 16) has its own button instead of a row
+      .filter(
+        (f) =>
+          f.widget !== 'chips' && f.widget !== 'trailer' && !isEntryOption(f) && f.key !== 'title' && e.fieldStates[f.key],
+      )
       .map((f) => {
         const value = fieldValueOf(e, f.key)!;
         return {
@@ -124,6 +132,11 @@ export class DetailPage implements OnInit {
         };
       });
   });
+
+  /** Plays a trailer key in the overlay (step 16): the entry's, or a link typed in the edit form. */
+  protected playTrailer(key: string | null | undefined): void {
+    this.trailers.open(key);
+  }
 
   protected readonly labelGroups = computed<{ title: string; labels: Label[] }[]>(() => {
     const e = this.entry();

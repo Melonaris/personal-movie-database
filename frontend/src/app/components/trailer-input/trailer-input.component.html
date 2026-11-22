@@ -1,0 +1,22 @@
+<div class="trailer-input" [attr.data-field]="field().key">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="link">
+    <mat-label>{{ field().label }}</mat-label>
+    <input
+      matInput
+      type="url"
+      inputmode="url"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder="https://www.youtube.com/watch?v=…"
+      [value]="text()"
+      (input)="onInput($any($event.target).value)"
+      [attr.aria-invalid]="invalid()"
+    />
+    @if (invalid()) {
+      <mat-hint class="link-error" role="alert">{{ error }}</mat-hint>
+    } @else {
+      <mat-hint>A YouTube link</mat-hint>
+    }
+  </mat-form-field>
+  <button mat-stroked-button type="button" class="preview" [disabled]="!key()" (click)="play()">Preview</button>
+</div>

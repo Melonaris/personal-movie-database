@@ -9,7 +9,8 @@
   @if (entry(); as e) {
     @if (diff(); as d) {
       <p class="hint">Only the fields where TMDB differs from your entry. Tick what you want to take over.</p>
-      <app-tmdb-diff [fields]="fields()" [entry]="e" [diff]="d" [busy]="busy()" (take)="take($event)" (cancelled)="back()" />
+      <app-tmdb-diff [fields]="fields()" [entry]="e" [diff]="d" [busy]="busy()" (take)="take($event)" (cancelled)="back()"
+        (trailerPreview)="playTrailer($event)" />
     } @else if (!error()) {
       <mat-progress-bar mode="indeterminate" />
     }

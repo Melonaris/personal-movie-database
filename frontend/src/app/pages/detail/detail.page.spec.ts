@@ -10,6 +10,8 @@ import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
 import { localDate } from '../../utils/dates';
+import { TrailerService } from '../../services/trailer.service';
+import { TRAILER } from '../../testing/test-fields';
 import { DetailPage } from './detail.page';
 
 describe('DetailPage', () => {
@@ -65,6 +67,25 @@ describe('DetailPage', () => {
     expect(el().querySelector('[data-field=originalTitle]')?.textContent).toBe('unknown');
     expect(el().querySelector('[data-field=description]')?.textContent).toBe('needs input');
     expect(el().querySelector('[data-label=crime]')).not.toBeNull();
+  });
+
+  it('step 16: a Trailer button only with a trailer; it plays in the overlay, not as a field row', async () => {
+    await render([...NORMAL_FIELDS, TRAILER], {
+      ...normalEntry('e1', 'Heat'),
+      trailer: 'dQw4w9WgXcQ',
+      fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
+    });
+    expect(el().querySelector('[data-field=trailer]')).toBeNull();
+    const button = el().querySelector('button.trailer') as HTMLButtonElement;
+    expect(button.textContent).toContain('Trailer');
+    const open = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
+    button.click();
+    expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ');
+  });
+
+  it('step 16: no Trailer button without a trailer', async () => {
+    await render([...NORMAL_FIELDS, TRAILER], normalEntry('e1', 'Heat'));
+    expect(el().querySelector('button.trailer')).toBeNull();
   });
 
   it('links entries with a TMDB id to the comparison screen', async () => {

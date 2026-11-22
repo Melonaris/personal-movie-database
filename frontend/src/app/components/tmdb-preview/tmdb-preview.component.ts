@@ -17,6 +17,7 @@ import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.co
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
+import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
 /** One row of the preview. */
@@ -48,6 +49,7 @@ interface PreviewRow {
     ValueOrUnknownComponent,
     LabelChipsComponent,
     ReferenceInputComponent,
+    TrailerInputComponent,
     EntryCardComponent,
     EntryOptionsComponent,
     CastPickerComponent,
@@ -70,6 +72,8 @@ export class TmdbPreviewComponent {
   readonly saved = output<EntryRequest>();
   readonly cancelled = output<void>();
   readonly labelSearch = output<LabelSearch>();
+  /** A trailer key to play (step 16): TMDB's, or the overwrite link as typed; the page opens the overlay. */
+  readonly trailerPreview = output<string>();
 
   /** Unticked "apply" checkboxes (key → false). */
   protected readonly apply = signal<Record<string, boolean>>({});

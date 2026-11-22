@@ -10,6 +10,7 @@ import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
+import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
 /** Shown for a field the create form still needs. */
@@ -34,7 +35,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, EntryOptionsComponent, MatButtonModule],
+  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -62,6 +63,8 @@ export class EntryFormComponent {
   readonly saved = output<EntryRequest>();
   readonly cancelled = output<void>();
   readonly labelSearch = output<LabelSearch>();
+  /** The key of the trailer link as typed (step 16), to play without saving; the page opens the overlay. */
+  readonly trailerPreview = output<string>();
 
   protected readonly values = signal<Record<string, FieldValue>>({});
   protected readonly localErrors = signal<FieldErrors>({});

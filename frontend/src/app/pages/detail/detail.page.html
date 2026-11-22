@@ -3,6 +3,12 @@
   <p>This entry doesn't exist.</p>
 } @else if (entry(); as e) {
   <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
+  @if (!editing() && e.trailer) {
+    <button mat-stroked-button type="button" class="trailer" (click)="playTrailer(e.trailer)">
+      <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
+      Trailer
+    </button>
+  }
   @if (editing()) {
     <app-entry-form
       [fields]="fields()"
@@ -19,6 +25,7 @@
       [busy]="busy()"
       (saved)="save($event)"
       (cancelled)="editing.set(false)"
+      (trailerPreview)="playTrailer($event)"
     />
   } @else {
     <dl class="fields">

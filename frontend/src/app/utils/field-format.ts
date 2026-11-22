@@ -1,6 +1,7 @@
 import { FieldDef, FieldValue } from '../models/field.model';
 import { Entry } from '../models/entry.model';
 import { MISSING, fieldValueOf, known } from './field-values';
+import { TRAILER_LINK_ERROR, isTrailerKey, trailerKey, watchUrl } from './trailer-link';
 
 /** Shown for a MISSING field that needs input (it is an open task). */
 export const NEEDS_INPUT = 'needs input';
@@ -32,6 +33,9 @@ function formatKnown(field: FieldDef, v: unknown): string {
       return v ? 'Yes' : 'No';
     case 'MULTI':
       return Array.isArray(v) ? v.join(', ') : String(v);
+    case 'TRAILER':
+      // step 16: a stored key is shown as its YouTube link
+      return isTrailerKey(v) ? watchUrl(v) : String(v);
     default:
       return String(v);
   }
@@ -74,6 +78,9 @@ export function parseInput(field: FieldDef, raw: string): FieldValue {
           .map((s) => s.trim())
           .filter((s) => s !== ''),
       );
+    case 'TRAILER':
+      // step 16: an accepted link becomes its key; anything else stays as typed, for validateFieldValue
+      return known(trailerKey(raw) ?? raw);
     default:
       return known(raw);
   }
@@ -86,6 +93,9 @@ export function inputText(field: FieldDef, value: FieldValue | null | undefined)
   }
   if (field.valueType === 'MULTI' && Array.isArray(value.value)) {
     return value.value.join(', ');
+  }
+  if (field.valueType === 'TRAILER' && isTrailerKey(value.value)) {
+    return watchUrl(value.value);
   }
   return String(value.value);
 }
@@ -127,6 +137,8 @@ export function validateFieldValue(field: FieldDef, value: FieldValue | null | u
       return field.options.some((o) => o.value === v)
         ? null
         : `${field.label} must be one of ${field.options.map((o) => o.label).join(', ')}`;
+    case 'TRAILER':
+      return isTrailerKey(v) ? null : TRAILER_LINK_ERROR;
     default:
       return null;
   }

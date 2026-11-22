@@ -7,6 +7,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
 import { TmdbService } from '../../services/tmdb.service';
+import { TrailerService } from '../../services/trailer.service';
 import { readableErrors } from '../../utils/api-error';
 import { errorsOf } from '../../utils/field-values';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
@@ -28,6 +29,7 @@ export class RefreshPage implements OnInit {
   private readonly entries = inject(EntryService);
   private readonly tmdb = inject(TmdbService);
   private readonly fieldService = inject(FieldService);
+  private readonly trailers = inject(TrailerService);
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly fields = this.fieldService.fields;
@@ -63,6 +65,11 @@ export class RefreshPage implements OnInit {
         this.error.set(readableErrors(errorsOf(err)).join(' '));
       },
     });
+  }
+
+  /** Plays a trailer key in the overlay (step 16): TMDB's or the entry's. */
+  playTrailer(key: string): void {
+    this.trailers.open(key);
   }
 
   back(): void {

@@ -18,6 +18,7 @@ import {
   STATUS,
   TAGS,
   TITLE,
+  TRAILER,
 } from '../testing/test-fields';
 
 describe('formatFieldValue', () => {
@@ -97,5 +98,25 @@ describe('validateFieldValue', () => {
     expect(validateFieldValue(DESCRIPTION, UNKNOWN)).toBeNull();
     expect(validateFieldValue(DESCRIPTION, MISSING)).toBeNull();
     expect(validateFieldValue(TAGS, UNKNOWN)).toBe('Tags cannot be unknown');
+  });
+});
+
+describe('the trailer field (step 16)', () => {
+  it('shows and edits a stored key as its watch link', () => {
+    expect(formatFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(inputText(TRAILER, known('dQw4w9WgXcQ'))).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(formatFieldValue(TRAILER, MISSING)).toBe('');
+  });
+
+  it('parses an accepted link to its key and keeps anything else as typed', () => {
+    expect(parseInput(TRAILER, ' https://youtu.be/dQw4w9WgXcQ ')).toEqual(known('dQw4w9WgXcQ'));
+    expect(parseInput(TRAILER, 'https://vimeo.com/1')).toEqual(known('https://vimeo.com/1'));
+    expect(parseInput(TRAILER, '  ')).toEqual(MISSING);
+  });
+
+  it('only a key is valid', () => {
+    expect(validateFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBeNull();
+    expect(validateFieldValue(TRAILER, known('https://vimeo.com/1'))).toBe('Not a YouTube video link');
+    expect(validateFieldValue(TRAILER, MISSING)).toBeNull();
   });
 });

@@ -82,6 +82,7 @@
         (labelSearch)="searchLabels($event)"
         (saved)="create($event)"
         (cancelled)="backToResults()"
+        (trailerPreview)="playTrailer($event)"
       />
     }
   }
@@ -104,6 +105,7 @@
       (labelSearch)="searchLabels($event)"
       (saved)="create($event)"
       (cancelled)="back()"
+      (trailerPreview)="playTrailer($event)"
     />
   }
 }

@@ -58,7 +58,7 @@ export function trailerKey(raw: string | null | undefined): string | null {
 }
 
 /** Whether `s` is exactly a YouTube video key (no trimming). */
-export function isTrailerKey(s: string | null | undefined): s is string {
+export function isTrailerKey(s: unknown): s is string {
   return typeof s === 'string' && BARE_KEY.test(s);
 }
 

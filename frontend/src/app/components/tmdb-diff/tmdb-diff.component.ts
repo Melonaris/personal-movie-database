@@ -46,6 +46,8 @@ export class TmdbDiffComponent {
 
   readonly take = output<EntryRequest>();
   readonly cancelled = output<void>();
+  /** A trailer key to play (step 16): TMDB's or the entry's; the page opens the overlay. */
+  readonly trailerPreview = output<string>();
 
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   /** The Cast section's changes (step 13, R60), sent as `addCast` / `removeCast` with the same save. */

@@ -17,6 +17,13 @@
         [suggestions]="composerSuggestions()"
         (search)="labelSearch.emit({ kind: 'composer', query: $event })"
       />
+    } @else if (f.widget === 'trailer') {
+      <app-trailer-input
+        [field]="f"
+        [value]="valueOf(f.key)"
+        (valueChange)="set(f.key, $event)"
+        (preview)="trailerPreview.emit($event)"
+      />
     } @else {
       <app-value-or-unknown [field]="f" [value]="valueOf(f.key)" (valueChange)="set(f.key, $event)" />
     }

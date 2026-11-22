@@ -4,7 +4,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
 import { TEST_CAST_ATTACHED, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
-import { COMPOSER } from '../../testing/test-fields';
+import { COMPOSER, TRAILER } from '../../testing/test-fields';
 
 describe('TmdbDiffComponent', () => {
   let fixture: ComponentFixture<TmdbDiffComponent>;
@@ -171,5 +171,59 @@ describe('TmdbDiffComponent: the composer (step 15)', () => {
     cmp().toggle('composer', true);
     expect(cmp().submit()).toBe(true);
     expect(emitted[0]).toEqual({ tmdbComposerId: 1639821 });
+  });
+});
+
+describe('TmdbDiffComponent: the trailer (step 16)', () => {
+  let fixture: ComponentFixture<TmdbDiffComponent>;
+  let emitted: EntryRequest[];
+  let played: string[];
+  const entry: Entry = {
+    ...normalEntry('e1', 'Heat'),
+    trailer: 'dQw4w9WgXcQ',
+    fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
+  };
+  const diff: TmdbDiff = {
+    entryId: 'e1',
+    tmdbId: 949,
+    differing: ['trailer'],
+    current: { type: 'MOVIE', tmdbId: 949, trailer: 'dQw4w9WgXcQ' },
+    tmdb: { type: 'MOVIE', tmdbId: 949, trailer: '14oNcFxiVaQ' },
+  };
+
+  async function render(e: Entry = entry, d: TmdbDiff = diff) {
+    fixture = TestBed.createComponent(TmdbDiffComponent);
+    fixture.componentRef.setInput('fields', [...TMDB_FIELDS, TRAILER]);
+    fixture.componentRef.setInput('entry', e);
+    fixture.componentRef.setInput('diff', d);
+    emitted = [];
+    played = [];
+    fixture.componentInstance.take.subscribe((r) => emitted.push(r));
+    fixture.componentInstance.trailerPreview.subscribe((k) => played.push(k));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+
+  it("shows both links with a Preview each, nothing ticked, TMDB's taken over by its key", async () => {
+    await render();
+    expect(el().querySelector('[data-row=trailer] .current')?.textContent).toContain('watch?v=dQw4w9WgXcQ');
+    expect(el().querySelector('[data-row=trailer] .tmdb')?.textContent).toContain('watch?v=14oNcFxiVaQ');
+    (el().querySelector('[data-row=trailer] button.tmdb-trailer') as HTMLButtonElement).click();
+    (el().querySelector('[data-row=trailer] button.current-trailer') as HTMLButtonElement).click();
+    expect(played).toEqual(['14oNcFxiVaQ', 'dQw4w9WgXcQ']);
+    expect(cmp().submit()).toBe(false);
+    cmp().toggle('trailer', true);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0]).toEqual({ trailer: '14oNcFxiVaQ' });
+  });
+
+  it('an entry without a trailer has only the Preview of TMDB', async () => {
+    const none: Entry = { ...normalEntry('e1', 'Heat'), fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'MISSING' } };
+    await render(none, { ...diff, current: { type: 'MOVIE', tmdbId: 949 } });
+    expect(el().querySelector('[data-row=trailer] button.current-trailer')).toBeNull();
+    expect(el().querySelector('[data-row=trailer] button.tmdb-trailer')).not.toBeNull();
   });
 });

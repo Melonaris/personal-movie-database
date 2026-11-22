@@ -6,7 +6,7 @@ import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { EntryFormComponent, LabelSearch } from './entry-form.component';
-import { COMPOSER } from '../../testing/test-fields';
+import { COMPOSER, TRAILER } from '../../testing/test-fields';
 
 @Component({
   imports: [EntryFormComponent],
@@ -19,6 +19,7 @@ import { COMPOSER } from '../../testing/test-fields';
     [only]="only()"
     (saved)="saved.set($event)"
     (labelSearch)="searched.set($event)"
+    (trailerPreview)="played.set($event)"
   />`,
 })
 class Host {
@@ -28,6 +29,7 @@ class Host {
   readonly source = signal<object | null>(null);
   readonly only = signal<string[] | null>(null);
   readonly saved = signal<EntryRequest | null>(null);
+  readonly played = signal<string | null>(null);
   readonly searched = signal<LabelSearch | null>(null);
 }
 
@@ -191,5 +193,83 @@ describe('EntryFormComponent: the composer (step 15)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('EntryFormComponent: the trailer (step 16)', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+
+  async function render(initial: Record<string, FieldValue> = {}, creating = false) {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.fields.set([...NORMAL_FIELDS, TRAILER]);
+    host.creating.set(creating);
+    host.initial.set(initial);
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const form = () => fixture.debugElement.children[0].componentInstance as EntryFormComponent;
+
+  async function type(text: string) {
+    const input = el().querySelector('app-trailer-input input') as HTMLInputElement;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  it('renders the trailer as a link input with a Preview button', async () => {
+    await render({ title: known('Heat'), trailer: known('dQw4w9WgXcQ') });
+    expect(el().querySelector('app-trailer-input [data-field=trailer]')).not.toBeNull();
+    expect((el().querySelector('app-trailer-input input') as HTMLInputElement).value).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+  });
+
+  it('sends a typed link as its key, and a cleared one as null', async () => {
+    await render({ title: known('Heat'), trailer: known('dQw4w9WgXcQ') });
+    await type('https://www.youtube.com/watch?v=a-b_c-d_e-f&t=1');
+    expect(form().submit()).toBe(true);
+    expect(host.saved()).toEqual({ trailer: 'a-b_c-d_e-f' });
+    await type('');
+    form().submit();
+    expect(host.saved()).toEqual({ trailer: null });
+  });
+
+  it('an unchanged trailer is not sent', async () => {
+    await render({ title: known('Heat'), trailer: known('dQw4w9WgXcQ') });
+    form().set('title', known('Heat 2'));
+    form().submit();
+    expect(host.saved()).toEqual({ title: 'Heat 2' });
+  });
+
+  it('refuses to save a link that is not YouTube', async () => {
+    await render({ title: known('Heat') });
+    await type('https://vimeo.com/76979871');
+    expect(form().submit()).toBe(false);
+    fixture.detectChanges();
+    expect(el().querySelector('[data-error-for=trailer]')?.textContent).toContain('Not a YouTube video link');
+    expect(host.saved()).toBeNull();
+  });
+
+  it('Preview hands the key of the typed link to the page, before saving', async () => {
+    await render({ title: known('Heat') }, true);
+    await type('youtu.be/dQw4w9WgXcQ');
+    (el().querySelector('app-trailer-input button.preview') as HTMLButtonElement).click();
+    expect(host.played()).toBe('dQw4w9WgXcQ');
+    expect(host.saved()).toBeNull();
+  });
+
+  it('a new entry without a trailer can be saved (it is never a task)', async () => {
+    await render({}, true);
+    form().set('title', known('Heat'));
+    form().set('status', known('WATCHED'));
+    for (const key of ['originalTitle', 'releaseDate', 'description', 'runtimeMinutes', 'rating']) {
+      form().set(key, UNKNOWN);
+    }
+    expect(form().submit()).toBe(true);
+    expect(host.saved()?.trailer).toBeUndefined();
   });
 });

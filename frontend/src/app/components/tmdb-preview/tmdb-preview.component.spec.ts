@@ -7,7 +7,7 @@ import { HIDDEN_FIELD } from '../../testing/test-entries';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { TmdbPreviewComponent } from './tmdb-preview.component';
-import { COMPOSER } from '../../testing/test-fields';
+import { COMPOSER, TRAILER } from '../../testing/test-fields';
 
 describe('TmdbPreviewComponent', () => {
   let fixture: ComponentFixture<TmdbPreviewComponent>;
@@ -270,5 +270,70 @@ describe('TmdbPreviewComponent: the composer (step 15)', () => {
     cmp().submit();
     expect(emitted[0].composer).toBeUndefined();
     expect(emitted[0].tmdbComposerId).toBeUndefined();
+  });
+});
+
+describe('TmdbPreviewComponent: the trailer (step 16)', () => {
+  let fixture: ComponentFixture<TmdbPreviewComponent>;
+  let emitted: EntryRequest[];
+  let played: string[];
+
+  async function render(tmdb: TmdbValues) {
+    fixture = TestBed.createComponent(TmdbPreviewComponent);
+    fixture.componentRef.setInput('fields', [...TMDB_FIELDS, TRAILER]);
+    fixture.componentRef.setInput('tmdb', tmdb);
+    emitted = [];
+    played = [];
+    fixture.componentInstance.saved.subscribe((r) => emitted.push(r));
+    fixture.componentInstance.trailerPreview.subscribe((k) => played.push(k));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+  const row = (key: string) => cmp().rows().find((r) => r.field.key === key)!;
+
+  it("takes TMDB's trailer by default, shows its link and previews it", async () => {
+    await render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' });
+    expect(row('trailer').applied).toBe(true);
+    expect(el().querySelector('[data-tmdb-value=trailer]')?.textContent).toContain(
+      'https://www.youtube.com/watch?v=14oNcFxiVaQ',
+    );
+    (el().querySelector('[data-row=trailer] button.trailer-preview') as HTMLButtonElement).click();
+    expect(played).toEqual(['14oNcFxiVaQ']);
+    cmp().setOwn('status', known('WATCHED'));
+    for (const key of ['rating']) {
+      cmp().setOwn(key, UNKNOWN);
+    }
+    cmp().submit();
+    expect(emitted[0].trailer).toBe('14oNcFxiVaQ');
+  });
+
+  it('unticked, a typed link is previewed and sent as its key', async () => {
+    await render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' });
+    cmp().setApplied(row('trailer'), false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = el().querySelector('[data-row=trailer] app-trailer-input input') as HTMLInputElement;
+    input.value = 'https://youtu.be/dQw4w9WgXcQ';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (el().querySelector('[data-row=trailer] app-trailer-input button.preview') as HTMLButtonElement).click();
+    expect(played).toEqual(['dQw4w9WgXcQ']);
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().setOwn('rating', UNKNOWN);
+    cmp().submit();
+    expect(emitted[0].trailer).toBe('dQw4w9WgXcQ');
+  });
+
+  it('without a TMDB trailer the row is an empty link input and nothing is sent', async () => {
+    await render(HEAT_PREVIEW);
+    expect(row('trailer').tmdb).toBeUndefined();
+    expect(el().querySelector('[data-row=trailer] button.trailer-preview')).toBeNull();
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().setOwn('rating', UNKNOWN);
+    cmp().submit();
+    expect(emitted[0].trailer).toBeUndefined();
   });
 });

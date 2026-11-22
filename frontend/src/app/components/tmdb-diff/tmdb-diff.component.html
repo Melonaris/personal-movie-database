@@ -23,7 +23,14 @@
               />
             </td>
             <th scope="row">{{ row.label }}</th>
-            <td class="current">{{ row.current }}</td>
+            <td class="current">
+              {{ row.current }}
+              @if (row.key === 'trailer' && diff().current.trailer; as key) {
+                <button mat-stroked-button type="button" class="trailer-preview current-trailer" (click)="trailerPreview.emit(key)">
+                  Preview
+                </button>
+              }
+            </td>
             <td class="tmdb">
               @if (row.key === 'composer' && composers().length > 1) {
                 <select class="composer-choice" aria-label="Composer from TMDB" (change)="chooseComposer($event)">
@@ -33,6 +40,11 @@
                 </select>
               } @else {
                 {{ row.tmdb }}
+              }
+              @if (row.key === 'trailer' && diff().tmdb.trailer; as key) {
+                <button mat-stroked-button type="button" class="trailer-preview tmdb-trailer" (click)="trailerPreview.emit(key)">
+                  Preview
+                </button>
               }
             </td>
           </tr>

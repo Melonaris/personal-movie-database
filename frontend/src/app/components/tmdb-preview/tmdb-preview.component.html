@@ -27,6 +27,11 @@
             } @else {
               <span>{{ row.tmdbText }}</span>
             }
+            @if (f.key === 'trailer' && tmdb().trailer; as key) {
+              <button mat-stroked-button type="button" class="trailer-preview" (click)="trailerPreview.emit(key)">
+                Preview
+              </button>
+            }
           </div>
         } @else if (f.widget === 'chips') {
           <app-label-chips
@@ -43,6 +48,13 @@
             (valueChange)="setOwn(f.key, $event)"
             [suggestions]="composerSuggestions()"
             (search)="labelSearch.emit({ kind: 'composer', query: $event })"
+          />
+        } @else if (f.widget === 'trailer') {
+          <app-trailer-input
+            [field]="f"
+            [value]="ownValue(f.key)"
+            (valueChange)="setOwn(f.key, $event)"
+            (preview)="trailerPreview.emit($event)"
           />
         } @else {
           <app-value-or-unknown [field]="f" [value]="ownValue(f.key)" (valueChange)="setOwn(f.key, $event)" />

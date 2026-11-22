@@ -16,6 +16,7 @@ import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { TmdbService } from '../../services/tmdb.service';
+import { TrailerService } from '../../services/trailer.service';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
@@ -55,6 +56,7 @@ export class AddPage implements OnInit {
   private readonly fieldService = inject(FieldService);
   private readonly labelService = inject(LabelService);
   private readonly router = inject(Router);
+  private readonly trailers = inject(TrailerService);
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly stepLabels: { step: AddStep; label: string }[] = [
@@ -228,6 +230,11 @@ export class AddPage implements OnInit {
 
   searchLabels(search: LabelSearch): void {
     this.labels.search(search.kind, search.query);
+  }
+
+  /** Plays a trailer key in the overlay (step 16): TMDB's, or a link as typed; nothing is saved. */
+  playTrailer(key: string): void {
+    this.trailers.open(key);
   }
 
   back(): void {

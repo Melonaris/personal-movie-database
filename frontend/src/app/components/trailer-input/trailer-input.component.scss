@@ -1,0 +1,19 @@
+.trailer-input {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.link {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.preview {
+  margin-top: 8px;
+}
+
+.link-error {
+  color: var(--mat-sys-error);
+}
