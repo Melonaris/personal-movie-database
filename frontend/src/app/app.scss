@@ -1,4 +1,13 @@
-.brand { font-weight: 500; margin-right: 24px; }
+.brand {
+  font-weight: 500;
+  margin-right: 24px;
+  color: inherit;
+  text-decoration: none;
+}
+.brand-short {
+  display: none;
+}
 .spacer { flex: 1 1 auto; }
-a.active { text-decoration: underline; }
+a.active,
+button.active { text-decoration: underline; }
 main { padding: 16px; }

@@ -1,32 +1,133 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
 import { AuthService } from './services/auth.service';
+import { TaskService } from './services/task.service';
 
+/** How long the More menu stays open after the pointer left the button and the menu. */
+export const HOVER_CLOSE_MS = 200;
+
+/** The routes the More menu holds; the button is highlighted on them. */
+const MORE_ROUTES = ['/trash', '/export', '/import'];
+
+/**
+ * The top bar (plan.md → Feature 8): Library, Tasks (with the number of entries with open tasks), More (Trash, Export,
+ * Import) and Logout. More is a Material menu: it opens on click, tap and keyboard like any Material menu, and also
+ * while a mouse hovers over it.
+ */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatToolbarModule, MatButtonModule],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    MatToolbarModule,
+    MatButtonModule,
+    MatBadgeModule,
+    MatIconModule,
+    MatMenuModule,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly tasks = inject(TaskService);
 
   protected readonly loggedIn = this.auth.loggedIn;
-  protected readonly links = [
-    { path: '/', label: 'Library', exact: true },
-    { path: '/continue', label: 'Continue watching', exact: false },
-    { path: '/add', label: 'Add', exact: false },
-    { path: '/search', label: 'Search', exact: false },
-    { path: '/tasks', label: 'Tasks', exact: false },
-    { path: '/trash', label: 'Trash', exact: false },
-    { path: '/export', label: 'Export', exact: false },
-    { path: '/import', label: 'Import', exact: false },
-  ];
+  /** The number of entries with open tasks (the same session-filtered data as the Tasks page); 0 = no badge. */
+  readonly taskCount = signal(0);
+  /** Counts the finished navigations, so the badge is loaded again after each one. */
+  private readonly navigations = signal(0);
+  private readonly url = signal(this.router.url);
+  /** More is highlighted while Trash, Export or Import is the active route. */
+  protected readonly moreActive = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    return MORE_ROUTES.some((r) => path === r || path.startsWith(`${r}/`));
+  });
+  protected readonly more = viewChild(MatMenuTrigger);
+  private closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Loads of the count go through here; `switchMap` drops an older one. */
+  private readonly countRequests = new Subject<void>();
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((e) => {
+        this.url.set(e.urlAfterRedirects);
+        this.navigations.update((n) => n + 1);
+      });
+    this.countRequests
+      .pipe(
+        switchMap(() => this.tasks.list({ size: 1 }).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((inbox) => this.taskCount.set(inbox.total));
+    // after login and after every navigation (a quick fill, an add or an import shows up when the page is left)
+    effect(() => {
+      this.navigations();
+      if (this.loggedIn()) {
+        untracked(() => this.countRequests.next());
+      } else {
+        untracked(() => this.taskCount.set(0));
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.closeTimer);
+      this.unwatchOutside();
+    });
+  }
+
+  /** A mouse pointer over More opens the menu (touch and pen only click / tap). */
+  protected hoverOpen(event: Event): void {
+    if (!isMouse(event)) return;
+    clearTimeout(this.closeTimer);
+    const trigger = this.more();
+    if (trigger && !trigger.menuOpen) trigger.openMenu();
+  }
+
+  /** The pointer left More or the menu: it closes after a short pause unless the pointer comes back to either. */
+  protected hoverLeave(event: Event): void {
+    if (!isMouse(event)) return;
+    clearTimeout(this.closeTimer);
+    this.closeTimer = setTimeout(() => this.more()?.closeMenu(), HOVER_CLOSE_MS);
+  }
+
+  /**
+   * The menu has no backdrop (a backdrop would cover the button the moment a hover opens it, and the pointer would
+   * "leave" it at once), so a press anywhere else closes it here.
+   */
+  private readonly outside = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (target?.closest('.mat-mdc-menu-panel, .nav-more')) return;
+    this.more()?.closeMenu();
+  };
+
+  protected watchOutside(): void {
+    document.addEventListener('pointerdown', this.outside, true);
+  }
+
+  protected unwatchOutside(): void {
+    document.removeEventListener('pointerdown', this.outside, true);
+  }
 
   /** Logs out; the app is then loaded again at the login page. */
   protected async logout(): Promise<void> {
     await this.auth.logout();
   }
+}
+
+function isMouse(event: Event): boolean {
+  return (event as PointerEvent).pointerType === 'mouse';
 }

@@ -1,49 +1,251 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { App } from './app';
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { App, HOVER_CLOSE_MS } from './app';
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
 
+@Component({ template: '' })
+class Stub {}
+
 describe('App', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<App>;
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        provideRouter([]),
+        provideRouter(
+          ['', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({ path, component: Stub })),
+        ),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PageLoadService, useValue: { load: vi.fn(), reload: vi.fn() } },
         { provide: SESSION_CHANNEL, useValue: null },
       ],
     }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+    document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const text = () => el().textContent ?? '';
+  const tasksRequest = () => http.expectOne((r) => r.url === '/api/tasks' && r.params.get('size') === '1');
+
+  async function loggedIn(total = 0) {
+    const auth = TestBed.inject(AuthService);
+    const login = auth.login('pw');
+    http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
+    await login;
+    fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    tasksRequest().flush({ fields: [], items: [], total, page: 0, size: 1 });
+    await fixture.whenStable();
+  }
+
+  const more = () => el().querySelector('.nav-more') as HTMLButtonElement;
+  const menu = () => document.querySelector('.mat-mdc-menu-panel') as HTMLElement | null;
+  const menuItems = () => [...document.querySelectorAll('.mat-mdc-menu-panel a[mat-menu-item]')] as HTMLElement[];
+  const pointer = (target: Element, type: 'pointerenter' | 'pointerleave', pointerType: string) =>
+    target.dispatchEvent(Object.assign(new Event(type), { pointerType }));
+
   it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
+    fixture = TestBed.createComponent(App);
     expect(fixture.componentInstance).toBeTruthy();
   });
 
   it('shows only the login link while logged out', async () => {
-    const fixture = TestBed.createComponent(App);
+    fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Login');
-    expect(text).not.toContain('Trash');
+    expect(text()).toContain('Login');
+    expect(text()).not.toContain('Trash');
+    expect(text()).not.toContain('Tasks');
+    http.expectNone('/api/tasks');
   });
 
-  it('shows the navigation and logout once logged in', async () => {
-    const auth = TestBed.inject(AuthService);
-    const http = TestBed.inject(HttpTestingController);
-    const login = auth.login('pw');
-    http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
-    await login;
-    const fixture = TestBed.createComponent(App);
+  describe('the bar once logged in', () => {
+    it('has Library, Tasks, More and Logout, and none of the old links', async () => {
+      await loggedIn();
+      const items = [...el().querySelectorAll('nav a, nav button, button.logout')].map((e) => e.textContent?.trim());
+      expect(items).toEqual(['Library', 'Tasks', 'More arrow_drop_down', 'Logout']);
+      for (const gone of ['Continue watching', 'Search', 'Add', 'Trash', 'Export', 'Import']) {
+        expect(text()).not.toContain(gone);
+      }
+      expect((el().querySelector('.nav-library') as HTMLElement).getAttribute('href')).toBe('/');
+      expect((el().querySelector('.nav-tasks') as HTMLElement).getAttribute('href')).toBe('/tasks');
+    });
+  });
+
+  describe('the Tasks badge', () => {
+    const badge = () => el().querySelector('.nav-tasks .mat-badge-content') as HTMLElement | null;
+    const hidden = () => el().querySelector('.nav-tasks')!.classList.contains('mat-badge-hidden');
+
+    it('shows the number of entries with open tasks from /api/tasks', async () => {
+      await loggedIn(4);
+      expect(badge()?.textContent?.trim()).toBe('4');
+      expect(hidden()).toBe(false);
+    });
+
+    it('is hidden at 0', async () => {
+      await loggedIn(0);
+      expect(hidden()).toBe(true);
+      expect(el().querySelector('.nav-tasks')!.textContent).not.toContain('0');
+    });
+
+    it('is loaded again after every navigation', async () => {
+      await loggedIn(2);
+      await TestBed.inject(Router).navigateByUrl('/trash');
+      await fixture.whenStable();
+      tasksRequest().flush({ fields: [], items: [], total: 1, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(badge()?.textContent?.trim()).toBe('1');
+      await TestBed.inject(Router).navigateByUrl('/');
+      await fixture.whenStable();
+      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(hidden()).toBe(true);
+      expect(el().querySelector('.nav-tasks')!.textContent).not.toContain('0');
+    });
+
+    it('a failing request keeps the number it had', async () => {
+      await loggedIn(3);
+      await TestBed.inject(Router).navigateByUrl('/trash');
+      await fixture.whenStable();
+      tasksRequest().flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      expect(badge()?.textContent?.trim()).toBe('3');
+    });
+
+    it('describes itself for screen readers', async () => {
+      await loggedIn(2);
+      expect(el().querySelector('.nav-tasks')?.getAttribute('aria-describedby')).toBeTruthy();
+      expect(document.body.textContent).toContain('2 entries need input');
+    });
+  });
+
+  describe('the More menu', () => {
+    it('opens on click with Trash, Export and Import, each with an icon, and links to their pages', async () => {
+      await loggedIn();
+      expect(menu()).toBeNull();
+      more().click();
+      await fixture.whenStable();
+      expect(menuItems().map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['deleteTrash', 'downloadExport', 'uploadImport']);
+      expect(menuItems().map((i) => i.getAttribute('href'))).toEqual(['/trash', '/export', '/import']);
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+      expect(more().getAttribute('aria-haspopup')).toBe('menu');
+    });
+
+    it('a click on an item goes to the page and closes the menu', async () => {
+      await loggedIn();
+      more().click();
+      await fixture.whenStable();
+      menuItems()[1].click();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/export');
+      await vi.waitFor(() => expect(menu()).toBeNull());
+    });
+
+    it('opens while a mouse hovers over it, not for touch or pen', async () => {
+      await loggedIn();
+      pointer(more(), 'pointerenter', 'touch');
+      pointer(more(), 'pointerenter', 'pen');
+      await fixture.whenStable();
+      expect(menu()).toBeNull();
+      pointer(more(), 'pointerenter', 'mouse');
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+    });
+
+    it('leaving the button and the menu closes it after a short pause; coming back first keeps it', async () => {
+      await loggedIn();
+      pointer(more(), 'pointerenter', 'mouse');
+      await fixture.whenStable();
+      const wait = () => new Promise((r) => setTimeout(r, HOVER_CLOSE_MS + 80));
+      pointer(more(), 'pointerleave', 'mouse');
+      pointer(menuItems()[0], 'pointerenter', 'mouse'); // onto the menu: stays
+      await wait();
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+      pointer(menuItems()[0], 'pointerleave', 'mouse');
+      await wait();
+      await vi.waitFor(() => expect(menu()).toBeNull());
+    });
+
+    it('opens with the keyboard (Enter), moves with the arrow keys, and Escape closes it and returns focus to More', async () => {
+      await loggedIn();
+      more().focus();
+      more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+      more().click(); // the click a browser sends for Enter
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(menuItems()[0]));
+      const key = (code: string, keyCode: number) =>
+        menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, keyCode, bubbles: true }));
+      key('ArrowDown', 40);
+      expect(document.activeElement).toBe(menuItems()[1]);
+      key('ArrowDown', 40);
+      expect(document.activeElement).toBe(menuItems()[2]);
+      key('ArrowUp', 38);
+      expect(document.activeElement).toBe(menuItems()[1]);
+      key('Escape', 27);
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(menu()).toBeNull());
+      expect(document.activeElement).toBe(more());
+    });
+
+    it('a press elsewhere closes it (it has no backdrop)', async () => {
+      await loggedIn();
+      pointer(more(), 'pointerenter', 'mouse');
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+      document.querySelector('main')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await vi.waitFor(() => expect(menu()).toBeNull());
+    });
+
+    it('a press on the button or inside the menu does not close it by itself', async () => {
+      await loggedIn();
+      more().click();
+      await fixture.whenStable();
+      menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      more().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+    });
+
+    it('is highlighted while Trash, Export or Import is the active route', async () => {
+      await loggedIn();
+      const router = TestBed.inject(Router);
+      expect(more().classList.contains('active')).toBe(false);
+      for (const url of ['/trash', '/export', '/import']) {
+        await router.navigateByUrl(url);
+        await fixture.whenStable();
+        tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+        await fixture.whenStable();
+        expect(more().classList.contains('active'), url).toBe(true);
+      }
+      await router.navigateByUrl('/tasks');
+      await fixture.whenStable();
+      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(more().classList.contains('active')).toBe(false);
+    });
+  });
+
+  it('Library and Tasks are highlighted on their own routes', async () => {
+    await loggedIn();
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/tasks');
     await fixture.whenStable();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    for (const label of ['Library', 'Continue watching', 'Add', 'Search', 'Tasks', 'Trash', 'Export', 'Import', 'Logout']) {
-      expect(text).toContain(label);
-    }
+    tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el().querySelector('.nav-tasks')?.classList.contains('active')).toBe(true);
+    expect(el().querySelector('.nav-library')?.classList.contains('active')).toBe(false);
   });
 });

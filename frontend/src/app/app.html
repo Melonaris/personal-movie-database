@@ -1,10 +1,53 @@
 <mat-toolbar>
-  <span class="brand">Movie Database</span>
+  <a class="brand" routerLink="/" aria-label="Movie Database, library">
+    <span class="brand-long">Movie Database</span>
+    <span class="brand-short" aria-hidden="true">PMDB</span>
+  </a>
   @if (loggedIn()) {
-    <nav>
-      @for (link of links; track link.path) {
-        <a mat-button [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.exact }">{{ link.label }}</a>
-      }
+    <nav aria-label="Main">
+      <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-library"
+        >Library</a
+      >
+      <a
+        mat-button
+        routerLink="/tasks"
+        routerLinkActive="active"
+        class="nav-tasks"
+        [matBadge]="taskCount() || ''"
+        [matBadgeHidden]="taskCount() === 0"
+        [matBadgeDescription]="taskCount() === 0 ? '' : taskCount() + (taskCount() === 1 ? ' entry needs input' : ' entries need input')"
+        matBadgeSize="small"
+        matBadgeOverlap="false"
+        >Tasks</a
+      >
+      <button
+        mat-button
+        type="button"
+        class="nav-more"
+        [class.active]="moreActive()"
+        [matMenuTriggerFor]="moreMenu"
+        (pointerenter)="hoverOpen($event)"
+        (pointerleave)="hoverLeave($event)"
+        (menuOpened)="watchOutside()"
+        (menuClosed)="unwatchOutside()"
+      >
+        More
+        <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
+      </button>
+      <mat-menu #moreMenu="matMenu" class="more-menu" xPosition="before" [hasBackdrop]="false">
+        <a mat-menu-item routerLink="/trash" class="more-trash" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+          <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
+          <span>Trash</span>
+        </a>
+        <a mat-menu-item routerLink="/export" class="more-export" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+          <mat-icon fontSet="material-symbols-outlined">download</mat-icon>
+          <span>Export</span>
+        </a>
+        <a mat-menu-item routerLink="/import" class="more-import" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+          <mat-icon fontSet="material-symbols-outlined">upload</mat-icon>
+          <span>Import</span>
+        </a>
+      </mat-menu>
     </nav>
   }
   <span class="spacer"></span>

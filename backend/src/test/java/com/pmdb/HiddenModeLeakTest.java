@@ -582,6 +582,9 @@ class HiddenModeLeakTest {
 		assertThat(inbox.get("total").asLong()).isEqualTo(1);
 		assertThat(inbox.get("fields").toString()).isEqualTo("[{\"key\":\"description\",\"count\":1}]");
 		assertThat(read(api.get(normal, "/api/tasks?page=1&size=1")).get("items")).isEmpty();
+		// the top bar's badge (step 17) is this total from a one-item page: a hidden entry with open tasks is not counted
+		assertThat(read(api.get(normal, "/api/tasks?size=1")).get("total").asLong()).isEqualTo(1);
+		assertThat(read(api.get(full, "/api/tasks?size=1")).get("total").asLong()).isEqualTo(3);
 		// "hidden" as a field filter is rejected exactly like a field that doesn't exist
 		assertThat(api.get(normal, "/api/tasks?field=hidden").getContentAsString())
 			.isEqualTo(api.get(normal, "/api/tasks?field=nope").getContentAsString());
