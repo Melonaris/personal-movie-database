@@ -7,15 +7,17 @@ import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, map, of, Subject, switchMap } from 'rxjs';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { ListOptionsComponent } from '../../components/list-options/list-options.component';
 import { Entry } from '../../models/entry.model';
+import { ContinueWatchingItem } from '../../models/watch.model';
 import { EntryType } from '../../models/field.model';
 import { FilterCondition, SearchRequest, SortDir } from '../../models/search.model';
 import { FieldService } from '../../services/field.service';
 import { SearchService } from '../../services/search.service';
-import { describeEntry } from '../../utils/field-format';
+import { WatchService } from '../../services/watch.service';
+import { describeEntry, hasOpenTask } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
 import { readableErrors } from '../../utils/api-error';
 import {
@@ -32,6 +34,7 @@ import {
   toLibraryParams,
 } from '../../utils/library-query';
 import { fieldLabel } from '../../utils/search-query';
+import { formatProgress } from '../../utils/watch-format';
 
 /** How long the title input waits after the last keystroke before it filters the list. */
 export const TYPING_DELAY_MS = 300;
@@ -61,6 +64,7 @@ export const TYPING_DELAY_MS = 300;
 })
 export class ListPage implements OnInit {
   private readonly searchService = inject(SearchService);
+  private readonly watchService = inject(WatchService);
   private readonly fieldService = inject(FieldService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -75,6 +79,8 @@ export class ListPage implements OnInit {
   /** The list options' extra conditions (not part of the URL). */
   readonly options = signal<FilterCondition[]>([]);
   readonly entries = signal<Entry[]>([]);
+  /** Entry id → the progress line of a series being watched (from GET /api/continue-watching). */
+  readonly progress = signal<ReadonlyMap<string, string>>(new Map());
   readonly total = signal(0);
   readonly loaded = signal(false);
   readonly errors = signal<string[]>([]);
@@ -117,6 +123,7 @@ export class ListPage implements OnInit {
       .pipe(
         switchMap((request) =>
           this.searchService.search(request).pipe(
+            switchMap((p) => this.withProgress(p.items).pipe(map((progress) => ({ p, progress })))),
             catchError((err: unknown) => {
               this.showErrors(errorsOf(err, 'Could not load the list.'));
               return EMPTY;
@@ -125,8 +132,9 @@ export class ListPage implements OnInit {
         ),
         takeUntilDestroyed(),
       )
-      .subscribe((p) => {
+      .subscribe(({ p, progress }) => {
         this.entries.set(p.items);
+        this.progress.set(progress);
         this.total.set(p.total);
         this.loaded.set(true);
         this.errors.set([]);
@@ -222,6 +230,30 @@ export class ListPage implements OnInit {
   }
 
   // --- display -----------------------------------------------------------------------------------------------------
+
+  /**
+   * The progress lines of the series in the list that are being watched. The continue-watching request is only made when
+   * the page has such a series, and a failure only leaves the lines out.
+   */
+  private withProgress(items: Entry[]) {
+    if (!items.some((e) => e.watchthroughStatus === 'IN_PROGRESS')) return of<ReadonlyMap<string, string>>(new Map());
+    return this.watchService.continueWatching().pipe(
+      map((list: ContinueWatchingItem[]) => new Map(list.map((i) => [i.entry.id, formatProgress(i.watchthrough)]))),
+      catchError(() => of<ReadonlyMap<string, string>>(new Map())),
+    );
+  }
+
+  /** The line under a series being watched: "Watching · S1E6 of 9 · 13/24 episodes". */
+  protected progressLine(e: Entry): string | null {
+    if (e.watchthroughStatus !== 'IN_PROGRESS') return null;
+    const progress = this.progress().get(e.id);
+    return progress ? `Watching · ${progress}` : 'Watching';
+  }
+
+  /** An entry with an open task (the Tasks page's rule) gets a "Needs input" badge. */
+  protected needsInput(e: Entry): boolean {
+    return hasOpenTask(e, this.fields());
+  }
 
   protected describe(e: Entry): string {
     return describeEntry(e, this.statusField());

@@ -67,8 +67,16 @@
 <mat-nav-list>
   @for (e of entries(); track e.id) {
     <a mat-list-item [routerLink]="['/entries', e.id]" class="entry-row" [attr.data-id]="e.id">
-      <span matListItemTitle>{{ e.title }} <app-item-badge [item]="e" /></span>
+      <span matListItemTitle
+        >{{ e.title }} <app-item-badge [item]="e" />
+        @if (needsInput(e)) {
+          <span class="needs-input">Needs input</span>
+        }</span
+      >
       <span matListItemLine>{{ describe(e) }}</span>
+      @if (progressLine(e); as line) {
+        <span matListItemLine class="progress">{{ line }}</span>
+      }
     </a>
   } @empty {
     @if (loaded()) {

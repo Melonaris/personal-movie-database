@@ -359,6 +359,70 @@ describe('ListPage', () => {
     });
   });
 
+  describe('progress line and needs-input badge', () => {
+    const running = {
+      id: 'p1',
+      status: 'IN_PROGRESS' as const,
+      currentSeason: 1,
+      currentEpisode: 6,
+      seasonEpisodes: 9,
+      episodesWatched: 13,
+      totalEpisodes: 24,
+      createdAt: '2024-01-01T10:00:00Z',
+    };
+    const series = (id: string, title: string, watchthroughStatus?: 'IN_PROGRESS' | 'FINISHED') => ({
+      ...normalEntry(id, title),
+      type: 'SERIES' as const,
+      ...(watchthroughStatus ? { watchthroughStatus } : {}),
+    });
+    const row = (id: string) => el().querySelector(`.entry-row[data-id="${id}"]`) as HTMLElement;
+
+    it('a series being watched shows its progress line', async () => {
+      await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'IN_PROGRESS'), normalEntry('e2', 'Heat')]), '/?filter=watching');
+      http
+        .expectOne('/api/continue-watching')
+        .flush([{ entry: series('e1', 'Lost', 'IN_PROGRESS'), watchthrough: running }]);
+      await harness.fixture.whenStable();
+      expect(row('e1').querySelector('.progress')?.textContent).toContain('Watching · S1E6 of 9 · 13/24 episodes');
+      expect(row('e2').querySelector('.progress')).toBeNull();
+    });
+
+    it('asks for the progress only when the page has a series being watched', async () => {
+      await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'FINISHED'), normalEntry('e2', 'Heat')]));
+      http.expectNone('/api/continue-watching');
+      expect(el().querySelector('.progress')).toBeNull();
+    });
+
+    it('a series without a running watchthrough in the answer still says it is being watched', async () => {
+      await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'IN_PROGRESS')]));
+      http.expectOne('/api/continue-watching').flush([]);
+      await harness.fixture.whenStable();
+      expect(row('e1').querySelector('.progress')?.textContent?.trim()).toBe('Watching');
+    });
+
+    it('a failing continue-watching request only leaves the progress out', async () => {
+      await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'IN_PROGRESS')]));
+      http.expectOne('/api/continue-watching').flush(null, { status: 500, statusText: 'Server Error' });
+      await harness.fixture.whenStable();
+      expect(row('e1')).not.toBeNull();
+      expect(row('e1').querySelector('.progress')?.textContent?.trim()).toBe('Watching');
+      expect(el().querySelector('.error')).toBeNull();
+    });
+
+    it('an entry with a missing field that needs input gets the badge; one with only other missing fields does not', async () => {
+      // description MISSING and needs input = a task; poster and last watched MISSING but never a task
+      const task = normalEntry('e1', 'Heat');
+      const noTask = {
+        ...normalEntry('e2', 'Ronin'),
+        fieldStates: { ...normalEntry('e2', 'Ronin').fieldStates, description: 'KNOWN' as const },
+      };
+      await render(NORMAL_FIELDS, page([task, noTask]));
+      expect(row('e1').querySelector('.needs-input')?.textContent).toContain('Needs input');
+      expect(row('e2').querySelector('.needs-input')).toBeNull();
+      expect(row('e2').textContent).not.toContain('Needs input');
+    });
+  });
+
   describe('empty list and errors', () => {
     it('says what an empty list means', async () => {
       await render(NORMAL_FIELDS, page([]));

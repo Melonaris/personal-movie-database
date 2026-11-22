@@ -21,3 +21,15 @@
 .error {
   color: var(--mat-sys-error);
 }
+.needs-input {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 12px;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  font: var(--mat-sys-label-small);
+  white-space: nowrap;
+}
+.progress {
+  color: var(--mat-sys-primary);
+}
