@@ -119,7 +119,7 @@ Bugs and leak risks; each starts with a failing test.
   - A character renamed on the entry page isn't recognised (shows TMDB's name unticked): accepted.
   - Update plan.md Feature 5 and architecture.md to match."
 - **Coordinator note:** the user explicitly allowed editing `V5__cast.sql` (it has not run on the real database); `CastMigrationTest` and every Testcontainers database start fresh. Export/import file version 2 loses `tmdbRoleKey`. New size: **M–L** (backend mapping, DTOs, save request, comparison screen, export/import, tests); wave 3, opus, high.
-- Status: open (user decision recorded; replaces the key-scheme fix)
+- Status: done with the user's design (this commit; parts f3baee2 backend, 9dcee88 frontend). Closest readings (plan.md Feature 5 "As built (review R60)"): a pick is `{tmdbPersonId, tmdbCharacter, character, voice}` (TMDB's character finds the role and its episode count, the user's character is what the duplicate skip compares); `removeCast` is a field of the existing entry update, skipped silently for any id the session can't use (a hidden actor's role, another entry's, unknown); the duplicate skip compares against every role of the entry via the link-only `CastRoleRepository.rolePairsOf` (replaces `roleKeysOf`; ArchUnit rule, architecture.md and CLAUDE.md updated); no unique index in V5; D4 keeps "no duplicate check"; the import ignores an old file's `tmdbRoleKey` (no version bump) and counts a repeated actor + character once.
 
 ### R61: The import creates the actors that only skipped entries use
 - **Files:** `backend/src/main/java/com/pmdb/service/ImportService.java` 116-127 (`importFile`), 333-346 (`createPeople`); `docs/plan.md` 318 ("As built": "The import creates every actor of the file").
