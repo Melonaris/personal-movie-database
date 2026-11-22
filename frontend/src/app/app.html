@@ -13,12 +13,11 @@
         routerLink="/tasks"
         routerLinkActive="active"
         class="nav-tasks"
-        [matBadge]="taskCount() || ''"
-        [matBadgeHidden]="taskCount() === 0"
-        [matBadgeDescription]="taskCount() === 0 ? '' : taskCount() + (taskCount() === 1 ? ' entry needs input' : ' entries need input')"
-        matBadgeSize="small"
-        matBadgeOverlap="false"
-        >Tasks</a
+        >Tasks
+        @if (taskCount() > 0) {
+          <span class="task-badge" aria-hidden="true">{{ taskCount() }}</span>
+          <span class="sr-only">, {{ taskCount() }} {{ taskCount() === 1 ? 'entry needs' : 'entries need' }} input</span>
+        }</a
       >
       <button
         mat-button

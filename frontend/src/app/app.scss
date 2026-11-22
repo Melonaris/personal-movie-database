@@ -37,3 +37,28 @@ main { padding: 16px; }
     padding: 12px;
   }
 }
+
+// The number of entries with open tasks, on the Tasks link; there is no badge at 0.
+.task-badge {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-small);
+  line-height: 18px;
+  text-align: center;
+}
+// Text for screen readers only.
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: clip;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

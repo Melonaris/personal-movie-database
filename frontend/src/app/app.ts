@@ -1,6 +1,5 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
@@ -29,7 +28,6 @@ const MORE_ROUTES = ['/trash', '/export', '/import'];
     RouterLinkActive,
     MatToolbarModule,
     MatButtonModule,
-    MatBadgeModule,
     MatIconModule,
     MatMenuModule,
   ],
@@ -53,6 +51,10 @@ export class App {
     return MORE_ROUTES.some((r) => path === r || path.startsWith(`${r}/`));
   });
   protected readonly more = viewChild(MatMenuTrigger);
+  private readonly moreButton = viewChild(MatMenuTrigger, { read: ElementRef });
+  /** The menu was opened by a hover and has not been clicked since. */
+  private hoverOpened = false;
+  private guarded: HTMLElement | null = null;
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Loads of the count go through here; `switchMap` drops an older one. */
@@ -83,6 +85,14 @@ export class App {
         untracked(() => this.taskCount.set(0));
       }
     });
+    // the click that follows a hover must not close the menu the hover just opened (Material's click toggles)
+    effect(() => {
+      const button = this.moreButton()?.nativeElement as HTMLElement | undefined;
+      if (button && button !== this.guarded) {
+        this.guarded = button;
+        button.addEventListener('click', this.clickGuard, true);
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.closeTimer);
       this.unwatchOutside();
@@ -94,7 +104,10 @@ export class App {
     if (!isMouse(event)) return;
     clearTimeout(this.closeTimer);
     const trigger = this.more();
-    if (trigger && !trigger.menuOpen) trigger.openMenu();
+    if (trigger && !trigger.menuOpen) {
+      trigger.openMenu();
+      this.hoverOpened = true;
+    }
   }
 
   /** The pointer left More or the menu: it closes after a short pause unless the pointer comes back to either. */
@@ -118,7 +131,14 @@ export class App {
     document.addEventListener('pointerdown', this.outside, true);
   }
 
+  /** A real click (not the keyboard's, which has no position) on a menu a hover opened keeps it open, once. */
+  private readonly clickGuard = (event: MouseEvent): void => {
+    if (this.hoverOpened && event.detail > 0) event.stopImmediatePropagation();
+    this.hoverOpened = false;
+  };
+
   protected unwatchOutside(): void {
+    this.hoverOpened = false;
     document.removeEventListener('pointerdown', this.outside, true);
   }
 

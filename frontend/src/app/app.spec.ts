@@ -84,18 +84,18 @@ describe('App', () => {
   });
 
   describe('the Tasks badge', () => {
-    const badge = () => el().querySelector('.nav-tasks .mat-badge-content') as HTMLElement | null;
-    const hidden = () => el().querySelector('.nav-tasks')!.classList.contains('mat-badge-hidden');
+    const badge = () => el().querySelector('.nav-tasks .task-badge') as HTMLElement | null;
+    const absent = () => badge() === null;
 
     it('shows the number of entries with open tasks from /api/tasks', async () => {
       await loggedIn(4);
       expect(badge()?.textContent?.trim()).toBe('4');
-      expect(hidden()).toBe(false);
+      expect(absent()).toBe(false);
     });
 
-    it('is hidden at 0', async () => {
+    it('has no badge at 0', async () => {
       await loggedIn(0);
-      expect(hidden()).toBe(true);
+      expect(absent()).toBe(true);
       expect(el().querySelector('.nav-tasks')!.textContent).not.toContain('0');
     });
 
@@ -110,7 +110,7 @@ describe('App', () => {
       await fixture.whenStable();
       tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
       await fixture.whenStable();
-      expect(hidden()).toBe(true);
+      expect(absent()).toBe(true);
       expect(el().querySelector('.nav-tasks')!.textContent).not.toContain('0');
     });
 
@@ -125,8 +125,8 @@ describe('App', () => {
 
     it('describes itself for screen readers', async () => {
       await loggedIn(2);
-      expect(el().querySelector('.nav-tasks')?.getAttribute('aria-describedby')).toBeTruthy();
-      expect(document.body.textContent).toContain('2 entries need input');
+      expect(el().querySelector('.nav-tasks .sr-only')?.textContent).toContain('2 entries need input');
+      expect(el().querySelector('.nav-tasks .task-badge')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
@@ -161,6 +161,19 @@ describe('App', () => {
       pointer(more(), 'pointerenter', 'mouse');
       await fixture.whenStable();
       expect(menu()).not.toBeNull();
+    });
+
+    it('a mouse click on More right after a hover opened it keeps it open; the next click closes it', async () => {
+      await loggedIn();
+      pointer(more(), 'pointerenter', 'mouse');
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+      more().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+      more().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(menu()).toBeNull());
     });
 
     it('leaving the button and the menu closes it after a short pause; coming back first keeps it', async () => {
