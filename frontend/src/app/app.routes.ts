@@ -34,19 +34,9 @@ export const routes: Routes = [
     title: 'Actor',
     canActivate: [authGuard],
   },
-  {
-    path: 'continue',
-    loadComponent: () => import('./pages/continue/continue.page').then((m) => m.ContinuePage),
-    title: 'Continue watching',
-    canActivate: [authGuard],
-  },
-  {
-    path: 'add',
-    loadComponent: () => import('./pages/add/add.page').then((m) => m.AddPage),
-    title: 'Add',
-    canActivate: [authGuard],
-  },
-  // the old Search page is the library's Advanced panel (step 17)
+  // the removed Continue watching, Add and Search pages are views of the library (step 17)
+  { path: 'continue', redirectTo: libraryRedirect({ filter: 'watching' }) },
+  { path: 'add', redirectTo: libraryRedirect({ add: '1' }) },
   { path: 'search', redirectTo: libraryRedirect({ panel: 'advanced' }) },
   {
     path: 'tasks',
