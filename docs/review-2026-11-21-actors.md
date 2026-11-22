@@ -127,7 +127,7 @@ Bugs and leak risks; each starts with a failing test.
 - **Fix (user decision: it changes an "as built" reading):** create an actor if a role of a non-skipped entry names it **or** no entry of the file names it at all (the roleless actors of a full export); leave out actors only skipped entries name. Validate every actor as today (positions stay `people[i]`). Test first: `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated`: actors `a` (role on entry 0), `b` (role only on entry 1), `c` (no role), imported with `skip: [1]` → `a` and `c` exist, `b` doesn't; the same file without `skip` creates all three. Update plan.md 318.
 - **Layer:** service, docs · **Size:** S · **Depends on:** R57 (its import test)
 - **User decision (2026-11-21):** "Don't create those" (as recommended).
-- Status: open
+- Status: done (this commit). `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated` failed before the fix (Actor B was created).
 
 ---
 

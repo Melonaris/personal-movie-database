@@ -116,7 +116,7 @@ public class ImportService {
 	public ImportResult importFile(SessionContext ctx, ImportFile importFile, Set<Integer> skip) {
 		validate(ctx, importFile, skip);
 		List<ImportedEntry> file = importFile.entries();
-		Map<String, Person> actors = createPeople(ctx, importFile.people());
+		Map<String, Person> actors = createPeople(ctx, importFile.people(), actorsToCreate(file, skip));
 		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		int imported = 0;
 		for (int i = 0; i < file.size(); i++) {
@@ -323,14 +323,43 @@ public class ImportService {
 	}
 
 	/**
-	 * The file's actors, by their id in the file (step 13). One with a TMDB person id is linked to the existing actor of
-	 * that id, hidden or not, like {@code addCast} (never a duplicate; residual risks 4 and 7), or created; one without
-	 * is always created (names are not unique). A created actor takes the file's name, picture, TMDB profile path and,
-	 * for a full session only, {@code hidden}; an existing actor is never changed.
+	 * Which file actors the import creates or links (review R61): those a role of an imported entry names, and those no
+	 * entry of the file names at all (a full export's roleless actors, so a round trip keeps them). Actors only skipped
+	 * entries name are left out: skipping an entry leaves nothing of it behind. {@code null} stands for "every actor"
+	 * when nothing is skipped.
 	 */
-	private Map<String, Person> createPeople(SessionContext ctx, List<ImportedPerson> file) {
+	private static Set<String> actorsToCreate(List<ImportedEntry> file, Set<Integer> skip) {
+		if (skip.isEmpty()) {
+			return null;
+		}
+		Set<String> named = new HashSet<>();
+		Set<String> namedByImported = new HashSet<>();
+		for (int i = 0; i < file.size(); i++) {
+			for (ImportedEntry.Role r : file.get(i).cast()) {
+				named.add(r.person());
+				if (!skip.contains(i)) {
+					namedByImported.add(r.person());
+				}
+			}
+		}
+		Set<String> onlySkipped = new HashSet<>(named);
+		onlySkipped.removeAll(namedByImported);
+		return onlySkipped;
+	}
+
+	/**
+	 * The file's actors, by their id in the file (step 13), except those {@code onlySkipped} names (review R61; null =
+	 * none left out). One with a TMDB person id is linked to the existing actor of that id, hidden or not, like
+	 * {@code addCast} (never a duplicate; residual risks 4 and 7), or created; one without is always created (names are
+	 * not unique). A created actor takes the file's name, picture, TMDB profile path and, for a full session only,
+	 * {@code hidden}; an existing actor is never changed. Every actor of the file was validated before.
+	 */
+	private Map<String, Person> createPeople(SessionContext ctx, List<ImportedPerson> file, Set<String> onlySkipped) {
 		Map<String, Person> result = new HashMap<>();
 		for (ImportedPerson p : file) {
+			if (onlySkipped != null && onlySkipped.contains(p.id())) {
+				continue;
+			}
 			Person person = p.tmdbPersonId() == null ? null : people.findForLinking(ctx, p.tmdbPersonId()).orElse(null);
 			if (person == null) {
 				person = new Person(p.tmdbPersonId(), p.name().strip(), p.tmdbProfilePath());

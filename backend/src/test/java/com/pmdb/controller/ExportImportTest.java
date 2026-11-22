@@ -584,6 +584,29 @@ class ExportImportTest {
 		assertThat(titles(export(normal))).containsExactly("Old file");
 	}
 
+	/**
+	 * R61: skipping an entry leaves nothing of it behind, also not the actors only skipped entries name; actors no entry
+	 * of the file names (a full export's roleless ones) are still created.
+	 */
+	@Test
+	void anActorOnlySkippedEntriesUseIsNotCreated() throws Exception {
+		JsonNode file = fileV2("{\"id\":\"a\",\"name\":\"Actor A\"},{\"id\":\"b\",\"name\":\"Actor B\"},"
+				+ "{\"id\":\"c\",\"name\":\"Actor C\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Kept\",\"cast\":[{\"person\":\"a\"}]}",
+				"{\"type\":\"MOVIE\",\"title\":\"Skipped\",\"cast\":[{\"person\":\"b\"}]}");
+		((ObjectNode) file).putArray("skip").add(1);
+		assertThat(read(post(full, "/api/import", file)).toString()).isEqualTo("{\"imported\":1,\"skipped\":1}");
+		assertThat(jdbc.queryForList("select name from person order by name", String.class))
+			.containsExactly("Actor A", "Actor C");
+
+		TestData.wipe(jdbc);
+		full = AuthTestSupport.full(mvc);
+		((ObjectNode) file).remove("skip");
+		assertThat(read(post(full, "/api/import", file)).toString()).isEqualTo("{\"imported\":2,\"skipped\":0}");
+		assertThat(jdbc.queryForList("select name from person order by name", String.class))
+			.containsExactly("Actor A", "Actor B", "Actor C");
+	}
+
 	@Test
 	void actorsAreLinkedByTmdbIdOrCreatedAndExistingOnesAreNeverChanged() throws Exception {
 		UUID existing = person(12446, "P. Sellers", false, "https://example.org/mine.jpg", null);

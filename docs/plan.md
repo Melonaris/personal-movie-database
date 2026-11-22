@@ -315,7 +315,7 @@ Details of the build that the text above leaves open (also in progress.md, Sessi
 - Bean Validation errors of `addCast` and of the import's `people` keep their position (`addCast[3].tmdbPersonId`, `people[2].name`).
 - The role response is one DTO, `CastRoleResponse`, carrying its actor in the session's shape (`PersonResponse` / `FullPersonResponse`), instead of two role DTOs.
 - D2's `searchOnly` flag is a field kind of its own (`FieldKind.SEARCH`, `FieldMetadata.searchOnly()`); `actor` is in `/api/fields` as `readOnly`, so the forms leave it out.
-- The import creates every actor of the file (also one without a role in the file), so a full-mode round trip keeps roleless actors; in normal mode such an actor doesn't exist anyway.
+- The import creates (or links) an actor of the file when a role of an imported entry names it **or no entry of the file names it at all** (a full export's roleless actors, so a round trip keeps them; in normal mode such an actor doesn't exist anyway). Actors only skipped entries name are left out (review R61, the user's decision "Don't create those"): skipping an entry leaves nothing of it behind. Every actor of the file is still validated (positions stay `people[i]`).
 - The comparison screen's Cast section shows even when no field differs, and "Take over selected" then saves only `addCast`.
 - One place reads a TMDB title for the session (`service/TmdbTitles`), used by the preview, the diff, the genre linking and `addCast`.
 
