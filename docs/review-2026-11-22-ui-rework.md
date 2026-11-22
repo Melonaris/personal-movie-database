@@ -27,7 +27,7 @@ Make the docs match the code first.
 - **What's wrong:** plan.md's Key files line still lists the Search page; the Watch tracking build-order line still says "continue watching" view (it is now the library's Currently watching filter). build-steps.md step 17 still reads as a plan, which is right until the archive step.
 - **Fix:** edit plan.md 540 (drop `search`, name `list` as the library), plan.md 511 ("... 'continue watching' view, since step 17 the library's Currently watching filter"); leave build-steps.md for the archive step 17.15.
 - **Layer:** docs · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done
 
 ### R65: The brand link's accessible name does not contain its visible text on a phone
 - **Files:** `frontend/src/app/app.html` 2-5, `app.scss` (the 599 px rule).
