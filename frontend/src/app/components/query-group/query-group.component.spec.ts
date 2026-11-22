@@ -83,6 +83,8 @@ describe('QueryGroupComponent', () => {
       ],
     });
 
+    expect(el().querySelector('.op-toggle [data-op=AND]')!.textContent!.trim()).toBe('AND');
+    expect(el().querySelector('.op-toggle [data-op=OR]')!.textContent!.trim()).toBe('OR');
     // switch the root to OR, then remove the nested group
     await click('.op-toggle [data-op=OR] button');
     expect(host().query().op).toBe('OR');

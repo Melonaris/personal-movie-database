@@ -2,8 +2,8 @@
 <div class="query-group" [class.root]="depth() === 1" [class.nested]="depth() > 1" [attr.data-id]="g.id" [attr.data-depth]="depth()">
   <div class="group-head">
     <mat-button-toggle-group [value]="g.op" (change)="setOp($event.value)" aria-label="Combine conditions" class="op-toggle">
-      <mat-button-toggle value="AND" data-op="AND">All of</mat-button-toggle>
-      <mat-button-toggle value="OR" data-op="OR">Any of</mat-button-toggle>
+      <mat-button-toggle value="AND" data-op="AND">AND</mat-button-toggle>
+      <mat-button-toggle value="OR" data-op="OR">OR</mat-button-toggle>
     </mat-button-toggle-group>
     @if (depth() > 1) {
       <button mat-icon-button type="button" class="remove-group" aria-label="Remove group" (click)="remove.emit()">
