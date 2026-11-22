@@ -45,3 +45,28 @@
   margin: 0 12px 8px;
   color: var(--mat-sys-tertiary);
 }
+
+// The quick filters stay on one line and scroll sideways when they don't fit (phone width).
+.quick-filters {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  mat-button-toggle-group {
+    min-width: max-content;
+  }
+}
+
+@media (max-width: 599px) {
+  .search-row {
+    gap: 8px;
+  }
+  // the title field takes a line of its own, the buttons share the next one
+  .title-field {
+    flex: 1 1 100%;
+  }
+  .controls {
+    gap: 8px;
+  }
+  .controls mat-form-field {
+    flex: 1 1 140px;
+  }
+}

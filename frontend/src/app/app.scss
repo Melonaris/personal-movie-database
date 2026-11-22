@@ -11,3 +11,29 @@
 a.active,
 button.active { text-decoration: underline; }
 main { padding: 16px; }
+
+// Phone layout (375 px): Library, Tasks, More and Logout all fit; the brand shrinks to "PMDB".
+@media (max-width: 599px) {
+  .brand {
+    margin-right: 4px;
+  }
+  .brand-long {
+    display: none;
+  }
+  .brand-short {
+    display: inline;
+  }
+  mat-toolbar {
+    padding: 0 8px;
+  }
+  nav {
+    display: flex;
+  }
+  mat-toolbar .mat-mdc-button {
+    min-width: 0;
+    padding: 0 8px;
+  }
+  main {
+    padding: 12px;
+  }
+}
