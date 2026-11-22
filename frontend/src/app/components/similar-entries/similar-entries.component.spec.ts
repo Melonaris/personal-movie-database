@@ -7,7 +7,15 @@ import { SimilarEntriesComponent } from './similar-entries.component';
 describe('SimilarEntriesComponent', () => {
   let fixture: ComponentFixture<SimilarEntriesComponent>;
 
-  const lotr: SimilarEntry = { id: 'e1', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, watching: false, sameTmdbId: false };
+  const lotr: SimilarEntry = {
+    id: 'e1',
+    type: 'MOVIE',
+    title: 'The Lord of the Rings',
+    year: 2001,
+    posterPath: '/lotr.jpg',
+    watching: false,
+    sameTmdbId: false,
+  };
 
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
 
@@ -21,22 +29,48 @@ describe('SimilarEntriesComponent', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  it('lists the possible duplicates with type and year, linking to them', async () => {
-    await render([lotr]);
-    expect(el().textContent).toContain('You may already have this');
-    expect(el().querySelector('[data-id=e1]')?.textContent).toContain('Movie · 2001');
-    expect(el().querySelector('a.open-existing')?.getAttribute('href')).toBe('/entries/e1');
-    expect(el().querySelector('.proceed')?.textContent).toContain('This is a new entry');
+  it('is a status note listing each possible duplicate with a small poster, title, type and year', async () => {
+    await render([lotr, { id: 'e2', type: 'SERIES', title: 'Rings', watching: false, sameTmdbId: false }]);
+    const note = el().querySelector('.note')!;
+    expect(note.getAttribute('role')).toBe('status');
+    expect(note.classList.contains('strong')).toBe(false);
+    expect(note.textContent).toContain('You may already have this');
+    const first = el().querySelector('[data-id=e1]')!;
+    expect(first.querySelector('.title')?.textContent).toBe('The Lord of the Rings');
+    expect(first.querySelector('.meta')?.textContent).toBe('Movie · 2001');
+    expect(first.querySelector('app-poster')?.getAttribute('data-size')).toBe('thumb');
+    expect(first.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w92/lotr.jpg');
+    const second = el().querySelector('[data-id=e2]')!;
+    expect(second.querySelector('.meta')?.textContent).toBe('Series');
+    expect(second.querySelector('img')).toBeNull();
+    expect(second.querySelector('.placeholder')).not.toBeNull();
   });
 
-  it('the TMDB-id warning is the stronger one and can be confirmed', async () => {
+  it('"Open it" links to the existing entry and names it for screen readers', async () => {
+    await render([lotr]);
+    const open = el().querySelector('[data-id=e1] a.open-existing')!;
+    expect(open.getAttribute('href')).toBe('/entries/e1');
+    expect(open.textContent).toBe('Open it: The Lord of the Rings');
+    expect(open.querySelector('.sr-only')?.textContent).toBe(': The Lord of the Rings');
+  });
+
+  it('the title note has no buttons of its own (the page\'s button reads "This is a new entry")', async () => {
+    await render([lotr]);
+    expect(el().querySelector('button')).toBeNull();
+  });
+
+  it('the TMDB-id warning is the stronger one and can be confirmed or left', async () => {
     await render([{ ...lotr, sameTmdbId: true }], true);
-    expect(el().querySelector('.similar.strong')).not.toBeNull();
+    expect(el().querySelector('.note.strong')).not.toBeNull();
     expect(el().textContent).toContain('already have this TMDB title');
     let proceeded = false;
+    let back = false;
     fixture.componentInstance.proceed.subscribe(() => (proceeded = true));
+    fixture.componentInstance.back.subscribe(() => (back = true));
     (el().querySelector('.proceed') as HTMLButtonElement).click();
+    (el().querySelector('.back') as HTMLButtonElement).click();
     expect(proceeded).toBe(true);
+    expect(back).toBe(true);
   });
 
   it.runIf(FULL_BUILD)('shows the hidden icon only for full-mode matches that are hidden', async () => {

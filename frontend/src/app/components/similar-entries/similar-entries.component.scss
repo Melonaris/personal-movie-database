@@ -1,28 +1,62 @@
-.similar {
-  border-left: 4px solid var(--mat-sys-tertiary);
-  padding: 4px 12px;
-  margin: 8px 0 16px;
+// A duplicate note (plan.md → Feature 9 "Add dialog"): the possible duplicates by title in the duplicate tokens, the
+// same TMDB title (`strong`) in the strong warning's. Pills and notes keep a border in forced colours.
+.note {
+  padding: 12px 14px;
+  border: 1px solid var(--pmdb-note-duplicate-border);
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-note-duplicate-bg);
+  color: var(--pmdb-note-duplicate-text);
 }
-.similar.strong {
-  border-left-color: var(--mat-sys-error);
+.note.strong {
+  border-color: var(--pmdb-note-strong-border);
+  background: var(--pmdb-note-strong-bg);
+  color: var(--pmdb-note-strong-text);
 }
 .warning {
-  font: var(--mat-sys-title-small);
-}
-.strong .warning {
-  color: var(--mat-sys-error);
+  margin: 0 0 8px;
+  font-weight: var(--pmdb-weight-medium);
 }
 .matches {
-  padding-left: 20px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 .match {
-  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pmdb-text-title);
+  overflow-wrap: anywhere;
 }
 .meta {
-  color: var(--mat-sys-on-surface-variant);
-  margin-left: 8px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.open-existing {
+  flex: none;
+  color: var(--pmdb-amber);
+  font-weight: var(--pmdb-weight-medium);
+  white-space: nowrap;
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
+  margin-top: 12px;
 }

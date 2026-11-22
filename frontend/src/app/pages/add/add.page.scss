@@ -1,43 +1,143 @@
 .hint {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-secondary);
 }
+
+// The step indicator (step 18.8): an ordered list of the four steps, each with its segment of the slim amber bar
+// (decorative) above its label. Done and current segments are amber; the current label is amber, done ones text.
 .steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
   list-style: none;
   padding: 0;
-  margin: 0 0 16px;
-  color: var(--mat-sys-on-surface-variant);
+  margin: 0 0 12px;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
 }
+.steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.segment {
+  display: block;
+  height: 4px;
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-hairline);
+  transition: background-color var(--pmdb-motion-slow) var(--pmdb-ease-out);
+}
+.steps .done,
 .steps .current {
-  color: var(--mat-sys-primary);
-  font-weight: 500;
+  .segment {
+    background: var(--pmdb-amber);
+  }
 }
 .steps .done {
-  color: var(--mat-sys-on-surface);
+  color: var(--pmdb-text-secondary);
 }
+.steps .current {
+  color: var(--pmdb-amber);
+  font-weight: var(--pmdb-weight-medium);
+}
+.step-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.step-number {
+  font-weight: var(--pmdb-weight-medium);
+}
+@media (forced-colors: active) {
+  .segment {
+    border: 1px solid CanvasText;
+  }
+  .steps .done .segment,
+  .steps .current .segment {
+    background: Highlight;
+  }
+}
+
+// The loading bar keeps its place, so nothing below it moves when it comes and goes.
+.loading-slot {
+  height: 4px;
+  margin-bottom: 12px;
+}
+
+// A new step slides in (a short horizontal move from the side it comes from) and fades in; under reduced motion the
+// duration is 0 ms and the move none.
+.step-pane {
+  animation: step-enter var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+.step-pane[data-direction='back'] {
+  animation-name: step-enter-back;
+}
+@keyframes step-enter {
+  from {
+    opacity: 0;
+    transform: var(--pmdb-move-step-forward);
+  }
+}
+@keyframes step-enter-back {
+  from {
+    opacity: 0;
+    transform: var(--pmdb-move-step-back);
+  }
+}
+
+.step-heading {
+  margin: 0 0 12px;
+  color: var(--pmdb-text-title);
+  font: var(--mat-sys-title-medium);
+  outline: none;
+}
+
 .title-step {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 12px;
   max-width: 720px;
+}
+.type-switch {
+  align-self: flex-start;
 }
 .title-input {
   width: 100%;
 }
+.intro {
+  margin: 0 0 12px;
+  color: var(--pmdb-text-secondary);
+}
+.intro strong {
+  color: var(--pmdb-text);
+}
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  margin: 8px 0;
+  margin: 12px 0 8px;
 }
-.tmdb-error {
-  color: var(--mat-sys-error);
+
+// TMDB not reachable (search or the picked title's data): the error note with the cause.
+.note.tmdb-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--pmdb-note-error-border);
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-note-error-bg);
+  color: var(--pmdb-note-error-text);
 }
+.note.tmdb-error .cause {
+  margin: 0;
+}
+
 .attribution {
   margin-top: 32px;
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
   font: var(--mat-sys-body-small);
 }
 .add-head {

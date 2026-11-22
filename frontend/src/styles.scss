@@ -137,6 +137,24 @@ mat-toolbar .mat-mdc-button {
   gap: 8px;
 }
 
+// Step 18.8: the add dialog fades and rises in (about 300 ms) instead of Material's scale. Material drives the open
+// state with its classes; only the move and the durations are replaced (motion tokens, so nothing moves and the fade
+// is instant under reduced motion). The closing fade stays Material's.
+.add-dialog {
+  .mat-mdc-dialog-surface {
+    transform: var(--pmdb-move-dialog-enter);
+    transition: transform var(--pmdb-motion-slow) var(--pmdb-ease-out);
+  }
+  .mdc-dialog--open .mat-mdc-dialog-surface,
+  .mdc-dialog--closing .mat-mdc-dialog-surface {
+    transform: none;
+  }
+  .mdc-dialog--opening .mat-mdc-dialog-inner-container,
+  .mdc-dialog--open .mat-mdc-dialog-inner-container {
+    transition: opacity var(--pmdb-motion-slow) linear;
+  }
+}
+
 // Step 17: the add dialog is full screen at phone width (the dialog's size is set per call; the pane's inline limits
 // need !important to be overridden).
 @media (max-width: 599px) {

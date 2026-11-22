@@ -1,29 +1,28 @@
 @if (results().length === 0) {
   <p class="none">TMDB found nothing for this title.</p>
+} @else {
+  <ul class="results">
+    @for (r of results(); track r.tmdbId) {
+      <li>
+        <button
+          type="button"
+          class="result"
+          [attr.data-tmdb-id]="r.tmdbId"
+          [attr.aria-label]="label(r)"
+          [attr.aria-pressed]="r.tmdbId === pickedId()"
+          [matTooltip]="r.title"
+          [matTooltipDisabled]="!cut().has(r.tmdbId)"
+          (click)="picked.emit(r)"
+        >
+          <app-poster size="result" [path]="r.posterPath" [title]="r.title" />
+          <span class="text">
+            <app-clipped-text class="title" [text]="r.title" (cut)="setCut(r.tmdbId, $event)" />
+            @if (r.year) {
+              <span class="year">{{ r.year }}</span>
+            }
+          </span>
+        </button>
+      </li>
+    }
+  </ul>
 }
-<ul class="results">
-  @for (r of results(); track r.tmdbId) {
-    <li class="result" [attr.data-tmdb-id]="r.tmdbId">
-      @if (poster(r); as src) {
-        <img class="poster" [src]="src" alt="" width="46" height="69" loading="lazy" />
-      } @else {
-        <div class="poster placeholder"></div>
-      }
-      <div class="text">
-        <div class="title">
-          {{ r.title }}
-          @if (r.year) {
-            <span class="year">({{ r.year }})</span>
-          }
-        </div>
-        @if (r.originalTitle && r.originalTitle !== r.title) {
-          <div class="original">{{ r.originalTitle }}</div>
-        }
-        @if (r.overview) {
-          <div class="overview">{{ r.overview }}</div>
-        }
-      </div>
-      <button mat-stroked-button type="button" class="pick" (click)="picked.emit(r)">Pick</button>
-    </li>
-  }
-</ul>

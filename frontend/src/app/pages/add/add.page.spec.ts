@@ -133,7 +133,9 @@ describe('AddPage', () => {
     await stable();
     expect(page().step()).toBe('title');
     expect(el().querySelector('app-similar-entries')?.textContent).toContain('The Lord of the Rings');
-    (el().querySelector('app-similar-entries .proceed') as HTMLButtonElement).click();
+    const next = el().querySelector('.title-step .next') as HTMLButtonElement;
+    expect(next.textContent?.trim()).toBe('This is a new entry');
+    next.click();
     http.expectOne((r) => r.url === '/api/tmdb/search').flush([]);
     await stable();
     expect(page().step()).toBe('search');
@@ -150,7 +152,7 @@ describe('AddPage', () => {
     expectSimilar({ tmdbId: '949' }).flush([{ id: 'e9', type: 'MOVIE', title: 'Heat', year: 1995, watching: false, sameTmdbId: true }]);
     await stable();
     expect(page().step()).toBe('tmdbCheck');
-    expect(el().querySelector('.similar.strong')).not.toBeNull();
+    expect(el().querySelector('.note.strong')).not.toBeNull();
     page().confirmTmdbDuplicate();
     http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
     await stable();
@@ -170,7 +172,7 @@ describe('AddPage', () => {
       );
     await stable();
     expect(el().querySelector('.tmdb-error')?.textContent).toContain('not configured');
-    (el().querySelector('.tmdb-error + .actions .skip') as HTMLButtonElement).click();
+    (el().querySelector('.error-actions .skip') as HTMLButtonElement).click();
     await stable();
     expect(page().step()).toBe('manual');
     expect(component(EntryFormComponent)).toBeTruthy();
@@ -258,5 +260,239 @@ describe('AddPage', () => {
     expect(req.request.params.get('q')).toBe('com');
     req.flush([{ id: '1', name: 'comfort watch' }]);
     expect(page().tagSuggestions()).toEqual([{ id: '1', name: 'comfort watch' }]);
+  });
+
+  describe('dialog shell, Title, TMDB and error screens (step 18.8)', () => {
+    const current = () => el().querySelector('.steps [aria-current="step"]')?.getAttribute('data-step') ?? null;
+    const done = () => [...el().querySelectorAll('.steps li.done')].map((li) => li.getAttribute('data-step'));
+    const heading = () => el().querySelector('.step-heading') as HTMLElement;
+    const button = (selector: string) => el().querySelector(selector) as HTMLButtonElement;
+    const typeOption = (label: string) =>
+      [...el().querySelectorAll('.title-step app-segmented-control [role="radio"]')].find((o) =>
+        o.textContent?.includes(label),
+      ) as HTMLButtonElement;
+
+    /** Title "Heat" checked without duplicates, the TMDB search answered with Heat. */
+    async function toResults() {
+      page().setTitle('Heat');
+      page().next();
+      expectSimilar({ title: 'Heat' }).flush([]);
+      http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
+      await stable();
+    }
+
+    it('the step bar lists Title · TMDB · Check · Preview and marks the current step', async () => {
+      await render();
+      const steps = el().querySelector('ol.steps')!;
+      expect([...steps.querySelectorAll('li')].map((li) => li.textContent?.trim().replace(/\s+/g, ' '))).toEqual([
+        '1 Title',
+        '2 TMDB',
+        '3 Check',
+        '4 Preview',
+      ]);
+      expect(steps.querySelectorAll('li .segment[aria-hidden="true"]').length).toBe(4);
+      expect(current()).toBe('title');
+      expect(done()).toEqual([]);
+      await toResults();
+      expect(current()).toBe('search');
+      expect(done()).toEqual(['title']);
+      page().pick(HEAT_RESULT);
+      expectSimilar({ tmdbId: '949' }).flush([{ id: 'e9', type: 'MOVIE', title: 'Heat', watching: false, sameTmdbId: true }]);
+      await stable();
+      expect(current()).toBe('tmdbCheck');
+      expect(done()).toEqual(['title', 'search']);
+      page().confirmTmdbDuplicate();
+      http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
+      await stable();
+      expect(current()).toBe('preview');
+      expect(done()).toEqual(['title', 'search', 'tmdbCheck']);
+      expect(el().querySelectorAll('.steps [aria-current]').length).toBe(1);
+    });
+
+    it('Add by hand has no step bar', async () => {
+      await render(NORMAL_FIELDS);
+      page().skipTmdb();
+      await stable();
+      expect(el().querySelector('ol.steps')).toBeNull();
+      expect(heading().textContent).toBe('Add by hand');
+    });
+
+    it('every step change moves the focus to the new step\'s heading, opening does not', async () => {
+      await render();
+      expect(document.activeElement).not.toBe(heading());
+      await toResults();
+      expect(heading().textContent).toBe('Pick it on TMDB');
+      expect(document.activeElement).toBe(heading());
+      button('.back-to-title').click();
+      await stable();
+      expect(page().step()).toBe('title');
+      expect(document.activeElement).toBe(heading());
+      button('.skip').click();
+      await stable();
+      expect(document.activeElement).toBe(heading());
+      expect(heading().getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('the new step slides in from the side it comes from', async () => {
+      await render();
+      expect(el().querySelector('.step-pane')?.getAttribute('data-direction')).toBe('forward');
+      await toResults();
+      expect(el().querySelector('.step-pane')?.getAttribute('data-direction')).toBe('forward');
+      page().backToTitle();
+      await stable();
+      expect(el().querySelector('.step-pane')?.getAttribute('data-direction')).toBe('back');
+    });
+
+    it('Movie / Series is a sliding radio group; the pick goes into the duplicate check and the search', async () => {
+      await render();
+      expect(el().querySelector('mat-button-toggle-group')).toBeNull();
+      const group = el().querySelector('.title-step app-segmented-control [role="radiogroup"]')!;
+      expect(group.getAttribute('aria-label')).toBe('Type');
+      expect(typeOption('Movie').getAttribute('aria-checked')).toBe('true');
+      typeOption('Series').click();
+      await stable();
+      expect(page().type()).toBe('SERIES');
+      expect(typeOption('Series').getAttribute('aria-checked')).toBe('true');
+      page().setTitle('Heat');
+      await stable();
+      button('.title-step .next').click();
+      expectSimilar({ title: 'Heat', type: 'SERIES' }).flush([]);
+      const search = http.expectOne((r) => r.url === '/api/tmdb/search');
+      expect(search.request.params.get('type')).toBe('SERIES');
+      search.flush([]);
+    });
+
+    it('the duplicate note shows under the input; changing the title or type removes it and the button reads Next', async () => {
+      await render();
+      expect(button('.title-step .next').textContent?.trim()).toBe('Next');
+      expect(button('.title-step .next').disabled).toBe(true);
+      page().setTitle('lord of the ring');
+      page().next();
+      expectSimilar({ title: 'lord of the ring' }).flush([
+        { id: 'x', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, watching: false, sameTmdbId: false },
+      ]);
+      await stable();
+      const note = el().querySelector('.title-step .title-input + app-similar-entries .note')!;
+      expect(note.getAttribute('role')).toBe('status');
+      expect(note.querySelector('a.open-existing')?.getAttribute('href')).toBe('/entries/x');
+      expect(button('.title-step .next').textContent?.trim()).toBe('This is a new entry');
+      expect(el().querySelectorAll('.title-step button[mat-flat-button]').length).toBe(1);
+      page().setTitle('lord of the rings');
+      await stable();
+      expect(el().querySelector('app-similar-entries')).toBeNull();
+      expect(button('.title-step .next').textContent?.trim()).toBe('Next');
+      page().next();
+      expectSimilar({ title: 'lord of the rings' }).flush([
+        { id: 'x', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, watching: false, sameTmdbId: false },
+      ]);
+      await stable();
+      typeOption('Series').click();
+      await stable();
+      expect(el().querySelector('app-similar-entries')).toBeNull();
+    });
+
+    it('Enter in the title input runs the check (the form submits the primary button)', async () => {
+      await render();
+      page().setTitle('Heat');
+      await stable();
+      el().querySelector('form.title-step')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expectSimilar({ title: 'Heat' }).flush([]);
+      http.expectOne((r) => r.url === '/api/tmdb/search').flush([]);
+      await stable();
+      expect(page().step()).toBe('search');
+    });
+
+    it('a picked card is aria-pressed while its data loads; Back and Skip TMDB stay', async () => {
+      await render();
+      await toResults();
+      expect(button('.search-step .back-to-title').textContent?.trim()).toBe('Back');
+      expect(button('.search-step .skip-tmdb').textContent?.trim()).toBe('Skip TMDB');
+      expect(el().querySelector('.attribution')).not.toBeNull();
+      button('[data-tmdb-id="949"]').click();
+      await stable();
+      expect(button('[data-tmdb-id="949"]').getAttribute('aria-pressed')).toBe('true');
+      expect(el().querySelector('mat-progress-bar')).not.toBeNull();
+      button('[data-tmdb-id="949"]').click(); // a second pick while loading sends nothing
+      expectSimilar({ tmdbId: '949' }).flush([]);
+      await stable();
+      expect(button('[data-tmdb-id="949"]').getAttribute('aria-pressed')).toBe('true');
+      http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
+      await stable();
+      expect(page().step()).toBe('preview');
+      expect(el().querySelector('mat-progress-bar')).toBeNull();
+    });
+
+    describe('TMDB not reachable', () => {
+      const failSearch = () =>
+        http
+          .expectOne((r) => r.url === '/api/tmdb/search')
+          .flush({ errors: { tmdb: 'TMDB is not available right now.' } }, { status: 503, statusText: 'Service Unavailable' });
+
+      async function toSearchError() {
+        page().setTitle('Heat');
+        page().next();
+        expectSimilar({ title: 'Heat' }).flush([]);
+        failSearch();
+        await stable();
+      }
+
+      it('shows the error note with the cause and its three actions (Try again the primary)', async () => {
+        await render();
+        await toSearchError();
+        const note = el().querySelector('.note.tmdb-error')!;
+        expect(note.getAttribute('role')).toBe('alert');
+        expect(note.textContent).toContain('TMDB is not available right now.');
+        const actions = [...el().querySelectorAll('.error-actions button')].map((b) => b.textContent?.trim());
+        expect(actions).toEqual(['Back', 'Add by hand', 'Try again']);
+        expect(el().querySelectorAll('.search-step button[mat-flat-button]').length).toBe(1);
+        expect(button('.error-actions .retry').hasAttribute('mat-flat-button')).toBe(true);
+        expect(el().querySelector('.skip-tmdb')).toBeNull();
+      });
+
+      it('Try again searches again', async () => {
+        await render();
+        await toSearchError();
+        button('.error-actions .retry').click();
+        http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
+        await stable();
+        expect(el().querySelector('.tmdb-error')).toBeNull();
+        expect(el().querySelector('[data-tmdb-id="949"]')).not.toBeNull();
+      });
+
+      it('Back goes to the Title step, Add by hand to the manual form', async () => {
+        await render();
+        await toSearchError();
+        button('.error-actions .error-back').click();
+        await stable();
+        expect(page().step()).toBe('title');
+        await toSearchError();
+        button('.error-actions .skip').click();
+        await stable();
+        expect(page().step()).toBe('manual');
+      });
+
+      it('a failed pick shows the note; Try again loads that title again, Back returns to the results', async () => {
+        await render();
+        await toResults();
+        page().pick(HEAT_RESULT);
+        expectSimilar({ tmdbId: '949' }).flush([]);
+        http
+          .expectOne((r) => r.url === '/api/tmdb/preview')
+          .flush({}, { status: 502, statusText: 'Bad Gateway' });
+        await stable();
+        expect(page().step()).toBe('search');
+        expect(el().querySelector('.note.tmdb-error')?.textContent).toContain('TMDB is not available right now.');
+        button('.error-actions .retry').click();
+        const again = http.expectOne((r) => r.url === '/api/tmdb/preview');
+        expect(again.request.params.get('tmdbId')).toBe('949');
+        again.flush({}, { status: 502, statusText: 'Bad Gateway' });
+        await stable();
+        button('.error-actions .error-back').click();
+        await stable();
+        expect(page().step()).toBe('search');
+        expect(el().querySelector('.tmdb-error')).toBeNull();
+        expect(button('[data-tmdb-id="949"]').getAttribute('aria-pressed')).toBe('false');
+      });
+    });
   });
 });

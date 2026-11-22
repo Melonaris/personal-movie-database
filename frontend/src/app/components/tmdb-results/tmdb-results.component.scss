@@ -1,43 +1,64 @@
+// The TMDB results as poster cards: four across on desktop, `repeat(auto-fill, minmax(120px, 1fr))` below (two at
+// 375 px). Each card is a button; the picked one gets the amber outline (an outline, so it also shows in forced
+// colours), the focus ring is the global one.
 .results {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 14px;
+}
+@media (min-width: 600px) {
+  .results {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.results li {
+  min-width: 0;
 }
 .result {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-raised);
+  color: var(--pmdb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    transform var(--pmdb-motion-base) var(--pmdb-ease-out);
 }
-.poster {
-  width: 46px;
-  height: 69px;
-  object-fit: cover;
-  flex: none;
-  border-radius: 4px;
+.result:hover {
+  border-color: var(--pmdb-border-warm);
+  transform: var(--pmdb-move-button-hover);
 }
-.poster.placeholder {
-  background: var(--mat-sys-surface-container-high);
+.result[aria-pressed='true'] {
+  border-color: var(--pmdb-amber);
+  outline: 2px solid var(--pmdb-amber);
+  outline-offset: 1px;
 }
 .text {
-  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+  padding: 0 2px 2px;
 }
 .title {
-  font: var(--mat-sys-title-small);
+  color: var(--pmdb-text-title);
+  font-weight: var(--pmdb-weight-medium);
 }
-.year,
-.original {
-  color: var(--mat-sys-on-surface-variant);
-}
-.overview {
+.year {
+  color: var(--pmdb-text-secondary);
   font: var(--mat-sys-body-small);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .none {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-secondary);
 }

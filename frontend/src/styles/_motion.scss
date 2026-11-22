@@ -18,6 +18,9 @@
   --pmdb-move-row-hover: translateX(4px); // library rows slide right
   --pmdb-move-enter: translateY(6px); // results fading in after a filter or view change
   --pmdb-move-menu-enter: translateY(-6px) scale(0.97); // the More menu
+  --pmdb-move-dialog-enter: translateY(16px); // the add dialog rises in (step 18.8)
+  --pmdb-move-step-forward: translateX(16px); // the add dialog's next step slides in from the right
+  --pmdb-move-step-back: translateX(-16px); // and a step back from the left
 
   // The segmented control's options that appear and disappear (step 18.4): appearing, the width grows, then the label
   // fades and rises in (after the label delay); disappearing, the label fades out first, then the width collapses
@@ -41,6 +44,9 @@
     --pmdb-move-row-hover: none;
     --pmdb-move-enter: none;
     --pmdb-move-menu-enter: none;
+    --pmdb-move-dialog-enter: none;
+    --pmdb-move-step-forward: none;
+    --pmdb-move-step-back: none;
 
     --pmdb-motion-segment-width: 0ms;
     --pmdb-motion-segment-label: 0ms;

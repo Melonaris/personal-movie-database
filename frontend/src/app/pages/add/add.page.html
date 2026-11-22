@@ -14,72 +14,121 @@
         [attr.data-step]="s.step"
         [attr.aria-current]="s.step === step() ? 'step' : null"
       >
-        {{ i + 1 }}. {{ s.label }}
+        <span class="segment" aria-hidden="true"></span>
+        <span class="step-label"><span class="step-number">{{ i + 1 }}</span> {{ s.label }}</span>
       </li>
     }
   </ol>
 }
-@if (loading()) {
-  <mat-progress-bar mode="indeterminate" />
-}
+<div class="loading-slot">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading" />
+  }
+</div>
 
 @switch (step()) {
   @case ('title') {
-    <form class="title-step" (submit)="$event.preventDefault(); checkTitle()">
-      <mat-button-toggle-group [value]="type()" (change)="setType($event.value)" aria-label="Type">
-        <mat-button-toggle value="MOVIE">Movie</mat-button-toggle>
-        <mat-button-toggle value="SERIES">Series</mat-button-toggle>
-      </mat-button-toggle-group>
+    <form class="step-pane title-step" [attr.data-direction]="direction()" (submit)="$event.preventDefault(); next()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">What do you want to add?</h3>
+      <app-segmented-control
+        class="type-switch"
+        label="Type"
+        [options]="typeOptions"
+        [value]="type()"
+        (changed)="setType($event)"
+      />
       <mat-form-field appearance="outline" class="title-input">
         <mat-label>Title</mat-label>
         <input matInput name="title" [value]="title()" (input)="setTitle($any($event.target).value)" />
       </mat-form-field>
       @if (similar(); as matches) {
         @if (matches.length) {
-          <app-similar-entries [matches]="matches" (proceed)="searchTmdb()" (back)="setTitle(title())" />
+          <app-similar-entries class="duplicates" [matches]="matches" />
         }
-      } @else {
-        <div class="actions">
-          <button mat-flat-button type="submit" class="next" [disabled]="!title().trim() || loading()">Next</button>
-          <button mat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
-        </div>
       }
+      <div class="actions">
+        <button mat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
+        <button mat-flat-button type="submit" class="next" [disabled]="!title().trim() || loading()">
+          {{ similar()?.length ? 'This is a new entry' : 'Next' }}
+        </button>
+      </div>
     </form>
   }
   @case ('search') {
-    <section class="search-step">
-      <p>
-        TMDB results for <strong>{{ title() }}</strong> ({{ type() === 'MOVIE' ? 'movies' : 'series' }}):
+    <section class="step-pane search-step" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">Pick it on TMDB</h3>
+      <p class="intro">
+        Results for <strong>{{ title() }}</strong> ({{ type() === 'MOVIE' ? 'movies' : 'series' }})
       </p>
       @if (tmdbError(); as message) {
-        <p class="tmdb-error" role="alert">{{ message }}</p>
-        <div class="actions">
-          <button mat-flat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
-          <button mat-button type="button" class="retry" (click)="searchTmdb()">Try again</button>
+        <div class="note tmdb-error" role="alert">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <p class="cause">{{ message }}</p>
         </div>
-      } @else if (results(); as list) {
-        <app-tmdb-results [results]="list" (picked)="pick($event)" />
+        <div class="actions error-actions">
+          <button mat-button type="button" class="error-back" (click)="errorBack()">Back</button>
+          <button mat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
+          <button mat-flat-button type="button" class="retry" (click)="retry()">Try again</button>
+        </div>
+      } @else {
+        @if (results(); as list) {
+          <app-tmdb-results [results]="list" [pickedId]="pickedId()" (picked)="pick($event)" />
+        }
+        <div class="actions">
+          <button mat-button type="button" class="back-to-title" (click)="backToTitle()">Back</button>
+          <button mat-button type="button" class="skip-tmdb" (click)="skipTmdb()">Skip TMDB</button>
+        </div>
       }
-      <div class="actions">
-        <button mat-button type="button" class="skip-tmdb" (click)="skipTmdb()">Skip TMDB</button>
-        <button mat-button type="button" (click)="backToTitle()">Back</button>
-      </div>
     </section>
   }
   @case ('tmdbCheck') {
-    <app-similar-entries
-      [matches]="sameTmdbId()"
-      [strong]="true"
-      (proceed)="confirmTmdbDuplicate()"
-      (back)="backToResults()"
-    />
+    <section class="step-pane" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">Already in your library?</h3>
+      <app-similar-entries
+        [matches]="sameTmdbId()"
+        [strong]="true"
+        (proceed)="confirmTmdbDuplicate()"
+        (back)="backToResults()"
+      />
+    </section>
   }
   @case ('preview') {
     @if (preview(); as values) {
-      <p class="hint">Untick a row to overwrite it. Fields TMDB doesn't have need a value or "Unknown".</p>
-      <app-tmdb-preview
+      <section class="step-pane" [attr.data-direction]="direction()">
+        <h3 #stepHeading class="step-heading" tabindex="-1">TMDB's data</h3>
+        <p class="hint">Untick a row to overwrite it. Fields TMDB doesn't have need a value or "Unknown".</p>
+        <app-tmdb-preview
+          [fields]="fields()"
+          [tmdb]="values"
+          [serverErrors]="errors()"
+          [busy]="busy()"
+          [tagSuggestions]="tagSuggestions()"
+          [genreSuggestions]="genreSuggestions()"
+          [composerSuggestions]="composerSuggestions()"
+          (labelSearch)="searchLabels($event)"
+          (saved)="create($event)"
+          (cancelled)="backToResults()"
+          (trailerPreview)="playTrailer($event, values.title)"
+        />
+      </section>
+    }
+  }
+  @case ('manual') {
+    <section class="step-pane" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">Add by hand</h3>
+      <app-segmented-control
+        class="type-switch"
+        label="Type"
+        [options]="typeOptions"
+        [value]="type()"
+        (changed)="setType($event)"
+      />
+      <p class="hint">Fill in every field or tick "Unknown", so the new entry starts without a task.</p>
+      <app-entry-form
         [fields]="fields()"
-        [tmdb]="values"
+        [type]="type()"
+        [creating]="true"
+        [initial]="manualInitial()"
         [serverErrors]="errors()"
         [busy]="busy()"
         [tagSuggestions]="tagSuggestions()"
@@ -87,32 +136,10 @@
         [composerSuggestions]="composerSuggestions()"
         (labelSearch)="searchLabels($event)"
         (saved)="create($event)"
-        (cancelled)="backToResults()"
-        (trailerPreview)="playTrailer($event, values.title)"
+        (cancelled)="back()"
+        (trailerPreview)="playTrailer($event)"
       />
-    }
-  }
-  @case ('manual') {
-    <mat-button-toggle-group [value]="type()" (change)="setType($event.value)" aria-label="Type">
-      <mat-button-toggle value="MOVIE">Movie</mat-button-toggle>
-      <mat-button-toggle value="SERIES">Series</mat-button-toggle>
-    </mat-button-toggle-group>
-    <p class="hint">Fill in every field or tick "Unknown", so the new entry starts without a task.</p>
-    <app-entry-form
-      [fields]="fields()"
-      [type]="type()"
-      [creating]="true"
-      [initial]="manualInitial()"
-      [serverErrors]="errors()"
-      [busy]="busy()"
-      [tagSuggestions]="tagSuggestions()"
-      [genreSuggestions]="genreSuggestions()"
-      [composerSuggestions]="composerSuggestions()"
-      (labelSearch)="searchLabels($event)"
-      (saved)="create($event)"
-      (cancelled)="back()"
-      (trailerPreview)="playTrailer($event)"
-    />
+    </section>
   }
 }
 
