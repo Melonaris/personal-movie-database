@@ -166,6 +166,47 @@ class ComposerTest {
 		assertThat(read(api.get(full, "/api/composers")).get(0).has("hidden")).as("one shape for both modes").isFalse();
 	}
 
+	private List<String> search(String json) throws Exception {
+		MockHttpServletResponse r = api.send(normal, org.springframework.http.HttpMethod.POST, "/api/entries/search",
+				json);
+		assertThat(r.getStatus()).as(json + ": " + r.getContentAsString()).isEqualTo(200);
+		List<String> titles = new java.util.ArrayList<>();
+		read(r).get("items").forEach(e -> titles.add(e.get("title").asString()));
+		return titles;
+	}
+
+	private static String cond(String cmp, String value) {
+		return "{\"filter\":{\"field\":\"composer\",\"cmp\":\"" + cmp + "\"" + (value == null ? "" : ",\"value\":" + value)
+				+ "}}";
+	}
+
+	@Test
+	void theSearchFindsEntriesByComposerIgnoringCaseAndSortsByIt() throws Exception {
+		api.create(normal, movie("Heat").known("composer", "Elliot Goldenthal"));
+		api.create(normal, movie("Alien 3").known("composer", "elliot goldenthal"));
+		api.create(normal, series("The Last of Us").known("composer", "Gustavo Santaolalla"));
+		api.create(normal, movie("Silent"));
+
+		assertThat(search(cond("EQ", "\"ELLIOT GOLDENTHAL\""))).containsExactly("Alien 3", "Heat");
+		assertThat(search(cond("IN", "[\"gustavo santaolalla\",\"nobody\"]"))).containsExactly("The Last of Us");
+		assertThat(search(cond("NEQ", "\"Elliot Goldenthal\""))).as("NEQ includes entries without a composer")
+			.containsExactly("Silent", "The Last of Us");
+		assertThat(search(cond("HAS_VALUE", null))).containsExactly("Alien 3", "Heat", "The Last of Us");
+		assertThat(search(cond("IS_MISSING", null))).containsExactly("Silent");
+		assertThat(search(cond("EQ", "\"nobody\""))).isEmpty();
+
+		// sorted by composer name ignoring case, entries without one last (both directions), then by title
+		assertThat(search("{\"sort\":[{\"field\":\"composer\",\"dir\":\"ASC\"}]}")).containsExactly("Alien 3", "Heat",
+				"The Last of Us", "Silent");
+		assertThat(search("{\"sort\":[{\"field\":\"composer\",\"dir\":\"DESC\"}]}")).containsExactly("The Last of Us",
+				"Alien 3", "Heat", "Silent");
+
+		// a bad value is a 400 like for any text
+		MockHttpServletResponse bad = api.send(normal, org.springframework.http.HttpMethod.POST, "/api/entries/search",
+				cond("CONTAINS", "\"x\""));
+		assertThat(bad.getStatus()).isEqualTo(400);
+	}
+
 	@Test
 	void anUnusedComposerIsOnlySuggestedInFullMode() throws Exception {
 		UUID id = api.createId(normal, movie("A").known("composer", "Howard Shore"));
