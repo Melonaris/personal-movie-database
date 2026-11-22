@@ -1,0 +1,22 @@
+@let p = person();
+@if (p.pictureUrl) {
+  @if (open()) {
+    <app-person-picture class="suggestion-thumbnail" [person]="p" [editable]="false" />
+  }
+  <button
+    type="button"
+    class="suggestion-picture-button"
+    matTooltip="Click to open image"
+    [attr.aria-label]="'Open image of ' + p.name"
+    [attr.aria-expanded]="open()"
+    (mousedown)="$event.preventDefault()"
+    (click)="toggled.emit()"
+    (keydown)="onKeydown($event)"
+  >
+    <mat-icon fontSet="material-symbols-outlined">image</mat-icon>
+  </button>
+} @else {
+  <span class="suggestion-no-picture" role="img" matTooltip="No image available" aria-label="No image available">
+    <mat-icon fontSet="material-symbols-outlined">hide_image</mat-icon>
+  </span>
+}

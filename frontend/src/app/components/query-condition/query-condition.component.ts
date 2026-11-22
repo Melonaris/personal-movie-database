@@ -10,15 +10,18 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { FieldDef, Operator } from '../../models/field.model';
-import { Label } from '../../models/label.model';
+import { Suggestion } from '../../models/label.model';
 import { QueryCondition } from '../../models/search.model';
 import { ItemBadgeComponent } from '../item-badge/item-badge.component';
+import { SuggestionPictureComponent } from '../suggestion-picture/suggestion-picture.component';
 import { fieldLabel, isComplete, operatorLabel, valueShape, valuesFor } from '../../utils/search-query';
+import { suggestionPictures } from '../../utils/suggestion-pictures';
 
 /**
  * One condition of the query builder: field, operator and value inputs that match the field's value type (from
  * /api/fields). Inputs and outputs only: tag and genre suggestions come in through `suggestions`, the typed text goes
- * out through `labelSearch`.
+ * out through `labelSearch`. With `pictures` (the actor condition) every suggestion row has the picture on request
+ * (review R55b, `components/suggestion-picture`).
  */
 @Component({
   selector: 'app-query-condition',
@@ -31,6 +34,7 @@ import { fieldLabel, isComplete, operatorLabel, valueShape, valuesFor } from '..
     MatIconModule,
     MatInputModule,
     ItemBadgeComponent,
+    SuggestionPictureComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './query-condition.component.html',
@@ -40,8 +44,10 @@ export class QueryConditionComponent {
   readonly condition = model.required<QueryCondition>();
   /** The searchable fields of the session (from /api/fields). */
   readonly fields = input.required<FieldDef[]>();
-  /** Suggestions for a tag or genre value, for the last `labelSearch`. */
-  readonly suggestions = input<Label[]>([]);
+  /** Suggestions for a tag, genre or actor value, for the last `labelSearch`. */
+  readonly suggestions = input<Suggestion[]>([]);
+  /** The suggestions are actors: each row gets the picture on request (review R55b). */
+  readonly pictures = input(false);
   /** The backend's rejection of this condition in the last search, shown under the row. */
   readonly error = input<string | undefined>(undefined);
   readonly remove = output<void>();
@@ -59,6 +65,7 @@ export class QueryConditionComponent {
   protected readonly operatorLabel = operatorLabel;
 
   private readonly typed = new Subject<string>();
+  protected readonly openPictures = suggestionPictures();
 
   constructor() {
     this.typed
@@ -107,6 +114,7 @@ export class QueryConditionComponent {
   }
 
   protected onType(event: Event): void {
+    this.openPictures.close();
     if (this.isLabelField()) {
       this.typed.next((event.target as HTMLInputElement).value);
     }

@@ -1,9 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FieldDef } from '../../models/field.model';
-import { Label } from '../../models/label.model';
+import { Suggestion } from '../../models/label.model';
 import { QueryGroup } from '../../models/search.model';
 import { FULL_FIELDS, NORMAL_FIELDS } from '../../testing/test-entries';
+import { ACTOR } from '../../testing/test-fields';
+import { QueryConditionComponent } from '../query-condition/query-condition.component';
+import { By } from '@angular/platform-browser';
 import { newGroup, toFilter } from '../../utils/search-query';
 import { LabelSearch, QueryGroupComponent } from './query-group.component';
 
@@ -13,13 +16,14 @@ import { LabelSearch, QueryGroupComponent } from './query-group.component';
     [(group)]="query"
     [fields]="fields()"
     [suggestions]="suggestions()"
+    [pictureFields]="['actor']"
     (labelSearch)="searched.set($event)"
   />`,
 })
 class Host {
   readonly query = signal<QueryGroup>(newGroup('AND'));
   readonly fields = signal<FieldDef[]>(NORMAL_FIELDS.filter((f) => f.operators.length > 0));
-  readonly suggestions = signal<Record<string, Label[]>>({});
+  readonly suggestions = signal<Record<string, Suggestion[]>>({});
   readonly searched = signal<LabelSearch | null>(null);
 }
 
@@ -152,5 +156,24 @@ describe('QueryGroupComponent', () => {
     await set(0, '.field-input', 'hidden');
     await set(0, '.value-input', 'true');
     expect(json()).toEqual({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
+  });
+
+  it('passes the picture on request (review R55b) to the conditions of the picture fields, also in nested groups', async () => {
+    host().fields.set([...NORMAL_FIELDS.filter((f) => f.operators.length > 0), ACTOR]);
+    await click('.add-condition');
+    await set(0, '.field-input', 'actor');
+    await click('.add-group');
+    await set(1, '.field-input', 'actor');
+    await click('.add-condition');
+    await set(2, '.field-input', 'tag');
+    const pictures = () =>
+      fixture.debugElement
+        .queryAll(By.directive(QueryConditionComponent))
+        .map((d) => [(d.componentInstance as QueryConditionComponent).condition().field, d.componentInstance.pictures()]);
+    expect(pictures()).toEqual([
+      ['actor', true],
+      ['actor', true],
+      ['tag', false],
+    ]);
   });
 });

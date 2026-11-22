@@ -21,6 +21,7 @@
           (remove)="removeAt(i)"
           [fields]="fields()"
           [suggestions]="suggestions()"
+          [pictureFields]="pictureFields()"
           [errors]="errors()"
           [depth]="depth() + 1"
           (labelSearch)="labelSearch.emit($event)"
@@ -32,6 +33,7 @@
           (remove)="removeAt(i)"
           [fields]="fields()"
           [suggestions]="suggestionsFor(child)"
+          [pictures]="!!child.field && pictureFields().includes(child.field)"
           [error]="errors()[child.id]"
           (labelSearch)="searchLabels(child, $event)"
         />

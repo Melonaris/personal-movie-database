@@ -7,12 +7,17 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
 import { NewRoleRequest, Person } from '../../models/cast.model';
+import { suggestionPictures } from '../../utils/suggestion-pictures';
 import { ItemBadgeComponent } from '../item-badge/item-badge.component';
+import { SuggestionPictureComponent } from '../suggestion-picture/suggestion-picture.component';
 
 /**
  * Adding an actor by hand (decision D4, step 13), also on entries without a TMDB id: an actor input with suggestions
  * (the page asks for them with the typed text; picking one adds that actor, typing a new name creates a new actor),
  * the character and Voice. Emits the request; the page saves it. Inputs and outputs only.
+ *
+ * Every suggestion row has the picture on request (review R55b, `components/suggestion-picture`): the actor's picture
+ * only loads when its icon is clicked; one thumbnail at a time, closed when the list closes or the name is typed.
  */
 @Component({
   selector: 'app-cast-add',
@@ -23,6 +28,7 @@ import { ItemBadgeComponent } from '../item-badge/item-badge.component';
     MatFormFieldModule,
     MatInputModule,
     ItemBadgeComponent,
+    SuggestionPictureComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cast-add.component.html',
@@ -42,6 +48,7 @@ export class CastAddComponent {
   protected readonly character = signal('');
   protected readonly voice = signal(false);
   private readonly typed = new Subject<string>();
+  protected readonly pictures = suggestionPictures();
 
   constructor() {
     this.typed
@@ -50,6 +57,7 @@ export class CastAddComponent {
   }
 
   setName(name: string): void {
+    this.pictures.close();
     this.name.set(name);
     if (this.picked()?.name !== name) {
       this.picked.set(null);

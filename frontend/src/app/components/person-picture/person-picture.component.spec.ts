@@ -69,6 +69,20 @@ describe('PersonPictureComponent', () => {
     expect((el().querySelector('.editor input') as HTMLInputElement).value).toBe('https://example.org/broken.jpg');
   });
 
+  it("view only (the suggestions' thumbnail, review R55b): the picture, or a stand-in that is no button; no actions", async () => {
+    fixture = TestBed.createComponent(PersonPictureComponent);
+    fixture.componentRef.setInput('person', { id: 'p1', name: 'Peter Sellers', pictureUrl: 'https://example.org/a.jpg' });
+    fixture.componentRef.setInput('editable', false);
+    await fixture.whenStable();
+    expect(el().querySelector('img.picture')?.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(el().querySelector('button')).toBeNull();
+    el().querySelector('img.picture')!.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    expect(el().querySelector('img')).toBeNull();
+    expect(el().querySelector('.stand-in')?.tagName).toBe('SPAN');
+    expect(el().querySelector('button')).toBeNull();
+  });
+
   describe("TMDB's photo (decision D3)", () => {
     const sellers: Person = { id: 'p1', name: 'Peter Sellers', tmdbProfilePath: '/sellers.jpg' };
 

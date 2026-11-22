@@ -13,7 +13,7 @@ import { ItemBadgeComponent } from '../../components/item-badge/item-badge.compo
 import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
 import { SavedSearchesComponent } from '../../components/saved-searches/saved-searches.component';
 import { Entry } from '../../models/entry.model';
-import { Label } from '../../models/label.model';
+import { Suggestion } from '../../models/label.model';
 import { QueryGroup, SavedSearch, SearchRequest, SortDir } from '../../models/search.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
@@ -79,11 +79,13 @@ export class SearchPage implements OnInit {
   /** Actor suggestions for the search-only `actor` field (step 13, decision D2); actors have an id and a name too. */
   private readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
   /** Field key → suggestions, for the query builder. */
-  readonly suggestions = computed<Record<string, Label[]>>(() => ({
+  readonly suggestions = computed<Record<string, Suggestion[]>>(() => ({
     tag: this.labels.tags(),
     genre: this.labels.genres(),
     actor: this.actors.list(),
   }));
+  /** The actor suggestions have the picture on request (review R55b). */
+  protected readonly pictureFields = ['actor'];
   /** Condition id → the backend's rejection of that condition in the last search, shown under the row. */
   readonly conditionErrors = signal<Record<number, string>>({});
   /**

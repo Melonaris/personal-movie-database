@@ -37,3 +37,13 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+
+// Review R55b: in the actor suggestions the option's text fills the row, so the picture icon sits at its right end
+// (the names stay aligned) and the thumbnail can open next to it. Material's option text is not part of the app's
+// templates, hence a global rule, limited to the panels that ask for it.
+.suggestion-pictures .mat-mdc-option .mdc-list-item__primary-text {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}

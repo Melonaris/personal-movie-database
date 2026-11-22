@@ -78,10 +78,20 @@
   }
 </div>
 
-<mat-autocomplete #auto="matAutocomplete" (optionSelected)="shape() === 'list' ? addValue($event.option.value) : setValue(0, $event.option.value)">
+<mat-autocomplete
+  #auto="matAutocomplete"
+  class="suggestion-pictures"
+  (optionSelected)="shape() === 'list' ? addValue($event.option.value) : setValue(0, $event.option.value)"
+  (closed)="openPictures.close()"
+>
   @if (isLabelField()) {
     @for (s of suggestions(); track s.id) {
-      <mat-option [value]="s.name">{{ s.name }} <app-item-badge [item]="s" /></mat-option>
+      <mat-option [value]="s.name">
+        <span class="suggestion-name">{{ s.name }} <app-item-badge [item]="s" /></span>
+        @if (pictures()) {
+          <app-suggestion-picture [person]="s" [open]="openPictures.open() === s.id" (toggled)="openPictures.toggle(s.id)" />
+        }
+      </mat-option>
     }
   }
 </mat-autocomplete>

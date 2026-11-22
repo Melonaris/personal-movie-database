@@ -112,6 +112,17 @@ export const TAGS = def({
   supportsUnknown: false,
   operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
 });
+/** The search-only "actor is ..." field (step 13, decision D2). */
+export const ACTOR = def({
+  key: 'actor',
+  label: 'Actor',
+  type: 'MULTI',
+  widget: 'chips',
+  readOnly: true,
+  needsInput: false,
+  supportsUnknown: false,
+  operators: ['EQ', 'NEQ', 'IN'],
+});
 export const LAST_WATCHED = def({
   key: 'lastWatched',
   label: 'Last watched',

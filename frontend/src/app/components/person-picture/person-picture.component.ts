@@ -16,6 +16,9 @@ import { PICTURE_URL_MESSAGE, checkedPictureUrl, tmdbProfileUrl } from '../../ut
  * Decision D3 (the user's design): when the actor has a TMDB profile photo, the open input previews it in greyscale
  * with three choices: *Use TMDB photo* (the picture becomes that URL), *Keep empty* / *Cancel* (nothing changes) or
  * your own URL. Nothing is applied without the choice; the chosen picture then shows everywhere, in colour.
+ *
+ * With `editable` false (the thumbnail of the picture on request in the actor suggestions, review R55b) it only shows:
+ * the image, or the same stand-in graphic (not a button) when it fails to load; no input, no actions.
  */
 @Component({
   selector: 'app-person-picture',
@@ -26,6 +29,8 @@ import { PICTURE_URL_MESSAGE, checkedPictureUrl, tmdbProfileUrl } from '../../ut
 })
 export class PersonPictureComponent {
   readonly person = input.required<Person>();
+  /** False: only the picture (or the stand-in), nothing to change. */
+  readonly editable = input(true);
   /** The server's message for the last change, if it failed. */
   readonly error = input<string | null>(null);
   /** The URL to set, or null to remove the picture. */

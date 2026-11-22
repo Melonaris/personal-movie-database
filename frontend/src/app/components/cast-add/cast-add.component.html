@@ -10,9 +10,18 @@
       (input)="setName($any($event.target).value)"
     />
   </mat-form-field>
-  <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayName" (optionSelected)="pick($event.option.value)">
+  <mat-autocomplete
+    #auto="matAutocomplete"
+    class="suggestion-pictures"
+    [displayWith]="displayName"
+    (optionSelected)="pick($event.option.value)"
+    (closed)="pictures.close()"
+  >
     @for (p of suggestions(); track p.id) {
-      <mat-option [value]="p">{{ p.name }} <app-item-badge [item]="p" /></mat-option>
+      <mat-option [value]="p">
+        <span class="suggestion-name">{{ p.name }} <app-item-badge [item]="p" /></span>
+        <app-suggestion-picture [person]="p" [open]="pictures.open() === p.id" (toggled)="pictures.toggle(p.id)" />
+      </mat-option>
     }
   </mat-autocomplete>
   <mat-form-field class="character" subscriptSizing="dynamic">

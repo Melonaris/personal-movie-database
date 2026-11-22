@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { FieldDef } from '../../models/field.model';
-import { Label } from '../../models/label.model';
+import { Suggestion } from '../../models/label.model';
 import { GroupOp, QueryCondition, QueryGroup, QueryNode } from '../../models/search.model';
 import { MAX_DEPTH, newCondition, newGroup, withChild } from '../../utils/search-query';
 import { QueryConditionComponent } from '../query-condition/query-condition.component';
@@ -29,8 +29,10 @@ export interface LabelSearch {
 export class QueryGroupComponent {
   readonly group = model.required<QueryGroup>();
   readonly fields = input.required<FieldDef[]>();
-  /** Field key → suggestions for tag / genre values. */
-  readonly suggestions = input<Record<string, Label[]>>({});
+  /** Field key → suggestions for tag / genre / actor values. */
+  readonly suggestions = input<Record<string, Suggestion[]>>({});
+  /** The field keys whose suggestions are actors, with the picture on request (review R55b). */
+  readonly pictureFields = input<readonly string[]>([]);
   /** Condition id → the backend's rejection of it in the last search (for the whole tree; passed down). */
   readonly errors = input<Record<number, string>>({});
   /** 1 for the root group. */
@@ -62,7 +64,7 @@ export class QueryGroupComponent {
     this.group.update((g) => withChild(g, index, null));
   }
 
-  protected suggestionsFor(c: QueryCondition): Label[] {
+  protected suggestionsFor(c: QueryCondition): Suggestion[] {
     return (c.field && this.suggestions()[c.field]) || [];
   }
 
