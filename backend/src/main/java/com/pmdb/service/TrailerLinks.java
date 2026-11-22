@@ -1,6 +1,5 @@
 package com.pmdb.service;
 
-import com.pmdb.exception.FieldValidationException;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -44,12 +43,16 @@ public final class TrailerLinks {
 	private TrailerLinks() {
 	}
 
-	/** The key of {@code raw} (trimmed), or null when it is no accepted link or key. */
+	/**
+	 * The key of {@code raw} (trimmed of characters up to U+0020, never other whitespace, so both sides agree), or null
+	 * when it is no accepted link or key.
+	 */
 	public static String key(String raw) {
 		if (raw == null) {
 			return null;
 		}
-		String s = raw.strip();
+		// String.trim: characters up to U+0020 only, exactly like the frontend's trimLink
+		String s = raw.trim();
 		if (s.isEmpty() || s.length() > MAX_LENGTH || s.chars().anyMatch(c -> c < 0x21 || c > 0x7e)) {
 			return null;
 		}
@@ -80,15 +83,6 @@ public final class TrailerLinks {
 	/** Whether {@code s} is exactly a YouTube video key (TMDB's keys, step 16; no trimming). */
 	public static boolean isKey(String s) {
 		return s != null && BARE_KEY.matcher(s).matches();
-	}
-
-	/** The key, or a 400 under {@code field} (e.g. {@code entries[3].trailer}). */
-	public static String check(String raw, String field) {
-		String key = key(raw);
-		if (key == null) {
-			throw new FieldValidationException(field, MESSAGE);
-		}
-		return key;
 	}
 
 	/** The first {@code v} parameter of a watch link's query, if it is a key. */

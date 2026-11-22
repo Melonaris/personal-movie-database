@@ -6,6 +6,7 @@ describe('trailer links', () => {
     // accepted: a bare key, and the usual link forms
     ['dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
     ['  dQw4w9WgXcQ\t', 'dQw4w9WgXcQ'],
+    ['\ndQw4w9WgXcQ\r\n', 'dQw4w9WgXcQ'],
     ['a-b_c-d_e-f', 'a-b_c-d_e-f'],
     ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
     ['http://youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
@@ -33,6 +34,9 @@ describe('trailer links', () => {
     ['dQw4w9WgXcQQ', null],
     ['dQw4w9WgXc!', null],
     ['dQw4w 9WgXcQ', null],
+    // only characters up to U+0020 are trimmed, on both sides (review of step 16)
+    ['dQw4w9WgXcQ\u00a0', null],
+    ['\u2003dQw4w9WgXcQ', null],
     ['https://vimeo.com/123456789', null],
     ['https://youtube.com.example.org/watch?v=dQw4w9WgXcQ', null],
     ['https://notyoutube.com/watch?v=dQw4w9WgXcQ', null],
@@ -56,7 +60,7 @@ describe('trailer links', () => {
     ['https://www.youtube-nocookie.com/watch?v=dQw4w9WgXcQ', null],
     ['https://www.youtube.com/Watch?v=dQw4w9WgXcQ', null],
     ['https://www.youtube.com/watch?v=dQw4w9WgXcQ extra', null],
-    ['https://www.youtube.com/watch?v=dQw4w9WgXcQé', null],
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ\u00e9', null],
     ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&x=' + 'a'.repeat(2000), null],
   ];
 

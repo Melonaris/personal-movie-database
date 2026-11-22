@@ -1,7 +1,7 @@
 import { FieldDef, FieldValue } from '../models/field.model';
 import { Entry } from '../models/entry.model';
 import { MISSING, fieldValueOf, known } from './field-values';
-import { TRAILER_LINK_ERROR, isTrailerKey, trailerKey, watchUrl } from './trailer-link';
+import { TRAILER_LINK_ERROR, isTrailerKey, trailerKey, trimLink, watchUrl } from './trailer-link';
 
 /** Shown for a MISSING field that needs input (it is an open task). */
 export const NEEDS_INPUT = 'needs input';
@@ -60,6 +60,10 @@ export function formatDuration(minutes: number): string {
  * that {@link validateFieldValue} can report them.
  */
 export function parseInput(field: FieldDef, raw: string): FieldValue {
+  if (field.valueType === 'TRAILER') {
+    // step 16: blank and the key by the backend's trimming (trimLink), so both sides agree
+    return trimLink(raw) === '' ? MISSING : known(trailerKey(raw) ?? raw);
+  }
   if (raw.trim() === '') {
     return MISSING;
   }
@@ -78,9 +82,6 @@ export function parseInput(field: FieldDef, raw: string): FieldValue {
           .map((s) => s.trim())
           .filter((s) => s !== ''),
       );
-    case 'TRAILER':
-      // step 16: an accepted link becomes its key; anything else stays as typed, for validateFieldValue
-      return known(trailerKey(raw) ?? raw);
     default:
       return known(raw);
   }

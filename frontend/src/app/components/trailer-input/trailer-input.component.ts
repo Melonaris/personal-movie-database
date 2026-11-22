@@ -5,7 +5,7 @@ import { MatInputModule } from '@angular/material/input';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { inputText, parseInput } from '../../utils/field-format';
 import { MISSING } from '../../utils/field-values';
-import { TRAILER_LINK_ERROR, trailerKey } from '../../utils/trailer-link';
+import { TRAILER_LINK_ERROR, trailerKey, trimLink } from '../../utils/trailer-link';
 
 /**
  * The input of the TRAILER field (step 16): a YouTube link as typed. The value is {state:'KNOWN', value: key} for an
@@ -33,7 +33,7 @@ export class TrailerInputComponent {
 
   protected readonly key = computed(() => trailerKey(this.text()));
 
-  protected readonly invalid = computed(() => this.text().trim() !== '' && this.key() === null);
+  protected readonly invalid = computed(() => trimLink(this.text()) !== '' && this.key() === null);
 
   protected readonly error = TRAILER_LINK_ERROR;
 

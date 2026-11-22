@@ -315,7 +315,8 @@ public class FieldStateService {
 	@SuppressWarnings("unchecked")
 	private static <T> T normalize(FieldMetadata f, T value) {
 		if (value instanceof String s) {
-			if (s.isBlank()) {
+			// a trailer link is blank by TrailerLinks' trimming (up to U+0020, like the frontend), other text by isBlank
+			if (f.valueType() == FieldType.TRAILER ? s.trim().isEmpty() : s.isBlank()) {
 				return null;
 			}
 			return f.valueType() == FieldType.TEXT ? (T) s.strip() : value;

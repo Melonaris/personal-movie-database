@@ -34,6 +34,16 @@ describe('TrailerDialogComponent', () => {
     expect(frame.getAttribute('title')).toBe('Trailer');
   });
 
+  it('names the overlay after the title it belongs to', async () => {
+    trailers.open('dQw4w9WgXcQ', 'Heat');
+    await settle();
+    expect(document.querySelector('.cdk-overlay-container h2')?.textContent).toContain('Trailer: Heat');
+    expect(frames()[0].getAttribute('title')).toBe('Trailer: Heat');
+    expect(document.querySelector('.cdk-overlay-container [role=dialog]')?.getAttribute('aria-label')).toBe(
+      'Trailer: Heat',
+    );
+  });
+
   it('closing removes the iframe, which stops playback', async () => {
     trailers.open('dQw4w9WgXcQ');
     await settle();

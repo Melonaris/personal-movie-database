@@ -24,12 +24,20 @@ const SHORT_PATH = new RegExp(`^/(${KEY})/?$`);
 const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 const NOCOOKIE = new Set(['youtube-nocookie.com', 'www.youtube-nocookie.com']);
 
-/** The key of `raw` (trimmed), or null when it is no accepted link or key. */
+/**
+ * `raw` without leading and trailing characters up to U+0020, exactly like Java's `String.trim` in the backend's
+ * `TrailerLinks` (`String.prototype.trim` would also remove other whitespace, such as a non-breaking space).
+ */
+export function trimLink(raw: string): string {
+  return raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+}
+
+/** The key of `raw` (see {@link trimLink}), or null when it is no accepted link or key. */
 export function trailerKey(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) {
     return null;
   }
-  const s = raw.trim();
+  const s = trimLink(raw);
   if (s === '' || s.length > TRAILER_MAX_LENGTH || !/^[\x21-\x7e]+$/.test(s)) {
     return null;
   }

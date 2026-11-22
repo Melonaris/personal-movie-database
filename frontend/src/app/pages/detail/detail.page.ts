@@ -135,7 +135,7 @@ export class DetailPage implements OnInit {
 
   /** Plays a trailer key in the overlay (step 16): the entry's, or a link typed in the edit form. */
   protected playTrailer(key: string | null | undefined): void {
-    this.trailers.open(key);
+    this.trailers.open(key, this.entry()?.title);
   }
 
   protected readonly labelGroups = computed<{ title: string; labels: Label[] }[]>(() => {

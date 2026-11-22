@@ -233,8 +233,8 @@ export class AddPage implements OnInit {
   }
 
   /** Plays a trailer key in the overlay (step 16): TMDB's, or a link as typed; nothing is saved. */
-  playTrailer(key: string): void {
-    this.trailers.open(key);
+  playTrailer(key: string, title?: string): void {
+    this.trailers.open(key, title);
   }
 
   back(): void {

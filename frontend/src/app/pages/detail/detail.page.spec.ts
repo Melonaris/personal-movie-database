@@ -80,7 +80,7 @@ describe('DetailPage', () => {
     expect(button.textContent).toContain('Trailer');
     const open = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
     button.click();
-    expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ');
+    expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ', 'Heat');
   });
 
   it('step 16: no Trailer button without a trailer', async () => {

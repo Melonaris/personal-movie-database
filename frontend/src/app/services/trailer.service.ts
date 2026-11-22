@@ -1,6 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { TrailerDialogComponent, TrailerDialogData } from '../components/trailer-dialog/trailer-dialog.component';
+import {
+  TrailerDialogComponent,
+  TrailerDialogData,
+  trailerHeading,
+} from '../components/trailer-dialog/trailer-dialog.component';
 import { isTrailerKey } from '../utils/trailer-link';
 
 /**
@@ -11,15 +15,16 @@ import { isTrailerKey } from '../utils/trailer-link';
 export class TrailerService {
   private readonly dialog = inject(MatDialog);
 
-  open(key: string | null | undefined): MatDialogRef<TrailerDialogComponent> | null {
+  /** Plays `key`; `title` (the entry's or TMDB's) names the overlay. */
+  open(key: string | null | undefined, title?: string | null): MatDialogRef<TrailerDialogComponent> | null {
     if (!isTrailerKey(key)) {
       return null;
     }
     return this.dialog.open<TrailerDialogComponent, TrailerDialogData>(TrailerDialogComponent, {
-      data: { key },
+      data: { key, title: title ?? undefined },
       width: '960px',
       maxWidth: 'calc(100vw - 32px)',
-      ariaLabel: 'Trailer',
+      ariaLabel: trailerHeading(title),
       autoFocus: 'dialog',
       restoreFocus: true,
     });

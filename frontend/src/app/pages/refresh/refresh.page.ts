@@ -69,7 +69,7 @@ export class RefreshPage implements OnInit {
 
   /** Plays a trailer key in the overlay (step 16): TMDB's or the entry's. */
   playTrailer(key: string): void {
-    this.trailers.open(key);
+    this.trailers.open(key, this.entry()?.title);
   }
 
   back(): void {

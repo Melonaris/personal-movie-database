@@ -1,9 +1,7 @@
 package com.pmdb.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.pmdb.exception.FieldValidationException;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
@@ -23,6 +21,7 @@ class TrailerLinksTest {
 			// accepted: a bare key, and the usual link forms
 			new String[] { "dQw4w9WgXcQ", "dQw4w9WgXcQ" },
 			new String[] { "  dQw4w9WgXcQ\t", "dQw4w9WgXcQ" },
+			new String[] { "\ndQw4w9WgXcQ\r\n", "dQw4w9WgXcQ" },
 			new String[] { "a-b_c-d_e-f", "a-b_c-d_e-f" },
 			new String[] { "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ" },
 			new String[] { "http://youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ" },
@@ -50,6 +49,9 @@ class TrailerLinksTest {
 			new String[] { "dQw4w9WgXcQQ", null },
 			new String[] { "dQw4w9WgXc!", null },
 			new String[] { "dQw4w 9WgXcQ", null },
+			// only characters up to U+0020 are trimmed, on both sides (review of step 16)
+			new String[] { "dQw4w9WgXcQ\u00a0", null },
+			new String[] { "\u2003dQw4w9WgXcQ", null },
 			new String[] { "https://vimeo.com/123456789", null },
 			new String[] { "https://youtube.com.example.org/watch?v=dQw4w9WgXcQ", null },
 			new String[] { "https://notyoutube.com/watch?v=dQw4w9WgXcQ", null },
@@ -73,7 +75,7 @@ class TrailerLinksTest {
 			new String[] { "https://www.youtube-nocookie.com/watch?v=dQw4w9WgXcQ", null },
 			new String[] { "https://www.youtube.com/Watch?v=dQw4w9WgXcQ", null },
 			new String[] { "https://www.youtube.com/watch?v=dQw4w9WgXcQ extra", null },
-			new String[] { "https://www.youtube.com/watch?v=dQw4w9WgXcQé", null },
+			new String[] { "https://www.youtube.com/watch?v=dQw4w9WgXcQ\u00e9", null },
 			new String[] { "https://www.youtube.com/watch?v=dQw4w9WgXcQ&x=" + "a".repeat(2000), null });
 
 	@ParameterizedTest(name = "{0} -> {1}")
@@ -85,14 +87,6 @@ class TrailerLinksTest {
 	@Test
 	void nullIsNoKey() {
 		assertThat(TrailerLinks.key(null)).isNull();
-	}
-
-	@Test
-	void checkAnswersTheKeyOrA400UnderTheGivenField() {
-		assertThat(TrailerLinks.check("https://youtu.be/dQw4w9WgXcQ", "entries[0].trailer")).isEqualTo("dQw4w9WgXcQ");
-		assertThatThrownBy(() -> TrailerLinks.check("https://vimeo.com/1", "entries[3].trailer"))
-			.isInstanceOfSatisfying(FieldValidationException.class,
-					e -> assertThat(e.errors()).containsExactly(java.util.Map.entry("entries[3].trailer", TrailerLinks.MESSAGE)));
 	}
 
 }

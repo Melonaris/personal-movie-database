@@ -5,9 +5,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { embedUrl } from '../../utils/trailer-link';
 
-/** What the overlay plays: a YouTube video key (never a URL). */
+/** What the overlay plays: a YouTube video key (never a URL), and the title it belongs to, if known. */
 export interface TrailerDialogData {
   key: string;
+  title?: string;
+}
+
+/** The overlay's heading and accessible name: "Trailer: Heat", or "Trailer". */
+export function trailerHeading(title: string | null | undefined): string {
+  const t = title?.trim();
+  return t ? `Trailer: ${t}` : 'Trailer';
 }
 
 /**
@@ -29,6 +36,8 @@ export interface TrailerDialogData {
 })
 export class TrailerDialogComponent {
   private readonly data = inject<TrailerDialogData>(MAT_DIALOG_DATA);
+
+  protected readonly heading = trailerHeading(this.data.title);
 
   protected readonly src: SafeResourceUrl = inject(DomSanitizer).bypassSecurityTrustResourceUrl(
     embedUrl(this.data.key),

@@ -112,6 +112,9 @@ describe('the trailer field (step 16)', () => {
     expect(parseInput(TRAILER, ' https://youtu.be/dQw4w9WgXcQ ')).toEqual(known('dQw4w9WgXcQ'));
     expect(parseInput(TRAILER, 'https://vimeo.com/1')).toEqual(known('https://vimeo.com/1'));
     expect(parseInput(TRAILER, '  ')).toEqual(MISSING);
+    // only characters up to U+0020 are trimmed, like the backend
+    expect(parseInput(TRAILER, '\u00a0')).toEqual(known('\u00a0'));
+    expect(parseInput(TRAILER, '\tdQw4w9WgXcQ\n')).toEqual(known('dQw4w9WgXcQ'));
   });
 
   it('only a key is valid', () => {

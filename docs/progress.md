@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 16 (trailer), sub-task 16.9 (self-review). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 16 (trailer), sub-task 16.10 (archive). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -23,7 +23,7 @@ Steps 1 to 15 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 16.6 Frontend util, models, trailer dialog
 - [x] 16.7 Frontend screens (form, preview, comparison, detail)
 - [x] 16.8 Docs as built, full suites, manual check
-- [ ] 16.9 Self-review and the user's picks
+- [x] 16.9 Self-review and the user's picks
 - [ ] 16.10 Archive
 
 ## Review notes
@@ -78,6 +78,7 @@ Older notes (sessions 1 to 33) are in [progress-archive.md](archive/progress-arc
 - 16.6: `utils/trailer-link.ts` (the shared cases generated from the backend's list, 53 each), models, `TMDB_PROPERTY.trailer`, `components/trailer-dialog` (the app's first Material dialog; its input is `MAT_DIALOG_DATA`, closest reading of "inputs and outputs only" for a dialog) and `services/trailer.service.ts`. Closest reading: components never import `services/` (the architecture check), so the form, the preview and the comparison screen emit the key and their pages open the overlay.
 - 16.7: `components/trailer-input` (keeps the text as typed, value = the key or the raw text; Preview disabled while empty or invalid; no "unknown" box: closest reading of "set, change or clear"), the TRAILER rules in `utils/field-format.ts` (`parseInput`, `inputText`, `formatFieldValue`, `validateFieldValue`), the form / preview / comparison outputs `trailerPreview`, the add, detail and refresh pages open the overlay, the detail page's Trailer button (the trailer has no field row). Specs: trailer-input, form, preview, diff, detail page, field-format; both quick suites and the architecture check green.
 - 16.8: architecture.md "Trailer (step 16)", the frontend lists, the checklist's TMDB note; plan.md "As built (step 16)". The build check flagged three CDK dialog occurrences of "hidden" (the focus trap's `type=="hidden"`, a scrollbar measurement's `visibility="hidden"`, `_ariaHiddenElements`): three narrow allowlist entries in `check-build.mjs` (framework code, the first Material dialog). Full runs: backend `./mvnw test` 571 tests, 0 failures, 5 skipped live; frontend `npm test -- --watch=false` normal 426 passed + 25 skipped, full 441 passed + 10 skipped, the architecture check and (after the allowlist) the build check green. Manual check (throwaway `spring-boot:test-run` with the live TMDB + `ng serve`, built-in browser, normal mode): Heat's preview has TMDB's trailer row, Preview plays it in the overlay, Escape removes the iframe; the created entry has a Trailer button that plays it; the edit form shows the watch link, a Vimeo link shows "Not a YouTube video link" with Preview disabled, a typed youtu.be link plays before saving and is not saved on leaving; on 8080 the headers are as designed and the browser blocks a `youtube.com` and an `example.org` frame, allows the no-cookie one. Everything stopped afterwards.
+- 16.9 self-review (security headers and input validation first: no problem found there), all five findings applied (the user's choice "Apply all five"): (1) the trailer input keeps Material's fixed subscript space, so "Not a YouTube video link" no longer covers the next field's label (seen in the manual check); (2) the unused `TrailerLinks.check` removed; (3) both sides trim only characters up to U+0020 (`String.trim`, frontend `trimLink`; `FieldStateService` counts a trailer as blank the same way), shared cases for a non-breaking and an em space, 56 each; (4) `TmdbClient.VIDEO_LANGUAGES` moved to the constants; (5) the overlay is named "Trailer: <title>". Full runs: backend 573 tests, 0 failures, 5 skipped live; frontend normal 430 passed + 25 skipped, full 445 passed + 10 skipped, architecture and build check green.
 
 ### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
 The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".

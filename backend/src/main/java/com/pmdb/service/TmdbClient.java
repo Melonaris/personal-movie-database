@@ -49,6 +49,9 @@ public class TmdbClient {
 
 	public static final String TMDB_SERIES_FULL = "tmdb-series-full";
 
+	/** The video languages the details request asks for (step 16): English, then none. */
+	static final String VIDEO_LANGUAGES = "en,null";
+
 	private static final Logger log = LoggerFactory.getLogger(TmdbClient.class);
 
 	private final TmdbProperties properties;
@@ -125,9 +128,6 @@ public class TmdbClient {
 	private static UriBuilder withVideos(UriBuilder u, String credits) {
 		return u.queryParam("append_to_response", credits + ",videos").queryParam("include_video_language", VIDEO_LANGUAGES);
 	}
-
-	/** The video languages the details request asks for (step 16): English, then none. */
-	static final String VIDEO_LANGUAGES = "en,null";
 
 	/**
 	 * In normal mode an adult title answers exactly like an id TMDB doesn't know: the same {@link NotFoundException}

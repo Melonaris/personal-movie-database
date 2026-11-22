@@ -136,6 +136,11 @@ class TrailerTest {
 		assertThat(stored(id)).isEqualTo("dQw4w9WgXcQ");
 		assertThat(jdbc.queryForObject("select rating from entry where id = ?", Integer.class, id)).isNull();
 
+		// only characters up to U+0020 count as blank (like the frontend): an em space is no link, not a clear
+		String emSpace = String.valueOf((char) 0x2003);
+		assertThat(api.update(normal, id, body().known("trailer", emSpace)).getStatus()).isEqualTo(400);
+		assertThat(stored(id)).isEqualTo("dQw4w9WgXcQ");
+
 		// a create with a bad one creates nothing
 		MockHttpServletResponse r = api.create(normal, movie("Ronin").known("trailer", "https://vimeo.com/1"));
 		assertThat(r.getStatus()).isEqualTo(400);

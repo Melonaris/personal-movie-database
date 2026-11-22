@@ -1,5 +1,5 @@
 <div class="trailer-head">
-  <h2 mat-dialog-title>Trailer</h2>
+  <h2 mat-dialog-title>{{ heading }}</h2>
   <button mat-icon-button mat-dialog-close type="button" class="trailer-close" aria-label="Close the trailer">
     <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
   </button>
@@ -8,7 +8,7 @@
   <div class="trailer-frame">
     <iframe
       [src]="src"
-      title="Trailer"
+      [title]="heading"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       allowfullscreen
       referrerpolicy="strict-origin-when-cross-origin"
