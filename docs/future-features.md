@@ -6,17 +6,7 @@ All of them follow the usual rules: [architecture.md](architecture.md), hidden m
 
 ---
 
-Built so far: 1. Actors list (cast), now plan.md Feature 5 (sketch in [archive/future-features-built.md](archive/future-features-built.md)).
-
-## 2. Composer and other crew
-Mention the composer (and possibly director, writers, director of photography) on an entry.
-
-- **Source:** the same TMDB credits response as the cast. Crew members have a `department` and a `job`, e.g. "Original Music Composer", "Director", "Screenplay".
-- **Preview and refresh screen:** a "Crew" section listing the key jobs found on TMDB, to tick like the cast.
-- **Data model:** reuse `person` from feature 1, plus `entry_crew` (entry, person, job, department). Best built together with or after feature 1.
-- **Search:** "composer is …", "director is …".
-- **Hidden mode:** same rules as the cast.
-- **Open decision:** which jobs to offer (suggestion: director, writers, composer, director of photography).
+Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6 (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
 
 ## 3. Trailer link
 Show a link to the trailer on an entry.

@@ -30,7 +30,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R, 12, 13 and 14 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14 and 15 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
@@ -58,19 +58,3 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - R47 (wave 6) is replaced by step 12 (build-time variant instead of a lazy chunk).
 
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
-
-## Step 15: Composer
-**Model:** opus, high, built by the main session itself (the user's instruction of 2026-11-22: one session, no subagents) · **Source:** plan.md → Feature 6 (and the Data model, Feature 4, Backup & export lines naming it) · **Runs after:** step 14
-
-- 15.1 Design in plan.md (Feature 6, Data model, Feature 4, Backup & export, leak checklist, residual risk 6), this step, the progress.md checklist; **the user approves before any code**.
-- 15.2 Database and model: `V6__composer.sql` (table, unique `lower(name)`, unique `tmdb_person_id`, CHECKs, `entry.composer_id` with index, the `field_definition` row), entity `Composer`, `Entry.composer`, `ComposerRepository` (`search(ctx, q, limit)`, link-only `findForLinking` by TMDB person id and by name), `VisibilitySpecs.composerVisibleTo`. Tests: a migration test (CHECKs, unique name ignoring case, FK restrict), `VisibilitySpecsTest` (only-hidden, only-trashed, unused composers), `ArchitectureTest` green (link-only rule extended).
-- 15.3 The REFERENCE field: `FieldType.REFERENCE`, `FieldKind.REFERENCE`, the hand-registered `composer` in `FieldMetadataService`, its state in `FieldStateService` (KNOWN / MISSING, no unknown), `EntryRequest.composer` with linking by name in a `ComposerService`, `composer` in `EntryResponse` / `FullEntryResponse`, `GET /api/composers`. Tests: `FieldControllerTest` (the `/api/fields` shape), entry create / update / clear / link ignoring case / unknown → 400, `FieldPlumbingTest`, `HiddenModeLeakTest` (seeded composer of only a hidden and of only a trashed entry; suggestions; residual-risk-6 test listed in `WRITE_ENDPOINT_TESTS`).
-- 15.4 Search and sort: `SpecificationBuilder` EQ / NEQ / IN (name ignoring case), HAS_VALUE / IS_MISSING, sort by name (none last). Tests: `SearchControllerTest` / `SearchServiceTest`, the leak test (a hidden entry's composer finds nothing).
-- 15.5 TMDB: composer candidates from the crew (`TmdbMapper`, `TmdbValues.composers`), preview and diff DTOs (normal and full shape), `differing`, `EntryRequest.tmdbComposerId` resolved and linked (TMDB person id, then name). Tests: `TmdbMapperTest` (Original Music Composer, the "Music" fallback of tv 61617, two composers of tv 100088 by episode count), `TmdbApiTest`, `TmdbDiffTest`, `TmdbAdultTest` shapes, errors (no TMDB id, not a candidate, unknown title).
-- 15.6 Export and import, file version 3 (`composers`, `entry.composer`): normal / full shapes, linking on import, skipped entries. Tests: `ExportImportTest` round trip, v2 file still imports, normal export has no composer of only hidden entries, bad reference → 400.
-- 15.7 Frontend: models, `services/composer.service.ts`, the `reference` widget with suggestions in the entry form, the detail rows, the query condition's value suggestions, the preview row (select of candidates → `tmdbComposerId`) and the comparison row. Specs for each; `npm test -- --watch=false` green (both builds, build check).
-- 15.8 Docs and full runs: architecture.md (the REFERENCE kind, where the field checklist doesn't fit an FK, `composerVisibleTo`, export v3), CLAUDE.md's link-only list if a method was added there; full `./mvnw test` and `npm test -- --watch=false`.
-- 15.9 Read-only self-review against CLAUDE.md and architecture.md (hidden mode first); findings in chat; **the user picks which to apply**; apply them, both suites green.
-- 15.10 Archive (CLAUDE.md → "Archive"): this step and its checklist to the archive, future-features.md feature 2 to `archive/future-features-built.md`.
-
-**Done when:** a composer can be taken from TMDB or set by hand, an entry points to one composer row, the search finds entries by composer, a composer of only hidden (or trashed) entries never shows in normal mode, export / import keeps composers, and all tests and the build check are green.
