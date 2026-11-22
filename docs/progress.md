@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 18 (UI restyle "Cinema night"): the design (18.1) is written and **awaits the user's approval** and answers to U6, U7, U8, U9 and Q1 (plan.md → Feature 9 "Decisions pending approval"); no code before that. Then 18.2. Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 18.2 (backend: similar entries with `posterPath`, `status`, `watching`; TMDB cast `profilePath`; opus, medium). The design (18.1) is approved (2026-11-22; plan.md → Feature 9 "Decisions"). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -15,16 +15,16 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 Steps 1 to 17 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
 ### Step 18: UI restyle "Cinema night" (per sub-task)
-- [~] 18.1 Design (plan.md Feature 9, build-steps.md, architecture.md), user approval and U6–U9, Q1 (opus, high)
-- [ ] 18.2 Backend: similar entries with posterPath, status, watching; TMDB cast profilePath if U9 (opus, medium)
+- [x] 18.1 Design (plan.md Feature 9, build-steps.md, architecture.md), user approval and U6–U9, Q1 (opus, high)
+- [ ] 18.2 Backend: similar entries with posterPath, status, watching; TMDB cast profilePath (U9) (opus, medium)
 - [ ] 18.3 Tokens, dark Material theme, motion, focus ring, colour rule in the architecture check (opus, high)
-- [ ] 18.4 Segmented control; the quick filter All · Watchlist · Watching · Watched (opus, high)
+- [ ] 18.4 Segmented control with appearing / disappearing options; the quick filter All · Watchlist · Watching · Watched, Watching only with series, fallback All (opus, high)
 - [ ] 18.5 Poster with placeholder, clipped text, status pill, progress track (opus, high)
-- [ ] 18.6 Library rows and cards, list / card switch, "Needs input" badge removed (opus, high)
+- [ ] 18.6 Library rows and cards, list / card switch after the quick filter, "Needs input" badge removed (opus, high)
 - [ ] 18.7 Top bar, More menu, badge, search row (sonnet, high)
 - [ ] 18.8 Add dialog shell, Title, TMDB and error screens (opus, high)
-- [ ] 18.9 Check step (opus, high)
-- [ ] 18.10 Preview step, Create moved there, U7 if approved (opus, high)
+- [ ] 18.9 Check step (rating empty = Unknown, four-line description, cast photo popover) (opus, high)
+- [ ] 18.10 Preview step, Create moved there, U7: Watching for series only, create then start (opus, high)
 - [ ] 18.11 Add by hand (sonnet, high)
 - [ ] 18.12 Tasks page and Quick fill, filter bar removed (sonnet, high)
 - [ ] 18.13 Other pages (sonnet, medium)
@@ -75,6 +75,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 38 (step 18.1, design approved; opus, high):** the user approved the design on 2026-11-22 and answered the decisions; recorded in plan.md Feature 9 ("Decisions" replaces "Decisions pending approval"), Features 1, 4, 5 and D3, Watch status, Feature 8, build-steps.md 18.1–18.15, architecture.md. U6: dark only, light-ready as a rule (colours only as tokens, the theme reads them). U7: Watching when adding is series only and not shown for movies; create with Watchlist, then start. Quick filter All · Watchlist · Watching · Watched, Watching only when series are shown (fallback All); the Check status Watchlist · Watching · Watched (fallback Watchlist); the segmented control's appear / disappear animation; the view switch directly after the filter. Q1: the filter row scrolls sideways. U8: an empty rating in the add flow is Unknown. U9: a photo popover per actor, `profilePath` in the TMDB cast (18.2). Contrast fixes and the four-line description approved. Closest readings: the option flag is named `present` (not `collapsed`); Add by hand keeps the entry form's Watchlist / Watched (no Watching); an actor without a profile path gets no photo button; a URL with `watching` and Type "Movies" opens as All; 18.9 builds the status control without Watching, 18.10 makes it present for series.
 - **Session 37 (step 18.1, design; opus, high):** wrote the design of the "Cinema night" restyle from `docs/prompts/feature-ui-restyle.md` (now tracked): plan.md Feature 9 (tokens, contrast, effects, library, add dialog with Title · TMDB · Check · Preview and Add by hand, Tasks page, other pages, backend check, pending decisions), Feature 4's add flow and Feature 8's outdated text replaced, small updates in Watch status, Feature 1 (tasks UI), Feature 5 (cast in the Check step), Features 6 and 7 (composer and trailer rows); build-steps.md step 18 (18.1–18.18); architecture.md (planned components and the Check / Preview structure). Findings: the list entries already carry `posterPath` and `rating`, the episode and progress come from `GET /api/continue-watching`, genre suggestions are session-filtered, the start-watchthrough call exists; **missing**: the duplicate check's `posterPath` and `status` (18.2) and, for the spec's greyscale cast photos, TMDB's `profilePath` in the preview cast (U9); `mat-slide-toggle` can't be used (its CSS has `--mat-slide-toggle-hidden-track-*`, which the build check rejects), so the take switch is an own `role="switch"` component; contrast: the placeholder `#6f6c63` (3.2–3.5:1) and the control borders (1.3–1.4:1) fail AA, the card's rating badge at `.55` fails over bright posters; fixes proposed. `hasOpenTask` and `describeEntry` are used only by the library. Nothing built; waiting for the user's approval and answers to U6–U9 and Q1.
 
 All notes (sessions 1 to 36) are in [progress-archive.md](archive/progress-archive.md).
