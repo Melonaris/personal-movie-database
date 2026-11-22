@@ -82,6 +82,7 @@ class ExportImportTest {
 			.known("releaseDate", "1995-12-15")
 			.known("runtimeMinutes", 170)
 			.known("rating", 9)
+			.known("trailer", "https://www.youtube.com/watch?v=14oNcFxiVaQ")
 			.known("posterPath", "/heat.jpg")
 			.known("description", "A crew of thieves.")
 			.known("tag", List.of("comfort watch", SECRET + " tag"))
@@ -218,7 +219,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(3);
+		assertThat(export.get("version").asInt()).isEqualTo(4);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -226,6 +227,7 @@ class ExportImportTest {
 		assertThat(heat.get("tmdbId").asInt()).isEqualTo(949);
 		assertThat(heat.get("releaseDate").asString()).isEqualTo("1995-12-15");
 		assertThat(heat.get("rating").asInt()).isEqualTo(9);
+		assertThat(heat.get("trailer").asString()).as("step 16: the key").isEqualTo("14oNcFxiVaQ");
 		assertThat(heat.get("hidden").asBoolean()).isFalse();
 		assertThat(heat.get("tags").toString()).contains("\"comfort watch\"", "{\"name\":\"" + SECRET + " tag\",\"hidden\":true}");
 		assertThat(heat.get("genres").toString()).contains("{\"name\":\"Drama\",\"tmdbGenreId\":18,\"hidden\":false}");
@@ -345,6 +347,9 @@ class ExportImportTest {
 				+ " where e.title = 'Heat'", String.class)).isEqualTo("Elliot Goldenthal");
 		assertThat(jdbc.queryForObject("select tmdb_person_id from composer where name = 'Elliot Goldenthal'",
 				Integer.class)).isEqualTo(5581);
+		// step 16: the same trailer
+		assertThat(jdbc.queryForObject("select trailer_key from entry where title = 'Heat'", String.class))
+			.isEqualTo("14oNcFxiVaQ");
 	}
 
 	@Test
@@ -555,7 +560,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":4,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":5,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -857,6 +862,38 @@ class ExportImportTest {
 
 	private static JsonNode fileOf(String... entries) {
 		return JSON.readTree("{\"version\":1,\"entries\":[" + String.join(",", entries) + "]}");
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Trailer (step 16, file version 4)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void aTrailerLinkInTheFileIsStoredAsItsKeyAndABadOneRejectsTheImport() throws Exception {
+		JsonNode file = JSON.readTree("{\"version\":4,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"Key\","
+				+ "\"trailer\":\"14oNcFxiVaQ\"},{\"type\":\"SERIES\",\"title\":\"Link\","
+				+ "\"trailer\":\"https://youtu.be/dQw4w9WgXcQ?t=3\"}]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode export = export(normal);
+		assertThat(entryOf(export, "Key").get("trailer").asString()).isEqualTo("14oNcFxiVaQ");
+		assertThat(entryOf(export, "Link").get("trailer").asString()).isEqualTo("dQw4w9WgXcQ");
+
+		JsonNode bad = JSON.readTree("{\"version\":4,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"Ok\"},"
+				+ "{\"type\":\"MOVIE\",\"title\":\"Bad\",\"trailer\":\"https://vimeo.com/1\"}]}");
+		MockHttpServletResponse r = post(normal, "/api/import", bad);
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("entries[1].trailer").asString())
+			.isEqualTo("Trailer must be a YouTube video link");
+		assertThat(titles(export(normal))).containsExactlyInAnyOrder("Key", "Link");
+	}
+
+	@Test
+	void aVersion3FileWithoutTrailersStillImports() throws Exception {
+		assertThat(post(normal, "/api/import", fileV3("", "{\"type\":\"MOVIE\",\"title\":\"V3\"}")).getStatus())
+			.isEqualTo(200);
+		JsonNode v3 = entryOf(export(normal), "V3");
+		assertThat(v3.has("trailer")).isFalse();
+		assertThat(v3.get("unknownFields").toString()).doesNotContain("trailer");
 	}
 
 }

@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 16 (trailer), sub-task 16.5 (export / import). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 16 (trailer), sub-task 16.6 (frontend util, models, trailer dialog). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -19,7 +19,7 @@ Steps 1 to 15 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 16.2 Backend field (V7, TRAILER, TrailerLinks, DTOs)
 - [x] 16.3 TMDB videos (request, re-recorded and edge fixtures, pick, preview and diff)
 - [x] 16.4 Security headers (CSP frame-src, X-Frame-Options, Referrer-Policy)
-- [ ] 16.5 Export / import (file version 4)
+- [x] 16.5 Export / import (file version 4)
 - [ ] 16.6 Frontend util, models, trailer dialog
 - [ ] 16.7 Frontend screens (form, preview, comparison, detail)
 - [ ] 16.8 Docs as built, full suites, manual check
@@ -74,6 +74,7 @@ Older notes (sessions 1 to 33) are in [progress-archive.md](archive/progress-arc
 - 16.2: V7, `FieldType.TRAILER`, `Entry.trailer` (`trailer_key`), `service/TrailerLinks` (plain patterns, no URL parser, so the frontend util can follow it step by step), the check in `FieldStateService.prepareColumn` (400 `trailer` "Trailer must be a YouTube video link"). The export / import DTOs and `ImportMapper`'s `present` got `trailer` already here (FieldPlumbingTest needs them for every column field); 16.5 does the file version and its tests. `SearchService.convert` lists TRAILER with the text types (never reached: not searchable).
 - 16.3: `append_to_response=…,videos` + `include_video_language=en,null` (client, recorder, all 14 detail stubs), `TmdbVideos`, `TmdbMapper.trailer`, `TmdbValues.trailer` (last component), `TmdbService.FIELDS`, both preview DTOs. Re-recorded live: TMDB's data had changed since the last recording (role order of two Over the Garden Wall actors), two `TmdbMapperTest` cast assertions follow it now. Five edge fixtures 990300–990304 derived from Heat; what TMDB sends is in plan.md Feature 7. `TmdbLiveTest` green with the live TMDB.
 - 16.4: `SecurityConfig.headers` (CSP, `X-Frame-Options: DENY` kept, `Referrer-Policy`); before this step only Spring Security's default headers were sent (no CSP, no Referrer-Policy). `SecurityHeadersTest` lives in the `security` test package so no test names `config/`.
+- 16.5: `ExportResponse.VERSION` 4, readable 1 to 4; the import checks the trailer through the create's field rules (400 `entries[1].trailer` "Trailer must be a YouTube video link"). Tests: the round trip keeps Heat's trailer, a link in a file becomes its key, a bad one rejects the import, a version 3 file still imports.
 
 ### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
 The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".
