@@ -42,12 +42,12 @@ export class App {
   protected readonly loggedIn = this.auth.loggedIn;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page); 0 = no badge. */
   readonly taskCount = signal(0);
-  /** Counts the finished navigations, so the badge is loaded again after each one. */
+  /** Counts the finished navigations to another path, so the badge is loaded again after each one. */
   private readonly navigations = signal(0);
   private readonly url = signal(this.router.url);
   /** More is highlighted while Trash, Export or Import is the active route. */
   protected readonly moreActive = computed(() => {
-    const path = this.url().split(/[?#]/)[0];
+    const path = pathOf(this.url());
     return MORE_ROUTES.some((r) => path === r || path.startsWith(`${r}/`));
   });
   protected readonly more = viewChild(MatMenuTrigger);
@@ -67,8 +67,11 @@ export class App {
         takeUntilDestroyed(),
       )
       .subscribe((e) => {
+        const previous = pathOf(this.url());
         this.url.set(e.urlAfterRedirects);
-        this.navigations.update((n) => n + 1);
+        // the library keeps its state in the query (every filter, page and typing pause navigates), which cannot
+        // change the count: only a change of the path counts (review R67)
+        if (pathOf(e.urlAfterRedirects) !== previous) this.navigations.update((n) => n + 1);
       });
     this.countRequests
       .pipe(
@@ -76,7 +79,8 @@ export class App {
         takeUntilDestroyed(),
       )
       .subscribe((inbox) => this.taskCount.set(inbox.total));
-    // after login and after every navigation (a quick fill, an add or an import shows up when the page is left)
+    // after login and after every navigation to another path (a quick fill, an add or an import shows up when the
+    // page is left)
     effect(() => {
       this.navigations();
       if (this.loggedIn()) {
@@ -178,6 +182,11 @@ export class App {
   protected async logout(): Promise<void> {
     await this.auth.logout();
   }
+}
+
+/** The path part of a router URL, without the query and the fragment. */
+function pathOf(url: string): string {
+  return url.split(/[?#]/)[0];
 }
 
 /** The node is More or inside its menu. */

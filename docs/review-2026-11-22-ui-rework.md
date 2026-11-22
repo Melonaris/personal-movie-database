@@ -54,7 +54,7 @@ Make the docs match the code first.
 - **What's wrong:** the library navigates for every filter click, page change and, debounced, every pause in typing or condition editing (the URL is its state), and each of those is a `NavigationEnd`, so each one sends `GET /api/tasks?size=1`. The count cannot have changed by a filter. The design's intent ("a quick fill, an add or an import shows up when you leave the page") is about leaving a page.
 - **Fix:** reload only when the path part of the URL changes (compare `urlAfterRedirects.split(/[?#]/)[0]` with the previous one), plus after login. A closest reading of "after every navigation"; say so in plan.md "As built (step 17)". Specs: a query-only navigation sends no request, a route change does.
 - **Layer:** frontend (shell) · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done
 
 ### R68: A page number past the last page shows a misleading empty list
 - **Files:** `frontend/src/app/pages/list/list.page.ts` (`reload`, the result handler, `emptyText`), `list.page.spec.ts`.

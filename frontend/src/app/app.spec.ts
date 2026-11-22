@@ -107,7 +107,26 @@ describe('App', () => {
       expect(el().querySelector('.nav-tasks')!.textContent).not.toContain('0');
     });
 
-    it('is loaded again after every navigation', async () => {
+    it('is not loaded again when only the query changes (a filter, a page, the typed title)', async () => {
+      await loggedIn(2);
+      const router = TestBed.inject(Router);
+      for (const url of ['/?q=alien', '/?q=alien&page=1', '/?q=alien&page=1#top', '/']) {
+        await router.navigateByUrl(url);
+        await fixture.whenStable();
+        http.expectNone((r) => r.url === '/api/tasks');
+      }
+      expect(badge()?.textContent?.trim()).toBe('2');
+      await router.navigateByUrl('/tasks?page=1');
+      await fixture.whenStable();
+      tasksRequest().flush({ fields: [], items: [], total: 5, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(badge()?.textContent?.trim()).toBe('5');
+      await router.navigateByUrl('/tasks');
+      await fixture.whenStable();
+      http.expectNone((r) => r.url === '/api/tasks');
+    });
+
+    it('is loaded again after every route change', async () => {
       await loggedIn(2);
       await TestBed.inject(Router).navigateByUrl('/trash');
       await fixture.whenStable();
