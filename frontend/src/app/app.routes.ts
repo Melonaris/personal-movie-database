@@ -1,11 +1,5 @@
-import { inject } from '@angular/core';
-import { Routes, Router, RedirectFunction } from '@angular/router';
+import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
-
-/** A redirect to the library with extra query parameters; the ones of the old URL are kept. */
-function libraryRedirect(extra: Record<string, string>): RedirectFunction {
-  return ({ queryParams }) => inject(Router).createUrlTree(['/'], { queryParams: { ...queryParams, ...extra } });
-}
 
 /** Pages are lazy-loaded; every page except login needs a session. */
 export const routes: Routes = [
@@ -34,10 +28,6 @@ export const routes: Routes = [
     title: 'Actor',
     canActivate: [authGuard],
   },
-  // the removed Continue watching, Add and Search pages are views of the library (step 17)
-  { path: 'continue', redirectTo: libraryRedirect({ filter: 'watching' }) },
-  { path: 'add', redirectTo: libraryRedirect({ add: '1' }) },
-  { path: 'search', redirectTo: libraryRedirect({ panel: 'advanced' }) },
   {
     path: 'tasks',
     loadComponent: () => import('./pages/tasks/tasks.page').then((m) => m.TasksPage),
