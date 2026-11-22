@@ -16,6 +16,7 @@ import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSearchPage;
 import com.pmdb.model.tmdb.TmdbSeason;
 import com.pmdb.model.tmdb.TmdbSeries;
+import com.pmdb.model.tmdb.TmdbVideos;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -48,14 +49,46 @@ public class TmdbMapper {
 	public TmdbValues movie(TmdbMovie m) {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
 				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
-				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()));
+				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()), trailer(m.videos()));
 	}
 
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
 				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
-				seriesComposers(s.aggregateCredits()));
+				seriesComposers(s.aggregateCredits()), trailer(s.videos()));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Trailer (step 16, plan.md → Feature 7 "Source: TMDB videos")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * The order of the trailer candidates: official first, then English before a video without a language (the request
+	 * asks for nothing else, {@code TmdbClient.VIDEO_LANGUAGES}), then the newest; a stable sort keeps TMDB's order
+	 * after that.
+	 */
+	private static final Comparator<TmdbVideos.Video> TRAILER_ORDER = Comparator
+		.comparing((TmdbVideos.Video v) -> !Boolean.TRUE.equals(v.official()))
+		.thenComparing(v -> !"en".equalsIgnoreCase(v.language()))
+		.thenComparing(v -> v.publishedAt() == null ? "" : v.publishedAt(), Comparator.reverseOrder());
+
+	/**
+	 * The key of TMDB's trailer: a YouTube video of type "Trailer" with a valid key, the first by {@link #TRAILER_ORDER};
+	 * null when there is none (only teasers, only Vimeo, no videos).
+	 */
+	static String trailer(TmdbVideos videos) {
+		if (videos == null || videos.results() == null) {
+			return null;
+		}
+		return videos.results()
+			.stream()
+			.filter(v -> v != null && "YouTube".equalsIgnoreCase(v.site()) && "Trailer".equals(v.type())
+					&& v.key() != null && TrailerLinks.isKey(v.key()))
+			.sorted(TRAILER_ORDER)
+			.map(TmdbVideos.Video::key)
+			.findFirst()
+			.orElse(null);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

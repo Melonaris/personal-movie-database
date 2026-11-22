@@ -82,6 +82,10 @@ class TmdbLiveTest {
 			assertThat(m.order()).isZero();
 			assertThat(m.roles()).isNotEmpty().allSatisfy(r -> assertThat(r.character()).isNotBlank());
 		});
+		// step 16: the videos come with the same request, and Heat has a YouTube trailer
+		assertThat(client.movie(false, 949).videos().results()).isNotEmpty()
+			.allSatisfy(v -> assertThat(v.language()).isIn("en", null));
+		assertThat(heat.trailer()).matches("[A-Za-z0-9_-]{11}");
 	}
 
 	@Test
@@ -102,6 +106,7 @@ class TmdbLiveTest {
 		// step 13: the cast of all seasons, with episode counts
 		assertThat(bb.cast()).isNotEmpty().first().satisfies(m -> assertThat(m.roles()).allSatisfy(
 				r -> assertThat(r.episodeCount()).isPositive()));
+		assertThat(client.series(false, 1396).videos()).as("step 16: the videos of a series").isNotNull();
 	}
 
 	/**

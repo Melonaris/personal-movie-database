@@ -13,11 +13,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -34,7 +36,8 @@ import tools.jackson.databind.node.ObjectNode;
  * request or response headers, so the token can't end up in a file; every body is also checked for the token and for
  * any JWT-shaped string before it is written ({@code FixtureSecretsTest} checks the folder again in every run).</li>
  * <li>{@code edge/}: edge cases derived from the recordings (a movie TMDB knows nothing about, a series without season
- * data, a series with an announced season without episodes, a movie with one actor in two credits). 5xx, faults and timeouts are WireMock settings in {@code mappings/}, not files.</li>
+ * data, a series with an announced season without episodes, a movie with one actor in two credits; step 16: the
+ * trailer pick with one video, only teasers, only Vimeo, several trailers, a trailer without a language). 5xx, faults and timeouts are WireMock settings in {@code mappings/}, not files.</li>
  * </ul>
  * The stub mappings in {@code mappings/} are hand-written and stay as they are; they match the {@code Authorization:
  * Bearer} header, never a literal token. After re-recording, the tests that check exact values may need updating
@@ -49,11 +52,11 @@ class TmdbFixtureRecorder {
 	/** An id TMDB has no movie for. */
 	static final int NONEXISTENT_ID = 999999999;
 
-	/** The cast appended to a movie's details (step 13, {@code TmdbClient.movie}). */
-	static final String MOVIE_CAST = "append_to_response=credits";
+	/** The cast and the videos appended to a movie's details (steps 13 and 16, {@code TmdbClient.movie}). */
+	static final String MOVIE_CAST = "append_to_response=credits,videos&include_video_language=en,null";
 
-	/** The cast of all seasons appended to a tv show's details (step 13, {@code TmdbClient.series}). */
-	static final String SERIES_CAST = "append_to_response=aggregate_credits";
+	/** The cast of all seasons and the videos appended to a tv show's details (steps 13 and 16, {@code TmdbClient.series}). */
+	static final String SERIES_CAST = "append_to_response=aggregate_credits,videos&include_video_language=en,null";
 
 	record Recording(String path, String query, int expectedStatus, String file) {
 	}
@@ -110,7 +113,41 @@ class TmdbFixtureRecorder {
 		empty.put("imdb_id", "");
 		empty.putObject("credits").putArray("cast");
 		empty.withObject("credits").putArray("crew");
+		empty.putObject("videos").putArray("results");
 		write(edge.resolve("movie-550000.json"), empty, token);
+
+		// step 16: the trailer pick (plan.md → Feature 7), derived from Heat's videos (one official English trailer
+		// among featurettes and clips, as recorded)
+		ObjectNode heat = (ObjectNode) json.readTree(Files.readString(recorded.resolve("movie-949.json")));
+		ArrayNode heatVideos = heat.withObject("videos").withArray("results");
+		ObjectNode heatTrailer = null;
+		List<JsonNode> others = new java.util.ArrayList<>();
+		for (JsonNode v : heatVideos) {
+			if (v.get("type").asString().equals("Trailer")) {
+				assertThat(heatTrailer).as("Heat has one trailer").isNull();
+				heatTrailer = (ObjectNode) v;
+			}
+			else {
+				others.add(v);
+			}
+		}
+		assertThat(heatTrailer).as("Heat's trailer in movie-949").isNotNull();
+		write(edge.resolve("movie-990300.json"), withVideos(heat, 990300, "Heat (one video)", heatTrailer), token);
+		ObjectNode teaser = heatTrailer.deepCopy().put("type", "Teaser");
+		write(edge.resolve("movie-990301.json"),
+				withVideos(heat, 990301, "Heat (only teasers)", Stream.concat(Stream.of(teaser), others.stream()).toArray(JsonNode[]::new)), token);
+		ObjectNode vimeo = heatTrailer.deepCopy().put("site", "Vimeo").put("key", "76979871");
+		write(edge.resolve("movie-990302.json"),
+				withVideos(heat, 990302, "Heat (only a Vimeo trailer)", Stream.concat(Stream.of(vimeo), others.stream()).toArray(JsonNode[]::new)), token);
+		write(edge.resolve("movie-990303.json"), withVideos(heat, 990303, "Heat (several trailers)",
+				video(heatTrailer, "unofficNew1", "Trailer", false, "en", "2024-01-01T00:00:00.000Z"),
+				video(heatTrailer, "officialNul", "Trailer", true, null, "2023-01-01T00:00:00.000Z"),
+				video(heatTrailer, "officialOld", "Trailer", true, "en", "2010-01-01T00:00:00.000Z"),
+				video(heatTrailer, "officialEn1", "Trailer", true, "en", "2014-07-09T00:02:53.000Z"),
+				video(heatTrailer, "bad key!", "Trailer", true, "en", "2025-01-01T00:00:00.000Z"),
+				video(heatTrailer, "teaserNewer", "Teaser", true, "en", "2026-01-01T00:00:00.000Z")), token);
+		write(edge.resolve("movie-990304.json"), withVideos(heat, 990304, "Heat (a trailer without a language)",
+				video(heatTrailer, "noLanguage1", "Trailer", false, null, "2020-01-01T00:00:00.000Z")), token);
 
 		// step 13: TMDB writes an actor's characters into one "A / B" text today; the other form (one person, two
 		// credits) is derived from Dr. Strangelove: Peter Sellers' credit split into two credits, the second one with
@@ -154,6 +191,34 @@ class TmdbFixtureRecorder {
 		next.put("season_number", announced.withArray("seasons").size());
 		next.put("vote_average", 0);
 		write(edge.resolve("tv-990002.json"), announced, token);
+	}
+
+	/** A copy of {@code title} with another id and title and only these videos. */
+	private static ObjectNode withVideos(ObjectNode title, int id, String name, JsonNode... videos) {
+		ObjectNode copy = title.deepCopy();
+		copy.put("id", id);
+		copy.put("title", name);
+		copy.put("original_title", name);
+		ArrayNode results = copy.putObject("videos").putArray("results");
+		for (JsonNode v : videos) {
+			results.add(v);
+		}
+		return copy;
+	}
+
+	/** A video like {@code template} with these values (a null language is TMDB's "no language"). */
+	private static ObjectNode video(ObjectNode template, String key, String type, boolean official, String language,
+			String publishedAt) {
+		ObjectNode v = template.deepCopy();
+		v.put("key", key).put("type", type).put("official", official).put("published_at", publishedAt);
+		v.put("id", "990300" + key.replace(" ", "").replace("!", ""));
+		if (language == null) {
+			v.putNull("iso_639_1");
+		}
+		else {
+			v.put("iso_639_1", language);
+		}
+		return v;
 	}
 
 	private JsonNode fetch(Recording r, String authorization, int expectedStatus)

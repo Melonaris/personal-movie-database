@@ -90,8 +90,8 @@ public class TmdbClient {
 	}
 
 	/**
-	 * {@code GET /movie/{id}} with its cast ({@code append_to_response=credits}, step 13: one request for the details
-	 * and the cast, so the preview, the diff, the genre linking and {@code addCast} share it); {@code fullAccess} picks
+	 * {@code GET /movie/{id}} with its cast and videos ({@code append_to_response=credits,videos}, steps 13 and 16: one
+	 * request for the details, the cast and the trailer, so the preview, the diff, the genre linking and {@code addCast} share it); {@code fullAccess} picks
 	 * the mode's cache. In normal mode a movie TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}),
 	 * and neither does its cast.
 	 */
@@ -100,13 +100,13 @@ public class TmdbClient {
 			@Cacheable(cacheNames = TMDB_MOVIE_FULL, key = "#id", condition = "#fullAccess") })
 	public TmdbMovie movie(boolean fullAccess, int id) {
 		TmdbMovie movie = get(TmdbMovie.class,
-				u -> u.path("/movie/" + id).queryParam("append_to_response", "credits"));
+				u -> withVideos(u.path("/movie/" + id), "credits"));
 		return notAdultUnlessFull(fullAccess, movie, movie.adult());
 	}
 
 	/**
 	 * {@code GET /tv/{id}}, including its seasons and airing status and the cast of all seasons
-	 * ({@code append_to_response=aggregate_credits}, step 13); {@code fullAccess} picks the mode's cache. In normal mode
+	 * and its videos ({@code append_to_response=aggregate_credits,videos}, steps 13 and 16); {@code fullAccess} picks the mode's cache. In normal mode
 	 * a tv show TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}), and neither does its cast.
 	 */
 	@Caching(cacheable = {
@@ -114,9 +114,20 @@ public class TmdbClient {
 			@Cacheable(cacheNames = TMDB_SERIES_FULL, key = "#id", condition = "#fullAccess") })
 	public TmdbSeries series(boolean fullAccess, int id) {
 		TmdbSeries series = get(TmdbSeries.class,
-				u -> u.path("/tv/" + id).queryParam("append_to_response", "aggregate_credits"));
+				u -> withVideos(u.path("/tv/" + id), "aggregate_credits"));
 		return notAdultUnlessFull(fullAccess, series, series.adult());
 	}
+
+	/**
+	 * Appends the cast and the videos (step 16) to a details request. TMDB filters appended videos by {@code language};
+	 * {@code include_video_language} widens that to English plus videos without a language (plan.md → Feature 7).
+	 */
+	private static UriBuilder withVideos(UriBuilder u, String credits) {
+		return u.queryParam("append_to_response", credits + ",videos").queryParam("include_video_language", VIDEO_LANGUAGES);
+	}
+
+	/** The video languages the details request asks for (step 16): English, then none. */
+	static final String VIDEO_LANGUAGES = "en,null";
 
 	/**
 	 * In normal mode an adult title answers exactly like an id TMDB doesn't know: the same {@link NotFoundException}

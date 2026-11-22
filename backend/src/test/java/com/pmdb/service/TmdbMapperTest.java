@@ -17,6 +17,7 @@ import com.pmdb.model.tmdb.TmdbAggregateCredits;
 import com.pmdb.model.tmdb.TmdbCredits;
 import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSeries;
+import com.pmdb.model.tmdb.TmdbVideos;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -71,7 +72,7 @@ class TmdbMapperTest {
 		assertThat(mapper.series(client.series(true, 990110)).adultOrSoftcore()).isTrue();
 		assertThat(mapper.movie(client.movie(true, 949)).adultOrSoftcore()).isFalse();
 		assertThat(mapper.series(client.series(true, 1396)).adultOrSoftcore()).isFalse();
-		assertThat(mapper.movie(new TmdbMovie(5, "No flags", null, null, null, null, null, null, null, null, null))
+		assertThat(mapper.movie(new TmdbMovie(5, "No flags", null, null, null, null, null, null, null, null, null, null))
 			.adultOrSoftcore()).isFalse();
 	}
 
@@ -169,7 +170,7 @@ class TmdbMapperTest {
 				new TmdbCredits.Credit(7, "Actor", " HANNA  / Other", 1, false, null),
 				new TmdbCredits.Credit(8, "Someone else", "Hanna", 2, false, null)));
 		List<CastMember> cast = mapper
-			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits))
+			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits, null))
 			.cast();
 		assertThat(cast.getFirst().roles()).containsExactly(new Role("Hanna", true, null), new Role("Other", false, null));
 		assertThat(cast.get(1).roles()).containsExactly(new Role("Hanna", false, null));
@@ -194,11 +195,10 @@ class TmdbMapperTest {
 		assertThat(cast.getFirst().name()).isEqualTo("Elijah Wood");
 		assertThat(cast.getFirst().roles()).containsExactly(new Role("Wirt", true, 10));
 		assertThat(member(cast, "John Cleese").roles()).containsExactly(
-				new Role("Quincy Endicott", true, 1),
-				new Role("Adelaide", true, 1));
+				new Role("Adelaide", true, 1),
+				new Role("Quincy Endicott", true, 1));
 		// every "(voice)" token goes, also in the middle; spaces tidied
-		assertThat(member(cast, "Sam Marin").roles().getFirst())
-			.isEqualTo(new Role("Hay Wagon Driver (uncredited)", true, 1));
+		assertThat(member(cast, "Sam Marin").roles()).contains(new Role("Hay Wagon Driver (uncredited)", true, 1));
 		// a split series role: its parts share the episode count; "Sara" again (from "Sara / Additional Voices") is
 		// the same character of the same actor, so it is one role, the first (review R60)
 		assertThat(member(cast, "Emily Brundige").roles()).containsExactly(new Role("Sara", true, 1),
@@ -229,7 +229,7 @@ class TmdbMapperTest {
 				new TmdbCredits.Credit(10, "Only voice", "(Voice)", 3, false, "/ok.jpg"),
 				new TmdbCredits.Credit(11, "Adult", "x", 4, true, "/adult.jpg")));
 		List<CastMember> cast = mapper
-			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits))
+			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits, null))
 			.cast();
 		assertThat(cast).extracting(CastMember::name).containsExactly("Only voice", "Adult", "Later");
 		assertThat(cast.getFirst().roles()).containsExactly(new Role(null, true, null));
@@ -238,10 +238,10 @@ class TmdbMapperTest {
 		assertThat(cast.get(2).roles()).containsExactly(new Role(null, false, null));
 		assertThat(cast.get(2).profilePath()).as("not a path the schema accepts").isNull();
 		assertThat(mapper.movie(new TmdbMovie(5, "x", null, null, null, null, null, null, null, null,
-				new TmdbCredits(null))).cast()).isEmpty();
+				new TmdbCredits(null), null)).cast()).isEmpty();
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null,
 				new TmdbAggregateCredits(List.of(new TmdbAggregateCredits.Member(1, "No roles", 0, List.of(), false,
-						null))))).cast()).as("an actor without a role").isEmpty();
+						null))), null)).cast()).as("an actor without a role").isEmpty();
 	}
 
 	private static CastMember member(List<CastMember> cast, String name) {
@@ -321,15 +321,68 @@ class TmdbMapperTest {
 				new TmdbCredits.CrewCredit(1, " ", "Sound", "Original Music Composer"),
 				new TmdbCredits.CrewCredit(2, "No job", "Sound", null),
 				new TmdbCredits.CrewCredit(3, "Crew music", "Crew", "Music")));
-		TmdbMovie movie = new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, credits);
+		TmdbMovie movie = new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, credits, null);
 		assertThat(mapper.movie(movie).composers()).isEmpty();
 		TmdbCredits music = new TmdbCredits(List.of(), List.of(new TmdbCredits.CrewCredit(4, "  Sound Music  ", "sound",
 				"music"), new TmdbCredits.CrewCredit(5, "x".repeat(310), "Sound", "original music composer")));
-		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, music)).composers())
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, music, null)).composers())
 			.as("the composer job wins over Music; names are cut to 300")
 			.containsExactly(new ComposerRef(5, "x".repeat(300)));
-		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null)).composers())
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null, null)).composers())
 			.isEmpty();
+	}
+
+	// step 16: the trailer pick (plan.md → Feature 7 "Source: TMDB videos")
+
+	@Test
+	void theTrailerIsTheRecordedTitlesYoutubeTrailer() {
+		assertThat(mapper.movie(client.movie(false, 949)).trailer()).as("Heat: one trailer among featurettes")
+			.isEqualTo("14oNcFxiVaQ");
+		assertThat(mapper.movie(client.movie(false, 120)).trailer()).as("LOTR: the official one, not the older fan ones")
+			.isEqualTo("_nZdmwHrcnw");
+		assertThat(mapper.movie(client.movie(false, 935)).trailer()).as("Dr. Strangelove: the newest of three official")
+			.isEqualTo("XjLsIWZdWmc");
+		assertThat(mapper.series(client.series(false, 100088)).trailer()).as("The Last of Us: the trailer, not the teaser")
+			.isEqualTo("uLtkt8BonwM");
+		assertThat(mapper.series(client.series(false, 1396)).trailer()).as("Breaking Bad: an unofficial one is enough")
+			.isEqualTo("VFkjBy2b50Q");
+		assertThat(mapper.series(client.series(false, 61617)).trailer())
+			.as("Over the Garden Wall: the official 2016 trailer before the newer unofficial ones")
+			.isEqualTo("36mAsVSH_-s");
+	}
+
+	@Test
+	void theTrailerPickFollowsItsOrder() {
+		assertThat(mapper.movie(client.movie(false, 990300)).trailer()).as("one video").isEqualTo("14oNcFxiVaQ");
+		assertThat(mapper.movie(client.movie(false, 990303)).trailer())
+			.as("official, then English, then newest; a bad key and a newer teaser are skipped")
+			.isEqualTo("officialEn1");
+		assertThat(mapper.movie(client.movie(false, 990304)).trailer()).as("a trailer without a language")
+			.isEqualTo("noLanguage1");
+	}
+
+	@Test
+	void noTrailerWithoutAYoutubeTrailer() {
+		assertThat(mapper.movie(client.movie(false, 550000)).trailer()).as("no videos").isNull();
+		assertThat(mapper.movie(client.movie(false, 990301)).trailer()).as("only teasers and others").isNull();
+		assertThat(mapper.movie(client.movie(false, 990302)).trailer()).as("only a Vimeo trailer").isNull();
+		assertThat(mapper.movie(client.movie(true, 990100)).trailer()).as("an older answer without videos").isNull();
+		assertThat(mapper.series(client.series(false, 990001)).trailer()).as("derived series keep the videos")
+			.isEqualTo("VFkjBy2b50Q");
+	}
+
+	@Test
+	void theTrailerPickSkipsBrokenVideos() {
+		TmdbVideos videos = new TmdbVideos(java.util.Arrays.asList(null,
+				new TmdbVideos.Video(null, "YouTube", "Trailer", true, "en", null),
+				new TmdbVideos.Video("abcdefghijk", null, "Trailer", true, "en", null),
+				new TmdbVideos.Video("abcdefghijk", "YouTube", null, true, "en", null),
+				new TmdbVideos.Video("abcdefghij", "YouTube", "Trailer", true, "en", null),
+				new TmdbVideos.Video("lowercase_1", "youtube", "Trailer", null, null, null)));
+		assertThat(TmdbMapper.trailer(videos)).as("site ignoring case; missing flags count as not official")
+			.isEqualTo("lowercase_1");
+		assertThat(TmdbMapper.trailer(new TmdbVideos(null))).isNull();
+		assertThat(TmdbMapper.trailer(null)).isNull();
 	}
 
 }

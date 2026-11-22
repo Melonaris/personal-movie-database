@@ -101,15 +101,16 @@ class TmdbClientTest {
 	 * per call, never a second one for the credits. (The per-mode caches: TmdbApiTest.)
 	 */
 	@Test
-	void theCastIsAppendedToTheOneDetailsRequest() {
+	void theCastAndTheVideosAreAppendedToTheOneDetailsRequest() {
 		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
 		tmdb.resetRequests();
 		assertThat(client.movie(false, 935).credits().cast()).hasSize(22);
 		assertThat(client.series(false, 61617).aggregateCredits().cast()).hasSize(28);
+		// step 16: and the videos, in English or without a language
 		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/movie/935")).withQueryParam("append_to_response",
-				equalTo("credits")));
+				equalTo("credits,videos")).withQueryParam("include_video_language", equalTo("en,null")));
 		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/tv/61617")).withQueryParam("append_to_response",
-				equalTo("aggregate_credits")));
+				equalTo("aggregate_credits,videos")).withQueryParam("include_video_language", equalTo("en,null")));
 		assertThat(tmdb.getAllServeEvents()).hasSize(2);
 	}
 

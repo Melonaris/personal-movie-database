@@ -2,6 +2,7 @@ package com.pmdb.controller;
 
 import static com.pmdb.controller.EntryApi.body;
 import static com.pmdb.controller.EntryApi.movie;
+import static com.pmdb.controller.EntryApi.ok;
 import static com.pmdb.controller.EntryApi.read;
 import static com.pmdb.controller.EntryApi.series;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,7 +82,8 @@ class TmdbDiffTest {
 			.known("posterPath", "/umSVjVdbVwtx5ryCA2QXL44Durm.jpg")
 			.known("runtimeMinutes", 170)
 			.known("genre", List.of("Crime", "Drama", "Action"))
-			.known("composer", "Elliot Goldenthal");
+			.known("composer", "Elliot Goldenthal")
+			.known("trailer", "14oNcFxiVaQ");
 	}
 
 	private JsonNode diff(Cookie session, UUID id) throws Exception {
@@ -177,6 +179,36 @@ class TmdbDiffTest {
 		assertThat(texts(diff(normal, id).get("differing"))).doesNotContain("seriesStatus", "seasons");
 		assertThat(jdbc.queryForObject("select count(*) from series_season where entry_id = ?", Integer.class, id))
 			.isEqualTo(5);
+	}
+
+	/** Step 16: TMDB's trailer on the preview and in the diff; TMDB without one is no difference. */
+	@Test
+	void theTrailerIsOnThePreviewAndDiffersLikeAnyField() throws Exception {
+		assertThat(ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("trailer").asString())
+			.isEqualTo("14oNcFxiVaQ");
+		assertThat(ok(api.get(full, "/api/tmdb/preview?type=MOVIE&tmdbId=949")).get("trailer").asString())
+			.as("the full-mode preview too")
+			.isEqualTo("14oNcFxiVaQ");
+		assertThat(ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=990301")).has("trailer"))
+			.as("only teasers: no trailer")
+			.isFalse();
+
+		UUID own = api.createId(normal, heatFromTmdb().known("trailer", "https://youtu.be/dQw4w9WgXcQ"));
+		JsonNode d = diff(normal, own);
+		assertThat(texts(d.get("differing"))).containsExactly("trailer");
+		assertThat(d.get("current").get("trailer").asString()).isEqualTo("dQw4w9WgXcQ");
+		assertThat(d.get("tmdb").get("trailer").asString()).isEqualTo("14oNcFxiVaQ");
+		// taking it over is a normal update with the key
+		api.update(normal, own, body().known("trailer", d.get("tmdb").get("trailer").asString()));
+		assertThat(diff(normal, own).get("differing")).isEmpty();
+
+		UUID none = api.createId(normal, heatFromTmdb().missing("trailer"));
+		assertThat(texts(diff(normal, none).get("differing"))).containsExactly("trailer");
+
+		// a trailer set by hand on a title TMDB has none for is never a difference
+		UUID teasersOnly = api.createId(normal, movie("Heat (only teasers)").known("tmdbId", 990301)
+			.known("trailer", "dQw4w9WgXcQ"));
+		assertThat(texts(diff(normal, teasersOnly).get("differing"))).doesNotContain("trailer");
 	}
 
 	@Test

@@ -105,7 +105,8 @@ public class TmdbService {
 				loaded.genres().stream().map(g -> new GenreRef(g.getTmdbGenreId(), g.getName())).toList(),
 				series ? entries.seasons(ctx, entryId) : null, false, List.of(),
 				e.getComposer() == null ? List.of()
-						: List.of(new ComposerRef(e.getComposer().getTmdbPersonId(), e.getComposer().getName())));
+						: List.of(new ComposerRef(e.getComposer().getTmdbPersonId(), e.getComposer().getName())),
+				e.getTrailer());
 		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
 		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 
@@ -156,6 +157,8 @@ public class TmdbService {
 			new TmdbField("genre", TmdbService::nameSet, AppliesTo.ALL),
 			// step 15: TMDB has composers and the entry's composer is none of them
 			new TmdbField("composer", TmdbValues::composers, AppliesTo.ALL, TmdbService::composerDiffers),
+			// step 16: TMDB's trailer key; TMDB without one is no difference
+			new TmdbField("trailer", TmdbValues::trailer, AppliesTo.ALL),
 			// seasons as a whole, by season number
 			new TmdbField("seasons", v -> TmdbValues.bySeasonNumber(v.seasons()), AppliesTo.SERIES));
 

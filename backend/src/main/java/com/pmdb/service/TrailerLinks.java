@@ -77,6 +77,11 @@ public final class TrailerLinks {
 		return group(VIDEO_PATH, path);
 	}
 
+	/** Whether {@code s} is exactly a YouTube video key (TMDB's keys, step 16; no trimming). */
+	public static boolean isKey(String s) {
+		return s != null && BARE_KEY.matcher(s).matches();
+	}
+
 	/** The key, or a 400 under {@code field} (e.g. {@code entries[3].trailer}). */
 	public static String check(String raw, String field) {
 		String key = key(raw);
