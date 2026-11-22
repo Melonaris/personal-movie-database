@@ -11,6 +11,8 @@ export interface EntryCard {
   runtime?: string;
   seasons?: string;
   airing?: string;
+  /** The composer's name (step 15). */
+  composer?: string;
   genres: string[];
   tags: string[];
   posterPath?: string;

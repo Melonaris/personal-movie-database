@@ -137,6 +137,7 @@ export class TmdbPreviewComponent {
       status: text('status'),
       runtime: text('runtimeMinutes'),
       airing: text('seriesStatus'),
+      composer: text('composer'),
       seasons: this.seasons().length && this.applySeasons() ? this.seasonsText() : undefined,
       genres: names('genre'),
       tags: names('tag'),

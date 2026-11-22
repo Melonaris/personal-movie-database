@@ -374,6 +374,7 @@ File **version 3**: `composers: [{id, name, tmdbPersonId?}]` next to `people`; a
 - The choice between several TMDB composers is a native `select` on the preview's and the comparison screen's composer row, the first preselected; on the comparison screen the row is still ticked by hand.
 - An existing composer keeps its spelling also when TMDB's composer is linked to it by name (it only gets TMDB's person id), so taking TMDB's composer over can show the spelling typed earlier.
 - `tmdbComposerId` together with a non-blank `composer` is the 400; `tmdbComposerId` with a blank or null `composer` takes TMDB's.
+- **Two composers of the same name** (review of step 15, documented, no code change): names are unique ignoring case, so a TMDB composer is linked by name to a composer that has *another* TMDB person id (a different person with the same name), as it is. That entry's comparison screen then lists `composer` as differing every time, and taking it over changes nothing (it links the same row). Who meets this renames neither: the composer table holds one row per name by the user's design.
 - The import validates the file's composers (`composers[2].name`, `.id` unique, `.tmdbPersonId` at least 1) like the actors; an entry's `composer` that names no composer of the file is 400 `entries[3].composer`.
 
 ## Trash

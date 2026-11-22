@@ -231,6 +231,7 @@ describe('TmdbPreviewComponent: the composer (step 15)', () => {
     expect(row('composer').applied).toBe(true);
     expect(el().querySelector('[data-tmdb-value=composer]')?.textContent).toContain('Elliot Goldenthal');
     expect(el().querySelector('select.composer-choice')).toBeNull();
+    expect(cmp().card().composer).toBe('Elliot Goldenthal');
     cmp().setOwn('status', known('WATCHED'));
     expect(cmp().submit()).toBe(true);
     expect(emitted[0].tmdbComposerId).toBe(5581);

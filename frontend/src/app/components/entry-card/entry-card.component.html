@@ -8,6 +8,9 @@
   <div class="body">
     <h3 class="title">{{ c.title || 'Untitled' }}</h3>
     <div class="facts">{{ facts().join(' · ') }}</div>
+    @if (c.composer) {
+      <div class="composer">Music: {{ c.composer }}</div>
+    }
     @if (c.genres.length || c.tags.length) {
       <div class="labels">
         @for (g of c.genres; track g) {
