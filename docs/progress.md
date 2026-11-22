@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 14, sub-task 14.3 wave 5 (sonnet, medium: R63), then the step 14 done criteria. Still open: the user's backup of the real DB before the first start (runs V2–V5)
+- **Next:** Step 14 done criteria (coordinator: verify, archive the review file and the step). Still open: the user's backup of the real DB before the first start (runs V2–V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -39,12 +39,12 @@ Steps 1 to 12 (incl. 3R and R) are done; their checklists are in [progress-archi
 ### Step 14: Review of the actors feature (fable or opus, high; fixes per wave)
 - [x] 14.1 Review written to docs/review-2026-11-21-actors.md (R54–R63, commit 556e0ab)
 - [x] 14.2 User approved findings and waves (2026-11-21: all 10, waves 1–5; R59, R61 as recommended; R60 replaced by the user's design: no TMDB role keys, attached = same actor + same character name, unticking removes, V5 edited directly; R55 item 3 replaced by the user's "picture on request" in the suggestions, as R55b in wave 4; wave 4 now opus, high; decisions verbatim in the review file)
-- [ ] 14.3 Approved waves applied (one subagent per wave, `review R<n>:` commits):
+- [x] 14.3 Approved waves applied (one subagent per wave, `review R<n>:` commits):
   - [x] wave 1 (sonnet, medium): R54, R55 items 1/2/4/5, R56, R57
   - [x] wave 2 (sonnet, medium): R58, R59
   - [x] wave 3 (opus, high): R60 (user's design), R61
   - [x] wave 4 (opus, high): R62, R55b
-  - [ ] wave 5 (sonnet, medium): R63
+  - [x] wave 5 (sonnet, medium): R63
 - [ ] Step 14 done criteria verified
 
 ## Review notes
@@ -90,7 +90,9 @@ Newest first. One entry per session or interruption: what was done, what is half
 
 Older notes (sessions 1 to 29) are in [progress-archive.md](archive/progress-archive.md).
 
-### Session 32: Step 14.3 waves 1 and 2 (sonnet), waves 3 and 4 (opus)
+### Session 32: Step 14.3 waves 1, 2 and 5 (sonnet), waves 3 and 4 (opus)
+Wave 5 (sonnet, medium): R63 (c1b1ed1): `PersonService.get` removed (`CastServiceTest` reads the actor through `PersonRepository.find` in an `actor` helper), `PictureRequest` uses `PictureUrls.MESSAGE` / `MAX_LENGTH` (no ArchitectureTest rule hit; Step 13 note 5 marked fixed), `CastMapper` imports sorted, `ExportResponse` imports `Set`. Full backend `./mvnw test`: 469 tests, 0 failures, 5 skipped live. Frontend `npm test -- --watch=false`: normal 306 passed + 25 skipped, full 321 passed + 10 skipped, both production builds, the architecture check and the build check green.
+
 Wave 4 (opus, high): R62 (ea58577), R55b (a457506 code, 8bf459e docs and status).
 - **R62:** `ImportMapper.hiddenAt` collects every malformed `hidden` of the file (full mode only) into one 400 keyed by position (`people[1].hidden`, `entries[0].hidden`, `entries[0].tags[0].hidden`); the single-entry `toImported` takes the entry's index now (`FieldPlumbingTest` adjusted). New `ExportImportTest.aMalformedHiddenIsReportedWithItsPosition` failed before (bare `hidden` key).
 - **R55b** (the user's "picture on request", plan.md Feature 5 and residual risk 7, architecture.md "Cast (actors)"): `components/suggestion-picture` in every row of `cast-add`'s and the actor condition's suggestions (the search page names `pictureFields = ['actor']`, passed down the query groups to the condition's `pictures`); `utils/suggestion-pictures.ts` (one open thumbnail, capture-phase keys); `person-picture` got `editable` (false = view only, the stand-in no button) and is the thumbnail, so the fallback is the existing one; `models/label.model.ts` `Suggestion` (a label or an actor with `pictureUrl`); a global rule in `styles.scss` lets Material's option text fill the row. No backend change: `GET /api/people` already carried `pictureUrl` (session-filtered). New specs (`suggestion-picture`, `cast-add`, `query-condition`, `query-group`, `person-picture`) failed before (compile: the component didn't exist).
