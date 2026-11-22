@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 16 (trailer), sub-task 16.8 (docs as built, full suites, manual check). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 16 (trailer), sub-task 16.9 (self-review). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -22,7 +22,7 @@ Steps 1 to 15 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 16.5 Export / import (file version 4)
 - [x] 16.6 Frontend util, models, trailer dialog
 - [x] 16.7 Frontend screens (form, preview, comparison, detail)
-- [ ] 16.8 Docs as built, full suites, manual check
+- [x] 16.8 Docs as built, full suites, manual check
 - [ ] 16.9 Self-review and the user's picks
 - [ ] 16.10 Archive
 
@@ -77,6 +77,7 @@ Older notes (sessions 1 to 33) are in [progress-archive.md](archive/progress-arc
 - 16.5: `ExportResponse.VERSION` 4, readable 1 to 4; the import checks the trailer through the create's field rules (400 `entries[1].trailer` "Trailer must be a YouTube video link"). Tests: the round trip keeps Heat's trailer, a link in a file becomes its key, a bad one rejects the import, a version 3 file still imports.
 - 16.6: `utils/trailer-link.ts` (the shared cases generated from the backend's list, 53 each), models, `TMDB_PROPERTY.trailer`, `components/trailer-dialog` (the app's first Material dialog; its input is `MAT_DIALOG_DATA`, closest reading of "inputs and outputs only" for a dialog) and `services/trailer.service.ts`. Closest reading: components never import `services/` (the architecture check), so the form, the preview and the comparison screen emit the key and their pages open the overlay.
 - 16.7: `components/trailer-input` (keeps the text as typed, value = the key or the raw text; Preview disabled while empty or invalid; no "unknown" box: closest reading of "set, change or clear"), the TRAILER rules in `utils/field-format.ts` (`parseInput`, `inputText`, `formatFieldValue`, `validateFieldValue`), the form / preview / comparison outputs `trailerPreview`, the add, detail and refresh pages open the overlay, the detail page's Trailer button (the trailer has no field row). Specs: trailer-input, form, preview, diff, detail page, field-format; both quick suites and the architecture check green.
+- 16.8: architecture.md "Trailer (step 16)", the frontend lists, the checklist's TMDB note; plan.md "As built (step 16)". The build check flagged three CDK dialog occurrences of "hidden" (the focus trap's `type=="hidden"`, a scrollbar measurement's `visibility="hidden"`, `_ariaHiddenElements`): three narrow allowlist entries in `check-build.mjs` (framework code, the first Material dialog). Full runs: backend `./mvnw test` 571 tests, 0 failures, 5 skipped live; frontend `npm test -- --watch=false` normal 426 passed + 25 skipped, full 441 passed + 10 skipped, the architecture check and (after the allowlist) the build check green. Manual check (throwaway `spring-boot:test-run` with the live TMDB + `ng serve`, built-in browser, normal mode): Heat's preview has TMDB's trailer row, Preview plays it in the overlay, Escape removes the iframe; the created entry has a Trailer button that plays it; the edit form shows the watch link, a Vimeo link shows "Not a YouTube video link" with Preview disabled, a typed youtu.be link plays before saving and is not saved on leaving; on 8080 the headers are as designed and the browser blocks a `youtube.com` and an `example.org` frame, allows the no-cookie one. Everything stopped afterwards.
 
 ### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
 The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".

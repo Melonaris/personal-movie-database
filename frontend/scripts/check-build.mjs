@@ -36,6 +36,10 @@ const ALLOWLIST = [
   },
   { pattern: /,height,hidden,hreflang,/g, why: "Angular's sanitizer: the list of known HTML attributes" },
   { pattern: /[`'"]file[`'"],[`'"]hidden[`'"],[`'"]image[`'"]/g, why: 'the list of HTML input types (forms, CDK)' },
+  // step 16: the trailer overlay is the app's first Material dialog
+  { pattern: /\.type==[`'"]hidden[`'"]/g, why: "the CDK's focus trap skips <input type=hidden> (InteractivityChecker)" },
+  { pattern: /\b[\w$]+\.visibility=[`'"]hidden[`'"]/g, why: 'the CDK measures the scrollbar with an invisible element' },
+  { pattern: /\b_ariaHiddenElements\b/g, why: "the CDK dialog sets aria-hidden on the rest of the page while open" },
 ];
 
 const TEXT = /\.(?:js|mjs|css|html|txt|json|svg|webmanifest|xml)$/;

@@ -418,6 +418,12 @@ File **version 4**: an entry with a trailer has `trailer` (the key). The import 
 ### Hidden mode
 Nothing new: the trailer is a column of the entry, so it is only in responses for entries the session sees; no endpoint lists or counts trailers, and there is no new endpoint. `FieldPlumbingTest` and the leak tests cover it as a column field.
 
+### As built (step 16): closest readings
+- The overlay is opened by the pages (add, detail, refresh) through `TrailerService`: components never import services, so the form, the preview and the comparison screen emit the key (`trailerPreview`).
+- The form's trailer input has no "unknown" box ("set, change or clear it by hand"); an entry whose trailer is UNKNOWN shows an empty input and keeps the marker unless the input is changed.
+- The preview's and the comparison screen's trailer row show TMDB's key as its watch link (`https://www.youtube.com/watch?v=<key>`), the comparison screen's own side too.
+- Before step 16 the app sent only Spring Security's default headers (no CSP, no Referrer-Policy).
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").
