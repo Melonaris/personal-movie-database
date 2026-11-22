@@ -12,10 +12,13 @@ import {
   fixedConditions,
   libraryRequest,
   parseLibraryParams,
+  VIEW_OPTIONS,
+  sameExceptView,
   sameFilter,
   sortKeyOf,
   sortOf,
   toLibraryParams,
+  viewParam,
   watchingShown,
 } from './library-query';
 import { buildFilter, newCondition, newGroup } from './search-query';
@@ -37,6 +40,7 @@ describe('library-query: URL parameters', () => {
     const state: LibraryState = {
       q: 'star wars',
       filter: 'watching',
+      view: 'cards',
       type: 'SERIES',
       sort: 'releaseDate.desc',
       page: 2,
@@ -49,6 +53,7 @@ describe('library-query: URL parameters', () => {
     expect(url).toEqual({
       q: 'star wars',
       filter: 'watching',
+      view: 'cards',
       type: 'series',
       sort: 'releaseDate.desc',
       page: '3',
@@ -69,6 +74,36 @@ describe('library-query: URL parameters', () => {
         }
       }
     }
+  });
+
+  it('view: cards is written, list (the default) is not, and an unreadable view is the list', () => {
+    expect(toLibraryParams({ ...DEFAULT_STATE, view: 'cards' })).toEqual({ view: 'cards' });
+    expect(toLibraryParams({ ...DEFAULT_STATE, view: 'list' })).toEqual({});
+    expect(parseLibraryParams(params({ view: 'cards' })).view).toBe('cards');
+    expect(parseLibraryParams(params({ view: 'list' })).view).toBe('list');
+    expect(parseLibraryParams(params({ view: 'grid' })).view).toBe('list');
+    expect(parseLibraryParams(params({})).view).toBe('list');
+  });
+
+  it('viewParam tells a view named in the URL from none (where the stored choice applies)', () => {
+    expect(viewParam(params({ view: 'cards' }))).toBe('cards');
+    expect(viewParam(params({ view: 'list' }))).toBe('list');
+    expect(viewParam(params({ view: 'grid' }))).toBeNull();
+    expect(viewParam(params({}))).toBeNull();
+  });
+
+  it('the view is not part of the search request', () => {
+    const list = libraryRequest({ ...DEFAULT_STATE, filter: 'watched' });
+    expect(libraryRequest({ ...DEFAULT_STATE, filter: 'watched', view: 'cards' })).toEqual(list);
+    expect(sameExceptView({ ...DEFAULT_STATE, view: 'cards' }, DEFAULT_STATE)).toBe(true);
+    expect(sameExceptView({ ...DEFAULT_STATE, page: 1 }, DEFAULT_STATE)).toBe(false);
+  });
+
+  it('the view switch offers list then cards, icon only', () => {
+    expect(VIEW_OPTIONS.map((o) => [o.value, o.label, o.icon, o.iconOnly])).toEqual([
+      ['list', 'List view', 'list', true],
+      ['cards', 'Card view', 'grid_view', true],
+    ]);
   });
 
   it('leaves the defaults out', () => {

@@ -1,14 +1,12 @@
 import {
   formatDuration,
   formatFieldValue,
-  hasOpenTask,
   inputText,
   NEEDS_INPUT,
   parseInput,
   validateFieldValue,
 } from './field-format';
 import { MISSING, UNKNOWN, known } from './field-values';
-import { normalEntry } from '../testing/test-entries';
 import {
   DESCRIPTION,
   FAVORITE,
@@ -123,27 +121,5 @@ describe('the trailer field (step 16)', () => {
     expect(validateFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBeNull();
     expect(validateFieldValue(TRAILER, known('https://vimeo.com/1'))).toBe('Not a YouTube video link');
     expect(validateFieldValue(TRAILER, MISSING)).toBeNull();
-  });
-});
-
-describe('hasOpenTask', () => {
-  const base = normalEntry('1', 'Heat');
-  const fields = [TITLE, DESCRIPTION, POSTER, LAST_WATCHED];
-
-  it('is true for a MISSING field that needs input', () => {
-    expect(hasOpenTask(base, fields)).toBe(true); // description
-  });
-
-  it('ignores MISSING fields that never create a task (poster, computed) and answered fields', () => {
-    const answered = { ...base, fieldStates: { ...base.fieldStates, description: 'KNOWN' as const } };
-    expect(hasOpenTask(answered, fields)).toBe(false);
-    const unknown = { ...base, fieldStates: { ...base.fieldStates, description: 'UNKNOWN' as const } };
-    expect(hasOpenTask(unknown, fields)).toBe(false);
-  });
-
-  it('only counts fields that have a state for the entry (they apply to its type)', () => {
-    const states = { ...base.fieldStates };
-    delete (states as Record<string, string>)['description'];
-    expect(hasOpenTask({ ...base, fieldStates: states }, fields)).toBe(false);
   });
 });

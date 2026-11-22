@@ -1,0 +1,78 @@
+@let e = entry();
+<a
+  class="entry-row"
+  [class.row]="view() === 'row'"
+  [class.card]="view() === 'card'"
+  [routerLink]="['/entries', e.id]"
+  [attr.data-id]="e.id"
+  [attr.aria-labelledby]="ids.name"
+  [attr.aria-describedby]="describedBy()"
+  [matTooltip]="e.title"
+  [matTooltipDisabled]="!cut()"
+>
+  @if (view() === 'card') {
+    <div class="cover">
+      <app-poster size="card" [path]="e.posterPath" [title]="e.title" />
+      @if (pill(); as status) {
+        <app-status-pill class="pill" [id]="ids.pill" [status]="status" />
+      }
+      @if (rating(); as r) {
+        <span class="rating" [id]="ids.rating"
+          ><span class="sr-only">Rating </span>{{ r }}<mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+            >star</mat-icon
+          ></span
+        >
+      }
+    </div>
+    <div class="body">
+      <span class="name" [id]="ids.name"
+        ><app-clipped-text class="title" [text]="e.title" (cut)="cut.set($event)" /><app-item-badge [item]="e"
+      /></span>
+      <span class="meta" [id]="ids.meta">{{ typeYear() }}</span>
+      @if (episode(); as ep) {
+        <span class="episode" [id]="ids.episode">{{ ep }}</span>
+      }
+      @if (fraction(); as f) {
+        <div class="foot">
+          <app-progress-track
+            class="track"
+            label="Episodes watched"
+            [value]="f.value"
+            [max]="f.max"
+            [text]="f.value + ' of ' + f.max + ' episodes'"
+          />
+        </div>
+      }
+    </div>
+  } @else {
+    <app-poster size="row" [path]="e.posterPath" [title]="e.title" />
+    <div class="body">
+      <div class="line">
+        <span class="name" [id]="ids.name"
+          ><app-clipped-text class="title" [text]="e.title" (cut)="cut.set($event)" /><app-item-badge [item]="e"
+        /></span>
+        @if (rating(); as r) {
+          <span class="rating" [id]="ids.rating"
+            ><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">star</mat-icon
+            ><span class="sr-only">Rating </span>{{ r }}</span
+          >
+        }
+      </div>
+      <div class="line">
+        <span class="meta" [id]="ids.meta">{{ rowMeta() }}</span>
+        @if (pill(); as status) {
+          <app-status-pill class="pill" [id]="ids.pill" [status]="status" />
+        }
+      </div>
+      @if (fraction(); as f) {
+        <app-progress-track
+          class="track"
+          label="Episodes watched"
+          [value]="f.value"
+          [max]="f.max"
+          [text]="f.value + ' of ' + f.max + ' episodes'"
+        />
+      }
+    </div>
+  }
+</a>

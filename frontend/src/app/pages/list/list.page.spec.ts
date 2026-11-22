@@ -12,7 +12,7 @@ import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../
 import { QueryGroup, SavedSearch } from '../../models/search.model';
 import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
 import { newCondition, newGroup } from '../../utils/search-query';
-import { ListPage, TYPING_DELAY_MS } from './list.page';
+import { ListPage, TYPING_DELAY_MS, VIEW_STORAGE_KEY } from './list.page';
 
 const SEARCH = '/api/entries/search';
 
@@ -29,6 +29,8 @@ describe('ListPage', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    localStorage.clear();
     http.verify();
   });
 
@@ -94,7 +96,8 @@ describe('ListPage', () => {
     expect(el().querySelector('.hidden-icon')).toBeNull();
     expect(el().querySelector('.hidden-filter')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
-    expect(el().textContent).toContain('Movie · 1995 · Watched');
+    expect(el().textContent).toContain('Movie · 1995');
+    expect(el().querySelector('app-status-pill')).toBeNull(); // Watched has no pill
   });
 
   it.runIf(FULL_BUILD)('full mode marks hidden entries with the icon and offers the hidden filter', async () => {
@@ -519,7 +522,7 @@ describe('ListPage', () => {
     });
   });
 
-  describe('progress line and needs-input badge', () => {
+  describe('rows, cards and the episode of a series being watched', () => {
     const running = {
       id: 'p1',
       status: 'IN_PROGRESS' as const,
@@ -537,49 +540,206 @@ describe('ListPage', () => {
     });
     const row = (id: string) => el().querySelector(`.entry-row[data-id="${id}"]`) as HTMLElement;
 
-    it('a series being watched shows its progress line', async () => {
+    it('a series being watched shows its episode, the Watching pill and the progress bar', async () => {
       await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'IN_PROGRESS'), normalEntry('e2', 'Heat')]), '/?filter=watching');
       http
         .expectOne('/api/continue-watching')
         .flush([{ entry: series('e1', 'Lost', 'IN_PROGRESS'), watchthrough: running }]);
       await harness.fixture.whenStable();
-      expect(row('e1').querySelector('.progress')?.textContent).toContain('Watching · S1E6 of 9 · 13/24 episodes');
-      expect(row('e2').querySelector('.progress')).toBeNull();
+      expect(row('e1').querySelector('.meta')?.textContent).toBe('Series · 1995 · S1E6 of 9');
+      expect(row('e1').querySelector('app-status-pill')?.textContent?.trim()).toBe('Watching');
+      expect(row('e1').querySelector('[role=progressbar]')?.getAttribute('aria-valuetext')).toBe('13 of 24 episodes');
+      expect(row('e2').querySelector('[role=progressbar]')).toBeNull();
+      expect(row('e2').querySelector('app-status-pill')).toBeNull();
     });
 
     it('asks for the progress only when the page has a series being watched', async () => {
       await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'FINISHED'), normalEntry('e2', 'Heat')]));
       http.expectNone('/api/continue-watching');
-      expect(el().querySelector('.progress')).toBeNull();
+      expect(el().querySelector('[role=progressbar]')).toBeNull();
     });
 
-    it('a series without a running watchthrough in the answer still says it is being watched', async () => {
+    it('a series without a running watchthrough in the answer keeps its pill, without episode and bar', async () => {
       await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'IN_PROGRESS')]));
       http.expectOne('/api/continue-watching').flush([]);
       await harness.fixture.whenStable();
-      expect(row('e1').querySelector('.progress')?.textContent?.trim()).toBe('Watching');
+      expect(row('e1').querySelector('app-status-pill')?.textContent?.trim()).toBe('Watching');
+      expect(row('e1').querySelector('.meta')?.textContent).toBe('Series · 1995');
+      expect(row('e1').querySelector('[role=progressbar]')).toBeNull();
     });
 
-    it('a failing continue-watching request only leaves the progress out', async () => {
+    it('a failing continue-watching request only leaves the episode and the bar out', async () => {
       await render(NORMAL_FIELDS, page([series('e1', 'Lost', 'IN_PROGRESS')]));
       http.expectOne('/api/continue-watching').flush(null, { status: 500, statusText: 'Server Error' });
       await harness.fixture.whenStable();
-      expect(row('e1')).not.toBeNull();
-      expect(row('e1').querySelector('.progress')?.textContent?.trim()).toBe('Watching');
+      expect(row('e1').querySelector('app-status-pill')?.textContent?.trim()).toBe('Watching');
+      expect(row('e1').querySelector('[role=progressbar]')).toBeNull();
       expect(el().querySelector('.error')).toBeNull();
     });
 
-    it('an entry with a missing field that needs input gets the badge; one with only other missing fields does not', async () => {
-      // description MISSING and needs input = a task; poster and last watched MISSING but never a task
-      const task = normalEntry('e1', 'Heat');
-      const noTask = {
-        ...normalEntry('e2', 'Ronin'),
-        fieldStates: { ...normalEntry('e2', 'Ronin').fieldStates, description: 'KNOWN' as const },
-      };
-      await render(NORMAL_FIELDS, page([task, noTask]));
-      expect(row('e1').querySelector('.needs-input')?.textContent).toContain('Needs input');
-      expect(row('e2').querySelector('.needs-input')).toBeNull();
-      expect(row('e2').textContent).not.toContain('Needs input');
+    it('has no "Needs input" badge anywhere, also for an entry with an open task', async () => {
+      // description MISSING and needs input = a task (the Tasks page shows it)
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
+      expect(el().textContent).not.toContain('Needs input');
+      expect(el().textContent).not.toMatch(/needs input/i);
+      expect(el().querySelector('.needs-input')).toBeNull();
+      component().setView('cards');
+      await harness.fixture.whenStable();
+      expect(el().textContent).not.toMatch(/needs input/i);
+    });
+
+    it('the list is rows of links to the entries', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat'), normalEntry('e2', 'Ronin')]));
+      expect(el().querySelector('.results .items.rows')).not.toBeNull();
+      expect([...el().querySelectorAll('.items > li > app-library-item')].map((i) => i.getAttribute('data-view'))).toEqual([
+        'row',
+        'row',
+      ]);
+      expect(row('e1').getAttribute('href')).toBe('/entries/e1');
+    });
+  });
+
+  describe('the list / card switch', () => {
+    const viewOption = (value: string) =>
+      el().querySelector(`.view-switch [role=radio][data-value=${value}]`) as HTMLButtonElement;
+    const items = () => [...el().querySelectorAll('app-library-item')].map((i) => i.getAttribute('data-view'));
+    const stored = () => localStorage.getItem(VIEW_STORAGE_KEY);
+
+    it('sits directly after the quick filter in the same row, icon only, list by default', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
+      const filter = el().querySelector('.quick-filters > .quick-filter');
+      expect(filter?.nextElementSibling?.classList).toContain('view-switch');
+      expect(el().querySelector('.view-switch [role=radiogroup]')?.getAttribute('aria-label')).toBe('View');
+      expect(viewOption('list').getAttribute('aria-label')).toBe('List view');
+      expect(viewOption('cards').getAttribute('aria-label')).toBe('Card view');
+      expect(viewOption('list').textContent?.trim()).toBe('list');
+      expect(viewOption('list').getAttribute('aria-checked')).toBe('true');
+      expect(items()).toEqual(['row']);
+    });
+
+    it('switching shows the cards, writes view=cards and the stored choice, and loads nothing', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
+      viewOption('cards').click();
+      await harness.fixture.whenStable();
+      http.expectNone(SEARCH);
+      expect(url()).toBe('/?view=cards');
+      expect(stored()).toBe('cards');
+      expect(el().querySelector('.results .items.cards')).not.toBeNull();
+      expect(items()).toEqual(['card']);
+      expect(viewOption('cards').getAttribute('aria-checked')).toBe('true');
+      viewOption('list').click();
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/'); // list is not written
+      expect(stored()).toBe('list');
+      expect(items()).toEqual(['row']);
+    });
+
+    it('the view stays with the other parameters; back and forward restore it', async () => {
+      await render(NORMAL_FIELDS, page([]));
+      viewOption('cards').click();
+      await harness.fixture.whenStable();
+      component().setFilter('watched');
+      await harness.fixture.whenStable();
+      await answer();
+      expect(url()).toBe('/?filter=watched&view=cards');
+      const location = history();
+      location.back();
+      await popped();
+      await answer();
+      expect(url()).toBe('/?view=cards');
+      location.back();
+      await popped();
+      expect(url()).toBe('/');
+      expect(viewOption('list').getAttribute('aria-checked')).toBe('true');
+      expect(stored()).toBe('list'); // what the URL shows is remembered
+      location.forward();
+      await popped();
+      expect(viewOption('cards').getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('a view in the URL wins over the stored choice and is stored', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'list');
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]), '/?view=cards');
+      expect(items()).toEqual(['card']);
+      expect(stored()).toBe('cards');
+    });
+
+    it('view=list in the URL wins over a stored card choice', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'cards');
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]), '/?view=list');
+      expect(items()).toEqual(['row']);
+      expect(stored()).toBe('list');
+    });
+
+    it('without a view in the URL the stored choice is used, and the URL then says so (one search)', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'cards');
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]), '/?filter=watched');
+      await harness.fixture.whenStable();
+      http.expectNone(SEARCH);
+      expect(items()).toEqual(['card']);
+      expect(url()).toBe('/?filter=watched&view=cards');
+    });
+
+    it('a storage that throws leaves the list as the default and the switch working', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
+      expect(items()).toEqual(['row']);
+      viewOption('cards').click();
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/?view=cards');
+      expect(items()).toEqual(['card']);
+      expect(el().querySelector('.error')).toBeNull();
+    });
+
+    it('the results fade out while a changed quick filter loads and come back as a new block', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
+      const before = el().querySelector('.results');
+      expect(before?.classList).not.toContain('leaving');
+      component().setFilter('watched');
+      await harness.fixture.whenStable();
+      expect(el().querySelector('.results')?.classList).toContain('leaving');
+      await answer(page([normalEntry('e1', 'Heat')]));
+      const after = el().querySelector('.results');
+      expect(after).not.toBe(before);
+      expect(after?.classList).not.toContain('leaving');
+      // a change of the sort keeps the block (no fade)
+      component().setSort('added');
+      await harness.fixture.whenStable();
+      await answer(page([normalEntry('e1', 'Heat')]));
+      expect(el().querySelector('.results')).toBe(after);
+      // the view switch gives a new block too
+      component().setView('cards');
+      await harness.fixture.whenStable();
+      expect(el().querySelector('.results')).not.toBe(after);
+    });
+
+    it('a failed load does not leave the results faded out', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
+      component().setFilter('watched');
+      await harness.fixture.whenStable();
+      http.expectOne(SEARCH).flush(null, { status: 500, statusText: 'Server Error' });
+      await harness.fixture.whenStable();
+      expect(el().querySelector('.results')?.classList).not.toContain('leaving');
+    });
+
+    it.runIf(FULL_BUILD)('full mode marks hidden entries in the cards too', async () => {
+      await render(FULL_FIELDS, page([fullEntry('1', 'Heat', false), fullEntry('2', 'Secret', true)]), '/?view=cards');
+      const cards = [...el().querySelectorAll('.entry-row.card')];
+      expect(cards.length).toBe(2);
+      expect(cards[0].querySelector('.hidden-icon')).toBeNull();
+      expect(cards[1].querySelector('.hidden-icon')).not.toBeNull();
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build shows no icon in the cards, even for full-mode data', async () => {
+      await render(FULL_FIELDS, page([fullEntry('2', 'Secret', true)]), '/?view=cards');
+      expect(el().querySelector('.entry-row.card')).not.toBeNull();
+      expect(el().querySelector('.hidden-icon')).toBeNull();
+      expect(el().querySelector('app-list-options')?.children.length).toBe(0);
     });
   });
 

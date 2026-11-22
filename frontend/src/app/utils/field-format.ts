@@ -1,6 +1,5 @@
 import { FieldDef, FieldValue } from '../models/field.model';
-import { Entry } from '../models/entry.model';
-import { MISSING, fieldValueOf, known } from './field-values';
+import { MISSING, known } from './field-values';
 import { TRAILER_LINK_ERROR, isTrailerKey, trailerKey, trimLink, watchUrl } from './trailer-link';
 
 /** Shown for a MISSING field that needs input (it is an open task). */
@@ -143,25 +142,4 @@ export function validateFieldValue(field: FieldDef, value: FieldValue | null | u
     default:
       return null;
   }
-}
-
-/**
- * Whether the entry has an open task: a field that applies to it (it has a state), needs input and is MISSING. The
- * rule of the Tasks page (stored fields with `needsInput`, never the required ones; computed fields never need input).
- */
-export function hasOpenTask(e: Entry, fields: readonly FieldDef[]): boolean {
-  return fields.some((f) => f.needsInput && !f.required && e.fieldStates[f.key] === 'MISSING');
-}
-
-/** The second line of an entry row in lists: "Movie · 1995 · Watched" (the status from its field definition). */
-export function describeEntry(e: Entry, statusField: FieldDef | undefined): string {
-  const parts: string[] = [e.type === 'MOVIE' ? 'Movie' : 'Series'];
-  if (e.releaseDate) {
-    parts.push(e.releaseDate.slice(0, 4));
-  }
-  const value = fieldValueOf(e, 'status');
-  if (statusField && value) {
-    parts.push(value.state === 'MISSING' ? 'status needs input' : formatFieldValue(statusField, value));
-  }
-  return parts.join(' · ');
 }

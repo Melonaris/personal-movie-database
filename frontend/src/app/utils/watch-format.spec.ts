@@ -1,4 +1,4 @@
-import { formatProgress, progressProblem } from './watch-format';
+import { episodeFraction, episodeText, formatProgress, progressProblem } from './watch-format';
 
 describe('formatProgress', () => {
   it('shows the full form "S2E5 of 8 · 13/24 episodes"', () => {
@@ -14,6 +14,35 @@ describe('formatProgress', () => {
   it('says so before the first progress', () => {
     expect(formatProgress({})).toBe('no progress yet');
     expect(formatProgress({ totalEpisodes: 24 })).toBe('no progress yet · 24 episodes');
+  });
+});
+
+describe('episodeText', () => {
+  it('shows the episode and the episode count of its season: "S2E5 of 10"', () => {
+    expect(episodeText({ currentSeason: 2, currentEpisode: 5, seasonEpisodes: 10, episodesWatched: 13, totalEpisodes: 24 })).toBe(
+      'S2E5 of 10',
+    );
+  });
+
+  it('leaves the count out without season data, and is nothing before the first progress update', () => {
+    expect(episodeText({ currentSeason: 2, currentEpisode: 5 })).toBe('S2E5');
+    expect(episodeText({})).toBeNull();
+    expect(episodeText({ totalEpisodes: 24 })).toBeNull();
+  });
+});
+
+describe('episodeFraction', () => {
+  it('is the episodes watched of all episodes', () => {
+    expect(episodeFraction({ currentSeason: 2, currentEpisode: 5, episodesWatched: 13, totalEpisodes: 24 })).toEqual({
+      value: 13,
+      max: 24,
+    });
+  });
+
+  it('needs season data; before the first progress update none are watched', () => {
+    expect(episodeFraction({ currentSeason: 2, currentEpisode: 5 })).toBeNull();
+    expect(episodeFraction({ totalEpisodes: 0 })).toBeNull();
+    expect(episodeFraction({ totalEpisodes: 24 })).toEqual({ value: 0, max: 24 });
   });
 });
 

@@ -18,21 +18,9 @@
 .error {
   color: var(--mat-sys-error);
 }
-.needs-input {
-  margin-left: 8px;
-  padding: 1px 8px;
-  border-radius: 12px;
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
-  font: var(--mat-sys-label-small);
-  white-space: nowrap;
-}
-.progress {
-  color: var(--mat-sys-primary);
-}
-
-// The quick filter (and, from 18.6, the view switch right after it) stays on one line and scrolls sideways when it
-// doesn't fit (phone width, decision Q1); the padding keeps the focus ring inside the scrolling box.
+// The quick filter and the view switch right after it (so the switch slides along when Watching appears or
+// disappears) stay on one line and scroll sideways when they don't fit (phone width, decision Q1); the padding keeps
+// the focus ring inside the scrolling box.
 .quick-filters {
   display: flex;
   align-items: center;
@@ -42,6 +30,49 @@
   margin-inline: -4px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+
+  app-segmented-control {
+    flex: none;
+  }
+}
+
+// The results fade out while a changed quick filter loads and fade in (a new block) after a quick filter or view
+// change; under reduced motion the tokens make both instant.
+.results {
+  margin-bottom: 12px;
+  animation: results-enter var(--pmdb-motion-base) var(--pmdb-ease-out);
+  transition:
+    opacity var(--pmdb-motion-base) var(--pmdb-ease-out),
+    transform var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+.results.leaving {
+  opacity: 0;
+  transform: var(--pmdb-move-enter);
+}
+@keyframes results-enter {
+  from {
+    opacity: 0;
+    transform: var(--pmdb-move-enter);
+  }
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+.empty {
+  color: var(--pmdb-text-secondary);
 }
 
 @media (max-width: 599px) {

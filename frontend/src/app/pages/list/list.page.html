@@ -54,6 +54,13 @@
     [value]="state().filter"
     (changed)="setFilter($event)"
   />
+  <app-segmented-control
+    class="view-switch"
+    label="View"
+    [options]="viewOptions"
+    [value]="state().view"
+    (changed)="setView($event)"
+  />
 </div>
 
 <div class="controls">
@@ -77,26 +84,25 @@
   </div>
 }
 <p class="sr-only" role="status" aria-live="polite">{{ resultText() }}</p>
-<mat-nav-list>
-  @for (e of entries(); track e.id) {
-    <a mat-list-item [routerLink]="['/entries', e.id]" class="entry-row" [attr.data-id]="e.id">
-      <span matListItemTitle
-        >{{ e.title }} <app-item-badge [item]="e" />
-        @if (needsInput(e)) {
-          <span class="needs-input">Needs input</span>
-        }</span
-      >
-      <span matListItemLine>{{ describe(e) }}</span>
-      @if (progressLine(e); as line) {
-        <span matListItemLine class="progress">{{ line }}</span>
-      }
-    </a>
-  } @empty {
-    @if (loaded()) {
+@for (key of [resultsKey()]; track key) {
+  <div class="results" [class.leaving]="leaving()" [attr.data-view]="state().view">
+    @if (entries().length) {
+      <ul class="items" [class.rows]="state().view === 'list'" [class.cards]="state().view === 'cards'">
+        @for (e of entries(); track e.id) {
+          <li>
+            <app-library-item
+              [entry]="e"
+              [view]="state().view === 'cards' ? 'card' : 'row'"
+              [progress]="progress().get(e.id)"
+            />
+          </li>
+        }
+      </ul>
+    } @else if (loaded()) {
       <p class="empty">{{ emptyText() }}</p>
     }
-  }
-</mat-nav-list>
+  </div>
+}
 <mat-paginator
   [length]="total()"
   [pageIndex]="state().page"

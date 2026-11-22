@@ -1,0 +1,165 @@
+// A library entry as a row or a card (plan.md → Feature 9 "Library page"); tokens only. The moves are the motion
+// tokens (`none` and 0 ms under reduced motion, so only the border and the shadow change there).
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host([data-view='card']) {
+  height: 100%;
+}
+
+.entry-row {
+  color: var(--pmdb-text);
+  text-decoration: none;
+  border: 1px solid var(--pmdb-hairline);
+  background: var(--pmdb-raised);
+  transition:
+    transform var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    box-shadow var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--pmdb-text-title);
+  font-weight: var(--pmdb-weight-medium);
+}
+
+.meta,
+.episode {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pmdb-text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rating {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--pmdb-amber);
+  font-weight: var(--pmdb-weight-medium);
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+// --- rows --------------------------------------------------------------------------------------------------------
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--pmdb-radius-card);
+
+  &:hover {
+    transform: var(--pmdb-move-row-hover);
+    border-color: var(--pmdb-border-warm);
+  }
+
+  .body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  // rating and pill keep at least 16 px from the text
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .track {
+    margin-top: 4px;
+  }
+}
+
+// --- cards -------------------------------------------------------------------------------------------------------
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--pmdb-radius-card);
+
+  &:hover {
+    transform: var(--pmdb-move-card-hover);
+    border-color: var(--pmdb-border-warm);
+    box-shadow: var(--pmdb-card-hover-shadow);
+  }
+
+  .cover {
+    position: relative;
+    flex: none;
+  }
+
+  .pill {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+  }
+
+  .rating {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 2px 6px;
+    border-radius: 7px;
+    background: var(--pmdb-badge-bg);
+    font-size: 12px;
+    line-height: 16px;
+
+    mat-icon {
+      width: 14px;
+      height: 14px;
+      font-size: 14px;
+    }
+  }
+
+  .body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px 12px;
+  }
+
+  .meta,
+  .episode {
+    font-size: 12px;
+  }
+
+  // pinned to the card's bottom, so the bars of one grid row line up
+  .foot {
+    margin-top: auto;
+    padding-top: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  .entry-row:hover {
+    border-color: Highlight;
+  }
+  .card .rating {
+    border: 1px solid CanvasText;
+  }
+}

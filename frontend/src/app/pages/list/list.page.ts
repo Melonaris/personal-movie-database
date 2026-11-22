@@ -14,13 +14,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { catchError, EMPTY, map, of, Subject, switchMap } from 'rxjs';
 import { AdvancedPanelComponent } from '../../components/advanced-panel/advanced-panel.component';
-import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { LibraryItemComponent } from '../../components/library-item/library-item.component';
 import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
 import { ListOptionsComponent } from '../../components/list-options/list-options.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
@@ -29,7 +28,7 @@ import { Entry } from '../../models/entry.model';
 import { EntryType } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
 import { FilterCondition, FilterNode, QueryGroup, SavedSearch, SearchRequest } from '../../models/search.model';
-import { ContinueWatchingItem } from '../../models/watch.model';
+import { ContinueWatchingItem, Watchthrough } from '../../models/watch.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { PersonService } from '../../services/person.service';
@@ -37,31 +36,55 @@ import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
 import { WatchService } from '../../services/watch.service';
 import { failureMessage, readableErrors } from '../../utils/api-error';
-import { describeEntry, hasOpenTask } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
 import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
 import {
   ADVANCED_PATH,
   DEFAULT_STATE,
   LibraryState,
+  LibraryView,
   QUICK_FILTERS,
   QuickFilter,
   conditionCount,
   effectiveSort,
   libraryRequest,
   parseLibraryParams,
+  VIEW_OPTIONS,
+  sameExceptView,
   sameFilter,
   sortKeyOf,
   sortOf,
   toLibraryParams,
+  viewParam,
   watchingShown,
 } from '../../utils/library-query';
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
-import { formatProgress } from '../../utils/watch-format';
 import type { AddPage, AddResult } from '../add/add.page';
 
 /** How long the title input and the advanced conditions wait after the last change before they filter the list. */
 export const TYPING_DELAY_MS = 300;
+
+/** Where the browser remembers the list / card choice (plan.md → Feature 9; the URL's `view` wins). */
+export const VIEW_STORAGE_KEY = 'pmdb.library-view';
+
+/** The stored list / card choice; null when there is none or the storage cannot be read (private mode, blocked). */
+function storedView(): LibraryView | null {
+  try {
+    const v = localStorage.getItem(VIEW_STORAGE_KEY);
+    return v === 'cards' || v === 'list' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers the list / card choice; a storage that cannot be written is ignored. */
+function storeView(view: LibraryView): void {
+  try {
+    localStorage.setItem(VIEW_STORAGE_KEY, view);
+  } catch {
+    // nothing remembered; the URL still carries the view
+  }
+}
 
 /**
  * The library (plan.md → Feature 8): one page for browsing and searching. Its state lives in the URL's query
@@ -72,15 +95,13 @@ export const TYPING_DELAY_MS = 300;
 @Component({
   selector: 'app-list-page',
   imports: [
-    RouterLink,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
-    MatListModule,
     MatPaginatorModule,
     MatSelectModule,
     AdvancedPanelComponent,
-    ItemBadgeComponent,
+    LibraryItemComponent,
     LibrarySortComponent,
     ListOptionsComponent,
     SegmentedControlComponent,
@@ -107,6 +128,8 @@ export class ListPage implements OnInit {
     const watching = watchingShown(this.state().type);
     return QUICK_FILTERS.map((f) => (f.value === 'watching' ? { ...f, present: watching } : f));
   });
+  /** The list / card switch (icon only). */
+  protected readonly viewOptions: SegmentedOption<LibraryView>[] = VIEW_OPTIONS;
   /** The title input's text: ahead of the URL while the user types. */
   readonly text = signal('');
   /** The Advanced panel's query: ahead of the URL while the user edits it (incomplete conditions live only here). */
@@ -114,8 +137,14 @@ export class ListPage implements OnInit {
   /** The list options' extra conditions (not part of the URL). */
   readonly options = signal<FilterCondition[]>([]);
   readonly entries = signal<Entry[]>([]);
-  /** Entry id → the progress line of a series being watched (from GET /api/continue-watching). */
-  readonly progress = signal<ReadonlyMap<string, string>>(new Map());
+  /** Entry id → the running watchthrough of a series being watched (from GET /api/continue-watching). */
+  readonly progress = signal<ReadonlyMap<string, Watchthrough>>(new Map());
+  /** The quick filter of the results shown (the state's runs ahead while a changed filter loads). */
+  private readonly shownFilter = signal<QuickFilter>(DEFAULT_STATE.filter);
+  /** A new results block (which fades in) for every quick filter and view the results are shown with. */
+  protected readonly resultsKey = computed(() => `${this.shownFilter()}|${this.state().view}`);
+  /** The results fade out while a changed quick filter loads. */
+  protected readonly leaving = computed(() => this.loaded() && this.shownFilter() !== this.state().filter);
   readonly total = signal(0);
   readonly loaded = signal(false);
   readonly errors = signal<string[]>([]);
@@ -137,7 +166,6 @@ export class ListPage implements OnInit {
     actor: this.actors.list(),
   }));
 
-  private readonly statusField = computed(() => this.fieldService.field('status'));
   /** The fields the sort offers next to the presets. */
   protected readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
   private readonly sortableKeys = computed(() => new Set(this.sortableFields().map((f) => f.key)));
@@ -164,6 +192,10 @@ export class ListPage implements OnInit {
   /** The same for the advanced filter, so editing the query is never overwritten by the URL's echo of an older edit. */
   private committedAdv: FilterNode | null = null;
   private savedLoaded = false;
+  /** The first URL the page reads: the only one where a missing `view` means the remembered choice. */
+  private firstUrl = true;
+  /** The view the browser remembers (or null), so it is only written when it changes. */
+  private rememberedView = storedView();
   /** The add dialog while it is open. */
   private addRef: MatDialogRef<AddPage, AddResult> | null = null;
   /** The add dialog while it is open (read-only, for the specs). */
@@ -179,7 +211,7 @@ export class ListPage implements OnInit {
    * Every reload goes through here, with the request positions of the advanced conditions; `switchMap` drops an older
    * request, so the last one always wins.
    */
-  private readonly requests = new Subject<{ request: SearchRequest; paths: Map<string, number> }>();
+  private readonly requests = new Subject<{ request: SearchRequest; paths: Map<string, number>; filter: QuickFilter }>();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -188,13 +220,14 @@ export class ListPage implements OnInit {
       clearTimeout(this.advTimer);
       this.addRef?.close(); // leaving the library (also to the new entry) takes the dialog with it
     });
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(parseLibraryParams(params)));
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(params));
     this.requests
       .pipe(
-        switchMap(({ request, paths }) =>
+        switchMap(({ request, paths, filter }) =>
           this.searchService.search(request).pipe(
-            switchMap((p) => this.withProgress(p.items).pipe(map((progress) => ({ p, progress })))),
+            switchMap((p) => this.withProgress(p.items).pipe(map((progress) => ({ p, progress, filter })))),
             catchError((err: unknown) => {
+              this.shownFilter.set(filter);
               this.showErrors(errorsOf(err, 'Could not load the list.'), paths);
               return EMPTY;
             }),
@@ -202,7 +235,7 @@ export class ListPage implements OnInit {
         ),
         takeUntilDestroyed(),
       )
-      .subscribe(({ p, progress }) => {
+      .subscribe(({ p, progress, filter }) => {
         // a page past the last one (a bookmark, or entries deleted or filtered away since): go to the last page that
         // exists instead of an empty list next to a paginator that counts entries (review R68); the target is always a
         // lower page, so this ends at the first page at the latest
@@ -212,6 +245,7 @@ export class ListPage implements OnInit {
         }
         this.entries.set(p.items);
         this.progress.set(progress);
+        this.shownFilter.set(filter);
         this.total.set(p.total);
         this.loaded.set(true);
         this.errors.set([]);
@@ -240,9 +274,23 @@ export class ListPage implements OnInit {
     this.fieldService.load().subscribe({ next: done, error: done });
   }
 
-  /** Takes over a state from the URL (first load, a click, back / forward) and loads it. */
-  private applyUrl(next: LibraryState): void {
+  /**
+   * Takes over a state from the URL (first load, a click, back / forward) and loads it. The view: a `view` in the URL
+   * wins and is remembered; only the first URL without one takes the remembered choice, and is replaced by one that
+   * says so (so back and forward always show the view of their URL). A change of the view alone loads nothing.
+   */
+  private applyUrl(params: ParamMap): void {
+    let next = parseLibraryParams(params);
+    const first = this.firstUrl;
+    this.firstUrl = false;
+    const remembered = first && viewParam(params) === null ? this.rememberedView : null;
+    if (remembered !== null && remembered !== next.view) {
+      next = { ...next, view: remembered };
+      void this.router.navigate([], { relativeTo: this.route, queryParams: toLibraryParams(next), replaceUrl: true });
+    }
+    const previous = this.state();
     this.state.set(next);
+    this.remember(next.view);
     if (next.q !== this.committedQ) {
       this.committedQ = next.q;
       this.text.set(next.q);
@@ -256,7 +304,13 @@ export class ListPage implements OnInit {
       this.savedLoaded = true;
       this.refreshSaved();
     }
-    this.reload();
+    if (first || !sameExceptView(previous, next)) this.reload();
+  }
+
+  private remember(view: LibraryView): void {
+    if (view === this.rememberedView) return;
+    this.rememberedView = view;
+    storeView(view);
   }
 
   reload(): void {
@@ -264,7 +318,7 @@ export class ListPage implements OnInit {
     const state = this.state();
     // the request positions only mean something while the query is what the request carries
     const paths = sameFilter(this.built().filter, state.adv) ? this.built().paths : new Map<string, number>();
-    this.requests.next({ request: libraryRequest(state, this.options(), this.sortableKeys()), paths });
+    this.requests.next({ request: libraryRequest(state, this.options(), this.sortableKeys()), paths, filter: state.filter });
   }
 
   /** Navigates to the current state with changes; the URL is what the page then loads. */
@@ -298,6 +352,12 @@ export class ListPage implements OnInit {
 
   setFilter(filter: QuickFilter): void {
     this.go({ filter, page: 0 });
+  }
+
+  /** The list / card switch: into the URL (a history entry of its own) and remembered by the browser. */
+  setView(view: LibraryView): void {
+    this.remember(view);
+    this.go({ view });
   }
 
   /**
@@ -436,31 +496,15 @@ export class ListPage implements OnInit {
   // --- display -----------------------------------------------------------------------------------------------------
 
   /**
-   * The progress lines of the series in the list that are being watched. The continue-watching request is only made when
-   * the page has such a series, and a failure only leaves the lines out.
+   * The running watchthroughs of the series in the list that are being watched (episode and progress bar). The
+   * continue-watching request is only made when the page has such a series, and a failure only leaves them out.
    */
   private withProgress(items: Entry[]) {
-    if (!items.some((e) => e.watchthroughStatus === 'IN_PROGRESS')) return of<ReadonlyMap<string, string>>(new Map());
+    if (!items.some((e) => e.watchthroughStatus === 'IN_PROGRESS')) return of<ReadonlyMap<string, Watchthrough>>(new Map());
     return this.watchService.continueWatching().pipe(
-      map((list: ContinueWatchingItem[]) => new Map(list.map((i) => [i.entry.id, formatProgress(i.watchthrough)]))),
-      catchError(() => of<ReadonlyMap<string, string>>(new Map())),
+      map((list: ContinueWatchingItem[]) => new Map(list.map((i) => [i.entry.id, i.watchthrough]))),
+      catchError(() => of<ReadonlyMap<string, Watchthrough>>(new Map())),
     );
-  }
-
-  /** The line under a series being watched: "Watching · S1E6 of 9 · 13/24 episodes". */
-  protected progressLine(e: Entry): string | null {
-    if (e.watchthroughStatus !== 'IN_PROGRESS') return null;
-    const progress = this.progress().get(e.id);
-    return progress ? `Watching · ${progress}` : 'Watching';
-  }
-
-  /** An entry with an open task (the Tasks page's rule) gets a "Needs input" badge. */
-  protected needsInput(e: Entry): boolean {
-    return hasOpenTask(e, this.fields());
-  }
-
-  protected describe(e: Entry): string {
-    return describeEntry(e, this.statusField());
   }
 
   /** What a screen reader hears when the list changes: only the count the visible list shows (review R74). */

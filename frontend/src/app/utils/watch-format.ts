@@ -18,6 +18,27 @@ export function formatProgress(w: Pick<Watchthrough, 'currentSeason' | 'currentE
   return text;
 }
 
+type Progress = Pick<Watchthrough, 'currentSeason' | 'currentEpisode' | 'seasonEpisodes' | 'episodesWatched' | 'totalEpisodes'>;
+
+/**
+ * Where the viewer is, for the library's rows and cards: "S2E5 of 10" (the season's episode count when there is season
+ * data), "S2E5" without; null before the first progress update.
+ */
+export function episodeText(w: Progress): string | null {
+  if (w.currentSeason === undefined || w.currentEpisode === undefined) return null;
+  const at = `S${w.currentSeason}E${w.currentEpisode}`;
+  return w.seasonEpisodes !== undefined ? `${at} of ${w.seasonEpisodes}` : at;
+}
+
+/**
+ * The episodes watched of all episodes, for the progress bar: only with season data (a total above 0); before the first
+ * progress update none are watched yet.
+ */
+export function episodeFraction(w: Progress): { value: number; max: number } | null {
+  if (w.totalEpisodes === undefined || w.totalEpisodes <= 0) return null;
+  return { value: w.episodesWatched ?? 0, max: w.totalEpisodes };
+}
+
 /** The first problem with a progress input, or null; mirrors the backend's check against the seasons. */
 export function progressProblem(
   seasons: { seasonNumber: number; episodeCount: number }[],

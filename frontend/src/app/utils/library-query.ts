@@ -22,6 +22,21 @@ export function watchingShown(type: EntryType | null): boolean {
   return type !== 'MOVIE';
 }
 
+/** How the results are shown (step 18): rows (the default, never written to the URL) or a card grid (`view=cards`). */
+export type LibraryView = 'list' | 'cards';
+
+/** The list / card switch's options: icon only, in this order. */
+export const VIEW_OPTIONS: { value: LibraryView; label: string; icon: string; iconOnly: true }[] = [
+  { value: 'list', label: 'List view', icon: 'list', iconOnly: true },
+  { value: 'cards', label: 'Card view', icon: 'grid_view', iconOnly: true },
+];
+
+/** The view a URL asks for, or null when it names none (or an unreadable one): then the stored choice applies. */
+export function viewParam(params: ParamSource): LibraryView | null {
+  const view = params.get('view');
+  return view === 'cards' || view === 'list' ? view : null;
+}
+
 /** A sort the select offers by name: a key and the search sort it stands for. */
 export interface SortPreset {
   key: string;
@@ -46,6 +61,8 @@ export interface LibraryState {
   /** The title text as typed. */
   q: string;
   filter: QuickFilter;
+  /** Rows or cards (not part of the search request). */
+  view: LibraryView;
   type: EntryType | null;
   /** A preset key, `<field>.asc|desc`, or null = the default (`defaultSort`). */
   sort: string | null;
@@ -63,6 +80,7 @@ export interface LibraryState {
 export const DEFAULT_STATE: LibraryState = {
   q: '',
   filter: 'all',
+  view: 'list',
   type: null,
   sort: null,
   page: 0,
@@ -108,6 +126,7 @@ export function parseLibraryParams(params: ParamSource): LibraryState {
   return {
     q: q !== null && q.trim() !== '' ? q : '',
     filter: filter === 'watchlist' || filter === 'watched' || filter === 'watching' ? filter : 'all',
+    view: viewParam(params) ?? 'list',
     type: type === 'movie' ? 'MOVIE' : type === 'series' ? 'SERIES' : null,
     sort: sort !== null && isSortKey(sort) ? sort : null,
     page: page !== null && page >= 1 ? page - 1 : 0,
@@ -123,6 +142,7 @@ export function toLibraryParams(state: LibraryState): Record<string, string> {
   const params: Record<string, string> = {};
   if (state.q.trim() !== '') params['q'] = state.q;
   if (state.filter !== 'all') params['filter'] = state.filter;
+  if (state.view === 'cards') params['view'] = 'cards';
   if (state.type) params['type'] = state.type === 'MOVIE' ? 'movie' : 'series';
   if (state.sort !== null) params['sort'] = state.sort;
   if (state.page > 0) params['page'] = String(state.page + 1);
@@ -266,6 +286,11 @@ export function conditionCount(filter: FilterNode | null): number {
   if (!filter) return 0;
   if ('children' in filter) return filter.children.reduce((n, c) => n + conditionCount(c), 0);
   return 1;
+}
+
+/** Whether two states load the same list: everything but the view, which only changes how the results are shown. */
+export function sameExceptView(a: LibraryState, b: LibraryState): boolean {
+  return JSON.stringify({ ...a, view: null }) === JSON.stringify({ ...b, view: null });
 }
 
 /** Whether two advanced filters are the same tree. */
