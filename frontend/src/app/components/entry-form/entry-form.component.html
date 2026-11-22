@@ -9,6 +9,14 @@
         [suggestions]="f.key === 'genre' ? genreSuggestions() : tagSuggestions()"
         (search)="labelSearch.emit({ kind: f.key === 'genre' ? 'genre' : 'tag', query: $event })"
       />
+    } @else if (f.widget === 'reference') {
+      <app-reference-input
+        [field]="f"
+        [value]="valueOf(f.key)"
+        (valueChange)="set(f.key, $event)"
+        [suggestions]="composerSuggestions()"
+        (search)="labelSearch.emit({ kind: 'composer', query: $event })"
+      />
     } @else {
       <app-value-or-unknown [field]="f" [value]="valueOf(f.key)" (valueChange)="set(f.key, $event)" />
     }

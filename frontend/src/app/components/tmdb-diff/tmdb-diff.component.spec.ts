@@ -4,6 +4,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
 import { TEST_CAST_ATTACHED, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
+import { COMPOSER } from '../../testing/test-fields';
 
 describe('TmdbDiffComponent', () => {
   let fixture: ComponentFixture<TmdbDiffComponent>;
@@ -119,5 +120,56 @@ describe('TmdbDiffComponent', () => {
     picker.choiceChange.emit({ addCast: [], removeCast: ['r2', 'r3'] });
     expect(cmp().submit()).toBe(true);
     expect(emitted[1]).toEqual({ removeCast: ['r2', 'r3'] });
+  });
+});
+
+describe('TmdbDiffComponent: the composer (step 15)', () => {
+  let fixture: ComponentFixture<TmdbDiffComponent>;
+  let emitted: EntryRequest[];
+  const entry: Entry = {
+    ...normalEntry('e1', 'The Last of Us'),
+    composer: 'Hans Zimmer',
+    fieldStates: { ...normalEntry('e1', 'x').fieldStates, composer: 'KNOWN' },
+  };
+  const diff: TmdbDiff = {
+    entryId: 'e1',
+    tmdbId: 100088,
+    differing: ['composer'],
+    current: { type: 'SERIES', tmdbId: 100088, composers: [{ name: 'Hans Zimmer' }] },
+    tmdb: {
+      type: 'SERIES',
+      tmdbId: 100088,
+      composers: [
+        { tmdbPersonId: 278, name: 'Gustavo Santaolalla' },
+        { tmdbPersonId: 1639821, name: 'David Fleming' },
+      ],
+    },
+  };
+
+  async function render() {
+    fixture = TestBed.createComponent(TmdbDiffComponent);
+    fixture.componentRef.setInput('fields', [...TMDB_FIELDS, COMPOSER]);
+    fixture.componentRef.setInput('entry', entry);
+    fixture.componentRef.setInput('diff', diff);
+    emitted = [];
+    fixture.componentInstance.take.subscribe((r) => emitted.push(r));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+
+  it("shows yours vs. TMDB's composers, nothing ticked, the chosen one taken over by TMDB person id", async () => {
+    await render();
+    expect(el().querySelector('[data-row=composer] .current')?.textContent).toContain('Hans Zimmer');
+    const select = el().querySelector('[data-row=composer] select.composer-choice') as HTMLSelectElement;
+    expect(select.options.length).toBe(2);
+    expect(cmp().submit()).toBe(false);
+    select.value = '1';
+    select.dispatchEvent(new Event('change'));
+    cmp().toggle('composer', true);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0]).toEqual({ tmdbComposerId: 1639821 });
   });
 });

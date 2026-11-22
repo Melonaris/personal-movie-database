@@ -29,6 +29,7 @@ const TMDB_PROPERTY: Record<string, keyof TmdbValues> = {
   runtimeMinutes: 'runtimeMinutes',
   seriesStatus: 'seriesStatus',
   genre: 'genres',
+  composer: 'composers',
 };
 
 /** TMDB's value of a field as a KNOWN form value, or undefined when TMDB doesn't provide it. */
@@ -37,7 +38,13 @@ export function tmdbValueOf(values: TmdbValues | null | undefined, key: string):
   if (!values || !property) {
     return undefined;
   }
-  const v = property === 'genres' ? values.genres?.map((g) => g.name) : values[property];
+  // genres as their names; the composer (step 15) as the first candidate's name (the preview's default choice)
+  const v =
+    property === 'genres'
+      ? values.genres?.map((g) => g.name)
+      : property === 'composers'
+        ? values.composers?.[0]?.name
+        : values[property];
   if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) {
     return undefined;
   }

@@ -53,3 +53,12 @@ describe('tmdb-values', () => {
     expect(tmdbErrorOf(new HttpErrorResponse({ status: 0 }))).toBe('TMDB is not available right now.');
   });
 });
+
+describe('tmdbValueOf: the composer (step 15)', () => {
+  it("is the first candidate's name, or nothing", () => {
+    const values = { type: 'MOVIE' as const, tmdbId: 1, composers: [{ tmdbPersonId: 1, name: 'A' }, { tmdbPersonId: 2, name: 'B' }] };
+    expect(tmdbValueOf(values, 'composer')).toEqual(known('A'));
+    expect(tmdbValueOf({ ...values, composers: [] }, 'composer')).toBeUndefined();
+    expect(tmdbValueOf({ type: 'MOVIE', tmdbId: 1 }, 'composer')).toBeUndefined();
+  });
+});

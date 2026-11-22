@@ -24,7 +24,17 @@
             </td>
             <th scope="row">{{ row.label }}</th>
             <td class="current">{{ row.current }}</td>
-            <td class="tmdb">{{ row.tmdb }}</td>
+            <td class="tmdb">
+              @if (row.key === 'composer' && composers().length > 1) {
+                <select class="composer-choice" aria-label="Composer from TMDB" (change)="chooseComposer($event)">
+                  @for (c of composers(); track c.tmdbPersonId; let i = $index) {
+                    <option [value]="i" [selected]="i === composerChoice()">{{ c.name }}</option>
+                  }
+                </select>
+              } @else {
+                {{ row.tmdb }}
+              }
+            </td>
           </tr>
         }
       </tbody>

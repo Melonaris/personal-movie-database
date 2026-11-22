@@ -9,6 +9,7 @@ import { validateFieldValue } from '../../utils/field-format';
 import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
+import { ReferenceInputComponent } from '../reference-input/reference-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
 /** Shown for a field the create form still needs. */
@@ -22,7 +23,7 @@ export interface LabelSearch {
 
 /**
  * The edit form, generated from the field list (/api/fields, passed in by the page): one "value or unknown" input per
- * editable field that applies to the type (chips for tags and genres). A new field in the backend shows up here
+ * editable field that applies to the type (chips for tags and genres, a name with suggestions for the composer). A new field in the backend shows up here
  * without a frontend change.
  *
  * - create: every applicable field that needs input must be filled or marked unknown before saving
@@ -33,7 +34,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, EntryOptionsComponent, MatButtonModule],
+  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, EntryOptionsComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -50,6 +51,8 @@ export class EntryFormComponent {
   readonly genreLabels = input<Label[]>([]);
   readonly tagSuggestions = input<Label[]>([]);
   readonly genreSuggestions = input<Label[]>([]);
+  /** Composer suggestions (step 15) for the last `labelSearch` of kind `composer`. */
+  readonly composerSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
   /** Only these field keys (e.g. a task's missing fields in the quick-fill); null = every editable field. */

@@ -9,6 +9,8 @@ export interface ExportFile {
   version?: number;
   /** The actors of a version 2 file (step 13); the roles in the entries refer to them. */
   people?: unknown[];
+  /** The composers of a version 3 file (step 15); the entries' `composer` refers to them. */
+  composers?: unknown[];
   entries: unknown[];
 }
 

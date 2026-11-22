@@ -27,6 +27,8 @@ export interface Entry {
   seriesStatus?: SeriesStatus;
   /** 1 to 10 (added by the V3 migration). */
   rating?: number;
+  /** The composer's name (step 15), absent when the entry has none. */
+  composer?: string;
   tags: Label[];
   genres: Label[];
   lastWatched?: string;
@@ -57,6 +59,10 @@ export interface EntryRequest {
   runtimeMinutes?: number | null;
   seriesStatus?: SeriesStatus | null;
   rating?: number | null;
+  /** Step 15: a composer name (linked ignoring case, or created); null or blank clears it. */
+  composer?: string | null;
+  /** Step 15: TMDB's person id of one of the entry's TMDB title's composers (instead of `composer`). */
+  tmdbComposerId?: number;
   tags?: string[] | null;
   genres?: string[] | null;
   tmdbGenreIds?: number[];

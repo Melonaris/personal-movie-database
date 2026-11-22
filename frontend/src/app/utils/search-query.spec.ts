@@ -19,6 +19,7 @@ import {
   valuesFor,
   withChild,
 } from './search-query';
+import { COMPOSER } from '../testing/test-fields';
 
 const FIELDS = new Map<string, FieldDef>(
   [TITLE, DESCRIPTION, RELEASE_DATE, RUNTIME, RATING, STATUS, TAGS, LAST_WATCHED].map((f) => [f.key, f]),
@@ -200,5 +201,17 @@ describe('search-query', () => {
       const query = fromFilter({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
       expect(incompleteCount(query, FIELDS)).toBe(1);
     });
+  });
+});
+
+describe('operatorLabel: the composer (step 15)', () => {
+  it('words the operators for one name', () => {
+    expect(COMPOSER.operators.map((op) => operatorLabel(COMPOSER, op))).toEqual([
+      'is',
+      'is not',
+      'is one of',
+      'has one',
+      'has none',
+    ]);
   });
 });

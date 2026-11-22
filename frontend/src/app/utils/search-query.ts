@@ -63,6 +63,16 @@ export function operatorLabel(field: FieldDef, op: Operator): string {
     };
     return labels[op] ?? op;
   }
+  if (type === 'REFERENCE') {
+    const labels: Partial<Record<Operator, string>> = {
+      EQ: 'is',
+      NEQ: 'is not',
+      IN: 'is one of',
+      HAS_VALUE: 'has one',
+      IS_MISSING: 'has none',
+    };
+    return labels[op] ?? op;
+  }
   const dated = type === 'DATE';
   const labels: Record<Operator, string> = {
     EQ: 'is',

@@ -7,7 +7,7 @@ import { FieldDef } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
 import { QueryCondition } from '../../models/search.model';
 import { NORMAL_FIELDS } from '../../testing/test-entries';
-import { ACTOR, RELEASE_DATE, TAGS, TITLE } from '../../testing/test-fields';
+import { ACTOR, COMPOSER, RELEASE_DATE, TAGS, TITLE } from '../../testing/test-fields';
 import { newCondition } from '../../utils/search-query';
 import { QueryConditionComponent } from './query-condition.component';
 
@@ -23,7 +23,7 @@ import { QueryConditionComponent } from './query-condition.component';
 })
 class Host {
   readonly condition = signal<QueryCondition>(newCondition());
-  readonly fields: FieldDef[] = [...NORMAL_FIELDS.filter((f) => f.operators.length > 0), ACTOR];
+  readonly fields: FieldDef[] = [...NORMAL_FIELDS.filter((f) => f.operators.length > 0), ACTOR, COMPOSER];
   readonly suggestions = signal<Suggestion[]>([]);
   readonly pictures = signal(false);
   readonly removed = signal(false);
@@ -141,4 +141,28 @@ describe('QueryConditionComponent', () => {
       expect(row(0).querySelector('.suggestion-thumbnail .stand-in')).not.toBeNull();
     });
   });
+});
+
+describe('QueryConditionComponent: the composer (step 15)', () => {
+  let fixture: ComponentFixture<Host>;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+  });
+
+  const host = () => fixture.componentInstance;
+
+  for (const cmp of ['EQ', 'IN'] as const) {
+    it(`"composer ${cmp}" offers the composer suggestions and picking one sets the value`, async () => {
+      host().condition.set(newCondition(COMPOSER, cmp));
+      host().suggestions.set([{ id: 'c1', name: 'Howard Shore' }]);
+      await fixture.whenStable();
+      const auto = await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatAutocompleteHarness);
+      await auto.focus();
+      expect(await auto.isOpen()).toBe(true);
+      await auto.selectOption({ text: /Howard Shore/ });
+      expect(host().condition().values).toEqual(['Howard Shore']);
+    });
+  }
 });

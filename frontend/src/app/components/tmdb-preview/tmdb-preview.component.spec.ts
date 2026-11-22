@@ -7,6 +7,7 @@ import { HIDDEN_FIELD } from '../../testing/test-entries';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { TmdbPreviewComponent } from './tmdb-preview.component';
+import { COMPOSER } from '../../testing/test-fields';
 
 describe('TmdbPreviewComponent', () => {
   let fixture: ComponentFixture<TmdbPreviewComponent>;
@@ -203,5 +204,70 @@ describe('TmdbPreviewComponent', () => {
   it('has no cast section without a cast', async () => {
     await render(HEAT_PREVIEW);
     expect(el().querySelector('[data-row=cast]')).toBeNull();
+  });
+});
+
+describe('TmdbPreviewComponent: the composer (step 15)', () => {
+  let fixture: ComponentFixture<TmdbPreviewComponent>;
+  let emitted: EntryRequest[];
+
+  async function render(tmdb: TmdbValues) {
+    fixture = TestBed.createComponent(TmdbPreviewComponent);
+    fixture.componentRef.setInput('fields', [...TMDB_FIELDS, COMPOSER]);
+    fixture.componentRef.setInput('tmdb', tmdb);
+    emitted = [];
+    fixture.componentInstance.saved.subscribe((r) => emitted.push(r));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+  const row = (key: string) => cmp().rows().find((r) => r.field.key === key)!;
+  const two = { ...BREAKING_BAD_PREVIEW, composers: [{ tmdbPersonId: 278, name: 'Gustavo Santaolalla' }, { tmdbPersonId: 1639821, name: 'David Fleming' }] };
+
+  it("takes TMDB's composer by default and sends it by TMDB person id", async () => {
+    await render({ ...HEAT_PREVIEW, composers: [{ tmdbPersonId: 5581, name: 'Elliot Goldenthal' }] });
+    expect(row('composer').applied).toBe(true);
+    expect(el().querySelector('[data-tmdb-value=composer]')?.textContent).toContain('Elliot Goldenthal');
+    expect(el().querySelector('select.composer-choice')).toBeNull();
+    cmp().setOwn('status', known('WATCHED'));
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0].tmdbComposerId).toBe(5581);
+    expect(emitted[0].composer).toBeUndefined();
+  });
+
+  it('offers a choice when TMDB lists several composers', async () => {
+    await render(two);
+    const select = el().querySelector('select.composer-choice') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['Gustavo Santaolalla', 'David Fleming']);
+    select.value = '1';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(row('composer').tmdbText).toBe('David Fleming');
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().submit();
+    expect(emitted[0].tmdbComposerId).toBe(1639821);
+  });
+
+  it('unticked, the composer is typed by hand and sent by name', async () => {
+    await render(two);
+    cmp().setApplied(row('composer'), false);
+    fixture.detectChanges();
+    expect(el().querySelector('[data-row=composer] app-reference-input')).not.toBeNull();
+    cmp().setOwn('composer', known('Someone Else'));
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().submit();
+    expect(emitted[0].composer).toBe('Someone Else');
+    expect(emitted[0].tmdbComposerId).toBeUndefined();
+  });
+
+  it('without a TMDB composer the row is an empty input and nothing is sent', async () => {
+    await render(HEAT_PREVIEW);
+    expect(row('composer').tmdb).toBeUndefined();
+    cmp().setOwn('status', known('WATCHED'));
+    cmp().submit();
+    expect(emitted[0].composer).toBeUndefined();
+    expect(emitted[0].tmdbComposerId).toBeUndefined();
   });
 });

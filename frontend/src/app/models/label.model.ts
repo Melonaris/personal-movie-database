@@ -6,7 +6,8 @@ export interface Label {
   name: string;
 }
 
-export type LabelKind = 'tag' | 'genre';
+/** The kinds of named suggestions; `composer` (step 15) is no label in the backend, but suggested the same way. */
+export type LabelKind = 'tag' | 'genre' | 'composer';
 
 /**
  * A row of a suggestion list: a tag or genre, or an actor (the search's `actor` condition), which also carries its

@@ -6,6 +6,7 @@ import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { EntryFormComponent, LabelSearch } from './entry-form.component';
+import { COMPOSER } from '../../testing/test-fields';
 
 @Component({
   imports: [EntryFormComponent],
@@ -145,5 +146,50 @@ describe('EntryFormComponent', () => {
     input.value = 'cri';
     input.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(host.searched()).toEqual({ kind: 'tag', query: 'cri' }));
+  });
+});
+
+describe('EntryFormComponent: the composer (step 15)', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+
+  async function render(initial: Record<string, FieldValue> = {}) {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.fields.set([...NORMAL_FIELDS, COMPOSER]);
+    host.initial.set(initial);
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const form = () => fixture.debugElement.children[0].componentInstance as EntryFormComponent;
+
+  it('renders the composer as a name input with suggestions', async () => {
+    await render();
+    expect(el().querySelector('app-reference-input [data-field=composer]')).not.toBeNull();
+  });
+
+  it('sends a changed composer by name and a cleared one as null', async () => {
+    await render({ title: known('Heat'), composer: known('Howard Shore') });
+    form().set('composer', known('Hans Zimmer'));
+    form().submit();
+    expect(host.saved()).toEqual({ composer: 'Hans Zimmer' });
+    form().set('composer', MISSING);
+    form().submit();
+    expect(host.saved()).toEqual({ composer: null });
+  });
+
+  it('asks for composer suggestions as a labelSearch of kind composer', async () => {
+    await render();
+    vi.useFakeTimers();
+    try {
+      const input = el().querySelector('input.reference-text') as HTMLInputElement;
+      input.value = 'sho';
+      input.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(200);
+      expect(host.searched()).toEqual({ kind: 'composer', query: 'sho' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

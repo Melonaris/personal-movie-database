@@ -1,0 +1,9 @@
+<mat-form-field appearance="outline" subscriptSizing="dynamic" class="reference" [attr.data-field]="field().key">
+  <mat-label>{{ field().label }}</mat-label>
+  <input matInput class="reference-text" [value]="text()" [matAutocomplete]="auto" (input)="onType($event)" />
+  <mat-autocomplete #auto="matAutocomplete" (optionSelected)="select($event)">
+    @for (s of suggestions(); track s.id) {
+      <mat-option [value]="s.name">{{ s.name }}</mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>

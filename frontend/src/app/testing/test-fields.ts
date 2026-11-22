@@ -112,6 +112,17 @@ export const TAGS = def({
   supportsUnknown: false,
   operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
 });
+/** The composer (step 15): a REFERENCE field, one name with suggestions; not in ALL_FIELDS (specs add it). */
+export const COMPOSER = def({
+  key: 'composer',
+  label: 'Composer',
+  type: 'REFERENCE',
+  widget: 'reference',
+  needsInput: false,
+  supportsUnknown: false,
+  sortable: true,
+  operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
+});
 /** The search-only "actor is ..." field (step 13, decision D2). */
 export const ACTOR = def({
   key: 'actor',

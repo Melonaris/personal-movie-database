@@ -79,6 +79,7 @@ export class AddPage implements OnInit {
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;
+  readonly composerSuggestions = this.labels.composers;
   /** The TMDB result waiting for "Add it anyway" after the TMDB id warning. */
   private pendingPick: TmdbSearchResult | null = null;
   protected readonly fields = this.fieldService.fields;

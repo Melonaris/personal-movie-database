@@ -6,7 +6,7 @@ import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { TmdbDiff } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
-import { fieldValueOf, MISSING, toEntryRequest } from '../../utils/field-values';
+import { fieldValueOf, known, MISSING, toEntryRequest } from '../../utils/field-values';
 import { seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 
@@ -28,7 +28,8 @@ const NO_CAST_CHANGE: CastChoice = { addCast: [], removeCast: [] };
  * lists only those), seasons as a whole. Nothing is ticked by default; "Take over" emits an EntryRequest with just the
  * ticked values, for a normal update (taking a value also removes an unknown marker). A Cast section (step 13, also
  * when no field differs) offers TMDB's first 20 actors: the entry's roles start ticked (unticked ones go into the
- * same update as `removeCast`, review R60), newly ticked ones as `addCast`. Inputs and outputs only.
+ * same update as `removeCast`, review R60), newly ticked ones as `addCast`. With several TMDB composers (step 15) the
+ * composer row offers them as a choice; the chosen one is sent by TMDB person id (`tmdbComposerId`). Inputs and outputs only.
  */
 @Component({
   selector: 'app-tmdb-diff',
@@ -49,6 +50,9 @@ export class TmdbDiffComponent {
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   /** The Cast section's changes (step 13, R60), sent as `addCast` / `removeCast` with the same save. */
   protected readonly castChoice = signal<CastChoice>(NO_CAST_CHANGE);
+  /** TMDB's composer candidates (step 15) and the chosen one's index (the first by default). */
+  protected readonly composers = computed(() => this.diff().tmdb.composers ?? []);
+  protected readonly composerChoice = signal(0);
   protected readonly cast = computed(() => this.diff().cast ?? []);
   protected readonly nothingChosen = computed(
     () => this.selected().size === 0 && !this.castChoice().addCast.length && !this.castChoice().removeCast.length,
@@ -68,7 +72,8 @@ export class TmdbDiffComponent {
         };
       }
       const field = byKey.get(key);
-      const value = tmdbValueOf(diff.tmdb, key);
+      const chosen = this.composers()[this.composerChoice()];
+      const value = key === 'composer' ? (chosen ? known(chosen.name) : undefined) : tmdbValueOf(diff.tmdb, key);
       return {
         key,
         label: field?.label ?? key,
@@ -86,8 +91,13 @@ export class TmdbDiffComponent {
       untracked(() => {
         this.selected.set(new Set());
         this.castChoice.set(NO_CAST_CHANGE);
+        this.composerChoice.set(0);
       });
     });
+  }
+
+  protected chooseComposer(event: Event): void {
+    this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
   }
 
   isSelected(key: string): boolean {
@@ -116,6 +126,12 @@ export class TmdbDiffComponent {
     if (values['genre']) {
       // TMDB's genres by their TMDB id
       withTmdbGenreIds(request, this.diff().tmdb.genres);
+    }
+    const chosen = this.composers()[this.composerChoice()];
+    if (values['composer'] && chosen?.tmdbPersonId !== undefined) {
+      // TMDB's composer by its TMDB person id (step 15)
+      delete request.composer;
+      request.tmdbComposerId = chosen.tmdbPersonId;
     }
     if (this.isSelected('seasons')) {
       request.seasons = (this.diff().tmdb.seasons ?? []).map((s) => ({ ...s }));

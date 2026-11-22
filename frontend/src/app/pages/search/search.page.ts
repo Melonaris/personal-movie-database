@@ -82,6 +82,7 @@ export class SearchPage implements OnInit {
   readonly suggestions = computed<Record<string, Suggestion[]>>(() => ({
     tag: this.labels.tags(),
     genre: this.labels.genres(),
+    composer: this.labels.composers(),
     actor: this.actors.list(),
   }));
   /** The actor suggestions have the picture on request (review R55b). */
@@ -213,7 +214,8 @@ export class SearchPage implements OnInit {
       this.actors.search(event.q);
       return;
     }
-    const kind = event.field === 'tag' ? 'tag' : event.field === 'genre' ? 'genre' : null;
+    const kind =
+      event.field === 'tag' || event.field === 'genre' || event.field === 'composer' ? event.field : null;
     if (!kind) return;
     this.labels.search(kind, event.q);
   }

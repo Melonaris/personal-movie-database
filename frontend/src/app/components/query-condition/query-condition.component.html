@@ -124,6 +124,15 @@
           (input)="setValue(index, inputValue($event)); onType($event)"
         />
       }
+      @case ('REFERENCE') {
+        <input
+          matInput
+          class="value-input"
+          [value]="c.values[index] ?? ''"
+          [matAutocomplete]="auto"
+          (input)="setValue(index, inputValue($event)); onType($event)"
+        />
+      }
       @default {
         <input
           matInput

@@ -18,6 +18,15 @@ export interface TmdbGenre {
   name: string;
 }
 
+/**
+ * A composer in TMDB values (step 15): to take it over, send its `tmdbPersonId` as `EntryRequest.tmdbComposerId`. The
+ * id is absent only for a composer of yours typed by hand (the comparison screen's `current`).
+ */
+export interface TmdbComposer {
+  tmdbPersonId?: number;
+  name: string;
+}
+
 /** One result of GET /api/tmdb/search. `posterPath` is a path on TMDB's image CDN. */
 export interface TmdbSearchResult {
   tmdbId: number;
@@ -45,6 +54,8 @@ export interface TmdbValues {
   runtimeMinutes?: number;
   seriesStatus?: SeriesStatus;
   genres?: TmdbGenre[];
+  /** TMDB's composer candidates, best first (step 15); on the comparison screen's `current`, the entry's composer. */
+  composers?: TmdbComposer[];
   seasons?: Season[];
   seasonCount?: number;
   totalEpisodes?: number;

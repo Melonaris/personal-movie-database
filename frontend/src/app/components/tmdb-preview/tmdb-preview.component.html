@@ -18,7 +18,15 @@
             @if (f.key === 'posterPath' && tmdbPoster(row); as src) {
               <img class="poster" [src]="src" alt="Poster" width="46" height="69" />
             }
-            <span>{{ row.tmdbText }}</span>
+            @if (f.key === 'composer' && composers().length > 1) {
+              <select class="composer-choice" aria-label="Composer from TMDB" (change)="chooseComposer($event)">
+                @for (c of composers(); track c.tmdbPersonId; let i = $index) {
+                  <option [value]="i" [selected]="i === composerChoice()">{{ c.name }}</option>
+                }
+              </select>
+            } @else {
+              <span>{{ row.tmdbText }}</span>
+            }
           </div>
         } @else if (f.widget === 'chips') {
           <app-label-chips
@@ -27,6 +35,14 @@
             (valueChange)="setOwn(f.key, $event)"
             [suggestions]="f.key === 'genre' ? genreSuggestions() : tagSuggestions()"
             (search)="searchLabels(f, $event)"
+          />
+        } @else if (f.widget === 'reference') {
+          <app-reference-input
+            [field]="f"
+            [value]="ownValue(f.key)"
+            (valueChange)="setOwn(f.key, $event)"
+            [suggestions]="composerSuggestions()"
+            (search)="labelSearch.emit({ kind: 'composer', query: $event })"
           />
         } @else {
           <app-value-or-unknown [field]="f" [value]="ownValue(f.key)" (valueChange)="setOwn(f.key, $event)" />

@@ -60,7 +60,11 @@ export class QueryConditionComponent {
   protected readonly complete = computed(() =>
     isComplete(this.condition(), new Map(this.fields().map((f) => [f.key, f]))),
   );
-  protected readonly isLabelField = computed(() => this.field()?.valueType === 'MULTI');
+  /** Tags, genres and actors, and (step 15) the composer: values with suggestions. */
+  protected readonly isLabelField = computed(() => {
+    const type = this.field()?.valueType;
+    return type === 'MULTI' || type === 'REFERENCE';
+  });
   protected readonly fieldLabel = fieldLabel;
   protected readonly operatorLabel = operatorLabel;
 

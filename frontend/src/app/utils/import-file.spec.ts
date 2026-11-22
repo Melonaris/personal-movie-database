@@ -27,3 +27,12 @@ describe('parseExportFile', () => {
     }
   });
 });
+
+describe('parseExportFile: version 3 (step 15)', () => {
+  it('sends the composers back as they are', () => {
+    const text = JSON.stringify({ version: 3, people: [], composers: [{ id: 'c', name: 'A' }], entries: [{ composer: 'c' }] });
+    expect(parseExportFile(text)).toEqual({
+      file: { version: 3, people: [], composers: [{ id: 'c', name: 'A' }], entries: [{ composer: 'c' }] },
+    });
+  });
+});

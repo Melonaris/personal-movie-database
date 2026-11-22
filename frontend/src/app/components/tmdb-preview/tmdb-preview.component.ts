@@ -9,13 +9,14 @@ import { TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue, validateFieldValue } from '../../utils/field-format';
-import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
+import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard, EntryCardComponent } from '../entry-card/entry-card.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
+import { ReferenceInputComponent } from '../reference-input/reference-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
 /** One row of the preview. */
@@ -34,7 +35,8 @@ interface PreviewRow {
  * series are one row. A live card shows the finished entry. Like every create, each field that needs input must have
  * a value or be marked unknown before saving. The entry options start from the preview and over again for each new
  * title. A Cast section (step 13) offers TMDB's first 20 actors; the ticked roles go into the same create as
- * `addCast`, nothing is ticked by default.
+ * `addCast`, nothing is ticked by default. The composer row (step 15) offers TMDB's composers as a choice when there
+ * are several and is sent by TMDB person id (`tmdbComposerId`).
  *
  * Saves nothing itself: emits the EntryRequest for a normal create. Inputs and outputs only.
  */
@@ -45,6 +47,7 @@ interface PreviewRow {
     MatCheckboxModule,
     ValueOrUnknownComponent,
     LabelChipsComponent,
+    ReferenceInputComponent,
     EntryCardComponent,
     EntryOptionsComponent,
     CastPickerComponent,
@@ -59,6 +62,8 @@ export class TmdbPreviewComponent {
   readonly tmdb = input.required<TmdbValues>();
   readonly tagSuggestions = input<Label[]>([]);
   readonly genreSuggestions = input<Label[]>([]);
+  /** Composer suggestions (step 15) for the last `labelSearch` of kind `composer`. */
+  readonly composerSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
 
@@ -74,6 +79,9 @@ export class TmdbPreviewComponent {
   /** The roles ticked in the Cast section (step 13), sent as `addCast`. */
   protected readonly picks = signal<CastPick[]>([]);
   protected readonly localErrors = signal<FieldErrors>({});
+  /** TMDB's composer candidates (step 15) and the chosen one's index (the first by default). */
+  protected readonly composers = computed(() => this.tmdb().composers ?? []);
+  protected readonly composerChoice = signal(0);
   private readonly options = viewChild(EntryOptionsComponent);
 
   protected readonly type = computed(() => this.tmdb().type);
@@ -87,7 +95,8 @@ export class TmdbPreviewComponent {
 
   readonly rows = computed<PreviewRow[]>(() =>
     this.formFields().map((field) => {
-      const tmdb = tmdbValueOf(this.tmdb(), field.key);
+      const chosen = this.composers()[this.composerChoice()];
+      const tmdb = field.key === 'composer' ? (chosen ? known(chosen.name) : undefined) : tmdbValueOf(this.tmdb(), field.key);
       return {
         field,
         tmdb,
@@ -151,6 +160,7 @@ export class TmdbPreviewComponent {
         this.own.set({});
         this.applySeasons.set(true);
         this.picks.set([]);
+        this.composerChoice.set(0);
         this.localErrors.set({});
       });
     });
@@ -193,6 +203,10 @@ export class TmdbPreviewComponent {
     return this.localErrors()[key] ?? this.serverErrors()[key] ?? null;
   }
 
+  protected chooseComposer(event: Event): void {
+    this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
+  }
+
   protected searchLabels(field: FieldDef, query: string): void {
     this.labelSearch.emit({ kind: field.key === 'genre' ? 'genre' : 'tag', query });
   }
@@ -220,6 +234,13 @@ export class TmdbPreviewComponent {
     request.type = this.type();
     if (this.seasons().length && this.applySeasons()) {
       request.seasons = this.seasons().map((s) => ({ ...s }));
+    }
+    // TMDB's composer by its TMDB person id (step 15), so the backend links TMDB's composer
+    const composerRow = this.rows().find((r) => r.field.key === 'composer');
+    const pickedComposer = this.composers()[this.composerChoice()];
+    if (composerRow?.applied && pickedComposer?.tmdbPersonId !== undefined) {
+      delete request.composer;
+      request.tmdbComposerId = pickedComposer.tmdbPersonId;
     }
     if (this.picks().length) {
       request.addCast = this.picks();

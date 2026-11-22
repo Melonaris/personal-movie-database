@@ -9,6 +9,8 @@ export type FieldType =
   | 'ENUM'
   | 'BOOLEAN'
   | 'MULTI'
+  /** One row of another table named by its name (step 15: the composer). */
+  | 'REFERENCE'
   | 'COMPUTED';
 
 export type AppliesTo = 'MOVIE' | 'SERIES' | 'ALL';
@@ -38,6 +40,7 @@ export type Widget =
   | 'select'
   | 'boolean'
   | 'chips'
+  | 'reference'
   | 'readonly';
 
 export interface FieldOption {
