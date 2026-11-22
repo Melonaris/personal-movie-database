@@ -22,7 +22,10 @@ function importsOf(file) {
   const text = fs.readFileSync(path.join(root, file), 'utf8');
   const specifiers = [];
   const pattern = /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"]([^'"]+)['"]|(?:^|\n)\s*import\s+['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
-  for (const match of text.matchAll(pattern)) specifiers.push({ spec: match[1] ?? match[2] ?? match[3], text: match[0] });
+  for (const match of text.matchAll(pattern)) {
+    const kind = match[3] !== undefined ? 'dynamic' : /^\s*import\s+type\s/.test(match[0]) ? 'type' : 'static';
+    specifiers.push({ spec: match[1] ?? match[2] ?? match[3], text: match[0], kind });
+  }
   return specifiers;
 }
 
@@ -34,17 +37,38 @@ function targetFolder(file, spec) {
   return resolved.split('/')[0];
 }
 
+/** The page folder (`pages/<name>`) a relative import from `file` points into, or null. */
+function targetPage(file, spec) {
+  if (!spec.startsWith('.')) return null;
+  const parts = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)).split('/');
+  return parts[0] === 'pages' && parts.length > 2 ? `pages/${parts[1]}` : null;
+}
+
 const files = walk(root);
 const sources = files.filter((f) => f.endsWith('.ts'));
 const isSpec = (f) => f.endsWith('.spec.ts');
 const violations = [];
 const fail = (file, rule) => violations.push(`${file}: ${rule}`);
+/** Dialog content (review R72): page folder → the page folders outside it that import it. */
+const pageImporters = new Map();
 
 for (const file of sources) {
   const folder = file.split('/')[0];
   const imports = importsOf(file);
+  const ownPage = folder === 'pages' ? file.split('/').slice(0, 2).join('/') : null;
 
-  for (const { spec, text } of imports) {
+  for (const { spec, text, kind } of imports) {
+    // Pages are imported only by app.routes.ts (routes) and by the page that opens one as dialog content (review R72):
+    // that page imports it lazily (a type-only import and a dynamic import()), and it is the only page doing so.
+    const page = targetPage(file, spec);
+    if (page && page !== ownPage && !isSpec(file) && file !== 'app.routes.ts') {
+      if (folder !== 'pages') fail(file, `${folder}/ must not import from pages/ (${spec})`);
+      else {
+        if (kind === 'static') fail(file, `imports the page ${page} statically; dialog content is loaded with import() (and import type)`);
+        if (!pageImporters.has(page)) pageImporters.set(page, new Set());
+        pageImporters.get(page).add(ownPage);
+      }
+    }
     // HttpClient only in services/*.service.ts (and their full-build files *.service.full.ts, step 13) and app.config.ts.
     if (spec === '@angular/common/http' && /\bHttpClient\b/.test(text) && !isSpec(file)) {
       const service = file.endsWith('.service.ts') || file.endsWith('.service.full.ts');
@@ -65,6 +89,13 @@ for (const file of sources) {
       fail(file, `models/ may only import from models/ (${spec})`);
     }
   }
+}
+
+// ... and dialog content is opened by one page only and is not a route itself.
+const routedPages = new Set(importsOf('app.routes.ts').map(({ spec }) => targetPage('app.routes.ts', spec)).filter(Boolean));
+for (const [page, importers] of pageImporters) {
+  if (importers.size > 1) fail(page, `dialog content is imported by more than one page (${[...importers].join(', ')})`);
+  if (routedPages.has(page)) fail(page, `is a route in app.routes.ts and imported by ${[...importers].join(', ')}; dialog content is not routed`);
 }
 
 // Nothing outside the full-build files names one: no import, dynamic import, templateUrl, styleUrl or Sass @use of a
