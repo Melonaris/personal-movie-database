@@ -37,6 +37,11 @@ public enum FieldType {
 	 * One row of another table named by its name (step 15: the composer): EQ / NEQ / IN compare the name ignoring case.
 	 */
 	REFERENCE("reference", "unknown", List.of(EQ, NEQ, IN), Set.of()),
+	/**
+	 * A YouTube video key (step 16: the trailer). Written as a YouTube link or a bare key, stored as the key
+	 * ({@code TrailerLinks}); not searchable by value.
+	 */
+	TRAILER("trailer", "unknown", List.of(), Set.of(String.class)),
 	/** Read-only, computed from other tables. Its operators and display come from the field's value type. */
 	COMPUTED("readonly", "–", List.of(), Set.of());
 

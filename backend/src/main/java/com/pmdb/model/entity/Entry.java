@@ -87,6 +87,14 @@ public class Entry {
 	@EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, min = 1, max = 10)
 	private Integer rating;
 
+	/**
+	 * Added by {@code V7__trailer.sql} (step 16, plan.md → Feature 7): the trailer's YouTube video key, never a URL
+	 * ({@code TrailerLinks} turns a link into the key before it is written).
+	 */
+	@EntryField(key = "trailer", label = "Trailer", type = FieldType.TRAILER, searchable = false)
+	@Column(name = "trailer_key")
+	private String trailer;
+
 	/** Full mode only: normal mode never sees, sets or hears about this field. */
 	@EntryField(key = "hidden", label = "Hidden", type = FieldType.BOOLEAN, required = true, fullAccessOnly = true)
 	@Column(nullable = false)
@@ -236,6 +244,14 @@ public class Entry {
 
 	public void setRating(Integer rating) {
 		this.rating = rating;
+	}
+
+	public String getTrailer() {
+		return trailer;
+	}
+
+	public void setTrailer(String trailer) {
+		this.trailer = trailer;
 	}
 
 	public boolean isHidden() {

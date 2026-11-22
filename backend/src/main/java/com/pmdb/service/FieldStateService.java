@@ -69,6 +69,7 @@ public class FieldStateService {
 			column("runtimeMinutes", Entry::getRuntimeMinutes, Entry::setRuntimeMinutes, EntryInput::runtimeMinutes),
 			column("seriesStatus", Entry::getSeriesStatus, Entry::setSeriesStatus, EntryInput::seriesStatus),
 			column("rating", Entry::getRating, Entry::setRating, EntryInput::rating),
+			column("trailer", Entry::getTrailer, Entry::setTrailer, EntryInput::trailer),
 			// written by the entry service (full mode only), never through the generic path
 			column("hidden", Entry::isHidden, Entry::setHidden, EntryInput::hidden));
 
@@ -260,8 +261,17 @@ public class FieldStateService {
 
 	private <T> Runnable prepareColumn(Entry e, FieldMetadata f, Column<T> c, EntryInput input, boolean unknown,
 			Map<String, String> errors) {
-		T value = normalize(f, c.input().apply(input));
+		T given = normalize(f, c.input().apply(input));
 		String key = f.key();
+		boolean trailer = given instanceof String && f.valueType() == FieldType.TRAILER;
+		// step 16: a YouTube link or key, stored as the key
+		@SuppressWarnings("unchecked")
+		T value = trailer ? (T) TrailerLinks.key((String) given) : given;
+		if (trailer && value == null) {
+			errors.put(key, f.label() + " " + TrailerLinks.MESSAGE);
+			return () -> {
+			};
+		}
 		if (f.required() && (unknown || value == null)) {
 			errors.put(key, f.label() + " is required");
 			return () -> {

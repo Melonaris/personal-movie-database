@@ -24,7 +24,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EntryResponse(UUID id, EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, String composer, List<LabelResponse> tags, List<LabelResponse> genres, LocalDate lastWatched,
+		SeriesStatus seriesStatus, Integer rating, String trailer, String composer, List<LabelResponse> tags, List<LabelResponse> genres, LocalDate lastWatched,
 		Integer seasonCount, Integer totalEpisodes, WatchthroughStatus watchthroughStatus,
 		Map<String, FieldState> fieldStates, Instant createdAt, Instant updatedAt, Instant deletedAt)
 		implements EntryView {

@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 16 (trailer), sub-task 16.1 done once the user approves the design; then 16.2. Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 16 (trailer), sub-task 16.3 (TMDB videos). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -15,8 +15,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 Steps 1 to 15 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
 ### Step 16: Trailer
-- [ ] 16.1 Design (plan.md Feature 7, step 16, this checklist), the user's OK
-- [ ] 16.2 Backend field (V7, TRAILER, TrailerLinks, DTOs)
+- [x] 16.1 Design (plan.md Feature 7, step 16, this checklist), the user's OK
+- [x] 16.2 Backend field (V7, TRAILER, TrailerLinks, DTOs)
 - [ ] 16.3 TMDB videos (request, re-recorded and edge fixtures, pick, preview and diff)
 - [ ] 16.4 Security headers (CSP frame-src, X-Frame-Options, Referrer-Policy)
 - [ ] 16.5 Export / import (file version 4)
@@ -70,7 +70,8 @@ Newest first. One entry per session or interruption: what was done, what is half
 Older notes (sessions 1 to 33) are in [progress-archive.md](archive/progress-archive.md).
 
 ### Session 35: step 16, trailer (opus, one session without subagents, the user's instruction)
-- 16.1: design written into plan.md (Feature 7), step 16 in build-steps.md, this checklist. Waiting for the user's OK before code. Closest readings in the design: the key is stored (not a URL); `include_video_language=en,null` as the language rule; only type "Trailer" counts (no teaser fallback); a frames-only CSP; export file version 4.
+- 16.1: design written into plan.md (Feature 7), step 16 in build-steps.md, this checklist. The user approved it on 2026-11-22 ("Yes, build it"). Closest readings in the design: the key is stored (not a URL); `include_video_language=en,null` as the language rule; only type "Trailer" counts (no teaser fallback); a frames-only CSP; export file version 4.
+- 16.2: V7, `FieldType.TRAILER`, `Entry.trailer` (`trailer_key`), `service/TrailerLinks` (plain patterns, no URL parser, so the frontend util can follow it step by step), the check in `FieldStateService.prepareColumn` (400 `trailer` "Trailer must be a YouTube video link"). The export / import DTOs and `ImportMapper`'s `present` got `trailer` already here (FieldPlumbingTest needs them for every column field); 16.5 does the file version and its tests. `SearchService.convert` lists TRAILER with the text types (never reached: not searchable).
 
 ### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
 The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".

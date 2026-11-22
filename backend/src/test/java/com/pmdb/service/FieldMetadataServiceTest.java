@@ -28,7 +28,7 @@ class FieldMetadataServiceTest {
 				row("releaseDate", AppliesTo.ALL, true), row("description", AppliesTo.ALL, true),
 				row("posterPath", AppliesTo.ALL, false), row("tmdbId", AppliesTo.ALL, false),
 				row("runtimeMinutes", AppliesTo.MOVIE, true), row("seriesStatus", AppliesTo.SERIES, true),
-				row("rating", AppliesTo.ALL, true),
+				row("rating", AppliesTo.ALL, true), row("trailer", AppliesTo.ALL, false),
 				row("hidden", AppliesTo.ALL, false), row("genre", AppliesTo.ALL, false),
 				row("tag", AppliesTo.ALL, false), row("composer", AppliesTo.ALL, false)));
 	}
@@ -43,7 +43,7 @@ class FieldMetadataServiceTest {
 	void registersColumnJoinAndComputedFields() {
 		assertThat(registry.fields(true)).extracting(FieldMetadata::key).containsExactly("type", "status", "title",
 				"originalTitle", "releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes",
-				"seriesStatus", "rating", "hidden", "genre", "tag", "composer", "actor", "lastWatched", "seasonCount",
+				"seriesStatus", "rating", "trailer", "hidden", "genre", "tag", "composer", "actor", "lastWatched", "seasonCount",
 				"totalEpisodes", "watchthroughStatus");
 		// step 13, D2: the search-only actor field: searchable, no value, no state, no task, not sortable
 		FieldMetadata actor = registry.find("actor", false).orElseThrow();
@@ -260,6 +260,9 @@ class FieldMetadataServiceTest {
 
 		@EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, min = 1, max = 10)
 		private Integer rating;
+
+		@EntryField(key = "trailer", label = "Trailer", type = FieldType.TRAILER, searchable = false)
+		private String trailer;
 
 		@EntryField(key = "favorite", label = "Favorite", type = FieldType.BOOLEAN, appliesTo = AppliesTo.MOVIE)
 		private Boolean favorite;

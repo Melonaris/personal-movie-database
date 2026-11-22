@@ -6,6 +6,7 @@ import com.pmdb.controller.dto.cast.CastPickRequest;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
+import com.pmdb.service.TrailerLinks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -80,6 +81,10 @@ public class EntryRequest {
 	@Min(value = 1, message = "must be at least 1")
 	@Max(value = 10, message = "must be at most 10")
 	private Integer rating;
+
+	/** step 16: a YouTube link or bare video key (stored as the key; blank or null clears it) */
+	@Size(max = TrailerLinks.MAX_LENGTH, message = TrailerLinks.MESSAGE)
+	private String trailer;
 
 	/** step 15: a composer name (linked ignoring case or created; blank or null clears it) */
 	private String composer;
@@ -213,6 +218,15 @@ public class EntryRequest {
 	public void setRating(Integer rating) {
 		this.rating = rating;
 		present("rating");
+	}
+
+	public String getTrailer() {
+		return trailer;
+	}
+
+	public void setTrailer(String trailer) {
+		this.trailer = trailer;
+		present("trailer");
 	}
 
 	public String getComposer() {

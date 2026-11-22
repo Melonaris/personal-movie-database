@@ -114,12 +114,13 @@ public abstract class ImportMapper {
 		addIfGiven(present, "runtimeMinutes", e.runtimeMinutes());
 		addIfGiven(present, "seriesStatus", e.seriesStatus());
 		addIfGiven(present, "rating", e.rating());
+		addIfGiven(present, "trailer", e.trailer());
 		List<SeasonInfo> seasons = e.seasons() == null ? List.of() : e.seasons().stream().map(this::toSeason).toList();
 		if (!seasons.isEmpty()) {
 			present.add(EntryInput.SEASONS);
 		}
 		EntryInput input = new EntryInput(e.type(), e.status(), e.title(), e.originalTitle(), e.releaseDate(),
-				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.rating(), null, null, null,
+				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.rating(), e.trailer(), null, null, null,
 				null, null, seasons, null, null, e.unknownFields(), full ? hiddenAt(position, e.hidden(), errors) : null, present);
 		return new ImportedEntry(input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
 				labels(full, position + ".genres", e.genres(), errors),
