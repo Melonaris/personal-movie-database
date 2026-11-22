@@ -29,6 +29,8 @@ export interface Entry {
   rating?: number;
   /** The composer's name (step 15), absent when the entry has none. */
   composer?: string;
+  /** The trailer's YouTube video key (step 16), absent when the entry has none. */
+  trailer?: string;
   tags: Label[];
   genres: Label[];
   lastWatched?: string;
@@ -59,6 +61,8 @@ export interface EntryRequest {
   runtimeMinutes?: number | null;
   seriesStatus?: SeriesStatus | null;
   rating?: number | null;
+  /** Step 16: a YouTube link or video key (stored as the key); null or blank clears it. */
+  trailer?: string | null;
   /** Step 15: a composer name (linked ignoring case, or created); null or blank clears it. */
   composer?: string | null;
   /** Step 15: TMDB's person id of one of the entry's TMDB title's composers (instead of `composer`). */

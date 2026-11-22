@@ -1,0 +1,36 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { embedUrl } from '../../utils/trailer-link';
+
+/** What the overlay plays: a YouTube video key (never a URL). */
+export interface TrailerDialogData {
+  key: string;
+}
+
+/**
+ * The trailer overlay (step 16, plan.md → Feature 7 "Screens"): an Angular Material dialog with YouTube's no-cookie
+ * player in an iframe and a close button (Escape and a click on the backdrop close it too). Closing destroys the
+ * iframe, which stops playback. Opened only through `services/trailer.service.ts`; its one input is the dialog data
+ * (Material's way of handing a dialog its input).
+ *
+ * The one place that bypasses Angular's resource-URL sanitizing: the URL is `embedUrl(key)`, which only accepts an
+ * 11-character YouTube key and always points at https://www.youtube-nocookie.com/embed/ (the only frame origin the
+ * backend's CSP allows).
+ */
+@Component({
+  selector: 'app-trailer-dialog',
+  imports: [MatDialogModule, MatButtonModule, MatIconModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './trailer-dialog.component.html',
+  styleUrl: './trailer-dialog.component.scss',
+})
+export class TrailerDialogComponent {
+  private readonly data = inject<TrailerDialogData>(MAT_DIALOG_DATA);
+
+  protected readonly src: SafeResourceUrl = inject(DomSanitizer).bypassSecurityTrustResourceUrl(
+    embedUrl(this.data.key),
+  );
+}

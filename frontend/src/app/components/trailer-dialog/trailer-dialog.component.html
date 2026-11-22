@@ -1,0 +1,17 @@
+<div class="trailer-head">
+  <h2 mat-dialog-title>Trailer</h2>
+  <button mat-icon-button mat-dialog-close type="button" class="trailer-close" aria-label="Close the trailer">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content class="trailer-content">
+  <div class="trailer-frame">
+    <iframe
+      [src]="src"
+      title="Trailer"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+    ></iframe>
+  </div>
+</mat-dialog-content>

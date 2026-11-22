@@ -123,6 +123,16 @@ export const COMPOSER = def({
   sortable: true,
   operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
 });
+/** The trailer (step 16): a YouTube key, entered as a link; not in ALL_FIELDS (specs add it). */
+export const TRAILER = def({
+  key: 'trailer',
+  label: 'Trailer',
+  type: 'TRAILER',
+  widget: 'trailer',
+  needsInput: false,
+  searchable: false,
+  operators: [],
+});
 /** The search-only "actor is ..." field (step 13, decision D2). */
 export const ACTOR = def({
   key: 'actor',

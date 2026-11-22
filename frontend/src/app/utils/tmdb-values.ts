@@ -30,6 +30,7 @@ const TMDB_PROPERTY: Record<string, keyof TmdbValues> = {
   seriesStatus: 'seriesStatus',
   genre: 'genres',
   composer: 'composers',
+  trailer: 'trailer',
 };
 
 /** TMDB's value of a field as a KNOWN form value, or undefined when TMDB doesn't provide it. */

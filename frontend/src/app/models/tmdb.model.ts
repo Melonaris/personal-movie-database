@@ -56,6 +56,8 @@ export interface TmdbValues {
   genres?: TmdbGenre[];
   /** TMDB's composer candidates, best first (step 15); on the comparison screen's `current`, the entry's composer. */
   composers?: TmdbComposer[];
+  /** The YouTube key of TMDB's trailer (step 16); on the comparison screen's `current`, the entry's trailer. */
+  trailer?: string;
   seasons?: Season[];
   seasonCount?: number;
   totalEpisodes?: number;
