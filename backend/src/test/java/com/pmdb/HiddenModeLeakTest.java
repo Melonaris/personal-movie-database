@@ -297,7 +297,8 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/entries/{id}/watchthroughs/{wid}",
 					"com.pmdb.controller.WatchthroughTest#hiddenSeriesAreA404InNormalModeAndNeverInContinueWatching"),
 			// step 13: roles and actors
-			Map.entry("POST /api/entries/{id}/cast", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			Map.entry("POST /api/entries/{id}/cast", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404," + ME
+					+ "addingAPairByHandTwiceNeverRevealsAHiddenActorsRole"),
 			Map.entry("PATCH /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("PUT /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
@@ -1048,6 +1049,38 @@ class HiddenModeLeakTest {
 		assertThat(api.update(full, visibleMovie, body().with("removeCast", List.of(hanna.toString()))).getStatus())
 			.isEqualTo(200);
 		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(before - 1);
+	}
+
+	/**
+	 * D4's duplicate skip (the user's follow-up of 2026-11-22): adding an actor by hand whose actor + character pair the
+	 * entry already has answers 201 with that role and adds nothing. The pair a hidden actor has on the entry (same
+	 * character text) never blocks a visible actor's role and is never returned: a person id normal mode can use is
+	 * never a hidden actor's, and the role answered is read through the session's filter.
+	 */
+	@Test
+	void addingAPairByHandTwiceNeverRevealsAHiddenActorsRole() throws Exception {
+		role(visibleMovie, hiddenActor, PACINO_CHARACTER);
+		UUID visibleActor = person(null, "Visible actor", false, null);
+		role(visibleMovie, visibleActor, "Plain");
+		int before = jdbc.queryForObject("select count(*) from entry_cast", Integer.class);
+		String url = "/api/entries/" + visibleMovie + "/cast";
+		String pick = "{\"person\":{\"id\":\"" + visibleActor + "\"},\"character\":\"%s\"}";
+
+		MockHttpServletResponse added = api.send(normal, HttpMethod.POST, url, pick.formatted(PACINO_CHARACTER));
+		assertThat(added.getStatus()).as("the hidden actor's pair is another actor's").isEqualTo(201);
+		assertNoTrace("add the pair a hidden actor has", added);
+		MockHttpServletResponse again = api.send(normal, HttpMethod.POST, url, pick.formatted(" lt. VINCENT  hanna"));
+		assertThat(again.getStatus()).isEqualTo(201);
+		assertNoTrace("add it again", again);
+		assertThat(EntryApi.whole(again)).as("the role it already has").isEqualTo(EntryApi.whole(added));
+		MockHttpServletResponse plain = api.send(normal, HttpMethod.POST, url, pick.formatted("PLAIN"));
+		assertThat(plain.getStatus()).isEqualTo(201);
+		assertNoTrace("add a seeded visible pair", plain);
+		assertThat(read(plain).at("/person/id").asString()).isEqualTo(visibleActor.toString());
+		assertThat(read(plain).get("character").asString()).isEqualTo("Plain");
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).as("one role added")
+			.isEqualTo(before + 1);
+		assertThat(read(api.get(normal, url))).hasSize(2);
 	}
 
 	/**

@@ -23,6 +23,24 @@ class CharacterNamesTest {
 		assertThat(CharacterNames.key(null)).isEmpty();
 	}
 
+	/**
+	 * The cases the frontend repeats for D4's duplicate dialog: {@code frontend/src/app/utils/character-names.spec.ts}
+	 * has the same list. Change both together.
+	 */
+	static final Object[][] SHARED_CASES = { { "Lady Macbeth", " lady  macbeth ", true },
+			{ "Lady Macbeth", "LADY\tMACBETH", true }, { "Lady Macbeth", "Lady\nMacbeth", true },
+			{ " x", "X", true }, { "Lady Macbeth", "Lady Macduff", false }, { "Dr. Strangelove", "Dr Strangelove", false },
+			{ "Hanna", "Hanna (voice)", false }, { null, "", true }, { null, "   ", true }, { "", "\t", true },
+			{ null, "x", false }, { " ", "x", false } };
+
+	@Test
+	void theCasesTheFrontendRepeats() {
+		for (Object[] c : SHARED_CASES) {
+			assertThat(CharacterNames.same((String) c[0], (String) c[1])).as(c[0] + " / " + c[1]).isEqualTo(c[2]);
+			assertThat(CharacterNames.same((String) c[1], (String) c[0])).as(c[1] + " / " + c[0]).isEqualTo(c[2]);
+		}
+	}
+
 	@Test
 	void aPairIsTheActorAndTheCharacter() {
 		UUID a = UUID.randomUUID();

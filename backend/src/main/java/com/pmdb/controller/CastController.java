@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <li>{@code GET /api/entries/{id}/cast}: the roles the session may see, in billing order</li>
  * <li>{@code POST /api/entries/{id}/cast} {@code {person: {id} | {name}, character?, voice?}}: adds an actor by hand
  * (decision D4), also on entries without a TMDB id; an actor the session can't see is the 400 {@code person.id} of an
- * unknown one</li>
+ * unknown one; a pair (actor, character) the entry already has is not added again, the answer is that role</li>
  * <li>{@code PATCH /api/entries/{id}/cast/{roleId}} {@code {character?, voice?}}: changes one (PATCH semantics)</li>
  * <li>{@code DELETE /api/entries/{id}/cast/{roleId}}: removes one; the actor stays</li>
  * </ul>

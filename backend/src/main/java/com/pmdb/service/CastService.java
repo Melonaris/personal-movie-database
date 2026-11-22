@@ -107,7 +107,14 @@ public class CastService {
 	 * Adds a role by hand (decision D4), on any entry the session can see, with or without a TMDB id: an existing actor
 	 * the session can see (by id; any other id is the 400 {@code person.id} of an unknown one) or a new actor by name
 	 * (always created new: no matching by name, so normal mode can't learn a name only hidden entries use). The role has
-	 * no billing order or episode count. No duplicate check: a hand-made role is the user's choice.
+	 * no billing order or episode count.
+	 * <p>
+	 * A pair the entry already has (the user's decision of 2026-11-22: the same actor with the same character ignoring
+	 * case and extra spaces, {@link CharacterNames}) is not added again: the role the entry has is returned instead,
+	 * unchanged, never an error. It is looked up among the roles the session may see, and that is every role of the
+	 * actor on this entry: the entry is live and visible, and an actor the session can pick by id is visible to it, so
+	 * a hidden actor's role (another person id) can never match and nothing hidden can be returned. A new actor by name
+	 * is always a new person, so never a duplicate.
 	 */
 	public CastRole add(SessionContext ctx, UUID entryId, NewRole role) {
 		Entry entry = load(ctx, entryId);
@@ -120,6 +127,14 @@ public class CastService {
 		if (role.personId() != null) {
 			person = people.find(ctx, role.personId())
 				.orElseThrow(() -> new FieldValidationException("person.id", "is not a known actor"));
+			Optional<CastRole> existing = roles.findForEntry(ctx, entryId)
+				.stream()
+				.filter(r -> r.getPerson().getId().equals(role.personId())
+						&& CharacterNames.same(r.getCharacterName(), character))
+				.findFirst();
+			if (existing.isPresent()) {
+				return existing.get();
+			}
 		}
 		else {
 			if (name.isEmpty() || name.length() > MAX_NAME) {

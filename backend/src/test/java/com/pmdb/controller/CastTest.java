@@ -392,6 +392,47 @@ class CastTest {
 				"{\"person\":{\"name\":\"x\"}}").getStatus()).isEqualTo(404);
 	}
 
+	/**
+	 * Decision D4, the user's follow-up of 2026-11-22: an existing actor + character pair the entry already has is not
+	 * added again. The server skips it silently and answers 201 with the role the entry already has (the frontend shows
+	 * a dialog first and doesn't send it). Characters compare like {@code CharacterNames} (case, extra spaces; no
+	 * character only equals no character). A new actor by name is never a duplicate.
+	 */
+	@Test
+	void aPairTheEntryAlreadyHasIsNotAddedAgainByHand() throws Exception {
+		UUID home = api.createId(normal, movie("Home video"));
+		String url = "/api/entries/" + home + "/cast";
+		JsonNode first = read(api.send(normal, HttpMethod.POST, url,
+				"{\"person\":{\"name\":\"Aunt Mary\"},\"character\":\"Lady  Macbeth\"}"));
+		String aunt = first.at("/person/id").asString();
+		JsonNode bare = read(api.send(normal, HttpMethod.POST, url, "{\"person\":{\"id\":\"" + aunt + "\"}}"));
+		int roles = 2;
+
+		for (String[] duplicate : new String[][] { { " lady macbeth ", first.get("id").asString() },
+				{ "LADY\tMACBETH", first.get("id").asString() }, { "   ", bare.get("id").asString() },
+				{ null, bare.get("id").asString() } }) {
+			String character = duplicate[0] == null ? "" : ",\"character\":\"" + duplicate[0].replace("\t", "\\t") + "\"";
+			MockHttpServletResponse again = api.send(normal, HttpMethod.POST, url,
+					"{\"person\":{\"id\":\"" + aunt + "\"}" + character + ",\"voice\":true}");
+			assertThat(again.getStatus()).as(again.getContentAsString()).isEqualTo(201);
+			JsonNode role = read(again);
+			assertThat(role.get("id").asString()).as("the role the entry has: " + duplicate[0]).isEqualTo(duplicate[1]);
+			assertThat(role.get("voice").asBoolean()).as("unchanged").isFalse();
+			assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(roles);
+		}
+		assertThat(read(api.send(normal, HttpMethod.POST, url,
+				"{\"person\":{\"id\":\"" + aunt + "\"},\"character\":\"Lady Macduff\"}")).get("id").asString())
+			.as("another character").isNotIn(first.get("id").asString(), bare.get("id").asString());
+		assertThat(api.send(normal, HttpMethod.POST, url, "{\"person\":{\"name\":\"Aunt Mary\"},\"character\":\"Lady Macbeth\"}")
+			.getStatus()).as("a new actor by name").isEqualTo(201);
+		UUID other = api.createId(normal, movie("Other"));
+		assertThat(api.send(normal, HttpMethod.POST, "/api/entries/" + other + "/cast",
+				"{\"person\":{\"id\":\"" + aunt + "\"},\"character\":\"Lady Macbeth\"}").getStatus())
+			.as("another entry").isEqualTo(201);
+		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isEqualTo(roles + 3);
+		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isEqualTo(2);
+	}
+
 	/** Decision D2: the search-only field actor, and the actor suggestions. */
 	@Test
 	void theSearchFindsEntriesByActorAndSuggestsActors() throws Exception {
