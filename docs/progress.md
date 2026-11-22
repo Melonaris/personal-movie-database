@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 17.14 once the user has picked findings from docs/review-2026-11-22-ui-rework.md (R64 to R77); then 17.15 (archive). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 17.14, wave 1 (R64, R65, U5). The user chose all findings R64–R77 (R72 option (a), R77 options (a)+(c), the review's recommendations) and U5 (2026-11-22); then 17.15 (archive). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -29,6 +29,11 @@ Steps 1 to 16 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 17.12 Docs as built, full suites, manual check
 - [x] 17.13 Review file, user picks the findings
 - [ ] 17.14 Approved review waves applied
+  - [ ] Wave 1 (sonnet, medium): R64, R65, U5 (old-route redirects removed, query builder toggle AND / OR)
+  - [ ] Wave 2 (opus, high): R66, R67, R68
+  - [ ] Wave 3 (opus, high): R70, R71
+  - [ ] Wave 4 (sonnet, medium): R73, R74, R75, R76
+  - [ ] Wave 5 (opus, high): R72 (a), R77 (a)+(c)
 - [ ] 17.15 Archive
 
 ## Review notes

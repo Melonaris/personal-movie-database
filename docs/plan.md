@@ -462,7 +462,7 @@ All of these exist in the search today and go through `EntryRepository.findLive(
 ### State in the URL
 Query parameters on `/`: `q` (title text), `filter` (`watchlist`, `watched`, `watching`; absent = all), `type` (`movie`, `series`), `sort` (a preset key or `<field>.asc|desc`; absent = the default), `page`, `size`, `adv` (the advanced filter as compact JSON, `utils/search-query` `toFilter` / `fromFilter`), `panel=advanced` (panel open), `add=1` (dialog open). Reload, back / forward and bookmarks restore the view; typing in the title input replaces the history entry instead of adding one per keystroke. An unreadable parameter is ignored (the default is used).
 
-**Old routes:** `/search` → `/?panel=advanced`, `/continue` → `/?filter=watching`, `/add` → `/?add=1` (router redirects, query parameters kept).
+**Old routes:** none are kept (the user's decision, 2026-11-22: those URLs aren't used any more). `/search`, `/continue` and `/add` are unknown paths like any other (the catch-all sends them to the library's default view).
 
 ### Removed pages and moved links
 The Search, Continue watching and Add pages are gone (their specs with them); `GET /api/continue-watching` stays and gives the progress lines. Tasks, Trash, Export, Import, the detail, refresh and person pages keep their behaviour. Links that pointed at the removed pages go to the library view that replaces them (e.g. Continue watching's empty text "Start a series on its page" becomes the library's empty text for Currently watching).
@@ -475,6 +475,7 @@ Nothing new tells normal mode something is hidden: the badge count, the progress
 - **U2** Add is a dialog (the preview and the duplicate warning need room), full screen on a phone.
 - **U3** One request path: everything through the search endpoint with fixed extra conditions; three sort-only keys in the search. No new filter query path.
 - **U4** Heading "Movies and series", "Library" in the bar and the tab title.
+- **U5** (after the review, 2026-11-22) The query builder's group toggle reads `AND` / `OR` instead of "All of" / "Any of"; the old-route redirects are dropped (see "Old routes").
 
 ### As built (step 17): closest readings
 - The URL's `page` is one-based (`?page=3` is the third page); an `adv` that is not a filter tree, or deeper than 5 levels, is unreadable and ignored. The query builder's depth limit went from 6 to 5: the library's AND root takes one of the backend's 6 filter levels.

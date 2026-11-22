@@ -1,5 +1,7 @@
 # Code review 2026-11-22 (UI rework, step 17.13)
 
+**The user's choice (2026-11-22):** apply all findings R64–R77; R72 option (a), R77 options (a)+(c). Added to wave 1: U5 (plan.md → Feature 8: remove the old-route redirects, the query builder's group toggle reads AND / OR).
+
 Read-only review of step 17 (plan.md → Feature 8: one library page, slimmer navigation): `git diff 4dcb3d4 720f194` (4dcb3d4 = the approved design, 720f194 = `step 17.12`), backend (the three sort-only keys) and frontend (library page, `utils/library-query`, Advanced panel, add dialog, top bar, redirects), checked against `CLAUDE.md`, `docs/plan.md` (Feature 8, "As built (step 17)"), `docs/architecture.md` (Frontend, "Library page and top bar (step 17)", "Normal and full build") and the step 17 text in `docs/build-steps.md`. Nothing was changed by the review.
 
 Test status at `720f194`: backend `./mvnw test` 580 tests, 0 failures, 5 skipped live; frontend `npm test -- --watch=false` normal 507 passed + 23 skipped, full 520 passed + 10 skipped, the architecture check and the build check green. The manual check of 17.12 (built-in browser, throwaway run, normal and full build, desktop and 375 px) is in progress.md, Session 36.
