@@ -63,6 +63,8 @@ export interface EntryRequest {
   seasons?: Season[] | null;
   /** Roles picked from the TMDB cast (step 13); only ever added, never a field. */
   addCast?: CastPick[];
+  /** Ids of the entry's roles to remove (review R60: the comparison screen's unticked attached roles); never a field. */
+  removeCast?: string[];
   unknownFields?: string[];
 }
 

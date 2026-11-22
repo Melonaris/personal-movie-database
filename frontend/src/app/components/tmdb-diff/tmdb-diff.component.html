@@ -33,8 +33,8 @@
   @if (cast().length) {
     <section class="cast" data-section="cast">
       <h3>Cast</h3>
-      <p class="hint">Roles already on the entry say "attached"; tick others to add them.</p>
-      <app-cast-picker [cast]="cast()" [attached]="diff().attachedRoleKeys ?? []" (picksChange)="picks.set($event)" />
+      <p class="hint">Roles already on the entry are ticked: untick one to remove it, tick others to add them.</p>
+      <app-cast-picker [cast]="cast()" (choiceChange)="castChoice.set($event)" />
     </section>
   }
   <div class="actions">

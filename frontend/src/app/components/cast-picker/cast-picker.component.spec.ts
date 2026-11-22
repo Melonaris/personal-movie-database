@@ -1,18 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CastPick } from '../../models/cast.model';
-import { TEST_CAST } from '../../testing/test-tmdb';
+import { CastChoice, TmdbCastMember } from '../../models/cast.model';
+import { TEST_CAST, TEST_CAST_ATTACHED } from '../../testing/test-tmdb';
 import { CastPickerComponent } from './cast-picker.component';
 
 describe('CastPickerComponent', () => {
   let fixture: ComponentFixture<CastPickerComponent>;
-  let emitted: CastPick[][];
+  let emitted: CastChoice[];
 
-  async function render(attached: string[] = []) {
+  async function render(cast: TmdbCastMember[] = TEST_CAST) {
     fixture = TestBed.createComponent(CastPickerComponent);
-    fixture.componentRef.setInput('cast', TEST_CAST);
-    fixture.componentRef.setInput('attached', attached);
+    fixture.componentRef.setInput('cast', cast);
     emitted = [];
-    fixture.componentInstance.picksChange.subscribe((p) => emitted.push(p));
+    fixture.componentInstance.choiceChange.subscribe((c) => emitted.push(c));
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -20,6 +19,8 @@ describe('CastPickerComponent', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const cmp = () => fixture.componentInstance;
   const row = (key: string) => cmp()['actors']().flatMap((a) => a.rows).find((r) => r.key === key)!;
+  const role = (key: string) => el().querySelector(`[data-role="${key}"]`)!;
+  const checked = (key: string) => role(key).querySelector<HTMLInputElement>('.attach input')?.checked;
 
   it('lists every role of every actor with TMDB character, voice and episodes, nothing ticked', async () => {
     await render();
@@ -31,36 +32,50 @@ describe('CastPickerComponent', () => {
     expect(el().querySelectorAll('[data-role]').length).toBe(4);
     const inputs = Array.from(el().querySelectorAll<HTMLInputElement>('.character input')).map((i) => i.value);
     expect(inputs).toEqual(['Mandrake', 'Dr. Strangelove', 'Wirt', '']);
-    expect(el().querySelector('[data-role="c2"] .episodes')?.textContent).toContain('10 episodes');
-    expect(el().querySelector('[data-role="c1#1"] .episodes')).toBeNull();
+    expect(role('7/0').querySelector('.episodes')?.textContent).toContain('10 episodes');
+    expect(role('12446/0').querySelector('.episodes')).toBeNull();
     expect(el().querySelectorAll('.attach input:checked').length).toBe(0);
-    expect(el().querySelector<HTMLInputElement>('[data-role="c2"] .voice input')?.checked).toBe(true);
+    expect(el().querySelector('.attached')).toBeNull();
+    expect(role('7/0').querySelector<HTMLInputElement>('.voice input')?.checked).toBe(true);
   });
 
-  it('emits the ticked roles with the edited character and voice flag', async () => {
+  it('emits the ticked roles with TMDB character, the edited character and the voice flag', async () => {
     await render();
-    cmp().setTicked(row('c1#1'), true);
-    cmp().setCharacter(row('c1#1'), ' Lionel ');
-    cmp().setVoice(row('c1#1'), true);
-    cmp().setTicked(row('c2'), true);
-    cmp().setTicked(row('c2'), false);
-    expect(emitted.at(-1)).toEqual([{ tmdbRoleKey: 'c1#1', character: 'Lionel', voice: true }]);
+    cmp().setTicked(row('12446/0'), true);
+    cmp().setCharacter(row('12446/0'), ' Lionel ');
+    cmp().setVoice(row('12446/0'), true);
+    cmp().setTicked(row('7/0'), true);
+    cmp().setTicked(row('7/0'), false);
+    expect(emitted.at(-1)).toEqual({
+      addCast: [{ tmdbPersonId: 12446, tmdbCharacter: 'Mandrake', character: 'Lionel', voice: true }],
+      removeCast: [],
+    });
     // two roles of one actor
-    cmp().setTicked(row('c1#2'), true);
-    expect(emitted.at(-1)?.map((p) => p.tmdbRoleKey)).toEqual(['c1#1', 'c1#2']);
+    cmp().setTicked(row('12446/1'), true);
+    expect(emitted.at(-1)?.addCast.map((p) => p.tmdbCharacter)).toEqual(['Mandrake', 'Dr. Strangelove']);
   });
 
-  it('shows attached roles without a checkbox and never sends them', async () => {
-    await render(['c1#2']);
-    expect(el().querySelector('[data-role="c1#2"] .attached')?.textContent).toContain('attached');
-    expect(el().querySelector('[data-role="c1#2"] .attach')).toBeNull();
-    cmp().setTicked(row('c1#2'), true);
-    expect(emitted.at(-1)).toEqual([]);
+  it('shows attached roles ticked, and unticking one removes it on save', async () => {
+    await render(TEST_CAST_ATTACHED);
+    expect(checked('12446/0')).toBe(true);
+    expect(checked('12446/1')).toBe(false);
+    expect(checked('7/0')).toBe(true);
+    expect(role('12446/0').querySelector('.attached')?.textContent).toContain('attached');
+    expect(role('12446/0').querySelector<HTMLInputElement>('.character input')?.disabled).toBe(true);
+    expect(role('12446/1').querySelector<HTMLInputElement>('.character input')?.disabled).toBe(false);
+
+    cmp().setTicked(row('7/0'), false);
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toEqual({ addCast: [], removeCast: ['r2', 'r3'] });
+    expect(role('7/0').querySelector('.attached')?.textContent).toContain('removed on save');
+    // ticked again: nothing changes
+    cmp().setTicked(row('7/0'), true);
+    expect(emitted.at(-1)).toEqual({ addCast: [], removeCast: [] });
   });
 
   it('starts over for a new cast', async () => {
     await render();
-    cmp().setTicked(row('c2'), true);
+    cmp().setTicked(row('7/0'), true);
     fixture.componentRef.setInput('cast', [...TEST_CAST]);
     fixture.detectChanges();
     expect(el().querySelectorAll('.attach input:checked').length).toBe(0);

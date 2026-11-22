@@ -1,4 +1,4 @@
-import { CastPick, TmdbCastMember } from '../models/cast.model';
+import { CastChoice, CastPick, TmdbCastMember } from '../models/cast.model';
 
 /** What the user chose for one TMDB role in the cast picker. */
 export interface PickState {
@@ -9,14 +9,20 @@ export interface PickState {
 
 /** One row of the cast picker: a TMDB role of an actor. */
 export interface CastPickRow {
+  /** The row's key in the picker (`<tmdbPersonId>/<position>`); never sent. */
   key: string;
+  tmdbPersonId: number;
+  /** TMDB's character as the server sent it (null = none); sent back as `CastPick.tmdbCharacter`. */
+  tmdbCharacter: string | null;
   /** TMDB's character (the input starts from it). */
   character: string;
   /** TMDB's voice suggestion. */
   voice: boolean;
   episodeCount?: number;
-  /** The entry already has this role (the comparison screen). */
+  /** The entry already has this role (the comparison screen; the server decides, review R60). */
   attached: boolean;
+  /** The ids of the entry's roles that are this TMDB role; unticking the row removes them on save. */
+  attachedRoleIds: string[];
 }
 
 /** One actor of the cast picker with its rows. */
@@ -26,43 +32,54 @@ export interface CastPickActor {
   rows: CastPickRow[];
 }
 
-/** The picker's actors and rows, in TMDB's billing order; `attached` holds the entry's role keys. */
-export function castRows(cast: readonly TmdbCastMember[], attached: readonly string[] = []): CastPickActor[] {
-  const done = new Set(attached);
+/** The picker's actors and rows, in TMDB's billing order; a role with `attachedRoleIds` is attached. */
+export function castRows(cast: readonly TmdbCastMember[]): CastPickActor[] {
   return cast.map((member) => ({
     tmdbPersonId: member.tmdbPersonId,
     name: member.name,
-    rows: member.roles.map((role) => ({
-      key: role.tmdbRoleKey,
+    rows: member.roles.map((role, i) => ({
+      key: `${member.tmdbPersonId}/${i}`,
+      tmdbPersonId: member.tmdbPersonId,
+      tmdbCharacter: role.character ?? null,
       character: role.character ?? '',
       voice: role.voice,
       episodeCount: role.episodeCount,
-      attached: done.has(role.tmdbRoleKey),
+      attached: (role.attachedRoleIds?.length ?? 0) > 0,
+      attachedRoleIds: role.attachedRoleIds ?? [],
     })),
   }));
 }
 
-/** The state a row starts from: not ticked, TMDB's character and voice suggestion. */
+/** The state a row starts from: ticked when attached, TMDB's character and voice suggestion. */
 export function startState(row: CastPickRow): PickState {
-  return { ticked: false, character: row.character, voice: row.voice };
+  return { ticked: row.attached, character: row.character, voice: row.voice };
 }
 
 /**
- * The ticked rows as `addCast` items, in the picker's order: the character trimmed (blank = none), the voice flag as
- * chosen. Attached rows are never sent.
+ * What the rows' states mean for the save, in the picker's order: ticked rows that are not attached become `addCast`
+ * items (the character trimmed, blank = none; the voice flag as chosen), unticked attached rows `removeCast` ids.
+ * Attached rows that stay ticked change nothing.
  */
-export function picksOf(actors: readonly CastPickActor[], state: Readonly<Record<string, PickState>>): CastPick[] {
-  const picks: CastPick[] = [];
+export function choiceOf(actors: readonly CastPickActor[], state: Readonly<Record<string, PickState>>): CastChoice {
+  const addCast: CastPick[] = [];
+  const removeCast: string[] = [];
   for (const actor of actors) {
     for (const row of actor.rows) {
-      const s = state[row.key];
-      if (s?.ticked && !row.attached) {
+      const s = state[row.key] ?? startState(row);
+      if (row.attached && !s.ticked) {
+        removeCast.push(...row.attachedRoleIds);
+      } else if (!row.attached && s.ticked) {
         const character = s.character.trim();
-        picks.push({ tmdbRoleKey: row.key, character: character || null, voice: s.voice });
+        addCast.push({
+          tmdbPersonId: row.tmdbPersonId,
+          tmdbCharacter: row.tmdbCharacter,
+          character: character || null,
+          voice: s.voice,
+        });
       }
     }
   }
-  return picks;
+  return { addCast, removeCast };
 }
 
 /** "1 episode", "8 episodes". */

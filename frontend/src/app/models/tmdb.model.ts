@@ -54,8 +54,9 @@ export interface TmdbValues {
 
 /**
  * GET /api/entries/{id}/tmdb-diff: only the fields where TMDB has a value that differs from the entry's. `differing`
- * holds field keys (`genre` for genres) plus `seasons`; `current` and `tmdb` carry exactly those values. `cast` and
- * `attachedRoleKeys` (step 13): TMDB's cast and the role keys the entry already has; never part of `differing`.
+ * holds field keys (`genre` for genres) plus `seasons`; `current` and `tmdb` carry exactly those values. `cast` (step
+ * 13): TMDB's cast, each role the entry already has with its `attachedRoleIds` (review R60); never part of
+ * `differing`.
  */
 export interface TmdbDiff {
   entryId: string;
@@ -64,7 +65,6 @@ export interface TmdbDiff {
   current: TmdbValues;
   tmdb: TmdbValues;
   cast?: TmdbCastMember[];
-  attachedRoleKeys?: string[];
 }
 
 /**

@@ -53,7 +53,7 @@
           <span class="row-label">Cast</span>
           <span class="not-on-tmdb">Tick the roles to add</span>
         </div>
-        <app-cast-picker [cast]="tmdb().cast ?? []" (picksChange)="picks.set($event)" />
+        <app-cast-picker [cast]="tmdb().cast ?? []" (choiceChange)="picks.set($event.addCast)" />
       </section>
     }
     <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />

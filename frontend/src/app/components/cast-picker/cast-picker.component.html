@@ -6,12 +6,11 @@
         @for (row of actor.rows; track row.key) {
           @let s = stateOf(row);
           <div class="role" [attr.data-role]="row.key" [class.ticked]="s.ticked">
+            <mat-checkbox class="attach" [checked]="s.ticked" (change)="setTicked(row, $event.checked)"
+              >Attach</mat-checkbox
+            >
             @if (row.attached) {
-              <span class="attached">attached</span>
-            } @else {
-              <mat-checkbox class="attach" [checked]="s.ticked" (change)="setTicked(row, $event.checked)"
-                >Attach</mat-checkbox
-              >
+              <span class="attached">{{ s.ticked ? 'attached' : 'removed on save' }}</span>
             }
             <mat-form-field class="character" subscriptSizing="dynamic">
               <mat-label>Character</mat-label>

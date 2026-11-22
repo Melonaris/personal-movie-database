@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, output, si
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { CastPick, TmdbCastMember } from '../../models/cast.model';
-import { CastPickRow, PickState, castRows, episodesText, picksOf, startState } from '../../utils/cast';
+import { CastChoice, TmdbCastMember } from '../../models/cast.model';
+import { CastPickRow, PickState, castRows, choiceOf, episodesText, startState } from '../../utils/cast';
 
 /**
  * The Cast section of the TMDB preview and the comparison screen (step 13): TMDB's first 20 actors, per role one row
  * with an *Attach* checkbox (nothing ticked), the character as an input (TMDB's text without "(voice)"), a *Voice*
- * checkbox (TMDB's suggestion) and, for series, the episode count. Roles the entry already has show "attached"
- * instead of a checkbox. Emits the ticked rows as `addCast` items on every change. Inputs and outputs only.
+ * checkbox (TMDB's suggestion) and, for series, the episode count. Roles the entry already has (the server marks them
+ * with `attachedRoleIds`, review R60) start ticked, with their character and voice fixed (they are edited on the entry
+ * page); unticking one removes it on save. Emits `{addCast, removeCast}` on every change. Inputs and outputs only.
  */
 @Component({
   selector: 'app-cast-picker',
@@ -20,12 +21,10 @@ import { CastPickRow, PickState, castRows, episodesText, picksOf, startState } f
 })
 export class CastPickerComponent {
   readonly cast = input<TmdbCastMember[]>([]);
-  /** The role keys the entry already has (the comparison screen). */
-  readonly attached = input<string[]>([]);
-  /** The ticked roles, after every change. */
-  readonly picksChange = output<CastPick[]>();
+  /** The newly ticked roles and the unticked attached ones, after every change. */
+  readonly choiceChange = output<CastChoice>();
 
-  protected readonly actors = computed(() => castRows(this.cast(), this.attached()));
+  protected readonly actors = computed(() => castRows(this.cast()));
   private readonly state = signal<Record<string, PickState>>({});
 
   constructor() {
@@ -58,6 +57,6 @@ export class CastPickerComponent {
 
   private change(row: CastPickRow, patch: Partial<PickState>): void {
     this.state.update((s) => ({ ...s, [row.key]: { ...this.stateOf(row), ...patch } }));
-    this.picksChange.emit(picksOf(this.actors(), this.state()));
+    this.choiceChange.emit(choiceOf(this.actors(), this.state()));
   }
 }

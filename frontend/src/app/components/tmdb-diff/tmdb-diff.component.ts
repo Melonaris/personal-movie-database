@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { CastPick } from '../../models/cast.model';
+import { CastChoice } from '../../models/cast.model';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { TmdbDiff } from '../../models/tmdb.model';
@@ -20,12 +20,15 @@ interface DiffRow {
   value?: FieldValue;
 }
 
+/** The Cast section before any change. */
+const NO_CAST_CHANGE: CastChoice = { addCast: [], removeCast: [] };
+
 /**
  * The comparison screen ("refresh from TMDB"): your current value vs. TMDB's for every field that differs (the backend
  * lists only those), seasons as a whole. Nothing is ticked by default; "Take over" emits an EntryRequest with just the
  * ticked values, for a normal update (taking a value also removes an unknown marker). A Cast section (step 13, also
- * when no field differs) offers TMDB's first 20 actors: the entry's roles show "attached", the ticked ones go into the
- * same update as `addCast`. Inputs and outputs only.
+ * when no field differs) offers TMDB's first 20 actors: the entry's roles start ticked (unticked ones go into the
+ * same update as `removeCast`, review R60), newly ticked ones as `addCast`. Inputs and outputs only.
  */
 @Component({
   selector: 'app-tmdb-diff',
@@ -44,10 +47,12 @@ export class TmdbDiffComponent {
   readonly cancelled = output<void>();
 
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
-  /** The roles ticked in the Cast section (step 13), sent as `addCast` with the same save. */
-  protected readonly picks = signal<CastPick[]>([]);
+  /** The Cast section's changes (step 13, R60), sent as `addCast` / `removeCast` with the same save. */
+  protected readonly castChoice = signal<CastChoice>(NO_CAST_CHANGE);
   protected readonly cast = computed(() => this.diff().cast ?? []);
-  protected readonly nothingChosen = computed(() => this.selected().size === 0 && this.picks().length === 0);
+  protected readonly nothingChosen = computed(
+    () => this.selected().size === 0 && !this.castChoice().addCast.length && !this.castChoice().removeCast.length,
+  );
 
   readonly rows = computed<DiffRow[]>(() => {
     const diff = this.diff();
@@ -80,7 +85,7 @@ export class TmdbDiffComponent {
       this.diff();
       untracked(() => {
         this.selected.set(new Set());
-        this.picks.set([]);
+        this.castChoice.set(NO_CAST_CHANGE);
       });
     });
   }
@@ -115,8 +120,12 @@ export class TmdbDiffComponent {
     if (this.isSelected('seasons')) {
       request.seasons = (this.diff().tmdb.seasons ?? []).map((s) => ({ ...s }));
     }
-    if (this.picks().length) {
-      request.addCast = this.picks();
+    const { addCast, removeCast } = this.castChoice();
+    if (addCast.length) {
+      request.addCast = addCast;
+    }
+    if (removeCast.length) {
+      request.removeCast = removeCast;
     }
     if (Object.keys(request).length === 0) {
       return false;

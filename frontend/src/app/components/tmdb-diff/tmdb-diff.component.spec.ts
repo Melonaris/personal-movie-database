@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
-import { TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
+import { TEST_CAST_ATTACHED, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
 
 describe('TmdbDiffComponent', () => {
@@ -98,21 +98,26 @@ describe('TmdbDiffComponent', () => {
     expect(el().querySelector('[data-section=cast]')).toBeNull();
   });
 
-  it('shows the cast also when nothing differs, with attached roles, and adds the ticked ones', async () => {
+  it('shows the cast also when nothing differs, attached roles ticked, and saves added and removed roles', async () => {
     await render({
       ...diff,
       differing: [],
       current: { type: 'MOVIE', tmdbId: 949 },
       tmdb: { type: 'MOVIE', tmdbId: 949 },
-      cast: TEST_CAST,
-      attachedRoleKeys: ['c1#1'],
+      cast: TEST_CAST_ATTACHED,
     });
     expect(el().textContent).toContain('matches your entry');
-    expect(el().querySelector('[data-section=cast] [data-role="c1#1"] .attached')).not.toBeNull();
+    expect(el().querySelector('[data-section=cast] [data-role="12446/0"] .attached')).not.toBeNull();
+    expect(el().querySelector<HTMLInputElement>('[data-role="12446/0"] .attach input')?.checked).toBe(true);
     expect(cmp().submit()).toBe(false);
     const picker = fixture.debugElement.query((d) => d.name === 'app-cast-picker').componentInstance;
-    picker.picksChange.emit([{ tmdbRoleKey: 'c1#2', character: 'Dr. Strangelove', voice: false }]);
+    const strangelove = { tmdbPersonId: 12446, tmdbCharacter: 'Dr. Strangelove', character: 'Dr. S', voice: false };
+    picker.choiceChange.emit({ addCast: [strangelove], removeCast: ['r1'] });
     expect(cmp().submit()).toBe(true);
-    expect(emitted).toEqual([{ addCast: [{ tmdbRoleKey: 'c1#2', character: 'Dr. Strangelove', voice: false }] }]);
+    expect(emitted).toEqual([{ addCast: [strangelove], removeCast: ['r1'] }]);
+    // only unticking is a save too
+    picker.choiceChange.emit({ addCast: [], removeCast: ['r2', 'r3'] });
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[1]).toEqual({ removeCast: ['r2', 'r3'] });
   });
 });

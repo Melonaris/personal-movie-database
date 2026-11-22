@@ -59,19 +59,32 @@ export const HEAT_PREVIEW: TmdbValues = {
   ],
 };
 
-/** A TMDB cast like the backend's (step 13): an actor in two roles (one split text), a voice role with episodes. */
+/**
+ * A TMDB cast like the backend's (step 13): an actor in two roles (one split text), a voice role with episodes, a role
+ * without a character. The picker's rows are keyed `<tmdbPersonId>/<position>`: `12446/0`, `12446/1`, `7/0`, `8/0`.
+ */
 export const TEST_CAST: TmdbCastMember[] = [
   {
     tmdbPersonId: 12446,
     name: 'Peter Sellers',
     order: 0,
     roles: [
-      { tmdbRoleKey: 'c1#1', character: 'Mandrake', voice: false },
-      { tmdbRoleKey: 'c1#2', character: 'Dr. Strangelove', voice: false },
+      { character: 'Mandrake', voice: false },
+      { character: 'Dr. Strangelove', voice: false },
     ],
   },
-  { tmdbPersonId: 7, name: 'Elijah Wood', order: 1, roles: [{ tmdbRoleKey: 'c2', character: 'Wirt', voice: true, episodeCount: 10 }] },
-  { tmdbPersonId: 8, name: 'Nobody', order: 2, roles: [{ tmdbRoleKey: 'c3', voice: false }] },
+  { tmdbPersonId: 7, name: 'Elijah Wood', order: 1, roles: [{ character: 'Wirt', voice: true, episodeCount: 10 }] },
+  { tmdbPersonId: 8, name: 'Nobody', order: 2, roles: [{ voice: false }] },
+];
+
+/**
+ * `TEST_CAST` as the comparison screen sends it (review R60): the entry already has Mandrake (role `r1`) and, twice,
+ * Wirt (`r2`, `r3`).
+ */
+export const TEST_CAST_ATTACHED: TmdbCastMember[] = [
+  { ...TEST_CAST[0], roles: [{ ...TEST_CAST[0].roles[0], attachedRoleIds: ['r1'] }, TEST_CAST[0].roles[1]] },
+  { ...TEST_CAST[1], roles: [{ ...TEST_CAST[1].roles[0], attachedRoleIds: ['r2', 'r3'] }] },
+  TEST_CAST[2],
 ];
 
 export const BREAKING_BAD_PREVIEW: TmdbValues = {

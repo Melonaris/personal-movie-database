@@ -186,9 +186,11 @@ describe('TmdbPreviewComponent', () => {
     expect(emitted[0].addCast).toBeUndefined();
 
     const picker = fixture.debugElement.query((d) => d.name === 'app-cast-picker').componentInstance;
-    picker.picksChange.emit([{ tmdbRoleKey: 'c2', character: 'Wirt', voice: true }]);
+    const wirt = { tmdbPersonId: 7, tmdbCharacter: 'Wirt', character: 'Wirt', voice: true };
+    picker.choiceChange.emit({ addCast: [wirt], removeCast: [] });
     expect(cmp().submit()).toBe(true);
-    expect(emitted[1].addCast).toEqual([{ tmdbRoleKey: 'c2', character: 'Wirt', voice: true }]);
+    expect(emitted[1].addCast).toEqual([wirt]);
+    expect(emitted[1].removeCast).toBeUndefined();
 
     // a new title starts over
     fixture.componentRef.setInput('tmdb', { ...HEAT_PREVIEW, cast: TEST_CAST });

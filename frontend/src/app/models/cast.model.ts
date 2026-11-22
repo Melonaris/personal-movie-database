@@ -31,16 +31,22 @@ export interface CastRoleChange {
   voice?: boolean;
 }
 
-/** One TMDB role to pick (the preview and the comparison screen). */
+/**
+ * One TMDB role to pick (the preview and the comparison screen). A TMDB role is its actor and its character (review
+ * R60): the character goes back as `CastPick.tmdbCharacter`.
+ */
 export interface TmdbRole {
-  /** Sent back in `EntryRequest.addCast`. */
-  tmdbRoleKey: string;
   /** TMDB's character without "(voice)"; absent = none. */
   character?: string;
   /** TMDB's voice suggestion. */
   voice: boolean;
   /** Series only. */
   episodeCount?: number;
+  /**
+   * The comparison screen only: the ids of the entry's roles that are this TMDB role (the server decides: same actor,
+   * same character ignoring case and extra spaces). Absent = not attached.
+   */
+  attachedRoleIds?: string[];
 }
 
 /** One actor of TMDB's cast with its roles (the first 20 by billing order). */
@@ -51,11 +57,24 @@ export interface TmdbCastMember {
   roles: TmdbRole[];
 }
 
-/** One item of `EntryRequest.addCast`: a ticked TMDB role with the user's character and voice flag. */
+/**
+ * One item of `EntryRequest.addCast`: a ticked TMDB role (its actor's TMDB person id and TMDB's character, null =
+ * none) with the user's character and voice flag.
+ */
 export interface CastPick {
-  tmdbRoleKey: string;
+  tmdbPersonId: number;
+  tmdbCharacter: string | null;
   character: string | null;
   voice: boolean;
+}
+
+/**
+ * What the cast picker's ticks mean for the save: the newly ticked roles (`EntryRequest.addCast`) and the ids of the
+ * attached roles that were unticked (`EntryRequest.removeCast`, the comparison screen only).
+ */
+export interface CastChoice {
+  addCast: CastPick[];
+  removeCast: string[];
 }
 
 /**
