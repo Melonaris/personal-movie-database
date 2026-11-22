@@ -1,4 +1,10 @@
-<h2>Add</h2>
+<div class="add-head">
+  <h2 mat-dialog-title>Add</h2>
+  <button mat-icon-button type="button" class="add-close" aria-label="Close" (click)="back()">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content class="add-content">
 @if (step() !== 'manual') {
   <ol class="steps" aria-label="Steps">
     @for (s of stepLabels; track s.step; let i = $index) {
@@ -116,3 +122,5 @@
     <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">themoviedb.org</a>.
   </footer>
 }
+
+</mat-dialog-content>

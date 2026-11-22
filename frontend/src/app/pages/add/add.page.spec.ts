@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialogRef } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { TmdbPreviewComponent } from '../../components/tmdb-preview/tmdb-preview.component';
@@ -80,6 +81,46 @@ describe('AddPage', () => {
     expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', tmdbId: 949, status: 'WATCHED' });
     create.flush(normalEntry('e1', 'Heat'));
     expect(navigate).toHaveBeenCalledWith(['/entries', 'e1']);
+  });
+
+  describe('as the content of a dialog (step 17)', () => {
+    const ref = { close: vi.fn() };
+
+    beforeEach(() => {
+      ref.close.mockClear();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AddPage],
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: MatDialogRef, useValue: ref },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+    });
+
+    it('saving closes the dialog with the new entry\'s id instead of navigating itself', async () => {
+      await render(NORMAL_FIELDS);
+      page().skipTmdb();
+      await stable();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page().create({ type: 'MOVIE', title: 'Heat' });
+      http.expectOne('/api/entries').flush(normalEntry('e1', 'Heat'));
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('Cancel and the close button close it without a result', async () => {
+      await render(NORMAL_FIELDS);
+      (el().querySelector('.add-close') as HTMLButtonElement).click();
+      expect(ref.close).toHaveBeenCalledWith();
+      page().skipTmdb();
+      await stable();
+      page().back();
+      expect(ref.close).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('warns about similar titles; "This is a new entry" goes on to TMDB', async () => {

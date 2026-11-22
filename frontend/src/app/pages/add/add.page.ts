@@ -4,6 +4,8 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
@@ -24,8 +26,14 @@ import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 /** The steps of the add flow; `manual` is the "Skip TMDB" path. */
 export type AddStep = 'title' | 'search' | 'tmdbCheck' | 'preview' | 'manual';
 
+/** What the add dialog closes with after saving: the library then opens the new entry (step 17). */
+export interface AddResult {
+  entryId: string;
+}
+
 /**
- * The add stepper:
+ * The add stepper, the content of the library's add dialog (step 17, plan.md → Feature 8; no longer a routed page).
+ * It calls services, so it is a page-level class, not a component:
  * 1. title check: possible duplicates by title (`/api/entries/similar`), "This is a new entry" or open the existing one
  * 2. TMDB search: pick a result, or "Skip TMDB" for manual entry (also offered when TMDB is not configured or down)
  * 3. TMDB id check: a stronger warning when an entry with the same TMDB id exists
@@ -38,7 +46,9 @@ export type AddStep = 'title' | 'search' | 'tmdbCheck' | 'preview' | 'manual';
   imports: [
     MatButtonModule,
     MatButtonToggleModule,
+    MatDialogModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatProgressBarModule,
     EntryFormComponent,
@@ -57,6 +67,8 @@ export class AddPage implements OnInit {
   private readonly labelService = inject(LabelService);
   private readonly router = inject(Router);
   private readonly trailers = inject(TrailerService);
+  /** The dialog this page is the content of; without one (a spec) saving navigates itself. */
+  private readonly dialogRef = inject<MatDialogRef<AddPage, AddResult>>(MatDialogRef, { optional: true });
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly stepLabels: { step: AddStep; label: string }[] = [
@@ -220,7 +232,7 @@ export class AddPage implements OnInit {
   create(request: EntryRequest): void {
     this.busy.set(true);
     this.entries.create(request).subscribe({
-      next: (e) => void this.router.navigate(['/entries', e.id]),
+      next: (e) => this.opened(e.id),
       error: (err: unknown) => {
         this.busy.set(false);
         this.errors.set(errorsOf(err));
@@ -237,8 +249,22 @@ export class AddPage implements OnInit {
     this.trailers.open(key, title);
   }
 
+  /** Cancel: closes the dialog, the library stays as it was. */
   back(): void {
-    void this.router.navigateByUrl('/');
+    if (this.dialogRef) {
+      this.dialogRef.close();
+    } else {
+      void this.router.navigateByUrl('/');
+    }
+  }
+
+  /** The new entry is saved: the dialog closes and hands its id to the library, which opens the entry's page. */
+  private opened(entryId: string): void {
+    if (this.dialogRef) {
+      this.dialogRef.close({ entryId });
+    } else {
+      void this.router.navigate(['/entries', entryId]);
+    }
   }
 
   protected stepIndex(step: AddStep): number {

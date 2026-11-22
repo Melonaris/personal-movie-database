@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
@@ -65,6 +66,7 @@ import {
 } from '../../utils/library-query';
 import { buildFilter, fieldLabel, fromFilter, incompleteCount, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { formatProgress } from '../../utils/watch-format';
+import type { AddPage, AddResult } from '../add/add.page';
 
 /** How long the title input and the advanced conditions wait after the last change before they filter the list. */
 export const TYPING_DELAY_MS = 300;
@@ -104,6 +106,7 @@ export class ListPage implements OnInit {
   private readonly savedSearchService = inject(SavedSearchService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly quickFilters = QUICK_FILTERS;
   protected readonly presets = SORT_PRESETS;
@@ -179,6 +182,10 @@ export class ListPage implements OnInit {
   /** The same for the advanced filter, so editing the query is never overwritten by the URL's echo of an older edit. */
   private committedAdv: FilterNode | null = null;
   private savedLoaded = false;
+  /** The add dialog while it is open. */
+  private addRef: MatDialogRef<AddPage, AddResult> | null = null;
+  private opening = false;
+  private destroyed = false;
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
   private advTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -190,8 +197,10 @@ export class ListPage implements OnInit {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
       clearTimeout(this.typingTimer);
       clearTimeout(this.advTimer);
+      this.addRef?.close(); // leaving the library (also to the new entry) takes the dialog with it
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(parseLibraryParams(params)));
     this.requests
@@ -249,6 +258,7 @@ export class ListPage implements OnInit {
       this.committedAdv = next.adv;
       this.query.set(fromFilter(next.adv ?? undefined));
     }
+    this.syncAddDialog(next.add);
     if (next.panel && !this.savedLoaded) {
       this.savedLoaded = true;
       this.refreshSaved();
@@ -395,6 +405,43 @@ export class ListPage implements OnInit {
 
   private refreshSaved(): void {
     this.savedSearchService.list().subscribe({ next: (list) => this.saved.set(list), error: () => undefined });
+  }
+
+  // --- the add dialog ----------------------------------------------------------------------------------------------
+
+  /** `+ Add`: the dialog is part of the URL (`add=1`); the history entry is replaced, as for the panel. */
+  openAdd(): void {
+    this.go({ add: true }, true);
+  }
+
+  /** Opens or closes the add dialog to match the URL. The add flow is loaded on demand (its own chunk). */
+  private syncAddDialog(open: boolean): void {
+    if (open && !this.addRef && !this.opening) {
+      this.opening = true;
+      void import('../add/add.page').then(({ AddPage }) => {
+        this.opening = false;
+        if (this.destroyed || !this.state().add || this.addRef) return;
+        const ref = this.dialog.open<AddPage, undefined, AddResult>(AddPage, {
+          panelClass: 'add-dialog',
+          width: '960px',
+          maxWidth: '95vw',
+          autoFocus: 'input[name="title"]',
+          restoreFocus: true,
+        });
+        this.addRef = ref;
+        ref.afterClosed().subscribe((result) => {
+          this.addRef = null;
+          if (this.destroyed) return;
+          if (result) {
+            void this.router.navigate(['/entries', result.entryId]);
+          } else if (this.state().add) {
+            this.go({ add: false }, true);
+          }
+        });
+      });
+    } else if (!open && this.addRef) {
+      this.addRef.close();
+    }
   }
 
   // --- display -----------------------------------------------------------------------------------------------------

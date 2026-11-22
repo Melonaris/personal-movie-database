@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -696,6 +697,95 @@ describe('ListPage', () => {
         harness.detectChanges();
         expect(el().querySelector('.saved-empty')).not.toBeNull();
       });
+    });
+  });
+
+  describe('the add dialog', () => {
+    const dialogEl = () => document.querySelector('.add-dialog');
+    const opened = () => vi.waitFor(() => expect(dialogEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
+    const closed = () => vi.waitFor(() => expect(dialogEl()).toBeNull());
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      @Component({ template: '' })
+      class EntryStub {}
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: '', component: ListPage },
+            { path: 'entries/:id', component: EntryStub },
+          ]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+    });
+
+    it('+ Add opens the add flow over the library (add=1), the library state stays', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('1', 'Heat')]), '/?q=heat&filter=watched');
+      expect(dialogEl()).toBeNull();
+      (el().querySelector('.add-button') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      await answer(page([normalEntry('1', 'Heat')]));
+      await opened();
+      expect(url()).toBe('/?q=heat&filter=watched&add=1');
+      expect(dialogEl()?.textContent).toContain('Add');
+      expect(el().querySelectorAll('.entry-row').length).toBe(1);
+    });
+
+    it('add=1 in the URL opens it on load', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+    });
+
+    it('the close button closes it and keeps the library as it was', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?filter=watched&add=1');
+      await opened();
+      (dialogEl()!.querySelector('.add-close') as HTMLButtonElement).click();
+      await closed();
+      await harness.fixture.whenStable();
+      await answer();
+      expect(url()).toBe('/?filter=watched');
+    });
+
+    it('Escape closes it', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      await closed();
+      await harness.fixture.whenStable();
+      await answer();
+      expect(url()).toBe('/');
+    });
+
+    it('saving closes it and opens the new entry\'s page', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      const addPage = component()['addRef']!.componentInstance;
+      addPage.skipTmdb();
+      addPage.create({ type: 'MOVIE', title: 'Heat' });
+      http.expectOne('/api/entries').flush(normalEntry('e1', 'Heat'));
+      await closed();
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/entries/e1');
+    });
+
+    it('going back in the history (the URL loses add) closes it', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      await harness.navigateByUrl('/');
+      await answer();
+      await closed();
+    });
+
+    it('leaving the library takes the dialog with it and does not navigate back', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      await harness.navigateByUrl('/entries/e9');
+      await closed();
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/entries/e9');
     });
   });
 
