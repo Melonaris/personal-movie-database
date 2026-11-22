@@ -95,15 +95,15 @@ describe('QueryGroupComponent', () => {
 
   it('the root group cannot be removed and nesting stops at the depth limit', async () => {
     expect(el().querySelector('.remove-group')).toBeNull();
-    for (let depth = 1; depth <= 4; depth++) {
+    for (let depth = 1; depth <= 3; depth++) {
       const groups = el().querySelectorAll('.query-group');
       await click('.add-group', groups[groups.length - 1]);
     }
-    // root + 4 nested groups = 5 levels; their conditions are level 6, the backend's limit
+    // root + 3 nested groups = 4 levels; their conditions are level 5: with the library's AND root above, the backend's limit of 6
     const groups = el().querySelectorAll('.query-group');
-    expect(groups.length).toBe(5);
-    expect(groups[4].querySelector(':scope > .group-actions .add-group')).toBeNull();
-    expect(groups[3].querySelector(':scope > .group-actions .add-group')).not.toBeNull();
+    expect(groups.length).toBe(4);
+    expect(groups[3].querySelector(':scope > .group-actions .add-group')).toBeNull();
+    expect(groups[2].querySelector(':scope > .group-actions .add-group')).not.toBeNull();
   });
 
   it('BETWEEN, IN and the field-state operators get the right value inputs', async () => {

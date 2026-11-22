@@ -13,8 +13,12 @@ import {
  * Pure functions; the fields come from /api/fields, so a new searchable field needs no change here.
  */
 
-/** Levels of the filter tree the backend accepts (the root group is level 1). */
-export const MAX_DEPTH = 6;
+/**
+ * Levels the query builder may use: the backend accepts 6 levels of the filter tree (the root group is level 1), and the
+ * library page (step 17) puts the builder's group one level down, under its own AND root with the title, the quick
+ * filter and the other fixed conditions.
+ */
+export const MAX_DEPTH = 5;
 
 let nextId = 1;
 
@@ -169,9 +173,9 @@ export interface BuiltFilter {
   paths: Map<string, number>;
 }
 
-export function buildFilter(node: QueryNode, fields: Map<string, FieldDef>): BuiltFilter {
+export function buildFilter(node: QueryNode, fields: Map<string, FieldDef>, rootPath = 'filter'): BuiltFilter {
   const paths = new Map<string, number>();
-  return { filter: convert(node, fields, 'filter', paths), paths };
+  return { filter: convert(node, fields, rootPath, paths), paths };
 }
 
 /** Registers a path only for a node that ends up in the request, so a left-out node never takes a position. */
