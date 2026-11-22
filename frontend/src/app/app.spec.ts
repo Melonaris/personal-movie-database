@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { App, HOVER_CLOSE_MS } from './app';
+import { App } from './app';
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
 
@@ -51,10 +51,6 @@ describe('App', () => {
   }
 
   const more = () => el().querySelector('.nav-more') as HTMLButtonElement;
-  const menu = () => document.querySelector('.mat-mdc-menu-panel') as HTMLElement | null;
-  const menuItems = () => [...document.querySelectorAll('.mat-mdc-menu-panel a[mat-menu-item]')] as HTMLElement[];
-  const pointer = (target: Element, type: 'pointerenter' | 'pointerleave', pointerType: string) =>
-    target.dispatchEvent(Object.assign(new Event(type), { pointerType }));
 
   it('should create the app', () => {
     fixture = TestBed.createComponent(App);
@@ -157,151 +153,11 @@ describe('App', () => {
     });
   });
 
-  describe('the More menu', () => {
-    it('opens on click with Trash, Export and Import, each with an icon, and links to their pages', async () => {
+  describe('More (components/more-menu has the menu itself)', () => {
+    it('is in the bar, as a menu button', async () => {
       await loggedIn();
-      expect(menu()).toBeNull();
-      more().click();
-      await fixture.whenStable();
-      expect(menuItems().map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['deleteTrash', 'downloadExport', 'uploadImport']);
-      expect(menuItems().map((i) => i.getAttribute('href'))).toEqual(['/trash', '/export', '/import']);
-      expect(more().getAttribute('aria-expanded')).toBe('true');
+      expect(el().querySelector('nav app-more-menu .nav-more')).not.toBeNull();
       expect(more().getAttribute('aria-haspopup')).toBe('menu');
-    });
-
-    it('a click on an item goes to the page and closes the menu', async () => {
-      await loggedIn();
-      more().click();
-      await fixture.whenStable();
-      menuItems()[1].click();
-      await fixture.whenStable();
-      expect(TestBed.inject(Router).url).toBe('/export');
-      await vi.waitFor(() => expect(menu()).toBeNull());
-    });
-
-    it('opens while a mouse hovers over it, not for touch or pen', async () => {
-      await loggedIn();
-      pointer(more(), 'pointerenter', 'touch');
-      pointer(more(), 'pointerenter', 'pen');
-      await fixture.whenStable();
-      expect(menu()).toBeNull();
-      pointer(more(), 'pointerenter', 'mouse');
-      await fixture.whenStable();
-      expect(menu()).not.toBeNull();
-    });
-
-    describe('a hover does not move the keyboard focus', () => {
-      let input: HTMLInputElement;
-
-      beforeEach(() => {
-        input = document.createElement('input');
-        document.body.appendChild(input);
-      });
-
-      afterEach(() => input.remove());
-
-      it('a focused input keeps the focus while a hover opens the menu and after it closed again', async () => {
-        await loggedIn();
-        input.focus();
-        pointer(more(), 'pointerenter', 'mouse');
-        await fixture.whenStable();
-        expect(menu()).not.toBeNull();
-        await new Promise((r) => setTimeout(r, 20));
-        await fixture.whenStable();
-        expect(document.activeElement).toBe(input);
-        pointer(more(), 'pointerleave', 'mouse');
-        await vi.waitFor(() => expect(menu()).toBeNull());
-        expect(document.activeElement).toBe(input);
-      });
-
-      it('with nothing focused, a hover leaves the focus outside the menu', async () => {
-        await loggedIn();
-        (document.activeElement as HTMLElement | null)?.blur();
-        pointer(more(), 'pointerenter', 'mouse');
-        await fixture.whenStable();
-        await new Promise((r) => setTimeout(r, 20));
-        expect(menu()).not.toBeNull();
-        expect(menu()!.contains(document.activeElement)).toBe(false);
-      });
-
-      it('once the focus went into the menu after a hover, closing it returns the focus to More as usual', async () => {
-        await loggedIn();
-        input.focus();
-        pointer(more(), 'pointerenter', 'mouse');
-        await fixture.whenStable();
-        menuItems()[0].focus();
-        menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
-        await vi.waitFor(() => expect(menu()).toBeNull());
-        expect(document.activeElement).toBe(more());
-      });
-    });
-
-    it('a mouse click on More right after a hover opened it keeps it open; the next click closes it', async () => {
-      await loggedIn();
-      pointer(more(), 'pointerenter', 'mouse');
-      await fixture.whenStable();
-      expect(menu()).not.toBeNull();
-      more().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
-      await fixture.whenStable();
-      expect(menu()).not.toBeNull();
-      expect(more().getAttribute('aria-expanded')).toBe('true');
-      more().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
-      await vi.waitFor(() => expect(menu()).toBeNull());
-    });
-
-    it('leaving the button and the menu closes it after a short pause; coming back first keeps it', async () => {
-      await loggedIn();
-      pointer(more(), 'pointerenter', 'mouse');
-      await fixture.whenStable();
-      const wait = () => new Promise((r) => setTimeout(r, HOVER_CLOSE_MS + 80));
-      pointer(more(), 'pointerleave', 'mouse');
-      pointer(menuItems()[0], 'pointerenter', 'mouse'); // onto the menu: stays
-      await wait();
-      expect(more().getAttribute('aria-expanded')).toBe('true');
-      pointer(menuItems()[0], 'pointerleave', 'mouse');
-      await wait();
-      await vi.waitFor(() => expect(menu()).toBeNull());
-    });
-
-    it('opens with the keyboard (Enter), moves with the arrow keys, and Escape closes it and returns focus to More', async () => {
-      await loggedIn();
-      more().focus();
-      more().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
-      more().click(); // the click a browser sends for Enter
-      await fixture.whenStable();
-      expect(menu()).not.toBeNull();
-      await vi.waitFor(() => expect(document.activeElement).toBe(menuItems()[0]));
-      const key = (code: string, keyCode: number) =>
-        menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: code, code, keyCode, bubbles: true }));
-      key('ArrowDown', 40);
-      expect(document.activeElement).toBe(menuItems()[1]);
-      key('ArrowDown', 40);
-      expect(document.activeElement).toBe(menuItems()[2]);
-      key('ArrowUp', 38);
-      expect(document.activeElement).toBe(menuItems()[1]);
-      key('Escape', 27);
-      await fixture.whenStable();
-      await vi.waitFor(() => expect(menu()).toBeNull());
-      expect(document.activeElement).toBe(more());
-    });
-
-    it('a press elsewhere closes it (it has no backdrop)', async () => {
-      await loggedIn();
-      pointer(more(), 'pointerenter', 'mouse');
-      await fixture.whenStable();
-      expect(menu()).not.toBeNull();
-      document.querySelector('main')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      await vi.waitFor(() => expect(menu()).toBeNull());
-    });
-
-    it('a press on the button or inside the menu does not close it by itself', async () => {
-      await loggedIn();
-      more().click();
-      await fixture.whenStable();
-      menu()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      more().dispatchEvent(new Event('pointerdown', { bubbles: true }));
-      await fixture.whenStable();
-      expect(menu()).not.toBeNull();
     });
 
     it('is highlighted while Trash, Export or Import is the active route', async () => {

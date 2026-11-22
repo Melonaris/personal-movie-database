@@ -1,0 +1,15 @@
+// The button is an item of the bar's links, as if it were written there (the bar's rules don't reach into here).
+:host {
+  display: contents;
+}
+.nav-more.active {
+  text-decoration: underline;
+}
+
+// Phone layout (375 px): as tight as the bar's other buttons.
+@media (max-width: 599px) {
+  .nav-more {
+    min-width: 0;
+    padding: 0 8px;
+  }
+}

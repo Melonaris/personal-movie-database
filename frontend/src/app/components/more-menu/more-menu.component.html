@@ -1,0 +1,28 @@
+<button
+  mat-button
+  type="button"
+  class="nav-more"
+  [class.active]="active()"
+  [matMenuTriggerFor]="moreMenu"
+  (pointerenter)="hoverOpen($event)"
+  (pointerleave)="hoverLeave($event)"
+  (menuOpened)="watchOutside()"
+  (menuClosed)="unwatchOutside()"
+>
+  More
+  <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
+</button>
+<mat-menu #moreMenu="matMenu" class="more-menu" xPosition="before" [hasBackdrop]="false">
+  <a mat-menu-item routerLink="/trash" class="more-trash" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+    <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
+    <span>Trash</span>
+  </a>
+  <a mat-menu-item routerLink="/export" class="more-export" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+    <mat-icon fontSet="material-symbols-outlined">download</mat-icon>
+    <span>Export</span>
+  </a>
+  <a mat-menu-item routerLink="/import" class="more-import" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+    <mat-icon fontSet="material-symbols-outlined">upload</mat-icon>
+    <span>Import</span>
+  </a>
+</mat-menu>

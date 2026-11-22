@@ -82,7 +82,7 @@ These change where code lives but not what the app does. They are optional; take
 - **What's wrong:** the shell holds a timer, two document / element listeners that are added and removed by hand and a guard that swallows a click, all for one menu. It is correct (the browser check found and fixed the hover-then-click toggle), but it is the kind of code that breaks quietly when Material changes its click handling, and it is mixed with the task badge.
 - **Fix:** move the menu into `components/more-menu` (no inputs; the three links are static; the active state as an input `active`, the badge stays in the shell), with the listeners inside and its own spec, so `app.ts` keeps only the bar, the badge and Logout. Do it together with R66.
 - **Layer:** frontend (shell, components) · **Size:** M · **Depends on:** R66 (same code)
-- Status: open
+- Status: done. `components/more-menu` (input `active`; the button, the menu, `HOVER_CLOSE_MS`, the hover, focus (R66 `openKeepingFocus`), outside-press and click-guard logic, its own styles since the bar's rules do not reach into a component); its spec has the menu cases of `app.spec.ts` unchanged plus `active`; the shell spec keeps the bar and the highlight on the routes. The click guard is now also removed on destroy.
 
 ---
 

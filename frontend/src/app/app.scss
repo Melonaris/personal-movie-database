@@ -8,8 +8,7 @@
   display: none;
 }
 .spacer { flex: 1 1 auto; }
-a.active,
-button.active { text-decoration: underline; }
+a.active { text-decoration: underline; }
 main { padding: 16px; }
 
 // Phone layout (375 px): Library, Tasks, More and Logout all fit; the brand shrinks to "PMDB".
