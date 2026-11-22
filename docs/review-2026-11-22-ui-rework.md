@@ -91,7 +91,7 @@ These change where code lives but not what the app does. They are optional; take
 - **What's wrong:** found in the wave 2 browser check (coordinator added it to wave 3, 2026-11-22). `exact: true` also compares the query parameters, so `/?q=heat` (any library view with a filter, sort or page) shows no active link in the bar, although the library is open.
 - **Fix:** match the path exactly and ignore the query and fragment (`{paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored'}`); spec: the Library link is active on `/` and on `/?q=heat&filter=watching`, not on `/tasks`.
 - **Layer:** frontend (shell) · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done (review R78: `libraryActive` options in `app.ts`; spec in `app.spec.ts`)
 
 ---
 

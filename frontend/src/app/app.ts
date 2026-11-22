@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
 import { AuthService } from './services/auth.service';
 import { TaskService } from './services/task.service';
@@ -50,6 +50,13 @@ export class App {
     const path = pathOf(this.url());
     return MORE_ROUTES.some((r) => path === r || path.startsWith(`${r}/`));
   });
+  /** Library is the path `/` alone; its query (filter, sort, page, typed title) and fragment don't matter (R78). */
+  protected readonly libraryActive: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    fragment: 'ignored',
+    matrixParams: 'ignored',
+  };
   protected readonly more = viewChild(MatMenuTrigger);
   private readonly moreButton = viewChild(MatMenuTrigger, { read: ElementRef });
   /** The menu was opened by a hover and has not been clicked since. */

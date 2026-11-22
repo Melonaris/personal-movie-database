@@ -334,4 +334,22 @@ describe('App', () => {
     expect(el().querySelector('.nav-tasks')?.classList.contains('active')).toBe(true);
     expect(el().querySelector('.nav-library')?.classList.contains('active')).toBe(false);
   });
+
+  it('Library stays highlighted while the library URL has a query or a fragment (R78)', async () => {
+    await loggedIn();
+    const router = TestBed.inject(Router);
+    const library = () => el().querySelector('.nav-library')!.classList.contains('active');
+    for (const url of ['/', '/?q=heat&filter=watching', '/?q=heat&filter=watching#top', '/?page=2&sort=added']) {
+      await router.navigateByUrl(url);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(library(), url).toBe(true);
+    }
+    await router.navigateByUrl('/tasks');
+    await fixture.whenStable();
+    tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(library()).toBe(false);
+  });
 });
