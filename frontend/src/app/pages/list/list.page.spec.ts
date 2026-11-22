@@ -828,6 +828,24 @@ describe('ListPage', () => {
   });
 
   describe('empty list and errors', () => {
+    it('announces the result count in a status region, only once a response has arrived', async () => {
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/', ListPage);
+      http.expectOne('/api/fields').flush(NORMAL_FIELDS);
+      const status = () => el().querySelector('[role="status"]') as HTMLElement;
+      expect(status().textContent?.trim()).toBe('');
+      http.expectOne(SEARCH).flush({ items: [normalEntry('1', 'Heat')], total: 1, page: 0, size: 25 });
+      await harness.fixture.whenStable();
+      expect(status().getAttribute('aria-live')).toBe('polite');
+      expect(status().textContent?.trim()).toBe('1 entry');
+      await harness.navigateByUrl('/?q=zzz');
+      expect(status().textContent?.trim()).toBe('1 entry'); // still the old text while loading
+      await answer(page([]));
+      expect(status().textContent?.trim()).toBe('No entries');
+      await navigate('/', { items: [normalEntry('1', 'Heat')], total: 5, page: 0, size: 25 });
+      expect(status().textContent?.trim()).toBe('5 entries');
+    });
+
     it('says what an empty list means', async () => {
       await render(NORMAL_FIELDS, page([]));
       expect(el().querySelector('.empty')?.textContent).toContain('Nothing here yet.');

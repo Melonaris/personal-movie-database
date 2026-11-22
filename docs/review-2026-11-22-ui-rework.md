@@ -111,7 +111,7 @@ These change where code lives but not what the app does. They are optional; take
 - **What's wrong:** the list filters as you type; a screen reader user hears nothing when the result changes (the paginator's "1 – 5 of 5" is not a live region). The old Search page printed "n matches"; the library has no equivalent. This is the accessibility of the search row the step asked to be reviewed: the input has a label, `type="search"` inside a `role="search"` form, Enter works, but the result is silent.
 - **Fix:** a visually hidden `role="status"` (`aria-live="polite"`) element after the controls with "5 entries" / "No entries" / "1 entry", set when a response arrives (not while loading). Use the existing `.sr-only` rule (move it from `app.scss` to the global `styles.scss`). Spec: the text follows the total.
 - **Layer:** frontend · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done
 
 ### R75: The add dialog's content height uses `vh`
 - **Files:** `frontend/src/app/pages/add/add.page.scss` (`.add-content { max-height: calc(100vh - 160px) }`), `styles.scss` (phone rule).

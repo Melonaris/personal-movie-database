@@ -449,6 +449,13 @@ export class ListPage implements OnInit {
     return describeEntry(e, this.statusField());
   }
 
+  /** What a screen reader hears when the list changes: only the count the visible list shows (review R74). */
+  protected readonly resultText = computed(() => {
+    if (!this.loaded()) return '';
+    const n = this.total();
+    return n === 0 ? 'No entries' : n === 1 ? '1 entry' : `${n} entries`;
+  });
+
   protected emptyText(): string {
     const s = this.state();
     if (s.filter === 'watching' && s.q.trim() === '' && s.type === null && s.adv === null && this.options().length === 0) {

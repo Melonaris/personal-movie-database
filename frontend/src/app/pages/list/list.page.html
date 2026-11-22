@@ -74,6 +74,7 @@
     }
   </div>
 }
+<p class="sr-only" role="status" aria-live="polite">{{ resultText() }}</p>
 <mat-nav-list>
   @for (e of entries(); track e.id) {
     <a mat-list-item [routerLink]="['/entries', e.id]" class="entry-row" [attr.data-id]="e.id">
