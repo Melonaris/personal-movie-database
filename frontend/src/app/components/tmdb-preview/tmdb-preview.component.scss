@@ -4,17 +4,20 @@
   gap: 24px;
   align-items: start;
 }
+.card {
+  position: sticky;
+  top: 16px;
+}
 @media (max-width: 900px) {
   .tmdb-preview {
     grid-template-columns: 1fr;
   }
+  // One column: the card sits above the rows and scrolls with them. Sticky, it covered a third of a phone's add
+  // dialog and the fields the keyboard focus moved to under it (found in the 375 px check of review R75).
   .card {
     order: -1;
+    position: static;
   }
-}
-.card {
-  position: sticky;
-  top: 16px;
 }
 .row {
   padding: 8px 0;

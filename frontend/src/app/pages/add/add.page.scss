@@ -50,3 +50,11 @@
   max-height: calc(100vh - 160px);
   max-height: calc(100dvh - 160px);
 }
+// At phone width the dialog is full screen (styles.scss) and the content takes the rest of it below the title. This
+// rule lives here, not in styles.scss: the component's own rule above has the same specificity and comes later, so a
+// global one never applied (found in the 375 px check of review R75).
+@media (max-width: 599px) {
+  .add-content {
+    max-height: none;
+  }
+}
