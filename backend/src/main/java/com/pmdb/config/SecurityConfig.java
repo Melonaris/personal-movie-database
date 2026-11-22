@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
  * Security: no HTTP session, no form login, no basic auth. Authentication is the opaque session cookie only. Every
@@ -21,9 +22,22 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  * <p>
  * CSRF tokens are off: the session cookie is SameSite=Strict, so a cross-site request never carries it, and the API
  * only accepts JSON.
+ * <p>
+ * Security headers (step 16) go on every response, the built frontend and {@code /api} alike: {@link #CONTENT_SECURITY_POLICY},
+ * {@code X-Frame-Options: DENY} and {@code Referrer-Policy: strict-origin-when-cross-origin}.
  */
 @Configuration
 public class SecurityConfig {
+
+	/** The one origin the app may frame: the trailer overlay's player (step 16). */
+	public static final String TRAILER_FRAME_ORIGIN = "https://www.youtube-nocookie.com";
+
+	/**
+	 * Restricts frames, plugins and {@code <base>} only; scripts, styles, fonts and pictures load as before (a full CSP
+	 * would need nonces for Angular's inline styles; plan.md → Feature 7).
+	 */
+	public static final String CONTENT_SECURITY_POLICY = "frame-src " + TRAILER_FRAME_ORIGIN
+			+ "; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthService auth) throws Exception {
@@ -35,6 +49,11 @@ public class SecurityConfig {
 			.requestCache(r -> r.disable())
 			.anonymous(a -> a.disable())
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			// step 16 (plan.md → Feature 7 "Security headers"): only YouTube's no-cookie embed may be framed, nothing may
+			// frame the app, and only the origin goes out as referrer (YouTube's player needs it)
+			.headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(CONTENT_SECURITY_POLICY))
+				.frameOptions(f -> f.deny())
+				.referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
 			.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/logout")
 				.permitAll()
