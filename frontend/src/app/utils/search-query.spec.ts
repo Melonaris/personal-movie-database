@@ -13,7 +13,6 @@ import {
   newCondition,
   newGroup,
   operatorLabel,
-  titleContains,
   toFilter,
   valueShape,
   valuesFor,
@@ -99,7 +98,7 @@ describe('search-query', () => {
     expect(built.paths.get('filter.children[1].children[0]')).toBe(date.id);
     expect(built.paths.get('filter.children[1].children[1]')).toBe(runtime.id);
     expect(built.paths.size).toBe(3);
-    expect(buildFilter(titleContains('heat'), FIELDS).paths.get('filter')).toBeDefined();
+    expect(buildFilter(newCondition(TITLE, 'CONTAINS', ['heat']), FIELDS).paths.get('filter')).toBeDefined();
   });
 
   it('splits backend errors into errors per condition and the rest', () => {
@@ -159,8 +158,8 @@ describe('search-query', () => {
     expect(fieldLabel(TITLE)).toBe('Title');
   });
 
-  it('builds the quick title condition and replaces or removes children', () => {
-    expect(toFilter(titleContains('  heat '), FIELDS)).toEqual({ field: 'title', cmp: 'CONTAINS', value: 'heat' });
+  it('builds a title condition and replaces or removes children', () => {
+    expect(toFilter(newCondition(TITLE, 'CONTAINS', ['  heat ']), FIELDS)).toEqual({ field: 'title', cmp: 'CONTAINS', value: 'heat' });
     const a = newCondition(TITLE);
     const b = newCondition(STATUS);
     const g = newGroup('AND', [a, b]);

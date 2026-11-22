@@ -1,5 +1,16 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -10,45 +21,65 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, of, Subject, switchMap } from 'rxjs';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { ListOptionsComponent } from '../../components/list-options/list-options.component';
+import { LabelSearch, QueryGroupComponent } from '../../components/query-group/query-group.component';
+import { SavedSearchesComponent } from '../../components/saved-searches/saved-searches.component';
 import { Entry } from '../../models/entry.model';
-import { ContinueWatchingItem } from '../../models/watch.model';
 import { EntryType } from '../../models/field.model';
-import { FilterCondition, SearchRequest, SortDir } from '../../models/search.model';
+import { Suggestion } from '../../models/label.model';
+import {
+  FilterCondition,
+  FilterNode,
+  QueryGroup,
+  SavedSearch,
+  SearchRequest,
+  SortDir,
+} from '../../models/search.model';
+import { ContinueWatchingItem } from '../../models/watch.model';
 import { FieldService } from '../../services/field.service';
+import { LabelService } from '../../services/label.service';
+import { PersonService } from '../../services/person.service';
+import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
 import { WatchService } from '../../services/watch.service';
+import { failureMessage, readableErrors } from '../../utils/api-error';
 import { describeEntry, hasOpenTask } from '../../utils/field-format';
 import { errorsOf } from '../../utils/field-values';
-import { readableErrors } from '../../utils/api-error';
+import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
 import {
+  ADVANCED_PATH,
   DEFAULT_STATE,
   LibraryState,
   QUICK_FILTERS,
   QuickFilter,
   SORT_PRESETS,
+  conditionCount,
   effectiveSort,
   fieldSortKey,
   fieldSortOf,
   libraryRequest,
   parseLibraryParams,
+  sameFilter,
+  sortKeyOf,
+  sortOf,
   toLibraryParams,
 } from '../../utils/library-query';
-import { fieldLabel } from '../../utils/search-query';
+import { buildFilter, fieldLabel, fromFilter, incompleteCount, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { formatProgress } from '../../utils/watch-format';
 
-/** How long the title input waits after the last keystroke before it filters the list. */
+/** How long the title input and the advanced conditions wait after the last change before they filter the list. */
 export const TYPING_DELAY_MS = 300;
 
 /**
  * The library (plan.md → Feature 8): one page for browsing and searching. Its state lives in the URL's query
  * parameters (`utils/library-query`); every change navigates (typing replaces the history entry), and the page loads
- * what the URL says through the search endpoint. Quick filters, type, title text and the list options' conditions are
- * combined with AND.
+ * what the URL says through the search endpoint. Quick filters, type, title text, the list options' conditions and the
+ * Advanced panel's conditions are combined with AND.
  */
 @Component({
   selector: 'app-list-page',
   imports: [
     RouterLink,
+    MatButtonModule,
     MatButtonToggleModule,
     MatFormFieldModule,
     MatInputModule,
@@ -57,6 +88,8 @@ export const TYPING_DELAY_MS = 300;
     MatSelectModule,
     ItemBadgeComponent,
     ListOptionsComponent,
+    QueryGroupComponent,
+    SavedSearchesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list.page.html',
@@ -66,6 +99,9 @@ export class ListPage implements OnInit {
   private readonly searchService = inject(SearchService);
   private readonly watchService = inject(WatchService);
   private readonly fieldService = inject(FieldService);
+  private readonly labelService = inject(LabelService);
+  private readonly personService = inject(PersonService);
+  private readonly savedSearchService = inject(SavedSearchService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -76,6 +112,8 @@ export class ListPage implements OnInit {
   readonly state = signal<LibraryState>(DEFAULT_STATE);
   /** The title input's text: ahead of the URL while the user types. */
   readonly text = signal('');
+  /** The Advanced panel's query: ahead of the URL while the user edits it (incomplete conditions live only here). */
+  readonly query = signal<QueryGroup>(newGroup('AND'));
   /** The list options' extra conditions (not part of the URL). */
   readonly options = signal<FilterCondition[]>([]);
   readonly entries = signal<Entry[]>([]);
@@ -84,13 +122,31 @@ export class ListPage implements OnInit {
   readonly total = signal(0);
   readonly loaded = signal(false);
   readonly errors = signal<string[]>([]);
+  readonly saved = signal<SavedSearch[]>([]);
+  /** Condition id → the backend's rejection of that condition in the last search, shown under its row. */
+  readonly conditionErrors = signal<Record<number, string>>({});
   protected readonly fields = this.fieldService.fields;
   /** The field list is here (or failed to load): the first request waits for it, to know which sorts exist. */
   private readonly ready = signal(false);
 
+  private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
+  /** Actor suggestions for the search-only `actor` field (step 13, decision D2); actors have an id and a name too. */
+  private readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
+  /** Field key → suggestions, for the query builder. */
+  protected readonly suggestions = computed<Record<string, Suggestion[]>>(() => ({
+    tag: this.labels.tags(),
+    genre: this.labels.genres(),
+    composer: this.labels.composers(),
+    actor: this.actors.list(),
+  }));
+  /** The actor suggestions have the picture on request (review R55b). */
+  protected readonly pictureFields = ['actor'];
+
   private readonly statusField = computed(() => this.fieldService.field('status'));
   private readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
   private readonly sortableKeys = computed(() => new Set(this.sortableFields().map((f) => f.key)));
+  /** The fields the builder offers: the session's searchable fields from /api/fields. */
+  protected readonly searchableFields = this.fieldService.searchable;
   /** The fields the sort select offers next to the presets. */
   protected readonly sortFields = computed(() =>
     this.sortableFields().map((f) => ({ key: f.key, label: fieldLabel(f) })),
@@ -106,26 +162,45 @@ export class ListPage implements OnInit {
   /** Whether any criterion narrows the list (for the empty text). */
   protected readonly narrowed = computed(() => {
     const s = this.state();
-    return s.q.trim() !== '' || s.filter !== 'all' || s.type !== null || this.options().length > 0;
+    return s.q.trim() !== '' || s.filter !== 'all' || s.type !== null || s.adv !== null || this.options().length > 0;
+  });
+  /** The advanced filter of the query and the request position of each of its conditions. */
+  private readonly built = computed(() => buildFilter(this.query(), this.fieldService.byKey(), ADVANCED_PATH));
+  protected readonly incomplete = computed(() => incompleteCount(this.query(), this.fieldService.byKey()));
+  /** The number of complete advanced conditions in the URL ("Advanced · 2"). */
+  protected readonly advancedCount = computed(() => conditionCount(this.state().adv));
+  protected readonly advancedLabel = computed(() => {
+    const n = this.advancedCount();
+    return !this.state().panel && n > 0 ? `Advanced · ${n}` : 'Advanced';
   });
 
   /** The last title text this page wrote to (or took from) the URL, so typing is never overwritten by its own echo. */
   private committedQ = '';
+  /** The same for the advanced filter, so editing the query is never overwritten by the URL's echo of an older edit. */
+  private committedAdv: FilterNode | null = null;
+  private savedLoaded = false;
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
+  private advTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Every reload goes through here; `switchMap` drops an older request, so the last one always wins. */
-  private readonly requests = new Subject<SearchRequest>();
+  /**
+   * Every reload goes through here, with the request positions of the advanced conditions; `switchMap` drops an older
+   * request, so the last one always wins.
+   */
+  private readonly requests = new Subject<{ request: SearchRequest; paths: Map<string, number> }>();
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.typingTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.typingTimer);
+      clearTimeout(this.advTimer);
+    });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(parseLibraryParams(params)));
     this.requests
       .pipe(
-        switchMap((request) =>
+        switchMap(({ request, paths }) =>
           this.searchService.search(request).pipe(
             switchMap((p) => this.withProgress(p.items).pipe(map((progress) => ({ p, progress })))),
             catchError((err: unknown) => {
-              this.showErrors(errorsOf(err, 'Could not load the list.'));
+              this.showErrors(errorsOf(err, 'Could not load the list.'), paths);
               return EMPTY;
             }),
           ),
@@ -138,7 +213,21 @@ export class ListPage implements OnInit {
         this.total.set(p.total);
         this.loaded.set(true);
         this.errors.set([]);
+        this.conditionErrors.set({});
       });
+    // Conditions that became complete (or were removed) filter the list after the same pause as the title.
+    effect(() => {
+      const filter = this.built().filter;
+      if (!this.ready()) return;
+      untracked(() => {
+        if (sameFilter(filter, this.committedAdv)) {
+          clearTimeout(this.advTimer);
+          return;
+        }
+        clearTimeout(this.advTimer);
+        this.advTimer = setTimeout(() => this.commitAdvanced(), TYPING_DELAY_MS);
+      });
+    });
   }
 
   ngOnInit(): void {
@@ -156,12 +245,23 @@ export class ListPage implements OnInit {
       this.committedQ = next.q;
       this.text.set(next.q);
     }
+    if (!sameFilter(next.adv, this.committedAdv)) {
+      this.committedAdv = next.adv;
+      this.query.set(fromFilter(next.adv ?? undefined));
+    }
+    if (next.panel && !this.savedLoaded) {
+      this.savedLoaded = true;
+      this.refreshSaved();
+    }
     this.reload();
   }
 
   reload(): void {
     if (!this.ready()) return;
-    this.requests.next(libraryRequest(this.state(), this.options(), this.sortableKeys()));
+    const state = this.state();
+    // the request positions only mean something while the query is what the request carries
+    const paths = sameFilter(this.built().filter, state.adv) ? this.built().paths : new Map<string, number>();
+    this.requests.next({ request: libraryRequest(state, this.options(), this.sortableKeys()), paths });
   }
 
   /** Navigates to the current state with changes; the URL is what the page then loads. */
@@ -229,6 +329,74 @@ export class ListPage implements OnInit {
     this.go({ page: event.pageIndex, size: event.pageSize });
   }
 
+  // --- the Advanced panel and saved searches -----------------------------------------------------------------------
+
+  togglePanel(): void {
+    this.go({ panel: !this.state().panel }, true);
+  }
+
+  /** The advanced conditions of the query go to the URL (and so the list). */
+  private commitAdvanced(): void {
+    const adv = this.built().filter;
+    if (sameFilter(adv, this.committedAdv)) return;
+    this.committedAdv = adv;
+    this.go({ adv, page: 0 }, true);
+  }
+
+  /** Removes the advanced conditions (the panel stays as it is). */
+  clearAdvanced(): void {
+    clearTimeout(this.advTimer);
+    this.query.set(newGroup('AND'));
+    this.conditionErrors.set({});
+    this.committedAdv = null;
+    this.go({ adv: null, page: 0 });
+  }
+
+  onLabelSearch(event: LabelSearch): void {
+    if (event.field === 'actor') {
+      this.actors.search(event.q);
+      return;
+    }
+    const kind = event.field === 'tag' || event.field === 'genre' || event.field === 'composer' ? event.field : null;
+    if (!kind) return;
+    this.labels.search(kind, event.q);
+  }
+
+  /** Saves the advanced conditions and the sort in effect under a name (title, quick filter, type and paging are not part of it). */
+  saveCurrent(name: string): void {
+    // a saved search has its own root: its error positions start at `filter`, not at the advanced slot of the request
+    const { filter, paths } = buildFilter(this.query(), this.fieldService.byKey());
+    const sort = sortOf(this.sortKey());
+    this.savedSearchService.create({ name, ...(filter ? { filter } : {}), sort }).subscribe({
+      next: () => {
+        this.errors.set([]);
+        this.refreshSaved();
+      },
+      error: (err: unknown) => this.showErrors(errorsOf(err, 'The search could not be saved.'), paths),
+    });
+  }
+
+  /** Replaces the advanced conditions and the sort by a saved search's, and opens the panel. */
+  applySaved(saved: SavedSearch): void {
+    clearTimeout(this.advTimer);
+    const query = fromFilter(saved.filter);
+    this.query.set(query);
+    const adv = buildFilter(query, this.fieldService.byKey(), ADVANCED_PATH).filter;
+    this.committedAdv = adv;
+    this.go({ adv, sort: sortKeyOf(saved.sort), panel: true, page: 0 });
+  }
+
+  removeSaved(saved: SavedSearch): void {
+    this.savedSearchService.delete(saved.id).subscribe({
+      next: () => this.refreshSaved(),
+      error: (err: unknown) => this.errors.set([failureMessage(err, 'The saved search could not be deleted.')]),
+    });
+  }
+
+  private refreshSaved(): void {
+    this.savedSearchService.list().subscribe({ next: (list) => this.saved.set(list), error: () => undefined });
+  }
+
   // --- display -----------------------------------------------------------------------------------------------------
 
   /**
@@ -264,10 +432,18 @@ export class ListPage implements OnInit {
     if (s.filter === 'watching' && s.q.trim() === '' && s.type === null && s.adv === null && this.options().length === 0) {
       return 'Nothing in progress. Start a series on its page.';
     }
-    return this.narrowed() || s.adv !== null ? 'Nothing matches.' : 'Nothing here yet.';
+    return this.narrowed() ? 'Nothing matches.' : 'Nothing here yet.';
   }
 
-  private showErrors(errors: Record<string, string>): void {
-    this.errors.set(errors['request'] ? [errors['request']] : readableErrors(errors));
+  /** A condition's errors go under its row; the rest (sort, limits, a failure) is listed above the results. */
+  private showErrors(errors: Record<string, string>, paths: Map<string, number>): void {
+    if (errors['request']) {
+      this.errors.set([errors['request']]);
+      this.conditionErrors.set({});
+      return;
+    }
+    const { byCondition, rest } = splitSearchErrors(errors, paths);
+    this.conditionErrors.set(byCondition);
+    this.errors.set(readableErrors(rest));
   }
 }

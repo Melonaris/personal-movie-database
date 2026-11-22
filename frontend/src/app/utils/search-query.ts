@@ -30,11 +30,6 @@ export function newCondition(field: FieldDef | null = null, cmp: Operator | null
   return { kind: 'condition', id: nextId++, field: field?.key ?? null, cmp: cmp ?? field?.operators[0] ?? null, values };
 }
 
-/** The quick title search: a case-insensitive "title contains" condition. */
-export function titleContains(text: string): QueryCondition {
-  return { kind: 'condition', id: nextId++, field: 'title', cmp: 'CONTAINS', values: [text.trim()] };
-}
-
 /** How many values an operator takes: none (field states), one, two (BETWEEN) or a list (IN). */
 export type ValueShape = 'none' | 'single' | 'range' | 'list';
 

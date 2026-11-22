@@ -266,3 +266,14 @@ export function conditionCount(filter: FilterNode | null): number {
 export function sameFilter(a: FilterNode | null, b: FilterNode | null): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+/**
+ * The sort key for a saved search's sort (its first order): the preset it equals, else the field sort; null when the
+ * saved search has none (the default applies).
+ */
+export function sortKeyOf(sort: SearchSort[] | undefined): string | null {
+  const first = sort?.[0];
+  if (!first) return null;
+  const preset = SORT_PRESETS.find((p) => p.sort[0].field === first.field && p.sort[0].dir === first.dir);
+  return preset ? preset.key : fieldSortKey(first.field, first.dir);
+}

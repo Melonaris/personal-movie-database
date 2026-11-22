@@ -14,7 +14,48 @@
       (input)="onTitleInput($event)"
     />
   </mat-form-field>
+  <button
+    mat-stroked-button
+    type="button"
+    class="advanced-toggle"
+    [attr.aria-expanded]="state().panel"
+    [attr.aria-controls]="state().panel ? 'advanced-panel' : null"
+    (click)="togglePanel()"
+  >
+    {{ advancedLabel() }}
+  </button>
+  @if (advancedCount() > 0) {
+    <button mat-button type="button" class="advanced-clear" aria-label="Clear the advanced conditions" (click)="clearAdvanced()">
+      Clear
+    </button>
+  }
 </form>
+
+@if (state().panel) {
+  <section id="advanced-panel" class="advanced-panel" aria-label="Advanced search">
+    <app-saved-searches
+      [searches]="saved()"
+      (load)="applySaved($event)"
+      (remove)="removeSaved($event)"
+      (save)="saveCurrent($event)"
+    />
+    <div class="builder">
+      <app-query-group
+        [(group)]="query"
+        [fields]="searchableFields()"
+        [suggestions]="suggestions()"
+        [pictureFields]="pictureFields"
+        [errors]="conditionErrors()"
+        (labelSearch)="onLabelSearch($event)"
+      />
+      @if (incomplete() > 0) {
+        <p class="incomplete-count">
+          {{ incomplete() === 1 ? '1 condition is' : incomplete() + ' conditions are' }} incomplete and left out.
+        </p>
+      }
+    </div>
+  </section>
+}
 
 <div class="quick-filters" role="group" aria-label="Quick filter">
   <mat-button-toggle-group [value]="state().filter" (change)="setFilter($event.value)" aria-label="Quick filter">

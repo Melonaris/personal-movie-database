@@ -1,5 +1,11 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Routes, Router, RedirectFunction } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
+
+/** A redirect to the library with extra query parameters; the ones of the old URL are kept. */
+function libraryRedirect(extra: Record<string, string>): RedirectFunction {
+  return ({ queryParams }) => inject(Router).createUrlTree(['/'], { queryParams: { ...queryParams, ...extra } });
+}
 
 /** Pages are lazy-loaded; every page except login needs a session. */
 export const routes: Routes = [
@@ -40,12 +46,8 @@ export const routes: Routes = [
     title: 'Add',
     canActivate: [authGuard],
   },
-  {
-    path: 'search',
-    loadComponent: () => import('./pages/search/search.page').then((m) => m.SearchPage),
-    title: 'Search',
-    canActivate: [authGuard],
-  },
+  // the old Search page is the library's Advanced panel (step 17)
+  { path: 'search', redirectTo: libraryRedirect({ panel: 'advanced' }) },
   {
     path: 'tasks',
     loadComponent: () => import('./pages/tasks/tasks.page').then((m) => m.TasksPage),

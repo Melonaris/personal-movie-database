@@ -12,6 +12,7 @@ import {
   libraryRequest,
   parseLibraryParams,
   sameFilter,
+  sortKeyOf,
   sortOf,
   toLibraryParams,
 } from './library-query';
@@ -259,5 +260,17 @@ describe('library-query: helpers', () => {
     expect(sameFilter(ADV, JSON.parse(JSON.stringify(ADV)))).toBe(true);
     expect(sameFilter(ADV, null)).toBe(false);
     expect(sameFilter(null, null)).toBe(true);
+  });
+});
+
+describe('library-query: saved search sorts', () => {
+  it('maps a saved sort to a preset when it equals one, else to a field sort, else to the default', () => {
+    expect(sortKeyOf(undefined)).toBeNull();
+    expect(sortKeyOf([])).toBeNull();
+    expect(sortKeyOf([{ field: 'title', dir: 'ASC' }])).toBe('title');
+    expect(sortKeyOf([{ field: 'releaseDate', dir: 'DESC' }])).toBe('release');
+    expect(sortKeyOf([{ field: 'releaseDate', dir: 'ASC' }])).toBe('releaseDate.asc');
+    expect(sortKeyOf([{ field: 'title', dir: 'DESC' }])).toBe('title.desc');
+    expect(sortKeyOf([{ field: 'watchStarted', dir: 'DESC' }])).toBe('started');
   });
 });

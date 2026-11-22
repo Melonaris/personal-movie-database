@@ -5,6 +5,9 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../testing/test-entries';
+import { QueryGroup, SavedSearch } from '../../models/search.model';
+import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
+import { newCondition, newGroup } from '../../utils/search-query';
 import { ListPage, TYPING_DELAY_MS } from './list.page';
 
 const SEARCH = '/api/entries/search';
@@ -420,6 +423,279 @@ describe('ListPage', () => {
       expect(row('e1').querySelector('.needs-input')?.textContent).toContain('Needs input');
       expect(row('e2').querySelector('.needs-input')).toBeNull();
       expect(row('e2').textContent).not.toContain('Needs input');
+    });
+  });
+
+  describe('the Advanced panel', () => {
+    const adv = { op: 'AND', children: [{ field: 'releaseDate', cmp: 'LT', value: '2000-01-01' }] };
+    const SAVED: SavedSearch = {
+      id: 's1',
+      name: 'Old dramas',
+      filter: adv as SavedSearch['filter'],
+      sort: [{ field: 'releaseDate', dir: 'DESC' }],
+    };
+    const panelUrl = '/?panel=advanced';
+
+    async function openPanel(fields: object[] = NORMAL_FIELDS, saved: SavedSearch[] = []) {
+      await render(fields, page([]), panelUrl);
+      http.expectOne('/api/saved-searches').flush(saved);
+      await harness.fixture.whenStable();
+    }
+
+    /** Lets the pause after the last change pass. */
+    async function pause() {
+      vi.advanceTimersByTime(TYPING_DELAY_MS);
+      vi.useRealTimers();
+      await harness.fixture.whenStable();
+    }
+
+    /** Sets the query as the builder would (timers faked, so the pause can be skipped). */
+    function edit(group: QueryGroup) {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      component().query.set(group);
+      harness.detectChanges();
+    }
+
+    function fieldOptions(): string[] {
+      component().query.set(newGroup('AND', [newCondition()]));
+      harness.detectChanges();
+      return [...el().querySelectorAll('.field-input option')].map((o) => (o as HTMLOptionElement).value);
+    }
+
+    it('is collapsed by default: no builder and no request for the saved searches', async () => {
+      await render(NORMAL_FIELDS, page([]));
+      expect(el().querySelector('.advanced-panel')).toBeNull();
+      expect(el().querySelector('.advanced-toggle')?.textContent?.trim()).toBe('Advanced');
+      expect(el().querySelector('.advanced-toggle')?.getAttribute('aria-expanded')).toBe('false');
+      expect(el().querySelector('.advanced-clear')).toBeNull();
+    });
+
+    it('the button opens and closes it, replacing the history entry, and loads the saved searches once', async () => {
+      await render(NORMAL_FIELDS, page([]));
+      (el().querySelector('.advanced-toggle') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      http.expectOne('/api/saved-searches').flush([SAVED]);
+      await answer();
+      expect(url()).toBe(panelUrl);
+      expect(el().querySelector('.advanced-panel .query-group')).not.toBeNull();
+      expect(el().querySelector('.advanced-toggle')?.getAttribute('aria-expanded')).toBe('true');
+      expect(el().querySelector('.saved-load')?.textContent).toContain('Old dramas');
+      (el().querySelector('.advanced-toggle') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      await answer();
+      expect(url()).toBe('/');
+      expect(el().querySelector('.advanced-panel')).toBeNull();
+      (el().querySelector('.advanced-toggle') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      await answer();
+      http.expectNone('/api/saved-searches');
+    });
+
+    it('normal mode offers no hidden field and no trace of a hidden mode', async () => {
+      await openPanel(NORMAL_FIELDS);
+      expect(fieldOptions()).not.toContain('hidden');
+      expect(fieldOptions()).not.toContain('posterPath');
+      expect(el().textContent).not.toMatch(/hidden/i);
+    });
+
+    it('offers the fields /api/fields lists, so full mode also gets the hidden field', async () => {
+      await openPanel(FULL_FIELDS);
+      expect(fieldOptions()).toContain('hidden');
+    });
+
+    it('conditions that become complete narrow the same list after a pause, as the first child of the AND', async () => {
+      await openPanel();
+      edit(newGroup('AND', [newCondition(STATUS, 'EQ', ['WATCHED'])]));
+      http.expectNone(SEARCH);
+      await pause();
+      const req = await answer(page([normalEntry('1', 'Heat')]));
+      expect(req.request.body.filter).toEqual({
+        op: 'AND',
+        children: [{ op: 'AND', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] }],
+      });
+      expect(JSON.parse(new URL(url(), 'http://x').searchParams.get('adv')!)).toEqual({
+        op: 'AND',
+        children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }],
+      });
+      expect(el().querySelectorAll('.entry-row').length).toBe(1);
+      // the builder is not rebuilt from its own echo
+      expect(component().query().children.length).toBe(1);
+    });
+
+    it('an incomplete condition is left out of the search and counted', async () => {
+      await openPanel();
+      edit(newGroup('AND', [newCondition(RELEASE_DATE, 'BETWEEN', ['2000-01-01', ''])]));
+      await pause();
+      http.expectNone(SEARCH);
+      expect(el().querySelector('.incomplete-count')?.textContent).toContain('1 condition is incomplete');
+      expect(url()).toBe(panelUrl);
+    });
+
+    it('combines the conditions with the title, the quick filter and the type', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?q=lost&filter=watched&type=series&panel=advanced');
+      http.expectOne('/api/saved-searches').flush([]);
+      await harness.fixture.whenStable();
+      edit(newGroup('AND', [newCondition(RELEASE_DATE, 'LT', ['2000-01-01'])]));
+      await pause();
+      const req = await answer();
+      expect(req.request.body.filter.children.map((c: { field?: string }) => c.field ?? 'group')).toEqual([
+        'group',
+        'title',
+        'status',
+        'type',
+      ]);
+    });
+
+    it('an adv parameter fills the builder, shows "Advanced · n" when collapsed, and Clear removes the conditions', async () => {
+      const req = await render(NORMAL_FIELDS, page([]), `/?adv=${encodeURIComponent(JSON.stringify(adv))}`);
+      expect(req.request.body.filter.children[0]).toEqual(adv);
+      expect(component().query().children.length).toBe(1);
+      expect(el().querySelector('.advanced-toggle')?.textContent?.trim()).toBe('Advanced · 1');
+      (el().querySelector('.advanced-clear') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      const cleared = await answer();
+      expect(cleared.request.body.filter).toBeUndefined();
+      expect(url()).toBe('/');
+      expect(component().query().children.length).toBe(0);
+      expect(el().querySelector('.advanced-toggle')?.textContent?.trim()).toBe('Advanced');
+      expect(el().querySelector('.advanced-clear')).toBeNull();
+    });
+
+    it('the open panel shows only "Advanced", whatever the count', async () => {
+      await render(NORMAL_FIELDS, page([]), `/?panel=advanced&adv=${encodeURIComponent(JSON.stringify(adv))}`);
+      http.expectOne('/api/saved-searches').flush([]);
+      await harness.fixture.whenStable();
+      expect(el().querySelector('.advanced-toggle')?.textContent?.trim()).toBe('Advanced');
+    });
+
+    it('shows the errors of a rejected search under the row they belong to, whatever rows were left out', async () => {
+      await openPanel();
+      const incomplete = newCondition(STATUS, 'EQ', []);
+      const date = newCondition(RELEASE_DATE, 'GTE', ['2015-01-01']);
+      edit(newGroup('AND', [incomplete, date]));
+      await pause();
+      http.expectOne(SEARCH).flush(
+        {
+          errors: {
+            'filter.children[0].children[0].value': 'must be a date',
+            'sort[0].field': 'is not a known field',
+          },
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await harness.fixture.whenStable();
+      const row = (id: number) => el().querySelector(`.query-condition[data-id="${id}"]`)!;
+      expect(row(date.id).querySelector('.condition-error')?.textContent).toContain('must be a date');
+      expect(row(incomplete.id).querySelector('.condition-error')).toBeNull();
+      const pageErrors = el().querySelector('.error')?.textContent ?? '';
+      expect(pageErrors).toContain('Sort 1 field is not a known field');
+      expect(pageErrors).not.toContain('filter.children');
+    });
+
+    it('asks the services for tag and actor suggestions and passes them down', async () => {
+      await openPanel();
+      component().onLabelSearch({ field: 'tag', q: 'cri' });
+      const tags = http.expectOne((r) => r.url === '/api/tags');
+      expect(tags.request.params.get('q')).toBe('cri');
+      tags.flush([{ id: 't1', name: 'crime' }]);
+      expect(component()['suggestions']()['tag']).toEqual([{ id: 't1', name: 'crime' }]);
+      component().onLabelSearch({ field: 'actor', q: 'sell' });
+      const people = http.expectOne((r) => r.url === '/api/people');
+      expect(people.request.params.get('q')).toBe('sell');
+      people.flush([{ id: 'p1', name: 'Peter Sellers' }]);
+      expect(component()['suggestions']()['actor']).toEqual([{ id: 'p1', name: 'Peter Sellers' }]);
+      component().onLabelSearch({ field: 'title', q: 'x' });
+    });
+
+    it('keeps the tag suggestions of the last query when an earlier response arrives later', async () => {
+      await openPanel();
+      component().onLabelSearch({ field: 'tag', q: 'dr' });
+      component().onLabelSearch({ field: 'tag', q: 'dra' });
+      const [dr, dra] = http.match((r) => r.url === '/api/tags');
+      dra.flush([{ id: '2', name: 'drama' }]);
+      if (!dr.cancelled) dr.flush([{ id: '1', name: 'dread' }]);
+      expect(component()['suggestions']()['tag']).toEqual([{ id: '2', name: 'drama' }]);
+    });
+
+    describe('saved searches', () => {
+      it('loading one replaces the conditions and the sort, opens the panel and runs it', async () => {
+        await render(NORMAL_FIELDS, page([]), '/?q=heat&filter=watched&sort=title');
+        component().applySaved(SAVED);
+        await harness.fixture.whenStable();
+        http.expectOne('/api/saved-searches').flush([SAVED]);
+        const req = await answer(page([normalEntry('1', 'Heat')]));
+        expect(req.request.body).toEqual({
+          filter: {
+            op: 'AND',
+            children: [
+              adv,
+              { field: 'title', cmp: 'CONTAINS', value: 'heat' },
+              { field: 'status', cmp: 'EQ', value: 'WATCHED' },
+            ],
+          },
+          sort: [{ field: 'releaseDate', dir: 'DESC' }],
+          page: 0,
+          size: 50,
+        });
+        expect(url()).toContain('panel=advanced');
+        expect(url()).toContain('sort=release');
+        expect(component().query().children.length).toBe(1);
+        harness.detectChanges();
+        expect(el().querySelectorAll('.entry-row').length).toBe(1);
+      });
+
+      it('clicking a saved search loads it', async () => {
+        await openPanel(NORMAL_FIELDS, [SAVED]);
+        (el().querySelector('.saved-load') as HTMLButtonElement).click();
+        await harness.fixture.whenStable();
+        const req = await answer();
+        expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'DESC' }]);
+        expect(req.request.body.filter.children[0]).toEqual(adv);
+      });
+
+      it('saves the advanced conditions and the sort, not the title, the quick filter or the paging', async () => {
+        await render(NORMAL_FIELDS, page([]), '/?q=heat&filter=watched&type=movie&page=3&sort=changed&panel=advanced');
+        http.expectOne('/api/saved-searches').flush([]);
+        await harness.fixture.whenStable();
+        edit(newGroup('AND', [newCondition(STATUS, 'EQ', ['WATCHED'])]));
+        component().saveCurrent('Watched');
+        const req = http.expectOne('/api/saved-searches');
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({
+          name: 'Watched',
+          filter: { op: 'AND', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] },
+          sort: [{ field: 'updatedAt', dir: 'DESC' }],
+        });
+        req.flush({ id: 's2', name: 'Watched' });
+        http.expectOne('/api/saved-searches').flush([{ id: 's2', name: 'Watched' }]);
+        await harness.fixture.whenStable();
+        expect(component().saved().map((s) => s.name)).toEqual(['Watched']);
+        // the edited query also narrows the list after its pause
+        await pause();
+        await answer();
+      });
+
+      it('shows the errors of a rejected save', async () => {
+        await openPanel();
+        component().saveCurrent('x');
+        http
+          .expectOne('/api/saved-searches')
+          .flush({ errors: { name: 'is required' } }, { status: 400, statusText: 'Bad Request' });
+        await harness.fixture.whenStable();
+        expect(el().querySelector('.error')?.textContent).toContain('Name is required');
+      });
+
+      it('deletes a saved search and reloads the list of them', async () => {
+        await openPanel(NORMAL_FIELDS, [SAVED]);
+        (el().querySelector('.saved-remove') as HTMLButtonElement).click();
+        const del = http.expectOne('/api/saved-searches/s1');
+        expect(del.request.method).toBe('DELETE');
+        del.flush(null);
+        http.expectOne('/api/saved-searches').flush([]);
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(el().querySelector('.saved-empty')).not.toBeNull();
+      });
     });
   });
 
