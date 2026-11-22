@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 15 (composer), sub-task 15.8. Still open: the user's backup of the real DB before the first start (runs V2–V6)
+- **Next:** step 15 (composer), sub-task 15.9 (self-review: the user picks the fixes). Still open: the user's backup of the real DB before the first start (runs V2–V6)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -22,7 +22,7 @@ Steps 1 to 14 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 15.5 TMDB composer candidates, preview, diff, `tmdbComposerId`
 - [x] 15.6 Export and import (file version 3)
 - [x] 15.7 Frontend (form, detail, search, preview, comparison)
-- [ ] 15.8 Docs and full test runs
+- [x] 15.8 Docs and full test runs
 - [ ] 15.9 Self-review, user picks fixes, applied
 - [ ] 15.10 Archive
 
@@ -68,6 +68,14 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
 Older notes (sessions 1 to 31) are in [progress-archive.md](archive/progress-archive.md).
+
+### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
+The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".
+- **Backend:** V6 (`composer`, unique `lower(name)` and `tmdb_person_id`, `entry.composer_id` ON DELETE RESTRICT, `field_definition` row with `needs_input = false`), the REFERENCE field kind and type, `ComposerService` (resolve before writing, link by TMDB person id then name), `GET /api/composers` (`composerVisibleTo`), search and sort, TMDB candidates from the crew ("Original Music Composer", else Sound "Music"), `tmdbComposerId`, export file version 3.
+- **Frontend:** `components/reference-input`, composer suggestions as a third `LabelService` kind, a `select` of TMDB composers on the preview and the comparison screen, the search's composer condition, `utils/import-file.ts` keeps `composers`.
+- **Closest readings** (plan.md, architecture.md "Composer (step 15)" and the checklist note on reference fields): sub-tasks 15.2 and 15.3 were one commit (the startup check needs the field as soon as V6 runs); TMDB without a composer is never a difference; an existing composer keeps its spelling when TMDB's is linked to it by name; `EntryRequestValidationTest` excludes `tmdbComposerId` (no column field) and checks its bound on its own; the test helper `EntryApi.createFromPreview` takes the first TMDB composer like the preview's default (it made `composer` differ in older diff tests).
+- Full backend `./mvnw test`: 497 tests, 1 failure (`EntryRequestValidationTest`, fixed and rerun green), 5 skipped live; the full run is repeated after the review fixes. Frontend `npm test -- --watch=false`: normal 345 passed + 25 skipped, full 360 passed + 10 skipped, both production builds, the architecture check and the build check green.
+- Not done: no manual check in a running app (throwaway run); everything is covered by tests only.
 
 ### Session 33: step 14 follow-up, D4 duplicate pairs (opus)
 The user's decision (2026-11-22), verbatim: "there should be logic outside the export import, that would show a modal or something that says actor character entry already exists. and then not add it". Recorded in plan.md Feature 5 → D4 "Duplicate pairs"; architecture.md "Cast (actors)" has the build.

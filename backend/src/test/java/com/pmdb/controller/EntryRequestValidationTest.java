@@ -42,6 +42,8 @@ class EntryRequestValidationTest {
 					bounds(f.isAnnotationPresent(Min.class) ? f.getAnnotation(Min.class).value() : null,
 							f.isAnnotationPresent(Max.class) ? f.getAnnotation(Max.class).value() : null)));
 		assertThat(declared).isNotEmpty();
+		// step 15: tmdbComposerId is no column field (a TMDB person id for the REFERENCE field composer)
+		assertThat(request.remove("tmdbComposerId")).isEqualTo(bounds(1L, null));
 		assertThat(request).isEqualTo(declared);
 	}
 

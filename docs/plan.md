@@ -369,6 +369,13 @@ Composers aren't hidden, but one used only by hidden or trashed entries must not
 ### Export and import
 File **version 3**: `composers: [{id, name, tmdbPersonId?}]` next to `people`; an entry with a composer has `composer` (the file id of an item of `composers`). Normal mode exports only the composers of exported entries; full mode every composer (also unused ones, so a round trip keeps them). The import reads versions 1 to 3: a file composer is linked by `tmdbPersonId`, else by name ignoring case, else created (the link rules above; an existing composer is never changed except getting a missing TMDB person id); a composer only skipped entries use is not created (like actors, R61); `composer` must name an item of `composers` (400 `entries[3].composer`). Round trip: the same composers (name, TMDB id) and the same entry → composer links.
 
+### As built (step 15): closest readings
+- Composer suggestions in the frontend are a third kind of the tag / genre suggestions (`LabelService`, `labelSuggestions`: `composer` → `/api/composers`), not a service of their own: the answer has the label's `{id, name}` shape.
+- The choice between several TMDB composers is a native `select` on the preview's and the comparison screen's composer row, the first preselected; on the comparison screen the row is still ticked by hand.
+- An existing composer keeps its spelling also when TMDB's composer is linked to it by name (it only gets TMDB's person id), so taking TMDB's composer over can show the spelling typed earlier.
+- `tmdbComposerId` together with a non-blank `composer` is the 400; `tmdbComposerId` with a blank or null `composer` takes TMDB's.
+- The import validates the file's composers (`composers[2].name`, `.id` unique, `.tmdbPersonId` at least 1) like the actors; an entry's `composer` that names no composer of the file is 400 `entries[3].composer`.
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").
