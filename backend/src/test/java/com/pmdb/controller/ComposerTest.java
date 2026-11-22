@@ -221,4 +221,96 @@ class ComposerTest {
 			.containsExactly("Howard Shore");
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// TMDB (Heat 949: Elliot Goldenthal 5581; The Last of Us 100088: Gustavo Santaolalla 278 and David Fleming 1639821)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void thePreviewOffersTmdbsComposersAndOneIsTakenOverByItsPersonId() throws Exception {
+		JsonNode preview = read(api.get(normal, "/api/tmdb/preview?type=SERIES&tmdbId=100088"));
+		assertThat(preview.get("composers").toString()).isEqualTo(
+				"[{\"tmdbPersonId\":278,\"name\":\"Gustavo Santaolalla\"},{\"tmdbPersonId\":1639821,\"name\":\"David Fleming\"}]");
+		assertThat(read(api.get(full, "/api/tmdb/preview?type=SERIES&tmdbId=100088")).get("composers").size())
+			.isEqualTo(2);
+
+		// the user picks the second one
+		JsonNode created = api.createFromPreview(normal, "SERIES", 100088, java.util.Map.of("tmdbComposerId", 1639821));
+		assertThat(created.get("composer").asString()).isEqualTo("David Fleming");
+		assertThat(jdbc.queryForObject("select tmdb_person_id from composer", Integer.class)).isEqualTo(1639821);
+
+		// a second entry with the same TMDB composer links the same row
+		api.createFromPreview(normal, "MOVIE", 949, java.util.Map.of("tmdbComposerId", 5581));
+		JsonNode again = api.createFromPreview(normal, "SERIES", 100088, java.util.Map.of("tmdbComposerId", 1639821));
+		assertThat(again.get("composer").asString()).isEqualTo("David Fleming");
+		assertThat(composers()).isEqualTo(2);
+	}
+
+	@Test
+	void aTmdbComposerLinksAHandTypedComposerOfTheSameNameAndGivesItTheTmdbId() throws Exception {
+		api.create(normal, movie("Typed").known("composer", "elliot goldenthal"));
+		JsonNode heat = api.createFromPreview(normal, "MOVIE", 949, java.util.Map.of("tmdbComposerId", 5581));
+		assertThat(heat.get("composer").asString()).as("the existing spelling").isEqualTo("elliot goldenthal");
+		assertThat(composers()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select tmdb_person_id from composer", Integer.class)).isEqualTo(5581);
+	}
+
+	@Test
+	void aTmdbComposerNeedsATmdbTitleThatHasIt() throws Exception {
+		MockHttpServletResponse r = api.create(normal, movie("No TMDB id").with("tmdbComposerId", 5581));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("tmdbComposerId").asString()).isEqualTo("needs the entry's TMDB id");
+
+		r = api.create(normal, movie("Wrong").known("tmdbId", 949).with("tmdbComposerId", 278));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("tmdbComposerId").asString())
+			.isEqualTo("is not a composer of this title on TMDB");
+
+		r = api.create(normal, movie("Unknown title").known("tmdbId", 999999).with("tmdbComposerId", 5581));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("tmdbId")).isTrue();
+
+		// in normal mode an adult title doesn't exist, exactly like an unknown one
+		r = api.create(normal, movie("Adult").known("tmdbId", 990100).with("tmdbComposerId", 5581));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("tmdbId")).isTrue();
+		assertThat(composers()).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+	}
+
+	@Test
+	void theComparisonScreenOffersTmdbsComposerWhenTheEntrysIsNoneOfThem() throws Exception {
+		UUID id = api.createId(normal, movie("Heat").known("tmdbId", 949));
+		JsonNode diff = read(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
+		assertThat(diff.get("differing").toString()).contains("\"composer\"");
+		assertThat(diff.get("tmdb").get("composers").toString())
+			.isEqualTo("[{\"tmdbPersonId\":5581,\"name\":\"Elliot Goldenthal\"}]");
+		assertThat(diff.get("current").get("composers").toString()).isEqualTo("[]");
+
+		// a hand-typed composer of the same name (no TMDB id) is the same composer: no difference
+		api.update(normal, id, body().known("composer", "ELLIOT GOLDENTHAL"));
+		diff = read(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
+		assertThat(diff.get("differing").toString()).doesNotContain("composer");
+		assertThat(diff.get("tmdb").has("composers")).isFalse();
+
+		// another composer differs; taking TMDB's over goes through the normal update
+		api.update(normal, id, body().known("composer", "Hans Zimmer"));
+		diff = read(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
+		assertThat(diff.get("current").get("composers").toString()).isEqualTo("[{\"name\":\"Hans Zimmer\"}]");
+		JsonNode taken = read(api.update(normal, id, body().with("tmdbComposerId", 5581)));
+		// the composer typed earlier is linked by name and kept its spelling (now with TMDB's person id)
+		assertThat(taken.get("composer").asString()).isEqualTo("ELLIOT GOLDENTHAL");
+		diff = read(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
+		assertThat(diff.get("differing").toString()).doesNotContain("composer");
+	}
+
+	@Test
+	void tmdbWithoutAComposerIsNeverADifference() throws Exception {
+		// edge movie 550000 has no crew at all
+		UUID id = api.createId(normal, movie("Own composer").known("tmdbId", 550000).known("composer", "Someone"));
+		JsonNode diff = read(api.get(normal, "/api/entries/" + id + "/tmdb-diff"));
+		assertThat(diff.get("differing").toString()).doesNotContain("composer");
+		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=550000")).get("composers").toString())
+			.isEqualTo("[]");
+	}
+
 }

@@ -80,7 +80,8 @@ class TmdbDiffTest {
 			.known("description", HEAT_OVERVIEW)
 			.known("posterPath", "/umSVjVdbVwtx5ryCA2QXL44Durm.jpg")
 			.known("runtimeMinutes", 170)
-			.known("genre", List.of("Crime", "Drama", "Action"));
+			.known("genre", List.of("Crime", "Drama", "Action"))
+			.known("composer", "Elliot Goldenthal");
 	}
 
 	private JsonNode diff(Cookie session, UUID id) throws Exception {

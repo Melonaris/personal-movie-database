@@ -4,6 +4,7 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
+import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.enums.EntryType;
@@ -47,13 +48,96 @@ public class TmdbMapper {
 	public TmdbValues movie(TmdbMovie m) {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
 				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
-				flagged(m.adult(), m.softcore()), movieCast(m.credits()), List.of());
+				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()));
 	}
 
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
-				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()), List.of());
+				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
+				seriesComposers(s.aggregateCredits()));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Composers (step 15, plan.md → Feature 6 "Source: TMDB credits")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** The composer's job on TMDB (every recorded title but one). */
+	static final String COMPOSER_JOB = "Original Music Composer";
+
+	/** The fallback when no crew member has {@link #COMPOSER_JOB}: "Music" in the Sound department (tv 61617). */
+	static final String MUSIC_JOB = "Music";
+
+	private static final String SOUND = "Sound";
+
+	/** One crew member with a composer job: its job, the episode count of that job (series) and TMDB's position. */
+	private record Candidate(int tmdbPersonId, String name, boolean composerJob, int episodes, int position) {
+	}
+
+	/** A movie's composer candidates from {@code credits.crew}. */
+	private static List<ComposerRef> movieComposers(TmdbCredits credits) {
+		if (credits == null || credits.crew() == null) {
+			return List.of();
+		}
+		List<Candidate> candidates = new ArrayList<>();
+		int position = 0;
+		for (TmdbCredits.CrewCredit c : credits.crew()) {
+			position++;
+			if (c != null) {
+				candidate(c.id(), c.name(), c.department(), c.job(), 0, position).ifPresent(candidates::add);
+			}
+		}
+		return composers(candidates);
+	}
+
+	/** A series' composer candidates from {@code aggregate_credits.crew}, by the job's episode count. */
+	private static List<ComposerRef> seriesComposers(TmdbAggregateCredits credits) {
+		if (credits == null || credits.crew() == null) {
+			return List.of();
+		}
+		List<Candidate> candidates = new ArrayList<>();
+		int position = 0;
+		for (TmdbAggregateCredits.CrewMember m : credits.crew()) {
+			position++;
+			if (m == null || m.jobs() == null) {
+				continue;
+			}
+			for (TmdbAggregateCredits.Job j : m.jobs()) {
+				if (j != null) {
+					Integer episodes = nonNegative(j.episodeCount());
+					candidate(m.id(), m.name(), m.department(), j.job(), episodes == null ? 0 : episodes, position)
+						.ifPresent(candidates::add);
+				}
+			}
+		}
+		return composers(candidates);
+	}
+
+	private static java.util.Optional<Candidate> candidate(Integer id, String name, String department, String job,
+			int episodes, int position) {
+		if (id == null || id < 1 || text(name) == null || job == null) {
+			return java.util.Optional.empty();
+		}
+		boolean composer = job.strip().equalsIgnoreCase(COMPOSER_JOB);
+		boolean music = job.strip().equalsIgnoreCase(MUSIC_JOB) && department != null
+				&& department.strip().equalsIgnoreCase(SOUND);
+		return composer || music ? java.util.Optional.of(new Candidate(id, personName(name), composer, episodes, position))
+				: java.util.Optional.empty();
+	}
+
+	/**
+	 * The "Original Music Composer" candidates, or when there is none the "Music" ones; by episode count (most first,
+	 * series), then TMDB's order; one per person.
+	 */
+	private static List<ComposerRef> composers(List<Candidate> candidates) {
+		boolean anyComposer = candidates.stream().anyMatch(Candidate::composerJob);
+		Set<Integer> seen = new HashSet<>();
+		return candidates.stream()
+			.filter(c -> c.composerJob() == anyComposer)
+			.sorted(Comparator.comparingInt(Candidate::episodes).reversed().thenComparingInt(Candidate::position))
+			.filter(c -> seen.add(c.tmdbPersonId()))
+			.map(c -> new ComposerRef(c.tmdbPersonId(), c.name()))
+			.toList();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

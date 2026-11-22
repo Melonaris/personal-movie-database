@@ -6,6 +6,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
+import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryType;
@@ -17,6 +18,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -101,7 +103,9 @@ public class TmdbService {
 		TmdbValues current = new TmdbValues(e.getType(), e.getTmdbId(), e.getTitle(), e.getOriginalTitle(),
 				e.getReleaseDate(), e.getDescription(), e.getPosterPath(), e.getRuntimeMinutes(), e.getSeriesStatus(),
 				loaded.genres().stream().map(g -> new GenreRef(g.getTmdbGenreId(), g.getName())).toList(),
-				series ? entries.seasons(ctx, entryId) : null, false, List.of(), List.of());
+				series ? entries.seasons(ctx, entryId) : null, false, List.of(),
+				e.getComposer() == null ? List.of()
+						: List.of(new ComposerRef(e.getComposer().getTmdbPersonId(), e.getComposer().getName())));
 		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
 		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 
@@ -119,9 +123,17 @@ public class TmdbService {
 	 * entry types it applies to. It differs when TMDB has a value (not null, not an empty collection) that isn't the
 	 * entry's.
 	 */
-	private record TmdbField(String key, Function<TmdbValues, Object> value, AppliesTo appliesTo) {
+	private record TmdbField(String key, Function<TmdbValues, Object> value, AppliesTo appliesTo,
+			BiPredicate<TmdbValues, TmdbValues> rule) {
+
+		TmdbField(String key, Function<TmdbValues, Object> value, AppliesTo appliesTo) {
+			this(key, value, appliesTo, null);
+		}
 
 		boolean differs(TmdbValues current, TmdbValues tmdb) {
+			if (rule != null) {
+				return rule.test(current, tmdb);
+			}
 			Object theirs = value.apply(tmdb);
 			boolean provided = theirs != null && !(theirs instanceof Collection<?> c && c.isEmpty());
 			return provided && !Objects.equals(value.apply(current), theirs);
@@ -142,8 +154,24 @@ public class TmdbService {
 			new TmdbField("seriesStatus", TmdbValues::seriesStatus, AppliesTo.SERIES),
 			// genres as sets of names ignoring case
 			new TmdbField("genre", TmdbService::nameSet, AppliesTo.ALL),
+			// step 15: TMDB has composers and the entry's composer is none of them
+			new TmdbField("composer", TmdbValues::composers, AppliesTo.ALL, TmdbService::composerDiffers),
 			// seasons as a whole, by season number
 			new TmdbField("seasons", v -> TmdbValues.bySeasonNumber(v.seasons()), AppliesTo.SERIES));
+
+	/**
+	 * The composer differs when TMDB has candidates and the entry's composer is none of them: matched by TMDB person id,
+	 * else (a composer without one) by name ignoring case. TMDB without a composer is never a difference: the entry's
+	 * own composer stays (plan.md → Feature 6).
+	 */
+	private static boolean composerDiffers(TmdbValues current, TmdbValues tmdb) {
+		if (tmdb.composers().isEmpty()) {
+			return false;
+		}
+		return current.composers().stream().noneMatch(mine -> tmdb.composers().stream().anyMatch(theirs -> mine
+			.tmdbPersonId() != null ? mine.tmdbPersonId().equals(theirs.tmdbPersonId())
+					: mine.name().equalsIgnoreCase(theirs.name())));
+	}
 
 	private static Set<String> nameSet(TmdbValues v) {
 		return v.genres().stream().map(g -> g.name().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());

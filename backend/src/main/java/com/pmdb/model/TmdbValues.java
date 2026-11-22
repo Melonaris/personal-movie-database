@@ -42,6 +42,11 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 	public record ComposerRef(Integer tmdbPersonId, String name) {
 	}
 
+	/** The composers, or null when this value set carries none (a diff side without them). */
+	public List<ComposerRef> composersIfCarried() {
+		return composers;
+	}
+
 	/** The composers; empty when there are none (or when this is a diff side without them). */
 	@Override
 	public List<ComposerRef> composers() {

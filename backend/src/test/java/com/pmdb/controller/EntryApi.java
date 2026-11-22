@@ -202,6 +202,11 @@ public class EntryApi {
 		ArrayNode ids = JsonNodeFactory.instance.arrayNode();
 		request.get("genres").forEach(g -> ids.add(g.get("tmdbGenreId").asInt()));
 		request.remove("genres");
+		// the preview ticks the first composer by default (step 15); an override of composer replaces it
+		JsonNode composers = request.remove("composers");
+		if (composers != null && !composers.isEmpty() && !overrides.containsKey("composer")) {
+			request.put("tmdbComposerId", composers.get(0).get("tmdbPersonId").asInt());
+		}
 		request.set("tmdbGenreIds", ids);
 		request.put("status", "WANT_TO_WATCH");
 		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));

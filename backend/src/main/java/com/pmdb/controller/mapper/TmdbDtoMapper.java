@@ -3,6 +3,7 @@ package com.pmdb.controller.mapper;
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.tmdb.FullTmdbPreviewResponse;
 import com.pmdb.controller.dto.tmdb.TmdbCastMemberDto;
+import com.pmdb.controller.dto.tmdb.TmdbComposerDto;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbGenreDto;
 import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
@@ -29,6 +30,7 @@ public interface TmdbDtoMapper {
 	List<TmdbSearchResultResponse> toResults(List<TmdbSearchHit> hits);
 
 	@Mapping(target = "genres", expression = "java(genres(values))")
+	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	TmdbValuesResponse toValues(TmdbValues values);
@@ -42,12 +44,19 @@ public interface TmdbDtoMapper {
 	}
 
 	@Mapping(target = "genres", expression = "java(genres(values))")
+	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	@Mapping(target = "hidden", source = "adultOrSoftcore")
 	FullTmdbPreviewResponse toFullPreview(TmdbValues values);
 
 	SeasonDto toSeason(SeasonInfo season);
+
+	/** Step 15: null (absent) when the values carry no composers at all (a diff side without them). */
+	default List<TmdbComposerDto> composers(TmdbValues values) {
+		return values.composersIfCarried() == null ? null
+				: values.composers().stream().map(c -> new TmdbComposerDto(c.tmdbPersonId(), c.name())).toList();
+	}
 
 	/** Null (absent) when the values carry no genres at all (a diff side without them). */
 	default List<TmdbGenreDto> genres(TmdbValues values) {
@@ -63,6 +72,7 @@ public interface TmdbDtoMapper {
 
 	/** One side of the comparison screen: {@link #toValues} without {@code cast}. */
 	@Mapping(target = "genres", expression = "java(genres(values))")
+	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	@Mapping(target = "cast", ignore = true)

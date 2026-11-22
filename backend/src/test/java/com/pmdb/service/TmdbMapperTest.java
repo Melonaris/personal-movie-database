@@ -8,6 +8,7 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
+import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.enums.EntryType;
@@ -278,6 +279,57 @@ class TmdbMapperTest {
 			assertThat(h.type()).isEqualTo(EntryType.SERIES);
 			assertThat(h.releaseDate()).isEqualTo(LocalDate.of(2008, 1, 20));
 		});
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Composers (step 15, plan.md → Feature 6 "Source: TMDB credits")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void theComposerIsTheOriginalMusicComposerOfTheCrew() {
+		// Heat: one "Original Music Composer" among many "Music Editor", "Musician", "Music Supervisor" credits
+		assertThat(mapper.movie(client.movie(false, 949)).composers())
+			.containsExactly(new ComposerRef(5581, "Elliot Goldenthal"));
+		// Toy Story: Randy Newman is also "Songs"; he is listed once
+		assertThat(mapper.movie(client.movie(false, 862)).composers())
+			.containsExactly(new ComposerRef(7885, "Randy Newman"));
+		// LOTR: "Songs" and "Additional Music" are other people
+		assertThat(mapper.movie(client.movie(false, 120)).composers()).containsExactly(new ComposerRef(117, "Howard Shore"));
+	}
+
+	@Test
+	void aSeriesListsItsComposersByEpisodeCount() {
+		// The Last of Us: two "Original Music Composer"s (16 and 9 episodes); David Fleming's "Additional Music" (7) is
+		// not what counts
+		assertThat(mapper.series(client.series(false, 100088)).composers()).containsExactly(
+				new ComposerRef(278, "Gustavo Santaolalla"), new ComposerRef(1639821, "David Fleming"));
+		assertThat(mapper.series(client.series(false, 1396)).composers())
+			.containsExactly(new ComposerRef(1280070, "Dave Porter"));
+	}
+
+	@Test
+	void withoutAnOriginalMusicComposerTheSoundDepartmentsMusicCounts() {
+		// The Rehearsal lists its two composers as "Music" (Sound); "Songs" is someone else
+		assertThat(mapper.series(client.series(false, 61617)).composers()).containsExactly(
+				new ComposerRef(2726693, "Josh Kaufman"), new ComposerRef(2726692, "Justin Rubenstein"));
+	}
+
+	@Test
+	void crewWithoutIdNameOrJobIsDroppedAndOtherDepartmentsMusicIsNot() {
+		TmdbCredits credits = new TmdbCredits(List.of(), List.of(
+				new TmdbCredits.CrewCredit(null, "No id", "Sound", "Original Music Composer"),
+				new TmdbCredits.CrewCredit(1, " ", "Sound", "Original Music Composer"),
+				new TmdbCredits.CrewCredit(2, "No job", "Sound", null),
+				new TmdbCredits.CrewCredit(3, "Crew music", "Crew", "Music")));
+		TmdbMovie movie = new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, credits);
+		assertThat(mapper.movie(movie).composers()).isEmpty();
+		TmdbCredits music = new TmdbCredits(List.of(), List.of(new TmdbCredits.CrewCredit(4, "  Sound Music  ", "sound",
+				"music"), new TmdbCredits.CrewCredit(5, "x".repeat(310), "Sound", "original music composer")));
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, music)).composers())
+			.as("the composer job wins over Music; names are cut to 300")
+			.containsExactly(new ComposerRef(5, "x".repeat(300)));
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null)).composers())
+			.isEmpty();
 	}
 
 }
