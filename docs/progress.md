@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 17.4 (library page on the search endpoint). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 17.5 (progress line and needs-input badge). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -18,7 +18,7 @@ Steps 1 to 16 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 17.1 Design (plan.md Feature 8, this step), user approval
 - [x] 17.2 Backend: sort-only keys createdAt, updatedAt, watchStarted
 - [x] 17.3 utils/library-query (URL state, search request)
-- [ ] 17.4 Library page on the search endpoint: title, quick filters, type, sort, list-options conditions
+- [x] 17.4 Library page on the search endpoint: title, quick filters, type, sort, list-options conditions
 - [ ] 17.5 Progress line and needs-input badge
 - [ ] 17.6 Advanced panel; Search page removed
 - [ ] 17.7 Add dialog
@@ -78,6 +78,7 @@ Older notes (sessions 1 to 34) are in [progress-archive.md](archive/progress-arc
 - 17.1: design written into plan.md (Feature 8), step 17 in build-steps.md, this checklist. The user approved it with U1–U4 as proposed on 2026-11-22 ("Yes, build it").
 - 17.2: `model/search/SortOnlyKey` (`createdAt`, `updatedAt`, `watchStarted`); `CheckedSearch.Sort` is now `{key, path, ignoreCase, dir}` (`Sort.of(field, dir)` / `Sort.of(sortOnlyKey, dir)`) instead of holding a `FieldMetadata`; `SearchService.checkSort` accepts the keys in both modes (a repeated one is "listed twice"); `SpecificationBuilder.sort` orders by the path (nulls last both ways, then title, then id). `Entry.watchStarted` is a read-only `@Formula` (subquery on the IN_PROGRESS watchthrough). Tests: `SearchSortOnlyKeysTest` (each order, ties, unknown key, no field / condition 400, a hidden series being watched is not listed or counted in normal mode), `SearchControllerTest.theSortOnlyKeysSortButAreNoFields`; `ArchitectureTest`, `HiddenModeLeakTest`, `EntityMappingTest`, `FieldPlumbingTest` green.
 - 17.3: `utils/library-query.ts` (state ⇄ URL parameters, state → `SearchRequest`, sort presets `title|added|changed|release|started` and field sorts `<field>.asc|desc`, `ADVANCED_PATH = 'filter.children[0]'`). Closest readings: the URL's `page` is one-based (state zero-based); an `adv` deeper than 5 levels is unreadable; with an advanced filter the request always has the root AND with it as first child (so error positions stay predictable), without one the fixed conditions alone are the root AND; `buildFilter` got an optional root path; `MAX_DEPTH` of the query builder went from 6 to 5 because the library's AND root takes one of the backend's 6 levels (query-group spec follows). A field sort the session can't sort by falls back to the default (`effectiveSort(state, sortableKeys)`).
+- 17.4: `pages/list/ListPage` is URL-driven (`ActivatedRoute.queryParamMap` → state → one `POST /api/entries/search`, `switchMap` so the last request wins); the first request waits for `/api/fields` (the sortable keys decide whether a field sort in the URL is usable). Title input: 300 ms debounce (`TYPING_DELAY_MS`, a plain timer), Enter filters at once, replaces the history entry; the URL's own echo never overwrites typing (`committedQ`). Quick filters (no "Status needs input"), Type, one Sort select (presets + a "By field" group, an Ascending / Descending toggle for a field sort; a pick is stored in `sort` even if it equals the default, so it survives a change of the quick filter), paging (URL `page` one-based). Closest readings: filters, type, sort and paging push history entries, only typing replaces; changing the list options (not in the URL) resets the page; the empty texts are "Nothing here yet." / "Nothing matches." / "Nothing in progress. Start a series on its page." (Currently watching with nothing else narrowing). `list-options` (stand-in and `.full`) now emits `FilterCondition[]` (the full file `hidden EQ true`); specs for both variants. `EntryService.list` and the models `ListQuery` / `ListFilter` / `ListSort` removed (nothing calls `GET /api/entries` any more; the endpoint and its backend tests stay). The spec uses `RouterTestingHarness`.
 
 ### Session 35: step 16, trailer (opus, one session without subagents, the user's instruction)
 - 16.1: design written into plan.md (Feature 7), step 16 in build-steps.md, this checklist. The user approved it on 2026-11-22 ("Yes, build it"). Closest readings in the design: the key is stored (not a URL); `include_video_language=en,null` as the language rule; only type "Trailer" counts (no teaser fallback); a frames-only CSP; export file version 4.

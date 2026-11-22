@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FieldDef } from '../../models/field.model';
+import { FilterCondition } from '../../models/search.model';
 
 /**
  * Extra filters of the library list. The normal build has none; the full build replaces this stand-in by
@@ -14,6 +15,6 @@ import { FieldDef } from '../../models/field.model';
 export class ListOptionsComponent {
   /** All fields from /api/fields. */
   readonly fields = input<FieldDef[]>([]);
-  /** The extra list parameters (name → value) after the user changed a filter. */
-  readonly changed = output<Record<string, string>>();
+  /** The extra search conditions (all combined with AND) after the user changed a filter. */
+  readonly changed = output<FilterCondition[]>();
 }

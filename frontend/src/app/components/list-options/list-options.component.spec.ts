@@ -1,12 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FieldDef } from '../../models/field.model';
+import { FilterCondition } from '../../models/search.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS } from '../../testing/test-entries';
 import { ListOptionsComponent } from './list-options.component';
 
 describe('ListOptionsComponent', () => {
   let fixture: ComponentFixture<ListOptionsComponent>;
-  let changes: Record<string, string>[];
+  let changes: FilterCondition[][];
 
   async function render(fields: FieldDef[]) {
     fixture = TestBed.createComponent(ListOptionsComponent);
@@ -28,13 +29,13 @@ describe('ListOptionsComponent', () => {
     expect(el().innerHTML).toBe('');
   });
 
-  it.runIf(FULL_BUILD)('full mode: the "Only hidden" filter emits the list parameter, and none when off', async () => {
+  it.runIf(FULL_BUILD)('full mode: the "Only hidden" filter emits the search condition, and none when off', async () => {
     await render(FULL_FIELDS);
     const toggle = el().querySelector('.hidden-filter [role=switch]') as HTMLButtonElement;
     expect(el().textContent).toContain('Only hidden');
     toggle.click();
     await fixture.whenStable();
     toggle.click();
-    expect(changes).toEqual([{ hidden: 'true' }, {}]);
+    expect(changes).toEqual([[{ field: 'hidden', cmp: 'EQ', value: true }], []]);
   });
 });

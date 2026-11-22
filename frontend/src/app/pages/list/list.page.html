@@ -1,13 +1,33 @@
 <h2>Movies and series</h2>
-<div class="controls">
-  <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)" aria-label="Quick filter">
-    @for (f of filters; track f.value) {
+
+<form class="search-row" role="search" (submit)="$event.preventDefault(); titleEntered()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title-field">
+    <mat-label>Search by title</mat-label>
+    <input
+      matInput
+      type="search"
+      class="title-input"
+      name="q"
+      maxlength="200"
+      autocomplete="off"
+      [value]="text()"
+      (input)="onTitleInput($event)"
+    />
+  </mat-form-field>
+</form>
+
+<div class="quick-filters" role="group" aria-label="Quick filter">
+  <mat-button-toggle-group [value]="state().filter" (change)="setFilter($event.value)" aria-label="Quick filter">
+    @for (f of quickFilters; track f.value) {
       <mat-button-toggle [value]="f.value" [attr.data-filter]="f.value">{{ f.label }}</mat-button-toggle>
     }
   </mat-button-toggle-group>
+</div>
+
+<div class="controls">
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Type</mat-label>
-    <mat-select [value]="type()" (selectionChange)="setType($event.value)">
+    <mat-select class="type-select" [value]="state().type" (selectionChange)="setType($event.value)">
       <mat-option [value]="null">Movies and series</mat-option>
       <mat-option value="MOVIE">Movies</mat-option>
       <mat-option value="SERIES">Series</mat-option>
@@ -15,18 +35,34 @@
   </mat-form-field>
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Sort</mat-label>
-    <mat-select [value]="sort()" (selectionChange)="setSort($event.value)">
-      <mat-option value="TITLE">Title</mat-option>
-      <mat-option value="CREATED">Recently added</mat-option>
-      <mat-option value="UPDATED">Recently changed</mat-option>
-      <mat-option value="RELEASE_DATE">Release date</mat-option>
+    <mat-select class="sort-select" [value]="sortChoice()" (selectionChange)="setSortChoice($event.value)">
+      @for (p of presets; track p.key) {
+        <mat-option [value]="p.key">{{ p.label }}</mat-option>
+      }
+      @if (sortFields().length) {
+        <mat-optgroup label="By field">
+          @for (f of sortFields(); track f.key) {
+            <mat-option [value]="'field:' + f.key">{{ f.label }}</mat-option>
+          }
+        </mat-optgroup>
+      }
     </mat-select>
   </mat-form-field>
+  @if (fieldSort(); as field) {
+    <mat-button-toggle-group class="sort-dir" [value]="field.dir" (change)="setSortDir($event.value)" aria-label="Sort direction">
+      <mat-button-toggle value="ASC">Ascending</mat-button-toggle>
+      <mat-button-toggle value="DESC">Descending</mat-button-toggle>
+    </mat-button-toggle-group>
+  }
   <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
 </div>
 
-@if (error(); as message) {
-  <p class="error" role="alert">{{ message }}</p>
+@if (errors().length) {
+  <div class="error" role="alert">
+    @for (e of errors(); track $index) {
+      <p>{{ e }}</p>
+    }
+  </div>
 }
 <mat-nav-list>
   @for (e of entries(); track e.id) {
@@ -36,14 +72,14 @@
     </a>
   } @empty {
     @if (loaded()) {
-      <p class="empty">Nothing here yet.</p>
+      <p class="empty">{{ emptyText() }}</p>
     }
   }
 </mat-nav-list>
 <mat-paginator
   [length]="total()"
-  [pageIndex]="page()"
-  [pageSize]="size()"
+  [pageIndex]="state().page"
+  [pageSize]="state().size"
   [pageSizeOptions]="[25, 50, 100]"
   (page)="onPage($event)"
 />

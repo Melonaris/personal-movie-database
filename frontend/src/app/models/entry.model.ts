@@ -85,18 +85,5 @@ export interface Page<T> {
   size: number;
 }
 
-export type ListFilter = 'ALL' | 'WATCHLIST' | 'WATCHED' | 'STATUS_NEEDS_INPUT' | 'WATCHING';
-export type ListSort = 'TITLE' | 'CREATED' | 'UPDATED' | 'RELEASE_DATE';
-
-export interface ListQuery {
-  filter?: ListFilter;
-  type?: EntryType | null;
-  sort?: ListSort;
-  page?: number;
-  size?: number;
-  /** Extra parameters from the list options (`components/list-options`). */
-  options?: Record<string, string>;
-}
-
 /** Field errors from a 400 response: field key → message. */
 export type FieldErrors = Record<string, string>;

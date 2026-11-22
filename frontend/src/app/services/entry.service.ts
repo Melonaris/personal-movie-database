@@ -1,25 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Entry, EntryRequest, ListQuery, Page } from '../models/entry.model';
+import { Entry, EntryRequest } from '../models/entry.model';
 import { EntryType } from '../models/field.model';
 import { SimilarEntry } from '../models/tmdb.model';
 
-/** Entries: list, get, create, update, move to the trash, and the duplicate check. */
+/** Entries: get, create, update, move to the trash, and the duplicate check. */
 @Injectable({ providedIn: 'root' })
 export class EntryService {
   private readonly http = inject(HttpClient);
-
-  list(query: ListQuery = {}): Observable<Page<Entry>> {
-    let params = new HttpParams();
-    if (query.filter && query.filter !== 'ALL') params = params.set('filter', query.filter);
-    if (query.type) params = params.set('type', query.type);
-    if (query.sort) params = params.set('sort', query.sort);
-    if (query.page !== undefined) params = params.set('page', query.page);
-    if (query.size !== undefined) params = params.set('size', query.size);
-    for (const [name, value] of Object.entries(query.options ?? {})) params = params.set(name, value);
-    return this.http.get<Page<Entry>>('/api/entries', { params });
-  }
 
   /**
    * The duplicate check of the add flow: entries with a similar title and/or the same TMDB id (`tmdbId` needs a
