@@ -30,7 +30,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   - CLAUDE.md 18: "Non-filtering by design: the link-only `GenreRepository.findForLinking` and `PersonRepository.findForLinking`, `CastRoleRepository.roleKeysOf` (the duplicate skip) and `remove(ctx, x)`; only the linking services call them (ArchUnit-checked)." CLAUDE.md 17: "(watch data, seasons; roles through `castVisibleTo`)". CLAUDE.md 63 and architecture.md 58: "entries, tags, genres, actors, roles or counts". CLAUDE.md is the coordinator's file: the fixer edits it as part of this approved wave and says so in the report.
   - `ArchitectureTest`: a rule `LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK`: calls to `GenreRepository.findForLinking` only from `com.pmdb.service.LabelService`, to `PersonRepository.findForLinking` only from `CastService` and `ImportService`, to `CastRoleRepository.roleKeysOf` only from `CastService` (a `Map<String method, Set<String> callers>` checked with an `ArchCondition` over `getMethodCallsFromSelf()`, like `REPOSITORIES_ONLY_THROUGH_SESSION_CONTEXT`). Add a bad fixture class that calls `PersonRepository.findForLinking` and assert it in `theRulesCatchViolations`. Change the description string at 304 to "call the guarded repositories only through methods taking a SessionContext". List the rule in architecture.md's ArchUnit sentence (line 59) and next to "Deliberately non-filtering, link-only" (line 180).
 - **Layer:** docs, tests · **Size:** S · **Depends on:** none
-- Status: done (this commit)
+- Status: done (ef1aa2c)
 
 ### R55: Docs drift from the code built in step 13
 - **Files:** `docs/plan.md` 188, 198, 271, 278; `docs/architecture.md` 177, 192, 196, 226.
@@ -52,14 +52,14 @@ Make the rules and docs match the code and add the missing checks first, so the 
   - Tests: specs for both builds covering both icon states, that a click shows only that one picture without selecting, and the fallback on a broken image. The build check stays green.
   - Put it into the wave that fits (frontend, Wave 4) as part of R55, and size it accordingly."
 - **Split:** items 1, 2, 4, 5 (docs) stay in wave 1; item 3 becomes **R55b** in wave 4 (frontend, size M).
-- Status: items 1, 2, 4, 5 done (wave 1); item 3 done as R55b (this commit; part a457506): the user's "picture on request" (`components/suggestion-picture`, `utils/suggestion-pictures.ts`, view-only `person-picture`), plan.md Feature 5 and residual risk 7, architecture.md "Cast (actors)". Closest readings: the thumbnail opens next to the icon inside the row; Escape closes the thumbnail first and the list with the next Escape; Tab reaches the icon only from a row highlighted with the arrow keys (otherwise Tab leaves the list as before), and Tab / Shift+Tab / the arrow keys on the icon return to the input; typing or the list closing closes the thumbnail; clicking the struck-through icon does nothing (not even select the row)
+- Status: items 1, 2, 4, 5 done (6377976, wave 1); item 3 done as R55b (8bf459e; part a457506): the user's "picture on request" (`components/suggestion-picture`, `utils/suggestion-pictures.ts`, view-only `person-picture`), plan.md Feature 5 and residual risk 7, architecture.md "Cast (actors)". Closest readings: the thumbnail opens next to the icon inside the row; Escape closes the thumbnail first and the list with the next Escape; Tab reaches the icon only from a row highlighted with the arrow keys (otherwise Tab leaves the list as before), and Tab / Shift+Tab / the arrow keys on the icon return to the input; typing or the list closing closes the thumbnail; clicking the struck-through icon does nothing (not even select the row)
 
 ### R56: `LoginTest.bothLoginsHaveSimilarTiming` is flaky in a full run
 - **Files:** `backend/src/test/java/com/pmdb/controller/LoginTest.java` 199-218; `backend/src/test/java/com/pmdb/service/AuthServiceUnitTest.java` 73 (`everyLoginChecksBothHashes`); `docs/plan.md` 377 (Verification "both logins have similar timing").
 - **What's wrong:** the test times 15 rounds of `AuthService.login` per password (both BCrypt checks plus a session insert), takes the fastest of each and requires a ratio below 1.3. Both test hashes have the same cost (`$2a$10$`, `src/test/resources/application.properties`) and `login` always runs both checks, so a real difference is impossible by construction; what the test measures under a full run is machine noise (other threads of the test JVM, Testcontainers, a Windows laptop's CPU scaling). It failed again at 1.41 and passed alone, so it can break a wave's "all tests green" gate for no reason. It is a finding: a gate that fails at random gets ignored, and then it no longer guards anything. The deterministic guarantee already exists (`AuthServiceUnitTest.everyLoginChecksBothHashes` checks that every login calls the encoder for both hashes).
 - **Fix:** keep the test (plan.md's Verification asks for it) but make it robust: 30 rounds, alternating which password goes first in each round, the minimum per password, and up to 3 attempts before it fails (each attempt warms up again; fail with the last attempt's numbers). Keep the 1.3 limit. Add one sentence to plan.md 377: "both logins have similar timing (`LoginTest`, retried against noise; the structural guarantee is `AuthServiceUnitTest.everyLoginChecksBothHashes`)". Run the full suite three times to see it stay green.
 - **Layer:** tests, docs · **Size:** S · **Depends on:** none
-- Status: done (this commit; three full runs at the end of wave 1)
+- Status: done (9a5242e; three full runs at the end of wave 1)
 
 ### R57: Tests missing for three as-built behaviours
 - **Files:** `backend/src/test/java/com/pmdb/controller/CastTest.java`, `backend/src/test/java/com/pmdb/service/CastServiceTest.java`, `backend/src/test/java/com/pmdb/controller/ExportImportTest.java`; code `service/EntryService.java` 167-181 (update), `service/ImportService.java` 333-346 (`createPeople`).
@@ -72,7 +72,7 @@ Make the rules and docs match the code and add the missing checks first, so the 
   - `CastTest.onlyAddCastTouchesTheEntry`: `updatedAt` moves after a PATCH with only `addCast` (also when every pick is skipped as already attached) and stays after `POST`, `PATCH` and `DELETE` on `/api/entries/{id}/cast...`.
   - `ExportImportTest.twoFileActorsWithOneTmdbIdBecomeOneActor`: a version 2 file with actors `a` and `b`, both `tmdbPersonId` 12446, each with a role on one entry → 200, one `person` row with that id, two roles on it.
 - **Layer:** tests · **Size:** S · **Depends on:** none
-- Status: done (this commit)
+- Status: done (e0a1a6e)
 
 ---
 
@@ -86,7 +86,7 @@ Bugs and leak risks; each starts with a failing test.
 - **What's wrong:** Hibernate's default `UPDATE` writes every updatable column of a dirty entity. A normal-mode `PUT` or `DELETE /api/people/{id}/picture` loads the actor (`hidden = false`, else it would be a 404), changes `picture_url` and on commit writes `hidden = false` with it. If full mode hides the actor between that load and that commit (two browsers, or a slow request), the normal session's write **un-hides the actor**: from then on normal mode sees it everywhere. The reverse race loses a picture (full mode's `PATCH hidden` writes the old `picture_url`). plan.md promises that `person.hidden` is "set only in full mode", and `Entry` has `@DynamicUpdate` for exactly this reason ("so a normal-mode edit never writes `hidden`"); `Person` is the first other entity with a `hidden` column that normal mode writes. The window is small in a single-user app, but it is the one way found in this review by which normal mode can change what is hidden.
 - **Fix:** test first, `EntityMappingTest.aPictureChangeNeverWritesTheHiddenFlag` (or in `CastServiceTest`): in a `TransactionTemplate`, load a visible actor with `PersonRepository.find(SessionContext.NORMAL, id)` (it needs a role on a visible entry), then run `update person set hidden = true where id = ?` in a separate transaction (`TransactionTemplate` with `PROPAGATION_REQUIRES_NEW`, so it commits at once), then `setPictureUrl("https://example.org/a.jpg")`, flush and commit; assert `select hidden from person` is still true. It fails today. Then add `@DynamicUpdate` (`org.hibernate.annotations.DynamicUpdate`) to `Person`, with the same Javadoc sentence as on `Entry`. `CastRole` has no hidden column and needs nothing.
 - **Layer:** model/schema · **Size:** S · **Depends on:** none
-- Status: done (this commit)
+- Status: done (1856c95)
 
 ### R59: The frontend accepts picture URLs the backend refuses
 - **Files:** `frontend/src/app/utils/picture-url.ts` 10-21 (`checkedPictureUrl`), 23-25 (`isPictureUrl`); `frontend/src/app/utils/picture-url.spec.ts`; `backend/src/main/java/com/pmdb/service/PictureUrls.java` 36-55 (`valid`); `backend/src/test/java/com/pmdb/service/PictureUrlsTest.java`; `docs/plan.md` 270.
@@ -94,7 +94,7 @@ Bugs and leak risks; each starts with a failing test.
 - **Fix:** test first: add the three URLs above (plus one with `"` and one with `{`) to both `PictureUrlsTest.everythingElseIsRefused` and `picture-url.spec.ts` "refuses everything else", and a URL with `@` in the path (`https://m.media-amazon.com/images/M/MV5B@._V1_.jpg`, accepted by both) to the accepted cases; keep the two case lists identical, with a comment in each naming the other. The spec fails today. Then make `checkedPictureUrl` also refuse `/["<>\\^`{|}]/`, `[` or `]` after the authority, and `/%(?![0-9a-fA-F]{2})/`. Recommended: the frontend follows the backend (the backend's parser is the rule, and the database CHECK only backstops it). The alternative is to loosen the backend to the frontend's check (user decision, see the end). Add to plan.md 270: "a valid URI (no `"<>\^`{|}`, `[ ]` only in the host, `%` only as an escape)". While in the file: `isPictureUrl` is unused by application code and `MAX_PICTURE_URL` is only used inside the file; remove `isPictureUrl` (and its spec lines) and un-export `MAX_PICTURE_URL`.
 - **Layer:** frontend, tests, docs · **Size:** S · **Depends on:** none
 - **User decision (2026-11-21):** "Frontend follows backend" (as recommended).
-- Status: done (this commit)
+- Status: done (987e707)
 
 ---
 
@@ -119,7 +119,7 @@ Bugs and leak risks; each starts with a failing test.
   - A character renamed on the entry page isn't recognised (shows TMDB's name unticked): accepted.
   - Update plan.md Feature 5 and architecture.md to match."
 - **Coordinator note:** the user explicitly allowed editing `V5__cast.sql` (it has not run on the real database); `CastMigrationTest` and every Testcontainers database start fresh. Export/import file version 2 loses `tmdbRoleKey`. New size: **M–L** (backend mapping, DTOs, save request, comparison screen, export/import, tests); wave 3, opus, high.
-- Status: done with the user's design (this commit; parts f3baee2 backend, 9dcee88 frontend). Closest readings (plan.md Feature 5 "As built (review R60)"): a pick is `{tmdbPersonId, tmdbCharacter, character, voice}` (TMDB's character finds the role and its episode count, the user's character is what the duplicate skip compares); `removeCast` is a field of the existing entry update, skipped silently for any id the session can't use (a hidden actor's role, another entry's, unknown); the duplicate skip compares against every role of the entry via the link-only `CastRoleRepository.rolePairsOf` (replaces `roleKeysOf`; ArchUnit rule, architecture.md and CLAUDE.md updated); no unique index in V5; D4 keeps "no duplicate check"; the import ignores an old file's `tmdbRoleKey` (no version bump) and counts a repeated actor + character once.
+- Status: done with the user's design (43cea3f; parts f3baee2 backend, 9dcee88 frontend). Closest readings (plan.md Feature 5 "As built (review R60)"): a pick is `{tmdbPersonId, tmdbCharacter, character, voice}` (TMDB's character finds the role and its episode count, the user's character is what the duplicate skip compares); `removeCast` is a field of the existing entry update, skipped silently for any id the session can't use (a hidden actor's role, another entry's, unknown); the duplicate skip compares against every role of the entry via the link-only `CastRoleRepository.rolePairsOf` (replaces `roleKeysOf`; ArchUnit rule, architecture.md and CLAUDE.md updated); no unique index in V5; D4 keeps "no duplicate check"; the import ignores an old file's `tmdbRoleKey` (no version bump) and counts a repeated actor + character once.
 
 ### R61: The import creates the actors that only skipped entries use
 - **Files:** `backend/src/main/java/com/pmdb/service/ImportService.java` 116-127 (`importFile`), 333-346 (`createPeople`); `docs/plan.md` 318 ("As built": "The import creates every actor of the file").
@@ -127,7 +127,7 @@ Bugs and leak risks; each starts with a failing test.
 - **Fix (user decision: it changes an "as built" reading):** create an actor if a role of a non-skipped entry names it **or** no entry of the file names it at all (the roleless actors of a full export); leave out actors only skipped entries name. Validate every actor as today (positions stay `people[i]`). Test first: `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated`: actors `a` (role on entry 0), `b` (role only on entry 1), `c` (no role), imported with `skip: [1]` → `a` and `c` exist, `b` doesn't; the same file without `skip` creates all three. Update plan.md 318.
 - **Layer:** service, docs · **Size:** S · **Depends on:** R57 (its import test)
 - **User decision (2026-11-21):** "Don't create those" (as recommended).
-- Status: done (this commit). `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated` failed before the fix (Actor B was created).
+- Status: done (cf06c60). `ExportImportTest.anActorOnlySkippedEntriesUseIsNotCreated` failed before the fix (Actor B was created).
 
 ---
 
@@ -140,7 +140,7 @@ Bugs and leak risks; each starts with a failing test.
 - **What's wrong:** for a full session `HiddenFlag.parse` turns a `hidden` that is not a boolean into the 400 `{"hidden": "Hidden must be true or false"}`. In an import that key names neither the actor (`people[57]`), the entry nor the label, so the user can't find it in a large file; every other import error carries its position (R43 did this for mistyped values). Step 13 adds the actors' `hidden` to the two existing cases. Full mode only (normal mode never reads the value), so nothing leaks; an export always writes booleans, so it needs a hand-edited file.
 - **Fix:** test first: `ExportImportTest.aMalformedHiddenIsReportedWithItsPosition` (full session): `people[1].hidden: "x"`, `entries[0].hidden: 1`, `entries[0].tags[0].hidden: "yes"` → 400 with exactly the keys `people[1].hidden`, `entries[0].hidden`, `entries[0].tags[0].hidden`; the same file in normal mode → 200. Then map with indices in `ImportMapper` and a helper `hiddenAt(String position, Object raw)` that catches the `FieldValidationException` of `HiddenFlag.parse` and throws one keyed `position + ".hidden"` with the same message (`labels` gets its list's position prefix, e.g. `entries[0].tags`). Collect all of them into one `FieldValidationException` if that is simple; the first is enough otherwise.
 - **Layer:** controller · **Size:** S · **Depends on:** none
-- Status: done (this commit): all malformed `hidden` values of the file are collected into one 400 (`ImportMapper.hiddenAt`); `toImported` for one entry now takes its index (`FieldPlumbingTest` adjusted)
+- Status: done (ea58577): all malformed `hidden` values of the file are collected into one 400 (`ImportMapper.hiddenAt`); `toImported` for one entry now takes its index (`FieldPlumbingTest` adjusted)
 
 ---
 
@@ -157,7 +157,7 @@ Only code that waves 2-4 don't change.
   3. `CastMapper`'s imports are out of order (`EntryView`, `EntryWithStates`, `PersonEntries` and `java.util.function.Function` between the DTO imports, `NewRoleRequest` after `PersonView`).
   4. `ExportResponse.READABLE_VERSIONS` uses a fully qualified `java.util.Set`; import it.
 - **Layer:** service, controller, tests · **Size:** S · **Depends on:** none
-- Status: done (this commit): all four items applied; ArchitectureTest has no rule against the DTO to `service/` constant use.
+- Status: done (c1b1ed1): all four items applied; ArchitectureTest has no rule against the DTO to `service/` constant use.
 
 ---
 

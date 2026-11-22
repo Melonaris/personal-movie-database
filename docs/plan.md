@@ -321,7 +321,7 @@ Details of the build that the text above leaves open (also in progress.md, Sessi
 - One place reads a TMDB title for the session (`service/TmdbTitles`), used by the preview, the diff, the genre linking and `addCast`.
 
 ### As built (review R60): closest readings
-The user's design replaced the TMDB role keys (2026-11-21, verbatim in docs/review-2026-11-21-actors.md, R60); what it leaves open:
+The user's design replaced the TMDB role keys (2026-11-21, verbatim in docs/archive/review-2026-11-21-actors.md, R60); what it leaves open:
 - **V5 changed in place** (allowed by the user: it has not run on the real database): no `tmdb_role_key` column and no CHECK on it; no unique index on (entry, actor, character) either, since the duplicate skip compares against every role of the entry and a constraint could only fire in a race, and D4 may repeat a pair.
 - A pick names its TMDB role by `tmdbPersonId` plus TMDB's character (`tmdbCharacter`), next to the user's `character`: the server needs TMDB's role for the episode count even when the user edited the character before saving. The duplicate skip compares the *user's* character (what is stored).
 - The attached check counts every visible role of the actor with that character, also D4's; `attachedRoleIds` lists them all and unticking removes them all. No character equals only no character, so two roles of one actor without a character are the same pair.
