@@ -1,0 +1,125 @@
+// The sliding segmented control (plan.md → Feature 9). Colours are tokens only; every duration and move is a motion
+// token, so under reduced motion the pill jumps and options appear and disappear at once.
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-control);
+}
+
+.track {
+  position: relative;
+  display: flex;
+}
+
+// The amber pill under the active option: placed from the measured widths, sliding with the spring once placed.
+.pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: calc(var(--pmdb-radius-control) - 3px);
+  background: var(--pmdb-amber);
+  opacity: 0;
+  pointer-events: none;
+  &.placed {
+    opacity: 1;
+  }
+  &.sliding {
+    transition:
+      left var(--pmdb-motion-slide) var(--pmdb-ease-slide),
+      width var(--pmdb-motion-slide) var(--pmdb-ease-slide),
+      opacity var(--pmdb-motion-fast) ease;
+  }
+}
+
+// An option's slot clips its button while the width grows or collapses. Appearing (the state it goes to): the width
+// grows at once, the label follows after its delay. Disappearing (`collapsed`): the label fades out at once, the
+// width follows after its delay.
+.slot {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: calc(var(--pmdb-radius-control) - 3px);
+  transition: width var(--pmdb-motion-segment-width) var(--pmdb-ease-out);
+  .label {
+    transition:
+      opacity var(--pmdb-motion-segment-label) ease var(--pmdb-delay-segment-label-in),
+      transform var(--pmdb-motion-segment-label) var(--pmdb-ease-out) var(--pmdb-delay-segment-label-in);
+  }
+  &.collapsed {
+    transition: width var(--pmdb-motion-segment-width) var(--pmdb-ease-out) var(--pmdb-delay-segment-width-out);
+    .label {
+      opacity: 0;
+      transform: var(--pmdb-move-segment-label);
+      transition:
+        opacity var(--pmdb-motion-segment-label) ease,
+        transform var(--pmdb-motion-segment-label) var(--pmdb-ease-out);
+    }
+  }
+  // The slot clips, so it carries the focus ring of its button (the ring would be cut off on the button).
+  &:has(> .option:focus-visible) {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  font: inherit;
+  font-weight: var(--pmdb-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--pmdb-motion-fast) ease;
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  &:hover {
+    color: var(--pmdb-text);
+  }
+  &[aria-checked='true'] {
+    color: var(--pmdb-on-amber);
+  }
+  &[aria-disabled='true'] {
+    color: var(--pmdb-text-muted);
+    cursor: default;
+  }
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+// Forced colours drop the pill's background: the active option keeps its text and gets a border, the focus an outline.
+@media (forced-colors: active) {
+  .option[aria-checked='true'] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  .slot:has(> .option:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

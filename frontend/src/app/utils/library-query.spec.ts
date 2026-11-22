@@ -3,6 +3,7 @@ import {
   ADVANCED_PATH,
   DEFAULT_STATE,
   LibraryState,
+  QUICK_FILTERS,
   conditionCount,
   defaultSort,
   effectiveSort,
@@ -15,6 +16,7 @@ import {
   sortKeyOf,
   sortOf,
   toLibraryParams,
+  watchingShown,
 } from './library-query';
 import { buildFilter, newCondition, newGroup } from './search-query';
 import { RELEASE_DATE, STATUS, TITLE } from '../testing/test-fields';
@@ -242,6 +244,17 @@ describe('library-query: the search request', () => {
 });
 
 describe('library-query: helpers', () => {
+  it('lists the quick filters as All · Watchlist · Watching · Watched', () => {
+    expect(QUICK_FILTERS.map((f) => f.label)).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
+    expect(QUICK_FILTERS.map((f) => f.value)).toEqual(['all', 'watchlist', 'watching', 'watched']);
+  });
+
+  it('shows Watching only when series are among the types shown', () => {
+    expect(watchingShown(null)).toBe(true);
+    expect(watchingShown('SERIES')).toBe(true);
+    expect(watchingShown('MOVIE')).toBe(false);
+  });
+
   it('counts the conditions of a tree', () => {
     expect(conditionCount(null)).toBe(0);
     expect(conditionCount({ field: 'title', cmp: 'EQ', value: 'x' })).toBe(1);

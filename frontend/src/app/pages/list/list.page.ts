@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -24,6 +23,7 @@ import { AdvancedPanelComponent } from '../../components/advanced-panel/advanced
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
 import { ListOptionsComponent } from '../../components/list-options/list-options.component';
+import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { LabelSearch } from '../../components/query-group/query-group.component';
 import { Entry } from '../../models/entry.model';
 import { EntryType } from '../../models/field.model';
@@ -54,6 +54,7 @@ import {
   sortKeyOf,
   sortOf,
   toLibraryParams,
+  watchingShown,
 } from '../../utils/library-query';
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { formatProgress } from '../../utils/watch-format';
@@ -73,7 +74,6 @@ export const TYPING_DELAY_MS = 300;
   imports: [
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
     MatFormFieldModule,
     MatInputModule,
     MatListModule,
@@ -83,6 +83,7 @@ export const TYPING_DELAY_MS = 300;
     ItemBadgeComponent,
     LibrarySortComponent,
     ListOptionsComponent,
+    SegmentedControlComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list.page.html',
@@ -99,10 +100,13 @@ export class ListPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
 
-  protected readonly quickFilters = QUICK_FILTERS;
-
   /** The state the URL describes. */
   readonly state = signal<LibraryState>(DEFAULT_STATE);
+  /** The quick filter's options: Watching only while series are among the types shown (it appears and disappears). */
+  protected readonly quickFilters = computed<SegmentedOption<QuickFilter>[]>(() => {
+    const watching = watchingShown(this.state().type);
+    return QUICK_FILTERS.map((f) => (f.value === 'watching' ? { ...f, present: watching } : f));
+  });
   /** The title input's text: ahead of the URL while the user types. */
   readonly text = signal('');
   /** The Advanced panel's query: ahead of the URL while the user edits it (incomplete conditions live only here). */
@@ -296,8 +300,14 @@ export class ListPage implements OnInit {
     this.go({ filter, page: 0 });
   }
 
+  /**
+   * Type "Movies" takes the Watching quick filter away; if it was active, the filter falls back to All in the same
+   * navigation, as if All had been picked (a sort picked by hand stays). The control never does this itself.
+   */
   setType(type: EntryType | null): void {
-    this.go({ type, page: 0 });
+    const patch: Partial<LibraryState> = { type, page: 0 };
+    if (!watchingShown(type) && this.state().filter === 'watching') patch.filter = 'all';
+    this.go(patch);
   }
 
   /** The sort the user picked (`components/library-sort`): a preset key or `<field>.asc|desc`. */

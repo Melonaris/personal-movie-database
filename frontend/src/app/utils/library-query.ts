@@ -9,12 +9,18 @@ import { FilterCondition, FilterNode, SearchRequest, SearchSort, SortDir } from 
 
 export type QuickFilter = 'all' | 'watchlist' | 'watched' | 'watching';
 
+/** The quick filter's options in their order (step 18: "Watching", only while series are among the types shown). */
 export const QUICK_FILTERS: { value: QuickFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'watchlist', label: 'Watchlist' },
+  { value: 'watching', label: 'Watching' },
   { value: 'watched', label: 'Watched' },
-  { value: 'watching', label: 'Currently watching' },
 ];
+
+/** Whether the Watching quick filter is there: only when series are among the types shown (not with Type "Movies"). */
+export function watchingShown(type: EntryType | null): boolean {
+  return type !== 'MOVIE';
+}
 
 /** A sort the select offers by name: a key and the search sort it stands for. */
 export interface SortPreset {
@@ -178,7 +184,7 @@ function isSearchValue(v: unknown): boolean {
 // State → request
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** The sort of a state: its own, or Title (Recently started under Currently watching). */
+/** The sort of a state: its own, or Title (Recently started under Watching). */
 export function defaultSort(filter: QuickFilter): string {
   return filter === 'watching' ? 'started' : 'title';
 }

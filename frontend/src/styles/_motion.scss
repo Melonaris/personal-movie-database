@@ -18,6 +18,15 @@
   --pmdb-move-row-hover: translateX(4px); // library rows slide right
   --pmdb-move-enter: translateY(6px); // results fading in after a filter or view change
   --pmdb-move-menu-enter: translateY(-6px) scale(0.97); // the More menu
+
+  // The segmented control's options that appear and disappear (step 18.4): appearing, the width grows, then the label
+  // fades and rises in (after the label delay); disappearing, the label fades out first, then the width collapses
+  // (after the width delay).
+  --pmdb-motion-segment-width: 280ms;
+  --pmdb-motion-segment-label: 200ms;
+  --pmdb-delay-segment-label-in: 240ms;
+  --pmdb-delay-segment-width-out: 160ms;
+  --pmdb-move-segment-label: translateY(4px) scale(0.9); // a label before it has risen in
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -32,5 +41,11 @@
     --pmdb-move-row-hover: none;
     --pmdb-move-enter: none;
     --pmdb-move-menu-enter: none;
+
+    --pmdb-motion-segment-width: 0ms;
+    --pmdb-motion-segment-label: 0ms;
+    --pmdb-delay-segment-label-in: 0ms;
+    --pmdb-delay-segment-width-out: 0ms;
+    --pmdb-move-segment-label: none;
   }
 }

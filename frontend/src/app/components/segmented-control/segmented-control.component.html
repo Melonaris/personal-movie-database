@@ -1,0 +1,39 @@
+<div class="segmented" role="radiogroup" [attr.aria-label]="label()" (keydown)="onKeydown($event)" (focusout)="onFocusOut($event)">
+  <div class="track">
+    <span
+      class="pill"
+      aria-hidden="true"
+      [class.placed]="pill() !== null"
+      [class.sliding]="sliding()"
+      [style.left.px]="pill()?.left ?? 0"
+      [style.width.px]="pill()?.width ?? 0"
+    ></span>
+    @for (o of rendered(); track o.value) {
+      @let gone = collapsed(o) && o.present === false;
+      <div class="slot" [class.collapsed]="collapsed(o)" [style.width.px]="slotWidth(o)" [attr.inert]="gone ? '' : null">
+        <button
+          type="button"
+          class="option"
+          [attr.data-value]="o.value"
+          [attr.role]="gone ? null : 'radio'"
+          [attr.aria-checked]="gone ? null : o.value === value()"
+          [attr.aria-disabled]="!gone && o.disabled ? 'true' : null"
+          [attr.aria-label]="o.iconOnly ? o.label : null"
+          [attr.tabindex]="!gone && o.value === tabStop() ? 0 : -1"
+          [matTooltip]="o.tooltip ?? ''"
+          (click)="pick(o)"
+          (focusin)="onFocusIn(o)"
+        >
+          <span class="label">
+            @if (o.icon) {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ o.icon }}</mat-icon>
+            }
+            @if (!o.iconOnly) {
+              <span class="text">{{ o.label }}</span>
+            }
+          </span>
+        </button>
+      </div>
+    }
+  </div>
+</div>
