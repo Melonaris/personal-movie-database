@@ -1,6 +1,6 @@
 # Progress archive
 
-Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the checklists of the finished steps 1 to 12 (incl. 3R and R) and the session notes 1 to 29; on 2026-11-22 the checklists of steps 13 and 14 and the session notes 30 and 31, then the checklist of step 15 and the session notes 32 and 33. Nothing here is still open; open items live in progress.md ("Review notes", "Current position").
+Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the checklists of the finished steps 1 to 12 (incl. 3R and R) and the session notes 1 to 29; on 2026-11-22 the checklists of steps 13 and 14 and the session notes 30 and 31, then the checklist of step 15 and the session notes 32 and 33, then the checklist of step 16 and the session note 34. Nothing here is still open; open items live in progress.md ("Review notes", "Current position").
 
 ## Checklist of the finished steps
 
@@ -190,7 +190,29 @@ Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the c
 - [x] 15.9 Self-review, user picks fixes, applied (all seven, the user's choice "Apply all")
 - [x] 15.10 Archive
 
-## Notes (sessions 33 to 1, newest first)
+### Step 16: Trailer (opus, high, one session without subagents)
+- [x] 16.1 Design (plan.md Feature 7, step 16, this checklist), the user's OK
+- [x] 16.2 Backend field (V7, TRAILER, TrailerLinks, DTOs)
+- [x] 16.3 TMDB videos (request, re-recorded and edge fixtures, pick, preview and diff)
+- [x] 16.4 Security headers (CSP frame-src, X-Frame-Options, Referrer-Policy)
+- [x] 16.5 Export / import (file version 4)
+- [x] 16.6 Frontend util, models, trailer dialog
+- [x] 16.7 Frontend screens (form, preview, comparison, detail)
+- [x] 16.8 Docs as built, full suites, manual check
+- [x] 16.9 Self-review and the user's picks
+- [x] 16.10 Archive
+
+## Notes (sessions 34 to 1, newest first)
+
+### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
+The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".
+- **Backend:** V6 (`composer`, unique `lower(name)` and `tmdb_person_id`, `entry.composer_id` ON DELETE RESTRICT, `field_definition` row with `needs_input = false`), the REFERENCE field kind and type, `ComposerService` (resolve before writing, link by TMDB person id then name), `GET /api/composers` (`composerVisibleTo`), search and sort, TMDB candidates from the crew ("Original Music Composer", else Sound "Music"), `tmdbComposerId`, export file version 3.
+- **Frontend:** `components/reference-input`, composer suggestions as a third `LabelService` kind, a `select` of TMDB composers on the preview and the comparison screen, the search's composer condition, `utils/import-file.ts` keeps `composers`.
+- **Closest readings** (plan.md, architecture.md "Composer (step 15)" and the checklist note on reference fields): sub-tasks 15.2 and 15.3 were one commit (the startup check needs the field as soon as V6 runs); TMDB without a composer is never a difference; an existing composer keeps its spelling when TMDB's is linked to it by name; `EntryRequestValidationTest` excludes `tmdbComposerId` (no column field) and checks its bound on its own; the test helper `EntryApi.createFromPreview` takes the first TMDB composer like the preview's default (it made `composer` differ in older diff tests).
+- Full backend `./mvnw test`: 497 tests, 1 failure (`EntryRequestValidationTest`, fixed and rerun green), 5 skipped live; the full run is repeated after the review fixes. Frontend `npm test -- --watch=false`: normal 345 passed + 25 skipped, full 360 passed + 10 skipped, both production builds, the architecture check and the build check green.
+- **Self-review (15.9)**, all seven findings applied (the user's choice "Apply all"): (1) residual risk 6 tests for the import and `tmdbComposerId`; (2) the name lookup lowers in the database on both sides like the unique index (the new test passes; that it failed before was not shown); (3) `ComposerRepository.createIfAbsent` (`insert ... on conflict do nothing`), so two saves creating one composer are no unique violation (left: two saves backfilling the same TMDB id onto one composer at once); (4) no `readOnly` on `ComposerService.resolve`; (5) two composers of the same name documented in plan.md; (6) the composer on the preview card; (7) manual check on a throwaway run (`spring-boot:test-run` + `npm start`, built-in browser, normal mode): The Last of Us' preview offers both TMDB composers, the second one picked shows on the detail page, the edit form suggests composers and saves a typed one, the comparison screen offers TMDB's and takes it over, the search finds the entry by the composer in lower case; everything stopped afterwards.
+- Final full runs: backend `./mvnw test` 501 tests, 0 failures, 5 skipped live; frontend `npm test -- --watch=false` normal 345 passed + 25 skipped, full 360 passed + 10 skipped, both production builds, the architecture check and the build check green.
+- Archived (15.10): step 15 and its checklist, the session notes 32 and 33, future-features.md feature 2. Not moved: the untracked `docs/prompts/feature-composer.md` (the user's file; the pasted prompt was a newer version).
 
 ### Session 33: step 14 follow-up, D4 duplicate pairs (opus)
 The user's decision (2026-11-22), verbatim: "there should be logic outside the export import, that would show a modal or something that says actor character entry already exists. and then not add it". Recorded in plan.md Feature 5 → D4 "Duplicate pairs"; architecture.md "Cast (actors)" has the build.

@@ -5,26 +5,14 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 16 (trailer), sub-task 16.10 (archive). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** no planned step left (steps 1 to 16 done, step 16: the trailer). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
 
 ## Checklist
 
-Steps 1 to 15 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
-
-### Step 16: Trailer
-- [x] 16.1 Design (plan.md Feature 7, step 16, this checklist), the user's OK
-- [x] 16.2 Backend field (V7, TRAILER, TrailerLinks, DTOs)
-- [x] 16.3 TMDB videos (request, re-recorded and edge fixtures, pick, preview and diff)
-- [x] 16.4 Security headers (CSP frame-src, X-Frame-Options, Referrer-Policy)
-- [x] 16.5 Export / import (file version 4)
-- [x] 16.6 Frontend util, models, trailer dialog
-- [x] 16.7 Frontend screens (form, preview, comparison, detail)
-- [x] 16.8 Docs as built, full suites, manual check
-- [x] 16.9 Self-review and the user's picks
-- [ ] 16.10 Archive
+Steps 1 to 16 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
@@ -67,7 +55,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
-Older notes (sessions 1 to 33) are in [progress-archive.md](archive/progress-archive.md).
+Older notes (sessions 1 to 34) are in [progress-archive.md](archive/progress-archive.md).
 
 ### Session 35: step 16, trailer (opus, one session without subagents, the user's instruction)
 - 16.1: design written into plan.md (Feature 7), step 16 in build-steps.md, this checklist. The user approved it on 2026-11-22 ("Yes, build it"). Closest readings in the design: the key is stored (not a URL); `include_video_language=en,null` as the language rule; only type "Trailer" counts (no teaser fallback); a frames-only CSP; export file version 4.
@@ -79,13 +67,4 @@ Older notes (sessions 1 to 33) are in [progress-archive.md](archive/progress-arc
 - 16.7: `components/trailer-input` (keeps the text as typed, value = the key or the raw text; Preview disabled while empty or invalid; no "unknown" box: closest reading of "set, change or clear"), the TRAILER rules in `utils/field-format.ts` (`parseInput`, `inputText`, `formatFieldValue`, `validateFieldValue`), the form / preview / comparison outputs `trailerPreview`, the add, detail and refresh pages open the overlay, the detail page's Trailer button (the trailer has no field row). Specs: trailer-input, form, preview, diff, detail page, field-format; both quick suites and the architecture check green.
 - 16.8: architecture.md "Trailer (step 16)", the frontend lists, the checklist's TMDB note; plan.md "As built (step 16)". The build check flagged three CDK dialog occurrences of "hidden" (the focus trap's `type=="hidden"`, a scrollbar measurement's `visibility="hidden"`, `_ariaHiddenElements`): three narrow allowlist entries in `check-build.mjs` (framework code, the first Material dialog). Full runs: backend `./mvnw test` 571 tests, 0 failures, 5 skipped live; frontend `npm test -- --watch=false` normal 426 passed + 25 skipped, full 441 passed + 10 skipped, the architecture check and (after the allowlist) the build check green. Manual check (throwaway `spring-boot:test-run` with the live TMDB + `ng serve`, built-in browser, normal mode): Heat's preview has TMDB's trailer row, Preview plays it in the overlay, Escape removes the iframe; the created entry has a Trailer button that plays it; the edit form shows the watch link, a Vimeo link shows "Not a YouTube video link" with Preview disabled, a typed youtu.be link plays before saving and is not saved on leaving; on 8080 the headers are as designed and the browser blocks a `youtube.com` and an `example.org` frame, allows the no-cookie one. Everything stopped afterwards.
 - 16.9 self-review (security headers and input validation first: no problem found there), all five findings applied (the user's choice "Apply all five"): (1) the trailer input keeps Material's fixed subscript space, so "Not a YouTube video link" no longer covers the next field's label (seen in the manual check); (2) the unused `TrailerLinks.check` removed; (3) both sides trim only characters up to U+0020 (`String.trim`, frontend `trimLink`; `FieldStateService` counts a trailer as blank the same way), shared cases for a non-breaking and an em space, 56 each; (4) `TmdbClient.VIDEO_LANGUAGES` moved to the constants; (5) the overlay is named "Trailer: <title>". Full runs: backend 573 tests, 0 failures, 5 skipped live; frontend normal 430 passed + 25 skipped, full 445 passed + 10 skipped, architecture and build check green.
-
-### Session 34: step 15, composer (opus, one session without subagents, the user's instruction)
-The user approved the design on 2026-11-22 ("Yes, build it"); plan.md Feature 6 has it, with "As built (step 15)".
-- **Backend:** V6 (`composer`, unique `lower(name)` and `tmdb_person_id`, `entry.composer_id` ON DELETE RESTRICT, `field_definition` row with `needs_input = false`), the REFERENCE field kind and type, `ComposerService` (resolve before writing, link by TMDB person id then name), `GET /api/composers` (`composerVisibleTo`), search and sort, TMDB candidates from the crew ("Original Music Composer", else Sound "Music"), `tmdbComposerId`, export file version 3.
-- **Frontend:** `components/reference-input`, composer suggestions as a third `LabelService` kind, a `select` of TMDB composers on the preview and the comparison screen, the search's composer condition, `utils/import-file.ts` keeps `composers`.
-- **Closest readings** (plan.md, architecture.md "Composer (step 15)" and the checklist note on reference fields): sub-tasks 15.2 and 15.3 were one commit (the startup check needs the field as soon as V6 runs); TMDB without a composer is never a difference; an existing composer keeps its spelling when TMDB's is linked to it by name; `EntryRequestValidationTest` excludes `tmdbComposerId` (no column field) and checks its bound on its own; the test helper `EntryApi.createFromPreview` takes the first TMDB composer like the preview's default (it made `composer` differ in older diff tests).
-- Full backend `./mvnw test`: 497 tests, 1 failure (`EntryRequestValidationTest`, fixed and rerun green), 5 skipped live; the full run is repeated after the review fixes. Frontend `npm test -- --watch=false`: normal 345 passed + 25 skipped, full 360 passed + 10 skipped, both production builds, the architecture check and the build check green.
-- **Self-review (15.9)**, all seven findings applied (the user's choice "Apply all"): (1) residual risk 6 tests for the import and `tmdbComposerId`; (2) the name lookup lowers in the database on both sides like the unique index (the new test passes; that it failed before was not shown); (3) `ComposerRepository.createIfAbsent` (`insert ... on conflict do nothing`), so two saves creating one composer are no unique violation (left: two saves backfilling the same TMDB id onto one composer at once); (4) no `readOnly` on `ComposerService.resolve`; (5) two composers of the same name documented in plan.md; (6) the composer on the preview card; (7) manual check on a throwaway run (`spring-boot:test-run` + `npm start`, built-in browser, normal mode): The Last of Us' preview offers both TMDB composers, the second one picked shows on the detail page, the edit form suggests composers and saves a typed one, the comparison screen offers TMDB's and takes it over, the search finds the entry by the composer in lower case; everything stopped afterwards.
-- Final full runs: backend `./mvnw test` 501 tests, 0 failures, 5 skipped live; frontend `npm test -- --watch=false` normal 345 passed + 25 skipped, full 360 passed + 10 skipped, both production builds, the architecture check and the build check green.
-- Archived (15.10): step 15 and its checklist, the session notes 32 and 33, future-features.md feature 2. Not moved: the untracked `docs/prompts/feature-composer.md` (the user's file; the pasted prompt was a newer version).
+- 16.10: archived step 16 and its checklist, the session note 34, future-features.md feature 3 (future-features.md now has only its header and the "Built so far" line). Not moved: the untracked `docs/prompts/` (the user's files, as in step 15).

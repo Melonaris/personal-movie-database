@@ -31,7 +31,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14 and 15 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15 and 16 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
@@ -59,19 +59,3 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - R47 (wave 6) is replaced by step 12 (build-time variant instead of a lazy chunk).
 
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
-
-## Step 16: Trailer
-**Model:** opus, high (one session, no subagents: the user's choice) · **Design:** plan.md → Feature 7 · **Runs after:** step 15
-
-- 16.1 Design in plan.md (Feature 7, data model, TMDB, export), this step, the progress checklist; **stop for the user's OK**.
-- 16.2 Backend field: V7 (`trailer_key` + `CHECK`, `field_definition` row `('trailer', 'ALL', false, 7)`), `FieldType.TRAILER`, `Entry.trailer`, the field checklist (accessor, `EntryInput` and its two positional calls, `EntryRequest` with `@Size(max = 2000)`, both responses), `service/TrailerLinks` (link or key → key, else 400 `trailer`). Tests: `TrailerLinksTest` (the shared accepted and rejected cases), create / PATCH / clear through the API with the link forms and a rejected link (`TrailerTest`), the `CHECK` rejects a bad key, `EntryRequestValidationTest`, `FieldPlumbingTest`, the startup checks, `/api/fields` shape.
-- 16.3 TMDB: `append_to_response=…,videos` and `include_video_language=en,null` in `TmdbClient`, the recorder and every stub mapping; re-record the details (`TmdbFixtureRecorder`, live) and note in plan.md what TMDB sends; edge fixtures (zero, one, several videos, only teasers, only Vimeo, unofficial newer trailer, no language); `model/tmdb/TmdbVideos`, the pick in `TmdbMapper`, `TmdbValues.trailer` (+ `only`), `TmdbService.FIELDS`, `TmdbValuesResponse` / `FullTmdbPreviewResponse`. Tests: `TmdbMapperTest` per pick rule and edge fixture, the preview and the diff carry `trailer`, TMDB without a trailer is no difference, the full-mode preview DTO matches (`FieldPlumbingTest`), the live test asserts `videos` is present.
-- 16.4 Security headers in `SecurityConfig` (CSP `frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`). Test: `SecurityHeadersTest` on the frontend's `index.html`, an `/api` answer and a 401.
-- 16.5 Export / import: `trailer` in `ExportEntry`, `FullExportEntry`, `ImportEntry`, `ImportMapper.toImported` (`present`), file version 4 (import reads 1 to 4), the import checks the trailer (400 `entries[n].trailer`). Tests: the round trip keeps it (`ExportImportTest.seed()`), a link in the file is stored as its key, a bad one is rejected, a version 3 file still imports.
-- 16.6 Frontend basics: `utils/trailer-link.ts` (`trailerKey(raw)`, `watchUrl(key)`, `embedUrl(key)`) with the shared cases, models (`Entry.trailer`, `EntryRequest.trailer`, `TmdbValues.trailer`, `FieldWidget` `trailer`), `utils/tmdb-values.ts`, test fields and entries; `components/trailer-dialog` (Material dialog, iframe, close) and `services/trailer.service.ts`. Specs: the util's cases, the dialog renders the nocookie embed URL for a key and removes the iframe on close.
-- 16.7 Frontend screens: the `trailer` widget in the entry form (link input, validation error, Preview button disabled while empty or invalid, sends the key, clear), the preview row and the comparison row with their Preview buttons, the detail page's Trailer button (only with a trailer; not in the field rows). Specs for each.
-- 16.8 Docs as built (architecture.md: a "Trailer (step 16)" section, the checklist's step 7 note on a field TMDB picks from a list, the security headers), full `./mvnw test` and `npm test -- --watch=false`, a manual check on a throwaway run (`spring-boot:test-run` with the live TMDB, built app on its port, built-in browser): the preview's trailer plays in the overlay, the form previews a typed link before saving, the detail page plays it, closing stops it, the response headers are as designed.
-- 16.9 Self-review (read-only, security headers and input validation first) against CLAUDE.md and architecture.md; findings in chat, the user picks, apply, both suites green.
-- 16.10 Archive per CLAUDE.md: step 16 and its checklist, future-features.md feature 3 (future-features.md then only has its header).
-
-**Done when:** the trailer comes from TMDB or is set by hand, a typed link can be previewed in the form before saving, the detail page plays it in an overlay without leaving the app, only the YouTube embed origin may be framed, export / import keep it, and all tests and the build check are green.

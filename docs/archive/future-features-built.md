@@ -30,3 +30,15 @@ Mention the composer (and possibly director, writers, director of photography) o
 - **Search:** "composer is …", "director is …".
 - **Hidden mode:** same rules as the cast.
 - **Open decision:** which jobs to offer (suggestion: director, writers, composer, director of photography).
+
+## 3. Trailer link — built in step 16
+**Built as plan.md → Feature 7 (step 16, 2026-11-22), which replaces this sketch where they differ:** the key is stored; the trailer plays inside the app in an overlay (YouTube's no-cookie embed, the only origin the CSP lets the app frame) instead of a link to YouTube; only type "Trailer" counts (no teaser fallback); the language fallback is English, then videos without a language. Kept here for the history.
+
+Show a link to the trailer on an entry.
+
+- **Source:** TMDB `GET /movie/{id}/videos` and `GET /tv/{id}/videos` (or `append_to_response=videos`). Each video has a `site` (usually YouTube), a `key`, a `type` (Trailer, Teaser, Clip, …), a language and whether it's `official`.
+- **Choice:** pick the official English trailer on YouTube if there is one, otherwise the first trailer, otherwise a teaser. Link as `https://www.youtube.com/watch?v=<key>`.
+- **Storage:** either store the chosen video key on the entry (taken over through the preview and refresh screens like other TMDB values), or load it live when the entry page opens. *Suggestion: store it*, so it works offline and fits the "user chooses" rule.
+- **Frontend:** a "Watch trailer" link that opens YouTube in a new tab. No embedded player, so no third-party content loads on its own.
+- **No trailer:** many smaller or older titles have no videos on TMDB at all (checked: Heat has 17 videos, the small titles 615002 and 949983 have none). Some only have videos in other languages, only a teaser, or a YouTube video that was removed later. So the trailer is optional: no link shown when there is none (it's a `needs_input = false` field, so it never creates a task), a fallback to other languages, and the refresh screen can pick up a trailer added to TMDB later.
+- **Open decision:** store the key or load live (suggestion: store).
