@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * An entry in the normal-mode export: no {@code hidden} property at all, and only the labels the session may see.
@@ -17,7 +18,7 @@ import java.util.Set;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, Instant createdAt, List<ExportLabel> tags,
+		SeriesStatus seriesStatus, Integer rating, UUID composer, Instant createdAt, List<ExportLabel> tags,
 		List<ExportLabel> genres, Set<String> unknownFields, List<SeasonDto> seasons,
 		List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs, List<ExportRole> cast)
 		implements ExportEntryView {

@@ -127,6 +127,22 @@ class ExportImportTest {
 				"x", false, 0, null);
 		role(trashed, person(null, SECRET + " only-trashed-actor", false, null, null), null, false, null, null);
 		person(null, SECRET + " roleless", false, null, null);
+
+		// step 15: composers. Visible: Heat's (TMDB) and Lost's (typed by hand). Not for normal mode: one only the
+		// hidden movie names, one only the trashed entry names, one no entry names.
+		composer("Elliot Goldenthal", 5581, heat);
+		composer("Michael Giacchino", null, lost);
+		composer(SECRET + " composer", 77, secretMovie);
+		composer(SECRET + " only-trashed composer", null, trashed);
+		composer(SECRET + " unused composer", null);
+	}
+
+	private void composer(String name, Integer tmdbPersonId, UUID... entries) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into composer (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		for (UUID e : entries) {
+			jdbc.update("update entry set composer_id = ? where id = ?", id, e);
+		}
 	}
 
 	private UUID person(Integer tmdbPersonId, String name, boolean hidden, String pictureUrl, String profilePath) {
@@ -154,9 +170,18 @@ class ExportImportTest {
 			ids.put(p.get("id").asString(), "person " + i);
 			p.put("id", "person " + i);
 		}
+		JsonNode composers = copy.get("composers");
+		for (int i = 0; composers != null && i < composers.size(); i++) {
+			ObjectNode c = (ObjectNode) composers.get(i);
+			ids.put(c.get("id").asString(), "composer " + i);
+			c.put("id", "composer " + i);
+		}
 		for (JsonNode e : copy.get("entries")) {
 			if (e.has("cast")) {
 				e.get("cast").forEach(r -> ((ObjectNode) r).put("person", ids.get(r.get("person").asString())));
+			}
+			if (e.has("composer")) {
+				((ObjectNode) e).put("composer", ids.get(e.get("composer").asString()));
 			}
 		}
 		return copy;
@@ -193,7 +218,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(2);
+		assertThat(export.get("version").asInt()).isEqualTo(3);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -234,6 +259,16 @@ class ExportImportTest {
 				+ "\",\"character\":\"Dr. Strangelove\",\"voice\":true,\"order\":0}");
 		assertThat(lost.get("cast").get(0).get("episodeCount").asInt()).isEqualTo(3);
 		assertThat(entryOf(export, SECRET + " movie").get("cast")).hasSize(1);
+
+		// step 15: every composer (also unused and only-trashed ones), entries name theirs by its file id
+		JsonNode composers = export.get("composers");
+		assertThat(composers.findValuesAsString("name")).containsExactly("Elliot Goldenthal", "Michael Giacchino",
+				SECRET + " composer", SECRET + " only-trashed composer", SECRET + " unused composer");
+		assertThat(composers.get(0).get("tmdbPersonId").asInt()).isEqualTo(5581);
+		assertThat(composers.get(1).has("tmdbPersonId")).isFalse();
+		assertThat(heat.get("composer").asString()).isEqualTo(composers.get(0).get("id").asString());
+		assertThat(lost.get("composer").asString()).isEqualTo(composers.get(1).get("id").asString());
+		assertThat(entryOf(export, "Ronin").has("composer")).isFalse();
 	}
 
 	private static JsonNode entryOf(JsonNode export, String title) {
@@ -265,6 +300,10 @@ class ExportImportTest {
 		assertThat(heat.get("cast").findValuesAsString("character")).containsExactly("Dr. Strangelove", "Mandrake");
 		assertThat(entryOf(export, "Ronin").has("cast")).as("an entry without roles").isTrue();
 		assertThat(entryOf(export, "Ronin").get("cast")).isEmpty();
+		// step 15: only the composers of exported entries
+		assertThat(export.get("composers").findValuesAsString("name")).containsExactly("Elliot Goldenthal",
+				"Michael Giacchino");
+		assertThat(heat.get("composer").asString()).isEqualTo(export.get("composers").get(0).get("id").asString());
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -300,6 +339,12 @@ class ExportImportTest {
 		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).as("the trashed role is gone")
 			.isEqualTo(5);
+		// step 15: the same composers (also unused ones) and the same entry → composer links
+		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).isEqualTo(5);
+		assertThat(jdbc.queryForObject("select c.name from entry e join composer c on c.id = e.composer_id"
+				+ " where e.title = 'Heat'", String.class)).isEqualTo("Elliot Goldenthal");
+		assertThat(jdbc.queryForObject("select tmdb_person_id from composer where name = 'Elliot Goldenthal'",
+				Integer.class)).isEqualTo(5581);
 	}
 
 	@Test
@@ -488,7 +533,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":3,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":4,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -731,6 +776,61 @@ class ExportImportTest {
 		assertThat(export.get("people").toString()).contains(SECRET + " only-hidden-actor")
 			.contains("https://example.org/" + SECRET + ".jpg")
 			.doesNotContain(SECRET + " actor\"");
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Composers (step 15, file version 3)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private static JsonNode fileV3(String composers, String... entries) {
+		return JSON.readTree("{\"version\":3,\"composers\":[" + composers + "],\"entries\":[" + String.join(",", entries)
+				+ "]}");
+	}
+
+	@Test
+	void composersAreLinkedByTmdbIdOrNameOrCreatedAndOnlySkippedOnesAreLeftOut() throws Exception {
+		composer("E. Goldenthal", 5581);
+		composer("howard shore", null);
+		JsonNode file = fileV3("{\"id\":\"a\",\"name\":\"Elliot Goldenthal\",\"tmdbPersonId\":5581},"
+				+ "{\"id\":\"b\",\"name\":\" Howard Shore \",\"tmdbPersonId\":117},{\"id\":\"c\",\"name\":\"New One\"},"
+				+ "{\"id\":\"d\",\"name\":\"Only skipped\"},{\"id\":\"e\",\"name\":\"Unused\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"By TMDB id\",\"composer\":\"a\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"By name\",\"composer\":\"b\"}",
+				"{\"type\":\"SERIES\",\"title\":\"New\",\"composer\":\"c\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Skipped\",\"composer\":\"d\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"Shares\",\"composer\":\"c\"}");
+		((ObjectNode) file).putArray("skip").add(3);
+		assertThat(read(post(normal, "/api/import", file)).toString()).isEqualTo("{\"imported\":4,\"skipped\":1}");
+		// an existing composer is never renamed; one typed by hand gets the file's TMDB person id
+		assertThat(jdbc.queryForList("select name || ':' || coalesce(tmdb_person_id, 0) from composer order by name",
+				String.class)).containsExactly("E. Goldenthal:5581", "howard shore:117", "New One:0", "Unused:0");
+		assertThat(jdbc.queryForObject("select count(distinct composer_id) from entry", Integer.class)).isEqualTo(3);
+		assertThat(jdbc.queryForObject("select c.name from entry e join composer c on c.id = e.composer_id"
+				+ " where e.title = 'Shares'", String.class)).isEqualTo("New One");
+	}
+
+	@Test
+	void anInvalidComposerOrReferenceRejectsTheWholeImportKeyedByPosition() throws Exception {
+		JsonNode file = fileV3("{\"id\":\"a\",\"name\":\" \"},{\"id\":\"a\",\"name\":\"Twice\",\"tmdbPersonId\":0},"
+				+ "{\"name\":\"No id\"}", "{\"type\":\"MOVIE\",\"title\":\"Bad ref\",\"composer\":\"zz\"}");
+		MockHttpServletResponse r = post(normal, "/api/import", file);
+		assertThat(r.getStatus()).isEqualTo(400);
+		JsonNode errors = read(r).get("errors");
+		assertThat(errors.get("composers[0].name").asString()).isEqualTo("must be 1 to 300 characters");
+		assertThat(errors.get("composers[1].id").asString()).isEqualTo("is used by another composer of the file");
+		assertThat(errors.get("composers[1].tmdbPersonId").asString()).isEqualTo("must be at least 1");
+		assertThat(errors.get("composers[2].id").asString()).isEqualTo("is required");
+		assertThat(errors.get("entries[0].composer").asString()).isEqualTo("is not a composer of the file");
+		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+	}
+
+	@Test
+	void aVersion2FileWithoutComposersStillImports() throws Exception {
+		assertThat(post(normal, "/api/import", fileV2("", "{\"type\":\"MOVIE\",\"title\":\"V2\"}")).getStatus())
+			.isEqualTo(200);
+		assertThat(entryOf(export(normal), "V2").has("composer")).isFalse();
+		assertThat(export(normal).get("composers")).isEmpty();
 	}
 
 	private static JsonNode fileOf(String... entries) {

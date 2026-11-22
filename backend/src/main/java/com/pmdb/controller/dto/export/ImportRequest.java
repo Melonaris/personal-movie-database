@@ -13,6 +13,7 @@ import java.util.List;
  */
 public record ImportRequest(Integer version,
 		@Size(max = 100000, message = "must have at most 100000 actors") List<@NotNull(message = "must not be null") ImportPerson> people,
+		@Size(max = 100000, message = "must have at most 100000 composers") List<@NotNull(message = "must not be null") ImportComposer> composers,
 		@NotNull(message = "is required") @Size(max = 20000, message = "must have at most 20000 entries") List<@NotNull(message = "must not be null") @Valid ImportEntry> entries,
 		List<@NotNull(message = "must only contain positions") Integer> skip) {
 }

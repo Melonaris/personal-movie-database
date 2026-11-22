@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportFile;
+import com.pmdb.model.ImportedComposer;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportResult;
 import com.pmdb.model.ImportedEntry;
@@ -11,6 +12,7 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SeriesSeason;
@@ -74,9 +76,13 @@ public class ImportService {
 
 	private final CastRoleRepository roles;
 
+	private final ComposerService composers;
+
 	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
 			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
-			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles) {
+			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles,
+			ComposerService composers) {
+		this.composers = composers;
 		this.entryService = entryService;
 		this.entries = entries;
 		this.fieldStates = fieldStates;
@@ -117,11 +123,12 @@ public class ImportService {
 		validate(ctx, importFile, skip);
 		List<ImportedEntry> file = importFile.entries();
 		Map<String, Person> actors = createPeople(ctx, importFile.people(), actorsToCreate(file, skip));
+		Map<String, Composer> fileComposers = linkComposers(ctx, importFile.composers(), composersOnlySkipped(file, skip));
 		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		int imported = 0;
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
-				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors);
+				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors, fileComposers);
 				imported++;
 			}
 		}
@@ -140,10 +147,15 @@ public class ImportService {
 		List<ImportedEntry> file = importFile.entries();
 		Map<String, String> errors = new LinkedHashMap<>();
 		Set<String> actorIds = validatePeople(importFile.people(), errors);
+		Set<String> composerIds = validateComposers(importFile.composers(), errors);
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
 				String prefix = "entries[" + i + "].";
-				validate(ctx, file.get(i), actorIds).forEach((key, message) -> errors.put(prefix + key, message));
+				ImportedEntry e = file.get(i);
+				if (e.composer() != null && !composerIds.contains(e.composer())) {
+					errors.put(prefix + "composer", "is not a composer of the file");
+				}
+				validate(ctx, e, actorIds).forEach((key, message) -> errors.put(prefix + key, message));
 			}
 		}
 		for (int index : skip) {
@@ -196,6 +208,33 @@ public class ImportService {
 			}
 			if (p.tmdbProfilePath() != null && !PictureUrls.isTmdbProfilePath(p.tmdbProfilePath())) {
 				errors.put(prefix + "tmdbProfilePath", "must be a TMDB image path like /abc.jpg");
+			}
+		}
+		return ids;
+	}
+
+	/** The file's composers (step 15); returns their ids. */
+	private static Set<String> validateComposers(List<ImportedComposer> list, Map<String, String> errors) {
+		Set<String> ids = new HashSet<>();
+		for (int i = 0; i < list.size(); i++) {
+			ImportedComposer c = list.get(i);
+			String prefix = "composers[" + i + "].";
+			if (c == null) {
+				errors.put("composers[" + i + "]", "must not be null");
+				continue;
+			}
+			if (c.id() == null || c.id().isBlank()) {
+				errors.put(prefix + "id", "is required");
+			}
+			else if (!ids.add(c.id())) {
+				errors.put(prefix + "id", "is used by another composer of the file");
+			}
+			String name = c.name() == null ? "" : c.name().strip();
+			if (name.isEmpty() || name.length() > Composer.MAX_NAME) {
+				errors.put(prefix + "name", "must be 1 to " + Composer.MAX_NAME + " characters");
+			}
+			if (c.tmdbPersonId() != null && c.tmdbPersonId() < 1) {
+				errors.put(prefix + "tmdbPersonId", "must be at least 1");
 			}
 		}
 		return ids;
@@ -286,13 +325,15 @@ public class ImportService {
 	 * Creates one validated entry with its labels, seasons and watch data; it keeps the file's creation time, else it
 	 * gets {@code fallbackCreatedAt}.
 	 */
-	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt, Map<String, Person> actors) {
+	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt, Map<String, Person> actors,
+			Map<String, Composer> fileComposers) {
 		EntryInput input = e.input();
 		Entry entry = new Entry(input.type(), null);
 		fieldStates.prepare(entry, input, ctx.fullAccess(), true, new LinkedHashMap<>()).run();
 		entry.setHidden(ctx.fullAccess() && Boolean.TRUE.equals(input.hidden()));
 		entry.setCreatedAt(e.createdAt() != null ? e.createdAt() : fallbackCreatedAt);
 		labels.link(ctx, entry, e.tags(), e.genres());
+		entry.setComposer(e.composer() == null ? null : fileComposers.get(e.composer()));
 		entries.save(entry);
 		if (input.seasons() != null && !input.seasons().isEmpty()) {
 			seasons.replace(ctx, entry.getId(), input.seasons()
@@ -320,6 +361,41 @@ public class ImportService {
 				roles.save(new CastRole(entry, person, clean(r.character()), r.voice(), r.order(), r.episodeCount()));
 			}
 		}
+	}
+
+	/**
+	 * The file composers only skipped entries name (step 15, like the actors of review R61): they are not created.
+	 * Composers no entry names (a full export's unused ones) are, so a round trip keeps them.
+	 */
+	private static Set<String> composersOnlySkipped(List<ImportedEntry> file, Set<Integer> skip) {
+		Set<String> named = new HashSet<>();
+		Set<String> namedByImported = new HashSet<>();
+		for (int i = 0; i < file.size(); i++) {
+			String ref = file.get(i).composer();
+			if (ref != null) {
+				named.add(ref);
+				if (!skip.contains(i)) {
+					namedByImported.add(ref);
+				}
+			}
+		}
+		named.removeAll(namedByImported);
+		return named;
+	}
+
+	/**
+	 * The file's composers by their id in the file (step 15), linked or created by {@link ComposerService} (by TMDB
+	 * person id, else by name ignoring case; an existing composer only gets a missing TMDB person id), except those only
+	 * skipped entries name. Every composer of the file was validated before.
+	 */
+	private Map<String, Composer> linkComposers(SessionContext ctx, List<ImportedComposer> file, Set<String> onlySkipped) {
+		Map<String, Composer> result = new HashMap<>();
+		for (ImportedComposer c : file) {
+			if (!onlySkipped.contains(c.id())) {
+				result.put(c.id(), composers.link(ctx, c.name().strip(), c.tmdbPersonId()));
+			}
+		}
+		return result;
 	}
 
 	/**

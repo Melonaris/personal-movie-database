@@ -10,10 +10,11 @@ import java.util.List;
  * markers, the seasons and (for a full session only) {@code hidden}; its {@code present} set names the keys the file
  * had a value for. Tags and genres are kept apart from it, because the file may name their {@code hidden} flag and TMDB
  * genre id, which an {@link EntryInput} can't carry. {@code cast} (file version 2, step 13): the entry's roles, each
- * naming an actor of the file by its id there.
+ * naming an actor of the file by its id there. {@code composer} (file version 3, step 15): the id of a composer of the
+ * file, or null.
  */
 public record ImportedEntry(EntryInput input, Instant createdAt, List<Label> tags, List<Label> genres,
-		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<Role> cast) {
+		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<Role> cast, String composer) {
 
 	public ImportedEntry {
 		cast = cast == null ? List.of() : List.copyOf(cast);

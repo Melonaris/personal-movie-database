@@ -22,7 +22,7 @@ import java.util.Set;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ImportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, Instant createdAt, Object hidden,
+		SeriesStatus seriesStatus, Integer rating, String composer, Instant createdAt, Object hidden,
 		List<@NotNull(message = "must not be null") @Valid ImportLabel> tags, List<@NotNull(message = "must not be null") @Valid ImportLabel> genres, Set<@NotBlank(message = "must only contain field keys") String> unknownFields,
 		List<@NotNull(message = "must not be null") @Valid SeasonDto> seasons, List<@NotNull(message = "must not be null") @Valid ImportWatchEvent> watchEvents,
 		List<@NotNull(message = "must not be null") @Valid ImportWatchthrough> watchthroughs,

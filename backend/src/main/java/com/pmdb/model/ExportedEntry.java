@@ -9,6 +9,7 @@ import com.pmdb.model.entity.Watchthrough;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.TreeSet;
 
 /**
@@ -16,10 +17,11 @@ import java.util.TreeSet;
  * the labels the session may see (normal mode: no hidden ones), {@code unknownFields} the keys marked unknown (sorted, so
  * two exports of the same data are identical; read inside the transaction), and the watch data and seasons were read through the
  * entry's visibility. {@code cast} (step 13) are the entry's roles the session may see (normal mode: never a hidden
- * actor's), with their actors loaded.
+ * actor's), with their actors loaded. {@code composer} (step 15) is the id of the entry's composer (a reference to the
+ * file's {@code composers}), or null.
  */
 public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres, List<SeasonInfo> seasons,
-		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast) {
+		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast, UUID composer) {
 
 	public ExportedEntry {
 		cast = List.copyOf(cast);

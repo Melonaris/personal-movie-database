@@ -12,6 +12,7 @@ import com.pmdb.controller.dto.export.ImportWatchthrough;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportFile;
+import com.pmdb.model.ImportedComposer;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.ImportedPerson;
@@ -61,7 +62,12 @@ public abstract class ImportMapper {
 			entries.add(toImported(ctx, "entries[" + i + "]", request.entries().get(i), errors));
 		}
 		throwIfAny(errors);
-		return new ImportFile(people, entries);
+		List<ImportedComposer> composers = request.composers() == null ? List.of()
+				: request.composers()
+					.stream()
+					.map(c -> c == null ? null : new ImportedComposer(c.id(), c.name(), c.tmdbPersonId()))
+					.toList();
+		return new ImportFile(people, composers, entries);
 	}
 
 	/** The preview in the session's shape: the duplicates carry no {@code hidden} property in normal mode. */
@@ -124,7 +130,8 @@ public abstract class ImportMapper {
 							.stream()
 							.map(r -> new ImportedEntry.Role(r.person(), r.character(), Boolean.TRUE.equals(r.voice()),
 									r.order(), r.episodeCount()))
-							.toList());
+							.toList(),
+				e.composer());
 	}
 
 	private static void addIfGiven(Set<String> present, String key, Object value) {

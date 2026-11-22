@@ -9,12 +9,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** An entry in the full-mode export: like {@link ExportEntry} plus {@code hidden}, with all labels and their flags. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FullExportEntry(EntryType type, EntryStatus status, String title, boolean hidden,
 		String originalTitle, LocalDate releaseDate, String description, String posterPath, Integer tmdbId,
-		Integer runtimeMinutes, SeriesStatus seriesStatus, Integer rating, Instant createdAt,
+		Integer runtimeMinutes, SeriesStatus seriesStatus, Integer rating, UUID composer, Instant createdAt,
 		List<FullExportLabel> tags, List<FullExportLabel> genres, Set<String> unknownFields,
 		List<SeasonDto> seasons, List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs,
 		List<ExportRole> cast) implements ExportEntryView {
