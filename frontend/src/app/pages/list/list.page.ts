@@ -126,7 +126,7 @@ export class ListPage implements OnInit {
   /** Actor suggestions for the search-only `actor` field (step 13, decision D2); actors have an id and a name too. */
   private readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
   /** Field key → suggestions, for the query builder. */
-  protected readonly suggestions = computed<Record<string, Suggestion[]>>(() => ({
+  readonly suggestions = computed<Record<string, Suggestion[]>>(() => ({
     tag: this.labels.tags(),
     genre: this.labels.genres(),
     composer: this.labels.composers(),
@@ -162,6 +162,10 @@ export class ListPage implements OnInit {
   private savedLoaded = false;
   /** The add dialog while it is open. */
   private addRef: MatDialogRef<AddPage, AddResult> | null = null;
+  /** The add dialog while it is open (read-only, for the specs). */
+  get addDialog(): MatDialogRef<AddPage, AddResult> | null {
+    return this.addRef;
+  }
   private opening = false;
   private destroyed = false;
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -274,7 +278,7 @@ export class ListPage implements OnInit {
   }
 
   /** Enter filters at once. */
-  protected titleEntered(): void {
+  titleEntered(): void {
     clearTimeout(this.typingTimer);
     this.commitTitle();
   }

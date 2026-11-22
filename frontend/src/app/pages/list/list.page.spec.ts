@@ -344,7 +344,7 @@ describe('ListPage', () => {
       const input = el().querySelector('.title-input') as HTMLInputElement;
       input.value = 'x';
       input.dispatchEvent(new Event('input'));
-      component()['titleEntered']();
+      component().titleEntered();
       await harness.fixture.whenStable();
       const req = await answer();
       expect(req.request.body.page).toBe(0);
@@ -637,12 +637,12 @@ describe('ListPage', () => {
       const tags = http.expectOne((r) => r.url === '/api/tags');
       expect(tags.request.params.get('q')).toBe('cri');
       tags.flush([{ id: 't1', name: 'crime' }]);
-      expect(component()['suggestions']()['tag']).toEqual([{ id: 't1', name: 'crime' }]);
+      expect(component().suggestions()['tag']).toEqual([{ id: 't1', name: 'crime' }]);
       component().onLabelSearch({ field: 'actor', q: 'sell' });
       const people = http.expectOne((r) => r.url === '/api/people');
       expect(people.request.params.get('q')).toBe('sell');
       people.flush([{ id: 'p1', name: 'Peter Sellers' }]);
-      expect(component()['suggestions']()['actor']).toEqual([{ id: 'p1', name: 'Peter Sellers' }]);
+      expect(component().suggestions()['actor']).toEqual([{ id: 'p1', name: 'Peter Sellers' }]);
       component().onLabelSearch({ field: 'title', q: 'x' });
     });
 
@@ -653,7 +653,7 @@ describe('ListPage', () => {
       const [dr, dra] = http.match((r) => r.url === '/api/tags');
       dra.flush([{ id: '2', name: 'drama' }]);
       if (!dr.cancelled) dr.flush([{ id: '1', name: 'dread' }]);
-      expect(component()['suggestions']()['tag']).toEqual([{ id: '2', name: 'drama' }]);
+      expect(component().suggestions()['tag']).toEqual([{ id: '2', name: 'drama' }]);
     });
 
     describe('saved searches', () => {
@@ -800,7 +800,7 @@ describe('ListPage', () => {
     it('saving closes it and opens the new entry\'s page', async () => {
       await render(NORMAL_FIELDS, page([]), '/?add=1');
       await opened();
-      const addPage = component()['addRef']!.componentInstance;
+      const addPage = component().addDialog!.componentInstance;
       addPage.skipTmdb();
       addPage.create({ type: 'MOVIE', title: 'Heat' });
       http.expectOne('/api/entries').flush(normalEntry('e1', 'Heat'));

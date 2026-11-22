@@ -125,7 +125,7 @@ These change where code lives but not what the app does. They are optional; take
 - **What's wrong:** `['addRef']` and friends bypass `private` / `protected` with bracket access, which breaks silently on a rename; the hover tests spend about 0.6 s of real time.
 - **Fix:** expose what the specs need as `readonly` public signals or methods (`addDialog` as a read-only getter, `suggestions` public), and use `vi.useFakeTimers` around only the timer and `await vi.advanceTimersByTimeAsync` for the menu's close (the close animation needs real timers: if that fails, keep the waits and say why in a comment).
 - **Layer:** tests · **Size:** S · **Depends on:** none
-- Status: open
+- Status: done
 
 ---
 

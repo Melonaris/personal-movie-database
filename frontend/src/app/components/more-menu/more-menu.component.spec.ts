@@ -142,7 +142,8 @@ describe('MoreMenuComponent', () => {
     await render();
     pointer(more(), 'pointerenter', 'mouse');
     await fixture.whenStable();
-    const wait = () => new Promise((r) => setTimeout(r, HOVER_CLOSE_MS + 80));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const wait = () => vi.advanceTimersByTimeAsync(HOVER_CLOSE_MS + 80);
     pointer(more(), 'pointerleave', 'mouse');
     pointer(menuItems()[0], 'pointerenter', 'mouse'); // onto the menu: stays
     await wait();
