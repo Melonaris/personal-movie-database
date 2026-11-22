@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** Step 14, sub-task 14.3 wave 4 (opus, high: R62, R55b; then wave 5). Still open: the user's backup of the real DB before the first start (runs V2–V5)
+- **Next:** Step 14, sub-task 14.3 wave 5 (sonnet, medium: R63), then the step 14 done criteria. Still open: the user's backup of the real DB before the first start (runs V2–V5)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -43,7 +43,7 @@ Steps 1 to 12 (incl. 3R and R) are done; their checklists are in [progress-archi
   - [x] wave 1 (sonnet, medium): R54, R55 items 1/2/4/5, R56, R57
   - [x] wave 2 (sonnet, medium): R58, R59
   - [x] wave 3 (opus, high): R60 (user's design), R61
-  - [ ] wave 4 (opus, high): R62, R55b
+  - [x] wave 4 (opus, high): R62, R55b
   - [ ] wave 5 (sonnet, medium): R63
 - [ ] Step 14 done criteria verified
 
@@ -90,7 +90,14 @@ Newest first. One entry per session or interruption: what was done, what is half
 
 Older notes (sessions 1 to 29) are in [progress-archive.md](archive/progress-archive.md).
 
-### Session 32: Step 14.3 waves 1 and 2 (sonnet), wave 3 (opus)
+### Session 32: Step 14.3 waves 1 and 2 (sonnet), waves 3 and 4 (opus)
+Wave 4 (opus, high): R62 (ea58577), R55b (a457506 code, 8bf459e docs and status).
+- **R62:** `ImportMapper.hiddenAt` collects every malformed `hidden` of the file (full mode only) into one 400 keyed by position (`people[1].hidden`, `entries[0].hidden`, `entries[0].tags[0].hidden`); the single-entry `toImported` takes the entry's index now (`FieldPlumbingTest` adjusted). New `ExportImportTest.aMalformedHiddenIsReportedWithItsPosition` failed before (bare `hidden` key).
+- **R55b** (the user's "picture on request", plan.md Feature 5 and residual risk 7, architecture.md "Cast (actors)"): `components/suggestion-picture` in every row of `cast-add`'s and the actor condition's suggestions (the search page names `pictureFields = ['actor']`, passed down the query groups to the condition's `pictures`); `utils/suggestion-pictures.ts` (one open thumbnail, capture-phase keys); `person-picture` got `editable` (false = view only, the stand-in no button) and is the thumbnail, so the fallback is the existing one; `models/label.model.ts` `Suggestion` (a label or an actor with `pictureUrl`); a global rule in `styles.scss` lets Material's option text fill the row. No backend change: `GET /api/people` already carried `pictureUrl` (session-filtered). New specs (`suggestion-picture`, `cast-add`, `query-condition`, `query-group`, `person-picture`) failed before (compile: the component didn't exist).
+- **Closest readings (in the review file, R55 status):** the thumbnail opens next to the icon inside the row; Escape closes the thumbnail first, the list with the next Escape; Tab reaches the icon only from a row highlighted with the arrow keys (otherwise Tab works as before, so tabbing through the form is unchanged); on the icon Enter / Space toggle, Escape closes the thumbnail (or returns to the input), Tab / Shift+Tab and the arrow keys return to the input; mouse clicks keep the focus in the input; typing or the list closing closes the thumbnail; the struck-through icon swallows its click (doesn't select the row either).
+- Manual check on a throwaway run (`spring-boot:test-run` + `npm start`, built-in browser, normal mode): icons aligned at the right, thumbnail next to the icon, broken URL → stand-in, list stays open, nothing selected, Escape / Tab / Enter / Space as described, also in the search's "actor is"; everything stopped afterwards.
+- Full backend `./mvnw test`: 469 tests, 0 failures, 5 skipped live. Frontend `npm test -- --watch=false`: normal 306 passed + 25 skipped, full 321 passed + 10 skipped, both production builds, the architecture check and the build check green.
+
 Wave 3 (opus, high; interrupted once by the usage limit after the backend part, resumed without loss): R60 with the user's design (f3baee2 backend, 9dcee88 frontend, 43cea3f docs and status), R61 (cf06c60).
 - **R60:** no TMDB role keys (`V5__cast.sql` edited in place, allowed: it has not run on the real DB; no unique index added). A TMDB role is its actor (TMDB person id) and character; `service/CharacterNames` compares ignoring case and extra spaces (one helper for the attached check, the duplicate skip and the import). Picks are `{tmdbPersonId, tmdbCharacter, character, voice}`; the diff's TMDB roles carry `attachedRoleIds` (only roles the session may see); the entry update takes `removeCast` (role ids). The frontend gets the attached state from the server and does not repeat the rule.
 - **Closest readings (plan.md Feature 5 "As built (review R60)"):** `tmdbCharacter` in the pick so the server finds TMDB's role (episode count) even when the user edited the character; the duplicate skip compares the user's character against *every* role of the entry via the link-only `CastRoleRepository.rolePairsOf` (replaces `roleKeysOf`; the ArchUnit rule, architecture.md and the one CLAUDE.md mention updated, as allowed for this wave), silently, so a hidden actor's role is never revealed; `removeCast` is a field of the existing update (`PATCH /api/entries/{id}` and `/fields`), ignored on create, and an id the session can't use (a hidden actor's role, another entry's, unknown, already removed) is skipped silently, answered like an unknown id; `WRITE_ENDPOINT_TESTS` now allows several tests per endpoint and lists the new `theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole` for both; a character TMDB repeats for one actor is one role (the first); no character equals only no character; D4 keeps "no duplicate check"; the import ignores an old v2 file's `tmdbRoleKey` (no version bump) and counts a repeated actor + character once (replaces the repeated-key rule; a D4 duplicate pair is merged by a round trip); either `addCast` or `removeCast` touches `updatedAt`.
