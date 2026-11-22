@@ -7,7 +7,7 @@ import { SimilarEntriesComponent } from './similar-entries.component';
 describe('SimilarEntriesComponent', () => {
   let fixture: ComponentFixture<SimilarEntriesComponent>;
 
-  const lotr: SimilarEntry = { id: 'e1', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, sameTmdbId: false };
+  const lotr: SimilarEntry = { id: 'e1', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, watching: false, sameTmdbId: false };
 
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
 

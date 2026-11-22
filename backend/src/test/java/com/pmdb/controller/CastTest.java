@@ -4,12 +4,18 @@ import static com.pmdb.controller.EntryApi.body;
 import static com.pmdb.controller.EntryApi.movie;
 import static com.pmdb.controller.EntryApi.ok;
 import static com.pmdb.controller.EntryApi.read;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.TmdbWireMockConfiguration;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +32,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The cast API end to end (plan.md → Feature 5, step 13): picking roles in the add flow and on the comparison screen,
@@ -49,6 +57,9 @@ class CastTest {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	WireMockServer tmdb;
 
 	EntryApi api;
 
@@ -141,7 +152,7 @@ class CastTest {
 		assertThat(sellers.get("order").asInt()).isZero();
 		assertThat(sellers.get("roles").findValuesAsString("character")).containsExactly(MANDRAKE, MUFFLEY, STRANGELOVE);
 		assertThat(sellers.get("roles").get(0).get("voice").asBoolean()).isFalse();
-		assertThat(sellers.has("profilePath")).as("no photos in the picking list").isFalse();
+		// since step 18 (U9) the picking list carries the photo path (theCastCarriesTmdbsProfilePath...)
 
 		// two roles of one actor ticked, one with the voice flag changed and its character edited
 		JsonNode created = api.createFromPreview(normal, "MOVIE", 935, Map.of("addCast",
@@ -202,6 +213,61 @@ class CastTest {
 				body().with("addCast", List.of(sellers(STRANGELOVE, null, false))).json());
 		assertThat(task.getStatus()).as(task.getContentAsString()).isEqualTo(200);
 		assertThat(cast(normal, id)).hasSize(3);
+	}
+
+	/** The cast member with this TMDB person id in a preview's or comparison screen's cast. */
+	private static JsonNode member(JsonNode cast, int tmdbPersonId) {
+		for (JsonNode m : cast) {
+			if (m.get("tmdbPersonId").asInt() == tmdbPersonId) {
+				return m;
+			}
+		}
+		throw new AssertionError("no " + tmdbPersonId + " in " + cast);
+	}
+
+	/**
+	 * Step 18 (decision U9): the preview's and the comparison screen's cast carry TMDB's profile photo path, in both
+	 * modes; none for a cast member TMDB flags adult (D3). The adult flag is set on George C. Scott in a copy of Dr.
+	 * Strangelove served under a made-up id for this test only (no recorded title has an adult cast member in its
+	 * first 20).
+	 */
+	@Test
+	void theCastCarriesTmdbsProfilePathButNotForAnAdultFlaggedMember() throws Exception {
+		String sellersPhoto = "/sCVIv2DGoC9U16anTjLwMxKBPZ.jpg";
+		String scottPhoto = "/iZON8v2ExgNzY943W0UDWXeRZrz.jpg";
+		UUID id = api.createId(normal, movie("Dr. Strangelove").known("tmdbId", 935));
+		for (Cookie session : List.of(normal, full)) {
+			for (String url : List.of("/api/tmdb/preview?type=MOVIE&tmdbId=935", "/api/entries/" + id + "/tmdb-diff")) {
+				JsonNode cast = ok(api.get(session, url)).get("cast");
+				assertThat(member(cast, 12446).get("profilePath").asString()).as(url).isEqualTo(sellersPhoto);
+				assertThat(member(cast, 862).get("profilePath").asString()).as(url).isEqualTo(scottPhoto);
+			}
+		}
+
+		JsonMapper json = JsonMapper.builder().build();
+		ObjectNode adultCast;
+		try (var in = getClass().getResourceAsStream("/wiremock/tmdb/__files/recorded/movie-935.json")) {
+			adultCast = (ObjectNode) json.readTree(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+		}
+		adultCast.put("id", 990210);
+		((ObjectNode) adultCast.get("credits").get("cast").get(1)).put("adult", true);
+		StubMapping stub = tmdb.stubFor(get(urlPathEqualTo("/3/movie/990210")).atPriority(1)
+			.willReturn(okJson(json.writeValueAsString(adultCast))));
+		try {
+			UUID adultId = api.createId(normal, movie("Dr. Strangelove (adult cast member)").known("tmdbId", 990210));
+			for (Cookie session : List.of(normal, full)) {
+				for (String url : List.of("/api/tmdb/preview?type=MOVIE&tmdbId=990210",
+						"/api/entries/" + adultId + "/tmdb-diff")) {
+					JsonNode cast = ok(api.get(session, url)).get("cast");
+					assertThat(member(cast, 12446).get("profilePath").asString()).as(url).isEqualTo(sellersPhoto);
+					assertThat(member(cast, 862).has("profilePath")).as(url).isFalse();
+					assertThat(cast.toString()).as(url).doesNotContain(scottPhoto);
+				}
+			}
+		}
+		finally {
+			tmdb.removeStub(stub);
+		}
 	}
 
 	/** The TMDB roles of Peter Sellers on the comparison screen of the entry. */

@@ -128,7 +128,7 @@ describe('AddPage', () => {
     page().setTitle('lord of the ring');
     page().checkTitle();
     expectSimilar({ title: 'lord of the ring' }).flush([
-      { id: 'x', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, sameTmdbId: false },
+      { id: 'x', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, watching: false, sameTmdbId: false },
     ]);
     await stable();
     expect(page().step()).toBe('title');
@@ -147,7 +147,7 @@ describe('AddPage', () => {
     expectSimilar({ title: 'Heat' }).flush([]);
     http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
     page().pick(HEAT_RESULT);
-    expectSimilar({ tmdbId: '949' }).flush([{ id: 'e9', type: 'MOVIE', title: 'Heat', year: 1995, sameTmdbId: true }]);
+    expectSimilar({ tmdbId: '949' }).flush([{ id: 'e9', type: 'MOVIE', title: 'Heat', year: 1995, watching: false, sameTmdbId: true }]);
     await stable();
     expect(page().step()).toBe('tmdbCheck');
     expect(el().querySelector('.similar.strong')).not.toBeNull();

@@ -15,18 +15,23 @@ import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.Tag;
+import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
+import com.pmdb.repository.WatchthroughRepository;
 import com.pmdb.repository.spec.EntrySorts;
 import com.pmdb.repository.spec.EntrySpecs;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -61,10 +66,13 @@ public class EntryService {
 
 	private final ComposerService composers;
 
+	private final WatchthroughRepository watchthroughs;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
 			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
-			ComposerService composers) {
+			ComposerService composers, WatchthroughRepository watchthroughs) {
 		this.composers = composers;
+		this.watchthroughs = watchthroughs;
 		this.entries = entries;
 		this.fieldStates = fieldStates;
 		this.labels = labels;
@@ -111,18 +119,25 @@ public class EntryService {
 				.and(EntrySpecs.hasTmdbId(tmdbId));
 			for (Entry e : entries.findAllLive(ctx, sameTmdbId, EntrySorts.BY_TITLE)) {
 				result.put(e.getId(), new SimilarEntry(e.getId(), e.getType(), e.getTitle(), e.getOriginalTitle(),
-						e.getReleaseDate(), e.isHidden(), true, 1.0));
+						e.getReleaseDate(), e.getPosterPath(), e.getStatus(), false, e.isHidden(), true, 1.0));
 			}
 		}
 		if (!t.isEmpty()) {
 			for (EntryRepository.SimilarTitle row : entries.findSimilarTitles(ctx, t,
 					type == null ? null : type.name(), SIMILAR_LIMIT)) {
 				result.putIfAbsent(row.getId(), new SimilarEntry(row.getId(), EntryType.valueOf(row.getType()),
-						row.getTitle(), row.getOriginalTitle(), row.getReleaseDate(), row.getHidden(), false,
-						row.getScore()));
+						row.getTitle(), row.getOriginalTitle(), row.getReleaseDate(), row.getPosterPath(),
+						row.getStatus() == null ? null : EntryStatus.valueOf(row.getStatus()), false, row.getHidden(),
+						false, row.getScore()));
 			}
 		}
-		return List.copyOf(result.values());
+		// watching: an IN_PROGRESS watchthrough, read through the entry like every watch row (entryVisibleTo)
+		Set<UUID> watching = watchthroughs.statuses(ctx, result.keySet())
+			.stream()
+			.filter(r -> r.status() == WatchthroughStatus.IN_PROGRESS)
+			.map(WatchthroughRepository.StatusRow::entryId)
+			.collect(Collectors.toSet());
+		return result.values().stream().map(s -> s.withWatching(watching.contains(s.id()))).toList();
 	}
 
 	/**

@@ -1,7 +1,7 @@
 /** Mirrors the backend's TMDB DTOs (controller/dto/tmdb) and the duplicate-check result. */
 import { TmdbCastMember } from './cast.model';
 import { EntryType } from './field.model';
-import { SeriesStatus } from './entry.model';
+import { EntryStatus, SeriesStatus } from './entry.model';
 
 /** One season of a series with its episode count. */
 export interface Season {
@@ -81,7 +81,8 @@ export interface TmdbDiff {
 }
 
 /**
- * A possible duplicate from GET /api/entries/similar. `sameTmdbId`: the stronger warning (same TMDB id).
+ * A possible duplicate from GET /api/entries/similar. `sameTmdbId`: the stronger warning (same TMDB id). Since step
+ * 18: the entry's `posterPath` and `status` (absent when it has none) and `watching` (an IN_PROGRESS watchthrough).
  */
 export interface SimilarEntry {
   id: string;
@@ -89,5 +90,8 @@ export interface SimilarEntry {
   title: string;
   originalTitle?: string;
   year?: number;
+  posterPath?: string;
+  status?: EntryStatus;
+  watching: boolean;
   sameTmdbId: boolean;
 }

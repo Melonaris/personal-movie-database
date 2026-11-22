@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -150,6 +151,59 @@ class DuplicateCheckTest {
 		JsonNode afterwards = similarJson(normal, "type=MOVIE&tmdbId=120");
 		assertThat(afterwards).singleElement();
 		assertThat(afterwards.get(0).has("hidden")).isFalse();
+	}
+
+	@Test
+	void eachMatchCarriesItsPosterStatusAndWatchingOnBothPaths() throws Exception {
+		UUID lost = api.createId(normal, series("Lost").known("tmdbId", 4607).known("posterPath", "/lost.jpg"));
+		assertThat(api.send(normal, HttpMethod.POST, "/api/entries/" + lost + "/watchthroughs", null).getStatus())
+			.isEqualTo(201);
+		String lostStatus = read(api.entry(normal, lost)).get("status").asString();
+		api.createId(normal, movie("Lost Highway"));
+		api.createId(normal, series("Lost Girl").unknown("status"));
+		for (Cookie session : List.of(normal, full)) {
+			JsonNode byTmdbId = similarJson(session, "type=SERIES&tmdbId=4607");
+			assertThat(byTmdbId).singleElement().satisfies(n -> {
+				assertThat(n.get("posterPath").asString()).isEqualTo("/lost.jpg");
+				assertThat(n.get("status").asString()).isEqualTo(lostStatus);
+				assertThat(n.get("watching").asBoolean()).isTrue();
+			});
+			JsonNode byTitle = similarJson(session, title("Lost"));
+			for (JsonNode n : byTitle) {
+				switch (n.get("title").asString()) {
+					case "Lost" -> {
+						assertThat(n.get("posterPath").asString()).isEqualTo("/lost.jpg");
+						assertThat(n.get("status").asString()).isEqualTo(lostStatus);
+						assertThat(n.get("watching").asBoolean()).isTrue();
+					}
+					case "Lost Highway" -> {
+						assertThat(n.has("posterPath")).isFalse();
+						assertThat(n.get("status").asString()).isEqualTo("WATCHED");
+						assertThat(n.get("watching").asBoolean()).isFalse();
+					}
+					case "Lost Girl" -> {
+						assertThat(n.has("status")).isFalse();
+						assertThat(n.get("watching").asBoolean()).isFalse();
+					}
+					default -> throw new AssertionError("unexpected match " + n);
+				}
+			}
+			assertThat(titles(byTitle)).contains("Lost", "Lost Highway", "Lost Girl");
+		}
+	}
+
+	@Test
+	void aHiddenWatchedSeriesNeverShowsItsPosterOrWatchingInNormalMode() throws Exception {
+		UUID hidden = api.createId(full,
+				series("Twin Peaks").with("hidden", true).known("tmdbId", 1920).known("posterPath", "/tp.jpg"));
+		assertThat(api.send(full, HttpMethod.POST, "/api/entries/" + hidden + "/watchthroughs", null).getStatus())
+			.isEqualTo(201);
+		for (String q : List.of(title("Twin Peaks"), "type=SERIES&tmdbId=1920")) {
+			MockHttpServletResponse r = similar(normal, q);
+			assertThat(r.getContentAsString()).as(q).isEqualTo("[]");
+			assertThat(similarJson(full, q)).singleElement()
+				.satisfies(n -> assertThat(n.get("watching").asBoolean()).isTrue());
+		}
 	}
 
 	@Test

@@ -49,11 +49,15 @@ export interface TmdbRole {
   attachedRoleIds?: string[];
 }
 
-/** One actor of TMDB's cast with its roles (the first 20 by billing order). */
+/**
+ * One actor of TMDB's cast with its roles (the first 20 by billing order). `profilePath` (step 18, U9): TMDB's photo
+ * path, absent when TMDB has none or flags the actor adult.
+ */
 export interface TmdbCastMember {
   tmdbPersonId: number;
   name: string;
   order?: number;
+  profilePath?: string;
   roles: TmdbRole[];
 }
 

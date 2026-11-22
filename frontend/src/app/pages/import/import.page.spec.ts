@@ -22,7 +22,7 @@ describe('ImportPage', () => {
       {
         index: 1,
         title: 'Heat',
-        matches: [{ id: 'abc', type: 'MOVIE', title: 'Heat', year: 1995, sameTmdbId: true }],
+        matches: [{ id: 'abc', type: 'MOVIE', title: 'Heat', year: 1995, watching: false, sameTmdbId: true }],
       },
     ],
   };

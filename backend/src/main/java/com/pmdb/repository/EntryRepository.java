@@ -64,6 +64,10 @@ public interface EntryRepository extends JpaRepository<Entry, UUID>, JpaSpecific
 
 		LocalDate getReleaseDate();
 
+		String getPosterPath();
+
+		String getStatus();
+
 		boolean getHidden();
 
 		double getScore();
@@ -83,7 +87,8 @@ public interface EntryRepository extends JpaRepository<Entry, UUID>, JpaSpecific
 	/** Use {@link #findSimilarTitles}: this one only filters hidden entries through {@code fullAccess}. */
 	@Query(nativeQuery = true, value = """
 			select e.id as id, e.type as type, e.title as title, e.original_title as originalTitle,
-			       e.release_date as releaseDate, e.hidden as hidden,
+			       e.release_date as releaseDate, e.poster_path as posterPath, e.status as status,
+			       e.hidden as hidden,
 			       greatest(similarity(e.title, :title), coalesce(similarity(e.original_title, :title), 0)) as score
 			from entry e
 			where e.deleted_at is null

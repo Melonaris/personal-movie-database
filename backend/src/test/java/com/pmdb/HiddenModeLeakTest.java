@@ -967,6 +967,11 @@ class HiddenModeLeakTest {
 	// an unknown id"; "person DTOs have no hidden property". More in CastTest and CastServiceTest.
 	// -----------------------------------------------------------------------------------------------------------------
 
+	/** TMDB's profile photo paths of Al Pacino (hidden actor here) and Henry Rollins in the Heat (949) fixture. */
+	private static final String PACINO_PROFILE = "/m8HAAjq1T75JypKk0v1FFQn4ysZ.jpg";
+
+	private static final String ROLLINS_PROFILE = "/2E0cZdoJsdt1Lv4waG3s6fsfJeU.jpg";
+
 	@Test
 	void actorsNormalModeCannotSeeAreInNoCastPreviewOrComparisonScreen() throws Exception {
 		MockHttpServletResponse heat = api.get(normal, "/api/entries/" + visibleMovie + "/cast");
@@ -981,8 +986,14 @@ class HiddenModeLeakTest {
 			assertThat(normalCast).as(url).hasSize(20);
 			assertThat(normalCast.findValuesAsString("name")).as(url).doesNotContain("Al Pacino").contains("Henry Rollins");
 			assertThat(normalCast.toString()).as(url).doesNotContain(PACINO_CHARACTER);
+			// step 18 (U9): the cast carries TMDB's photo path, never the hidden actor's
+			assertThat(normalCast.findValuesAsString("profilePath")).as(url)
+				.doesNotContain(PACINO_PROFILE)
+				.contains(ROLLINS_PROFILE);
+			assertThat(normalCast.toString()).as(url).doesNotContain(PACINO_PROFILE);
 			var fullCast = read(api.get(full, url)).get("cast");
 			assertThat(fullCast.get(0).get("name").asString()).as(url).isEqualTo("Al Pacino");
+			assertThat(fullCast.get(0).get("profilePath").asString()).as(url).isEqualTo(PACINO_PROFILE);
 		}
 		assertThat(api.get(normal, "/api/entries/" + visibleMovie + "/tmdb-diff").getContentAsString())
 			.as("no role is attached in normal mode (the hidden actor's role is the entry's only one)")
