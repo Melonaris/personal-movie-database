@@ -254,6 +254,14 @@ describe('EntryFormComponent: the trailer (step 16)', () => {
     expect(host.saved()).toEqual({ title: 'Heat 2' });
   });
 
+  it('a bare video key goes through the Save button: the browser does not validate the form (review R81)', async () => {
+    await render({ title: known('Heat') });
+    expect((el().querySelector('form') as HTMLFormElement).noValidate).toBe(true);
+    await type('dQw4w9WgXcQ');
+    (el().querySelector('button[type=submit]') as HTMLButtonElement).click();
+    expect(host.saved()).toEqual({ trailer: 'dQw4w9WgXcQ' });
+  });
+
   it('refuses to save a link that is not YouTube', async () => {
     await render({ title: known('Heat') });
     await type('https://vimeo.com/76979871');
@@ -405,6 +413,25 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     await type('[data-row=status] input[name=currentEpisode]', '3');
     expect(row('status').querySelector('[data-error-for=status]')).toBeNull();
     expect(form().submit()).toBe(true);
+  });
+
+  it("a rating or season out of range reaches the form's own message under the row, not the browser's (R81)", async () => {
+    await render('SERIES');
+    const create = () => (el().querySelector('button[type=submit]') as HTMLButtonElement).click();
+    fillTheRest();
+    await type('[data-row=rating] input[type=number]', '11');
+    create();
+    fixture.detectChanges();
+    expect(row('rating').querySelector('[data-error-for=rating]')?.textContent).toContain('at most 10');
+    expect(host.created()).toBeNull();
+
+    await type('[data-row=rating] input[type=number]', '8');
+    await pick('WATCHING');
+    await type('[data-row=status] input[name=currentSeason]', '0');
+    create();
+    fixture.detectChanges();
+    expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('whole numbers from 1');
+    expect(host.created()).toBeNull();
   });
 
   it('Watched sends no start', async () => {

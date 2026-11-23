@@ -511,6 +511,19 @@ describe('TmdbCheckComponent: the trailer (step 16)', () => {
     expect(t.ctx.emitted[1].unknownFields).toEqual(['trailer']);
   });
 
+  it('off, a bare video key goes through Next: the browser does not validate the form (review R81)', async () => {
+    await render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' });
+    expect((t.el().querySelector('form') as HTMLFormElement).noValidate).toBe(true);
+    toggle('trailer')!.click();
+    await stable();
+    control('trailer').value = 'dQw4w9WgXcQ';
+    control('trailer').dispatchEvent(new Event('input'));
+    await stable();
+    (t.el().querySelector('button.next') as HTMLButtonElement).click();
+    expect(t.ctx.emitted.length).toBe(1);
+    expect(t.ctx.emitted[0].trailer).toBe('dQw4w9WgXcQ');
+  });
+
   it('without a TMDB trailer: an empty input with just the Unknown tick, no switch, nothing sent', async () => {
     await render(HEAT_PREVIEW);
     expect(row('trailer').tmdb).toBeUndefined();
@@ -594,6 +607,26 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     await type(inputs()[1], '30');
     expect(cmp().submit()).toBe(true);
     expect(t.ctx.results[0].start).toEqual({ currentSeason: 9, currentEpisode: 30 });
+  });
+
+  it("a rating of 11 or a season 0 gets the form's own message under the row through Next (review R81)", async () => {
+    await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, RATING]);
+    const next = () => (t.el().querySelector('button.next') as HTMLButtonElement).click();
+    const rating = rowEl('rating').querySelector('input:not([type=checkbox])') as HTMLInputElement;
+    await type(rating, '11');
+    next();
+    await stable();
+    expect(rowEl('rating').querySelector('[data-error-for=rating]')?.textContent).toContain('at most 10');
+    await type(rating, '8');
+    cmp().setStatus('WATCHING');
+    await stable();
+    await type(inputs()[0], '0');
+    next();
+    await stable();
+    expect(rowEl('status').querySelector('[data-error-for=status]')?.textContent?.trim()).toBe(
+      'Season and episode must be whole numbers from 1.',
+    );
+    expect(t.ctx.emitted).toEqual([]);
   });
 
   it('the inputs are absent without Watching', async () => {

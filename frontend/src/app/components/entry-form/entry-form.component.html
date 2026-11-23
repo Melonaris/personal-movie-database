@@ -1,4 +1,4 @@
-<form class="entry-form" (submit)="$event.preventDefault(); submit()">
+<form class="entry-form" novalidate (submit)="$event.preventDefault(); submit()">
   @for (f of formFields(); track f.key) {
     <div class="row" [attr.data-row]="f.key" [class.tall]="f.widget === 'textarea'">
       <span class="row-label">{{ f.label }}</span>

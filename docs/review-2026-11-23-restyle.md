@@ -34,7 +34,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** the plan's "same row style" as Check; the two create paths look different in the same dialog.
 - **Fix:** drop `max-width` from `.entry-form` and set it where the form is a page block: the detail page's and the Tasks page's host of `app-entry-form` (`app-entry-form { display: block; max-width: 720px; }` in `detail.page.scss` / `tasks.page.scss`). Check at 1280 px and 375 px (manual or the next throwaway run).
 - **Severity:** bug (layout) · **Size:** S · **Decision:** no
-- Status: done (`review R80: the entry form's width cap moves to the page hosts`; checked in the browser with R81)
+- Status: done (`review R80: the entry form's width cap moves to the page hosts`; checked on a throwaway run: Add by hand's form fills the dialog's pane at 1280 px (897 of 897 px) and at 375 px with no sideways scroll, the entry page's edit form is 720 px)
 
 ### R81: The browser's own form validation blocks a bare trailer key and hides the forms' messages
 - **Where:** `<form>` without `novalidate` in `components/tmdb-check/tmdb-check.component.html` 1 and `components/entry-form/entry-form.component.html` 1 (no `FormsModule`, so Angular adds no `novalidate`); the constraints `type="url"` in `components/trailer-input/trailer-input.component.html` 8, `[attr.min]` / `[attr.max]` in `components/value-or-unknown/value-or-unknown.component.html` 75–76, `min="1"` in `components/start-progress/start-progress.component.html` 8 and 24.
@@ -42,7 +42,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** a value the app accepts can't be submitted; errors are meant to sit under their rows (plan.md Feature 9, Check "errors under their rows").
 - **Fix:** `novalidate` on both forms (keeps `type`, `min`, `max`, `inputmode` for the keyboard and the spinner). Specs: the forms have `noValidate`; a bare key in the trailer row is sent as the key (already true through `submit()`). Check in the browser: a bare key, rating 11 and season 0 show the form's own messages.
 - **Severity:** bug · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R81: novalidate on the Check step's and the entry form's forms`; jsdom runs the interactive validation on a submit button's click, so the new specs fail without `novalidate`; checked on a throwaway run: Add by hand saved a bare key, rating 11 and season 0 showed the form's messages under their rows)
 
 ---
 
