@@ -42,6 +42,7 @@
       }
     </nav>
   }
+  <app-shell-extras [loggedIn]="loggedIn()" (run)="runExtra($event)" />
   <span class="spacer"></span>
   @if (loggedIn()) {
     <button mat-button type="button" class="logout" (click)="logout()">Logout</button>

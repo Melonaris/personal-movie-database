@@ -1,10 +1,17 @@
 // Frontend layer rules of docs/architecture.md (review R28). Plain Node, no dependency.
 // Run by `npm test` (via "pretest") and by the Docker build; exits 1 and names the file and rule for every violation.
+// `--project <dir>` checks another copy of the frontend (its src/ and angular.json): the self-test
+// (scripts/check-scripts.test.mjs) plants violations in a throwaway copy.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
+const projectArg = process.argv.indexOf('--project');
+const project =
+  projectArg > 0
+    ? path.resolve(process.argv[projectArg + 1])
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.join(project, 'src', 'app');
 
 /** All files under dir, as paths relative to `root` with forward slashes. */
 function walk(dir) {
@@ -69,11 +76,14 @@ for (const file of sources) {
         pageImporters.get(page).add(ownPage);
       }
     }
-    // HttpClient only in services/*.service.ts (and their full-build files *.service.full.ts, step 13) and app.config.ts.
+    // HttpClient only in services/*.service.ts (and their full-build files *.service.full.ts, step 13, and demo-build
+    // files *.service.demo.ts, step 19) and app.config.ts.
     if (spec === '@angular/common/http' && /\bHttpClient\b/.test(text) && !isSpec(file)) {
-      const service = file.endsWith('.service.ts') || file.endsWith('.service.full.ts');
+      const service = /\.service(?:\.full|\.demo)?\.ts$/.test(file);
       const allowed = (folder === 'services' && service) || file === 'app.config.ts';
-      if (!allowed) fail(file, 'HttpClient is only used in services/*.service.ts / *.service.full.ts (and app.config.ts)');
+      if (!allowed) {
+        fail(file, 'HttpClient is only used in services/*.service.ts / *.service.full.ts / *.service.demo.ts (and app.config.ts)');
+      }
     }
     const target = targetFolder(file, spec);
     // Components, utils and models never import from services/.
@@ -100,14 +110,47 @@ for (const [page, importers] of pageImporters) {
 
 // Nothing outside the full-build files names one: no import, dynamic import, templateUrl, styleUrl or Sass @use of a
 // `.full` file (specs included); code and specs use the stand-in, the full configuration swaps it in (review R51).
+// The same for the demo-build files (`.demo`, step 19): only demo files name one, the demo configurations swap it in.
 const FULL_FILE = /\.full\.(?:ts|html|scss|css)$/;
 const FULL_REFERENCE = /['"]([^'"\n]*\.full(?:\.(?:ts|html|scss|css))?)['"]/g;
+const DEMO_FILE = /\.demo\.(?:ts|html|scss|css)$/;
+const DEMO_REFERENCE = /['"]([^'"\n]*\.demo(?:\.(?:ts|html|scss|css))?)['"]/g;
 const srcRoot = path.join(root, '..');
 const srcFiles = walk(srcRoot).map((f) => path.relative(srcRoot, path.join(root, f)).split(path.sep).join('/'));
-for (const file of srcFiles.filter((f) => /\.(?:ts|html|scss|css)$/.test(f) && !FULL_FILE.test(f))) {
-  for (const match of fs.readFileSync(path.join(srcRoot, file), 'utf8').matchAll(FULL_REFERENCE)) {
-    fail(`src/${file}`, `names ${match[1]}, a full-build file; use the stand-in (the full configuration replaces it)`);
+for (const file of srcFiles.filter((f) => /\.(?:ts|html|scss|css)$/.test(f))) {
+  const text = fs.readFileSync(path.join(srcRoot, file), 'utf8');
+  if (!FULL_FILE.test(file)) {
+    for (const match of text.matchAll(FULL_REFERENCE)) {
+      fail(`src/${file}`, `names ${match[1]}, a full-build file; use the stand-in (the full configuration replaces it)`);
+    }
   }
+  if (!DEMO_FILE.test(file)) {
+    for (const match of text.matchAll(DEMO_REFERENCE)) {
+      fail(`src/${file}`, `names ${match[1]}, a demo-build file; use the stand-in (the demo configurations replace it)`);
+    }
+  }
+}
+
+// No demo marker in shared code (step 19, docs/architecture.md → "Demo build"): the word `demo`, ignoring case, is
+// under src/ only in the demo files and their specs (`*.demo.spec.ts`, the demo variant's cases), never in another
+// file's name or text (any file type), so nothing shared can carry it into the real builds. No allowlist.
+const DEMO_MARKER = /demo/i;
+const isDemoSource = (f) => DEMO_FILE.test(f) || f.endsWith('.demo.spec.ts');
+for (const file of srcFiles.filter((f) => !isDemoSource(f))) {
+  if (DEMO_MARKER.test(file)) {
+    fail(`src/${file}`, 'demo marker in the file name; demo code goes only into .demo files');
+  }
+  fs.readFileSync(path.join(srcRoot, file), 'latin1')
+    .split('\n')
+    .forEach((line, i) => {
+      if (DEMO_MARKER.test(line)) fail(`src/${file}:${i + 1}`, 'demo marker in shared code; demo code and text go only into .demo files');
+    });
+}
+
+// A file belongs to one variant: none is both a full-build and a demo-build file.
+const nameParts = (f) => path.posix.basename(f).split('.');
+for (const file of srcFiles.filter((f) => nameParts(f).includes('full') && nameParts(f).includes('demo'))) {
+  fail(`src/${file}`, 'is both a full-build and a demo-build file');
 }
 
 // No colour value in a stylesheet outside src/styles/ (step 18.3, decision U6): every colour is a token of
@@ -144,8 +187,9 @@ for (const file of srcFiles.filter((f) => /\.(?:html|ts)$/.test(f) && !f.endsWit
 
 // Every full-build file has its normal stand-in and is one of the full configuration's fileReplacements, and every
 // replacement names existing files (docs/architecture.md → "Normal and full build").
-const angular = JSON.parse(fs.readFileSync(path.join(root, '..', '..', 'angular.json'), 'utf8'));
-const replacements = angular.projects.frontend.architect.build.configurations.full.fileReplacements;
+const angular = JSON.parse(fs.readFileSync(path.join(project, 'angular.json'), 'utf8'));
+const configurations = angular.projects.frontend.architect.build.configurations;
+const replacements = configurations.full.fileReplacements;
 const inApp = (p) => p.replace(/^src\/app\//, '');
 const replaced = new Map(replacements.map((r) => [inApp(r.with), inApp(r.replace)]));
 for (const file of sources.filter((f) => f.endsWith('.full.ts'))) {
@@ -158,15 +202,65 @@ for (const [withFile, replace] of replaced) {
     fail('angular.json', `a full fileReplacement names a missing file (${replace} → ${withFile})`);
   }
 }
-// ... and no other option (styles, scripts, assets, other configurations, serve, test) names a full-build file.
-function fullFilesNamed(value, at) {
-  if (value === replacements) return [];
-  if (typeof value === 'string') return /\.full(?:\.|$)/.test(value) ? [`${at}: ${value}`] : [];
-  if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => fullFilesNamed(v, `${at}.${k}`));
+
+// The demo build (step 19, docs/architecture.md → "Demo build"): two configurations, `demo` (the normal build plus the
+// demo files) and `full-demo` (the full build plus the demo files). Angular replaces a fileReplacements list when
+// configurations are combined, so `full-demo` repeats the full list; it must be exactly the full list followed by the
+// demo list. Every demo-build file has its stand-in and is in both demo configurations; the demo list holds only
+// demo-build files, and no stand-in is replaced by both a full-build and a demo-build file.
+const demoReplacements = configurations.demo?.fileReplacements;
+const fullDemoReplacements = configurations['full-demo']?.fileReplacements;
+if (!Array.isArray(demoReplacements) || !Array.isArray(fullDemoReplacements)) {
+  fail('angular.json', 'needs the build configurations demo and full-demo, each with fileReplacements');
+} else {
+  const pair = (r) => `${r.replace} → ${r.with}`;
+  const expected = [...replacements, ...demoReplacements].map(pair);
+  const actual = fullDemoReplacements.map(pair);
+  if (expected.length !== actual.length || expected.some((p, i) => p !== actual[i])) {
+    fail('angular.json', "full-demo's fileReplacements must be exactly the full configuration's list followed by demo's");
+  }
+  for (const [name, list] of [['demo', demoReplacements], ['full-demo', fullDemoReplacements]]) {
+    for (const r of list) {
+      if (!files.includes(inApp(r.with)) || !files.includes(inApp(r.replace))) {
+        fail('angular.json', `a ${name} fileReplacement names a missing file (${pair(r)})`);
+      }
+    }
+  }
+  for (const r of demoReplacements) {
+    if (!/\.demo\.ts$/.test(r.with) || r.with.replace(/\.demo\.ts$/, '.ts') !== r.replace) {
+      fail('angular.json', `a demo fileReplacement must replace a stand-in by its own .demo.ts file (${pair(r)})`);
+    }
+  }
+  const fullStandIns = new Set(replacements.map((r) => r.replace));
+  for (const r of demoReplacements.filter((r) => fullStandIns.has(r.replace))) {
+    fail('angular.json', `${r.replace} is replaced in both the full and the demo configuration; a slot is one or the other`);
+  }
+  const inDemo = new Map(demoReplacements.map((r) => [inApp(r.with), inApp(r.replace)]));
+  const inFullDemo = new Map(fullDemoReplacements.map((r) => [inApp(r.with), inApp(r.replace)]));
+  for (const file of sources.filter((f) => f.endsWith('.demo.ts'))) {
+    const standIn = file.replace(/\.demo\.ts$/, '.ts');
+    if (!files.includes(standIn)) fail(file, `has no stand-in ${standIn}`);
+    if (inDemo.get(file) !== standIn) fail(file, `is not in the demo configuration's fileReplacements (for ${standIn})`);
+    if (inFullDemo.get(file) !== standIn) fail(file, `is not in the full-demo configuration's fileReplacements (for ${standIn})`);
+  }
+}
+
+// ... and no other option (styles, scripts, assets, other configurations, serve, test) names a full-build or a
+// demo-build file: full-build files only in full's and full-demo's lists, demo-build files only in demo's and full-demo's.
+function filesNamed(value, at, marker, allowed) {
+  if (allowed.includes(value)) return [];
+  if (typeof value === 'string') return marker.test(value) ? [`${at}: ${value}`] : [];
+  if (value && typeof value === 'object') {
+    return Object.entries(value).flatMap(([k, v]) => filesNamed(v, `${at}.${k}`, marker, allowed));
+  }
   return [];
 }
-for (const hit of fullFilesNamed(angular.projects.frontend.architect, 'architect')) {
-  fail('angular.json', `names a full-build file outside the full configuration's fileReplacements (${hit})`);
+const architect = angular.projects.frontend.architect;
+for (const hit of filesNamed(architect, 'architect', /\.full(?:\.|$)/, [replacements, fullDemoReplacements])) {
+  fail('angular.json', `names a full-build file outside the full and full-demo configurations' fileReplacements (${hit})`);
+}
+for (const hit of filesNamed(architect, 'architect', /\.demo(?:\.|$)/, [demoReplacements, fullDemoReplacements])) {
+  fail('angular.json', `names a demo-build file outside the demo and full-demo configurations' fileReplacements (${hit})`);
 }
 
 // Every page and component folder has .ts, .html, .scss and .spec.ts.

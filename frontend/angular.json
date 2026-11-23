@@ -88,6 +88,76 @@
                   "with": "src/app/testing/build-variant.full.ts"
                 }
               ]
+            },
+            "demo": {
+              "outputPath": "dist/frontend-demo",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/components/login-extras/login-extras.component.ts",
+                  "with": "src/app/components/login-extras/login-extras.component.demo.ts"
+                },
+                {
+                  "replace": "src/app/components/shell-extras/shell-extras.component.ts",
+                  "with": "src/app/components/shell-extras/shell-extras.component.demo.ts"
+                },
+                {
+                  "replace": "src/app/services/shell-extras.service.ts",
+                  "with": "src/app/services/shell-extras.service.demo.ts"
+                },
+                {
+                  "replace": "src/app/testing/extras-variant.ts",
+                  "with": "src/app/testing/extras-variant.demo.ts"
+                }
+              ]
+            },
+            "full-demo": {
+              "outputPath": "dist/frontend-full-demo",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/components/entry-options/entry-options.component.ts",
+                  "with": "src/app/components/entry-options/entry-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/item-badge/item-badge.component.ts",
+                  "with": "src/app/components/item-badge/item-badge.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/list-options/list-options.component.ts",
+                  "with": "src/app/components/list-options/list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/person-options/person-options.component.ts",
+                  "with": "src/app/components/person-options/person-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/services/person-options.service.ts",
+                  "with": "src/app/services/person-options.service.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/entry-options.ts",
+                  "with": "src/app/utils/entry-options.full.ts"
+                },
+                {
+                  "replace": "src/app/testing/build-variant.ts",
+                  "with": "src/app/testing/build-variant.full.ts"
+                },
+                {
+                  "replace": "src/app/components/login-extras/login-extras.component.ts",
+                  "with": "src/app/components/login-extras/login-extras.component.demo.ts"
+                },
+                {
+                  "replace": "src/app/components/shell-extras/shell-extras.component.ts",
+                  "with": "src/app/components/shell-extras/shell-extras.component.demo.ts"
+                },
+                {
+                  "replace": "src/app/services/shell-extras.service.ts",
+                  "with": "src/app/services/shell-extras.service.demo.ts"
+                },
+                {
+                  "replace": "src/app/testing/extras-variant.ts",
+                  "with": "src/app/testing/extras-variant.demo.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -115,6 +185,9 @@
           "configurations": {
             "full": {
               "buildTarget": "frontend:build:development,full"
+            },
+            "demo": {
+              "buildTarget": "frontend:build:development,demo"
             }
           }
         }

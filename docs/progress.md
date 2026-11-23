@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 19 (demo mode): design approved (2026-11-23, Z1 tmpfs, Z2 passwords and DB credentials as text plus the buttons). Next: 19.1. Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 19 (demo mode): 19.1 done (frontend demo configurations, slots, checks). Next: 19.2 (backend demo source folder, opus, high). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -18,7 +18,7 @@ Steps 1 to 18 (incl. 3R and R) are done; their checklists are in [progress-archi
 
 ### Step 19: Demo mode
 - [x] 19.0 Design approved by the user 2026-11-23: Z1 tmpfs; Z2 passwords, the wrong password and the demo DB credentials as text, plus the buttons
-- [ ] 19.1 Frontend demo configurations, slots, architecture and build check rules (opus, high)
+- [x] 19.1 Frontend demo configurations, slots, architecture and build check rules (opus, high)
 - [ ] 19.2 Backend demo source folder, Maven profile, Dockerfile demo target, ArchitectureTest and leak test coverage (opus, high)
 - [ ] 19.3 Startup guard, no demo in the real jar and builds (opus, high)
 - [ ] 19.4 Compose services `db-demo` / `app-demo`, `docker/demo.env` (sonnet, medium)
@@ -68,6 +68,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 60 (step 19.1; opus, high):** `angular.json` `demo` / `full-demo` build configurations and a `demo` test configuration (`development,demo`). Checked: `production,full,demo` drops the full files (no "Only hidden" in its output), so `full-demo` repeats the full list. The slots `login-extras`, `shell-extras`, `services/shell-extras.service`, `testing/extras-variant` (stand-ins plus demo files; the demo components show only the "Demo" label). npm scripts; `check-architecture.mjs` and `check-build.mjs` rules; the self-test `scripts/check-scripts.test.mjs` (20 cases, in `pretest`). Closest readings: (1) the demo variant's spec cases live in `<name>.demo.spec.ts` files (`describe.runIf(EXTRAS_BUILD)`), which count as demo files for the marker rule only; shared specs have no demo marker. (2) `ShellExtrasService.run` returns `Promise<void>`, and the demo service already has the three helpers (reset, logout, expire) with a spec, so 19.6 adds only the menu and buttons. (3) `login-extras` sits between the heading and the `<form>` (above the password field, outside the form). (4) The architecture check's stand-in comments point to architecture.md → "Frontend", since a stand-in must not name the demo. (5) `--demo` warns "allowlist entry no longer needed" for `Full (hidden)` until 19.6 adds the button. `npm test -- --watch=false` green: architecture check (197 files), self-test 20/20, normal 780 passed + 35 skipped, full 796 + 19, demo 783 + 32, both real builds plus build check (no demo marker), both demo builds plus `--demo`. `docs/future-features.md` has uncommitted edits from the user, left untouched.
 - **Session 59 (step 19 design; coordinator, opus):** from `docs/prompts/feature-demo-mode.md`. Design written (plan.md Feature 10, architecture.md "Demo build", build-steps.md step 19), nothing built. Adjustment to the prompt: two demo Angular configurations, `demo` and `full-demo`, because Angular replaces (does not merge) `fileReplacements` when configurations are combined; the architecture check proves `full-demo` = full + demo. Sub-task split as in the prompt, reordered so the seed (with the reset endpoint) comes before the login buttons and the menu, plus 19.8 for the manual check. Waiting for approval and Z1 / Z2.
 - **Session 58 (step 18.18, docs as built, full suites, archive; sonnet):** review wave 4 (R93–R95) applied; plan.md and architecture.md no longer say "planned" or "being built" for step 18; one dev server at a time noted in commands.md and CLAUDE.md. Step 18 (checklist, notes, description, review file, prompt) archived. Full suites green: backend `./mvnw test` 583 tests, 0 failures, 5 skipped; frontend `npm test -- --watch=false`: architecture check (183 files), normal 772 passed + 29 skipped, full 788 passed + 13 skipped, both production builds, build check (43 normal and 43 full files, 24 only in full).
 

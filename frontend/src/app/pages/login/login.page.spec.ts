@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { LoginExtrasComponent } from '../../components/login-extras/login-extras.component';
 import { SESSION_CHANNEL } from '../../services/auth.service';
 import { PageLoadService } from '../../services/page-load.service';
 import { LoginPage } from './login.page';
@@ -59,6 +61,21 @@ describe('LoginPage', () => {
     await submit('right', 204);
     expect(load).toHaveBeenCalledExactlyOnceWith('/');
     expect(el().querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('submits a password from the slot above the field through its own login', async () => {
+    const extras = fixture.debugElement.query(By.directive(LoginExtrasComponent)).componentInstance as LoginExtrasComponent;
+    const input = el().querySelector('input[type=password]') as HTMLInputElement;
+    const submit = vi.spyOn(fixture.componentInstance, 'submit');
+    extras.submitWith.emit('from-slot');
+    await fixture.whenStable();
+    expect(submit).toHaveBeenCalledOnce();
+    expect(input.value).toBe('from-slot');
+    const req = http.expectOne('/api/auth/login');
+    expect(req.request.body).toEqual({ password: 'from-slot' });
+    req.flush(null, { status: 401, statusText: '401' });
+    await vi.waitFor(() => expect(el().querySelector('[role=alert]')?.textContent).toContain('Wrong password'));
+    expect(input.value).toBe('');
   });
 
   it('stays on the page after a wrong password', async () => {

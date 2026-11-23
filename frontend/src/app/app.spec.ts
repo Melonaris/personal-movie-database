@@ -2,10 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, DeferBlockBehavior, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
+import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
+import { ShellExtrasService } from './services/shell-extras.service';
 
 @Component({ template: '' })
 class Stub {}
@@ -99,6 +102,29 @@ describe('App', () => {
       }
       expect((el().querySelector('.nav-library') as HTMLElement).getAttribute('href')).toBe('/');
       expect((el().querySelector('.nav-tasks') as HTMLElement).getAttribute('href')).toBe('/tasks');
+    });
+  });
+
+  describe('the slot before the spacer (app-shell-extras)', () => {
+    const slot = () => fixture.debugElement.query(By.directive(ShellExtrasComponent));
+
+    it('sits in the toolbar before the spacer and gets whether a session is logged in', async () => {
+      fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect(el().querySelector('mat-toolbar app-shell-extras + .spacer')).not.toBeNull();
+      expect((slot().componentInstance as ShellExtrasComponent).loggedIn()).toBe(false);
+      fixture.destroy();
+      await loggedIn();
+      expect((slot().componentInstance as ShellExtrasComponent).loggedIn()).toBe(true);
+    });
+
+    it('hands every id the slot emits to ShellExtrasService.run', async () => {
+      const run = vi.spyOn(TestBed.inject(ShellExtrasService), 'run').mockResolvedValue();
+      await loggedIn();
+      const extras = slot().componentInstance as ShellExtrasComponent;
+      extras.run.emit('first');
+      extras.run.emit('second');
+      expect(run.mock.calls).toEqual([['first'], ['second']]);
     });
   });
 

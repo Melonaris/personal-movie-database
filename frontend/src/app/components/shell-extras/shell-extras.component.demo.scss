@@ -1,0 +1,17 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+.demo-label {
+  padding: 2px 10px;
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-pill-watching-bg);
+  color: var(--pmdb-pill-watching-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

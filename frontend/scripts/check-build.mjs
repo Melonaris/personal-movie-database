@@ -5,13 +5,25 @@
 //  - a normal-build file that names a file only the full build has
 //  - a source map (a .map file or a sourceMappingURL comment) in either build
 //  - a file name both builds use with different content (the server would serve one session the other's file)
+//  - a demo marker (`demo`, ignoring case) in either build's files or file names (step 19: the real builds have no
+//    demo trace; docs/architecture.md → "Demo build")
+// `--demo` checks the demo pair instead (`ng build --configuration production,demo` and `production,full-demo`, by
+// `npm run check:build:demo`): the same rules, except that demo markers are allowed and the demo login button's text
+// is allowlisted for the full-mode markers. `--dist <dir>` reads the builds from another folder (the self-test,
+// scripts/check-scripts.test.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const NORMAL = path.join(dist, 'frontend', 'browser');
-const FULL = path.join(dist, 'frontend-full', 'browser');
+const DEMO = process.argv.includes('--demo');
+const distArg = process.argv.indexOf('--dist');
+const dist =
+  distArg > 0 ? path.resolve(process.argv[distArg + 1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const NORMAL = path.join(dist, DEMO ? 'frontend-demo' : 'frontend', 'browser');
+const FULL = path.join(dist, DEMO ? 'frontend-full-demo' : 'frontend-full', 'browser');
+const BUILD_COMMANDS = DEMO
+  ? '`ng build --configuration production,demo` and `ng build --configuration production,full-demo`'
+  : '`ng build` and `ng build --configuration production,full`';
 
 /** Words that tell a reader a full mode or hiding exists. Matched ignoring case, anywhere (also inside identifiers). */
 const MARKERS = /hidden|canhide|adult|softcore|visibility_off/gi;
@@ -40,7 +52,15 @@ const ALLOWLIST = [
   { pattern: /\.type==[`'"]hidden[`'"]/g, why: "the CDK's focus trap skips <input type=hidden> (InteractivityChecker)" },
   { pattern: /\b[\w$]+\.visibility=[`'"]hidden[`'"]/g, why: 'the CDK measures the scrollbar with an invisible element' },
   { pattern: /\b_ariaHiddenElements\b/g, why: "the CDK dialog sets aria-hidden on the rest of the page while open" },
+  // step 19: the demo builds only; the demo's own login button (step 19.6) names the full mode on purpose
+  ...(DEMO ? [{ pattern: /Full \(hidden\)/g, why: "the demo login button's text (demo builds only)" }] : []),
 ];
+
+/** Words that tell a reader the demo exists (step 19). The real builds must not contain them; ignoring case. */
+const DEMO_MARKERS = /demo/gi;
+const DEMO_MARKER = new RegExp(DEMO_MARKERS.source, 'i');
+/** Framework code that contains a demo marker without meaning the demo (removed before searching); none so far. */
+const DEMO_ALLOWLIST = [];
 
 const TEXT = /\.(?:js|mjs|css|html|txt|json|svg|webmanifest|xml)$/;
 
@@ -59,7 +79,7 @@ const fail = (where, what) => problems.push(`${where}: ${what}`);
 
 for (const dir of [NORMAL, FULL]) {
   if (!fs.existsSync(path.join(dir, 'index.html'))) {
-    console.error(`No build in ${dir}: run \`ng build\` and \`ng build --configuration production,full\` first.`);
+    console.error(`No build in ${dir}: run ${BUILD_COMMANDS} first.`);
     process.exit(1);
   }
 }
@@ -105,18 +125,46 @@ for (const file of normalFiles) {
   }
 }
 
-// the check looks at the right files: the full build does have full-mode code
-const fullText = fullFiles.filter((f) => TEXT.test(f)).map((f) => read(FULL, f).toString('utf8')).join('\n');
+// the real builds (both): no demo marker in a file name, none in the text (after the demo allowlist)
+if (!DEMO) {
+  for (const [label, dir, files] of [['normal', NORMAL, normalFiles], ['full', FULL, fullFiles]]) {
+    for (const file of files) {
+      if (DEMO_MARKER.test(file)) fail(`${label} ${file}`, 'demo marker in the file name');
+      if (!TEXT.test(file)) continue;
+      let text = read(dir, file).toString('utf8');
+      for (const entry of DEMO_ALLOWLIST) {
+        text = text.replace(entry.pattern, () => {
+          used.add(entry);
+          return ' ';
+        });
+      }
+      for (const match of text.matchAll(DEMO_MARKERS)) {
+        const context = text.slice(Math.max(0, match.index - 40), match.index + 40).replace(/\s+/g, ' ');
+        fail(`${label} ${file}`, `demo marker "${match[0]}" in …${context}…`);
+      }
+    }
+  }
+}
+
+// the check looks at the right files: the full build does have full-mode code, and the demo pair the demo's
+const textOf = (dir, files) => files.filter((f) => TEXT.test(f)).map((f) => read(dir, f).toString('utf8')).join('\n');
+const fullText = textOf(FULL, fullFiles);
 if (!fullText.includes('Only hidden')) fail('full build', 'has no full-mode text at all; is it really the full build?');
+if (DEMO) {
+  for (const [label, text] of [['normal', textOf(NORMAL, normalFiles)], ['full', fullText]]) {
+    if (!/\bDemo\b/.test(text)) fail(`${label} demo build`, 'has no demo text at all; is it really a demo build?');
+  }
+}
 
 if (problems.length > 0) {
-  console.error('Build check failed (docs/architecture.md → "Normal and full build"):');
+  console.error(`Build check${DEMO ? ' --demo' : ''} failed (docs/architecture.md → "Normal and full build", "Demo build"):`);
   for (const p of problems) console.error('  ' + p);
   process.exit(1);
 }
-for (const entry of ALLOWLIST.filter((e) => !used.has(e))) {
+for (const entry of [...ALLOWLIST, ...DEMO_ALLOWLIST].filter((e) => !used.has(e))) {
   console.warn(`Build check: allowlist entry no longer needed (${entry.why}): ${entry.pattern}`);
 }
 console.log(
-  `Build check passed: ${normalFiles.length} normal and ${fullFiles.length} full files, ${fullOnly.length} only in the full build.`,
+  `Build check${DEMO ? ' --demo' : ''} passed: ${normalFiles.length} normal and ${fullFiles.length} full files, ` +
+    `${fullOnly.length} only in the full build${DEMO ? ' (the demo pair)' : '; no demo marker'}.`,
 );

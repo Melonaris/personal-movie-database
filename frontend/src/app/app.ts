@@ -7,7 +7,9 @@ import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActi
 import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
 import { MoreMenuComponent } from './components/more-menu/more-menu.component';
 import type { MoreStart } from './components/more-menu/more-menu.component';
+import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
 import { AuthService } from './services/auth.service';
+import { ShellExtrasService } from './services/shell-extras.service';
 import { TaskService } from './services/task.service';
 
 /** The routes the More menu holds; the button is highlighted on them. */
@@ -28,6 +30,7 @@ const MORE_ROUTES = ['/trash', '/export', '/import'];
     MatButtonModule,
     MatIconModule,
     MoreMenuComponent,
+    ShellExtrasComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -36,6 +39,7 @@ export class App {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly tasks = inject(TaskService);
+  private readonly extras = inject(ShellExtrasService);
 
   protected readonly loggedIn = this.auth.loggedIn;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page); 0 = no badge. */
@@ -121,6 +125,11 @@ export class App {
         this.moreEarly.update((s) => ({ ...s, opened: (event as MouseEvent).detail > 0 ? 'mouse' : 'keyboard' }));
         break;
     }
+  }
+
+  /** Runs what the top bar's slot (`app-shell-extras`) emits; the component itself never calls a service. */
+  protected runExtra(id: string): void {
+    void this.extras.run(id);
   }
 
   /** Logs out; the app is then loaded again at the login page. */
