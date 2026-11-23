@@ -26,7 +26,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** plan.md Feature 9 says the track "fills as you advance"; a full track and "1 of 1" read as done, and the number never counts up.
 - **Fix:** count what was handled in this run: `handled` (saved or skipped, reset by `startQuickFill`), shown as "Task {handled + 1} of {handled + fillTotal() − position()}", the track's `value` = `handled` and `max` = the same total, so it starts empty and is full only at the end text. Update the spec: three tasks saved in a row read 1 / 2 / 3 of 3 with values 0 / 1 / 2; a skip keeps the total; the end shows no track.
 - **Severity:** bug · **Size:** S · **Decision:** no (follows the plan's wording)
-- Status: open
+- Status: done (`review R79: quick fill counts the tasks handled in this run`)
 
 ### R80: Add by hand rows end well before the dialog's right edge (open item 2)
 - **Where:** `frontend/src/app/components/entry-form/entry-form.component.scss` 6 (`.entry-form { max-width: 720px; }`); the dialog is 960 px wide (`pages/list/list.page.ts` 476), the Check step's rows have no such limit.

@@ -62,13 +62,14 @@
     <p class="error" role="alert">{{ message }}</p>
   }
   @if (current(); as task) {
-    <p class="position">Task {{ position()! + 1 }} of {{ fillTotal() }}</p>
+    @let progress = fillProgress();
+    <p class="position">Task {{ progress.handled + 1 }} of {{ progress.total }}</p>
     <app-progress-track
       class="fill-track"
       label="Quick fill progress"
-      [value]="position()! + 1"
-      [max]="fillTotal()"
-      [text]="'Task ' + (position()! + 1) + ' of ' + fillTotal()"
+      [value]="progress.handled"
+      [max]="progress.total"
+      [text]="progress.handled + ' of ' + progress.total + ' tasks done'"
     />
     <div class="fill-entry">
       <app-poster size="row" [path]="task.entry.posterPath" [title]="task.entry.title" />

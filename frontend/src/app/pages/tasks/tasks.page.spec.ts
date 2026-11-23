@@ -142,8 +142,9 @@ describe('TasksPage', () => {
     expect(el().textContent).toContain('Task 1 of 2');
     const track = el().querySelector('app-progress-track')!;
     expect(track.getAttribute('role')).toBe('progressbar');
-    expect(track.getAttribute('aria-valuenow')).toBe('1');
+    expect(track.getAttribute('aria-valuenow')).toBe('0');
     expect(track.getAttribute('aria-valuemax')).toBe('2');
+    expect(track.getAttribute('aria-valuetext')).toBe('0 of 2 tasks done');
     expect(el().querySelector('.fill-entry app-poster')).not.toBeNull();
     expect(el().querySelector('.refresh')).not.toBeNull();
     expect(el().querySelector('.field-filter, mat-button-toggle-group')).toBeNull();
@@ -161,8 +162,61 @@ describe('TasksPage', () => {
     expect(req.request.params.get('page')).toBe('0');
     await flush(req, inbox([task(ronin, ['description'])], 1));
     expect(el().querySelector('h3')?.textContent).toContain('Ronin');
-    expect(el().textContent).toContain('Task 1 of 1');
+    expect(el().textContent).toContain('Task 2 of 2');
     expect(el().querySelector('app-progress-track')?.getAttribute('aria-valuenow')).toBe('1');
+    expect(el().querySelector('app-progress-track')?.getAttribute('aria-valuemax')).toBe('2');
+  });
+
+  it('quick fill counts up while the saved tasks leave the list, and the track is full only at the end', async () => {
+    const alien = normalEntry('3', 'Alien');
+    const tasks = [task(heat, ['description']), task(ronin, ['description']), task(alien, ['description'])];
+    await render(NORMAL_FIELDS, inbox(tasks));
+    page().startQuickFill();
+    await flush(tasksRequest(), inbox([tasks[0]], 3));
+
+    for (let n = 0; n < 3; n++) {
+      const track = el().querySelector('app-progress-track')!;
+      expect(el().querySelector('.position')?.textContent).toBe(`Task ${n + 1} of 3`);
+      expect(track.getAttribute('aria-valuenow')).toBe(String(n));
+      expect(track.getAttribute('aria-valuemax')).toBe('3');
+      form().set('description', { state: 'KNOWN', value: 'Text' });
+      form().submit();
+      const patch = http.expectOne(`/api/entries/${tasks[n].entry.id}/fields`);
+      await flush(patch, { entry: tasks[n].entry, missingFields: [] });
+      const req = tasksRequest();
+      expect(req.request.params.get('page')).toBe('0');
+      await flush(req, inbox(tasks.slice(n + 1, n + 2), 2 - n));
+    }
+    expect(el().textContent).toContain('No more tasks to fill in.');
+    expect(el().querySelector('app-progress-track')).toBeNull();
+  });
+
+  it('a skip keeps the total, and starting again counts from the first task', async () => {
+    await render(NORMAL_FIELDS, inbox([task(heat, ['description']), task(ronin, ['description'])]));
+    page().startQuickFill();
+    await flush(tasksRequest(), inbox([task(heat, ['description'])], 2));
+
+    page().skip();
+    await flush(tasksRequest(), inbox([task(ronin, ['description'])], 2));
+    expect(el().querySelector('.position')?.textContent).toBe('Task 2 of 2');
+    expect(el().querySelector('app-progress-track')?.getAttribute('aria-valuenow')).toBe('1');
+
+    page().startQuickFill();
+    await flush(tasksRequest(), inbox([task(heat, ['description'])], 2));
+    expect(el().querySelector('.position')?.textContent).toBe('Task 1 of 2');
+    expect(el().querySelector('app-progress-track')?.getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('the counter changes only with the next task, not while it loads', async () => {
+    await render(NORMAL_FIELDS, inbox([task(heat, ['description']), task(ronin, ['description'])]));
+    page().startQuickFill();
+    await flush(tasksRequest(), inbox([task(heat, ['description'])], 2));
+
+    page().skip();
+    fixture.detectChanges();
+    expect(el().querySelector('.position')?.textContent).toBe('Task 1 of 2');
+    await flush(tasksRequest(), inbox([task(ronin, ['description'])], 2));
+    expect(el().querySelector('.position')?.textContent).toBe('Task 2 of 2');
   });
 
   it('the end text and its check mark wait until the next task has loaded', async () => {

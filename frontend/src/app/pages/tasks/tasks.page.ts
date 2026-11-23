@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, map, Subject, switchMap } from 'rxjs';
 import { ClippedTextComponent } from '../../components/clipped-text/clipped-text.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
@@ -27,6 +27,10 @@ import { errorsOf, fieldValuesOf } from '../../utils/field-values';
  * The quick-fill walks the task list by position: a task that is done disappears from the list, so the next one moves
  * up to the same position; a skipped task, or a partly answered one still in the list, stays, so the position moves
  * on past it.
+ *
+ * "Task n of m" counts this run: n = the tasks handled (saved or skipped) + 1, m = handled + the open tasks from the
+ * position on. Saving a task that leaves the list or skipping one keeps m; the track fills with the handled tasks, so
+ * it starts empty and is full only at the end (review R79).
  */
 @Component({
   selector: 'app-tasks-page',
@@ -63,8 +67,10 @@ export class TasksPage implements OnInit {
   /** The quick-fill: null = showing the inbox. */
   readonly position = signal<number | null>(null);
   readonly current = signal<Task | null>(null);
-  /** Open tasks in the quick-fill's list, including skipped ones (they keep their positions). */
-  readonly fillTotal = signal(0);
+  /** The shown task's place in this run: "Task {handled + 1} of {total}"; set together with the task it belongs to. */
+  readonly fillProgress = signal<FillProgress>({ handled: 0, total: 0 });
+  /** Tasks saved or skipped in this run (reset by `startQuickFill`). */
+  private handled = 0;
   /** The first task of the quick-fill, or the next one, is loading (so the end text doesn't flash). */
   readonly fillLoading = signal(false);
   readonly busy = signal(false);
@@ -76,7 +82,7 @@ export class TasksPage implements OnInit {
 
   /** Inbox and quick-fill loads; `switchMap` drops an older request, so the last one always wins. */
   private readonly inboxRequests = new Subject<TaskQuery>();
-  private readonly fillRequests = new Subject<TaskQuery>();
+  private readonly fillRequests = new Subject<{ position: number; handled: number }>();
 
   constructor() {
     this.inboxRequests
@@ -91,13 +97,15 @@ export class TasksPage implements OnInit {
       });
     this.fillRequests
       .pipe(
-        switchMap((query) => this.load(query)),
+        switchMap(({ position, handled }) =>
+          this.load({ page: position, size: 1 }).pipe(map((inbox) => ({ inbox, position, handled }))),
+        ),
         takeUntilDestroyed(),
       )
-      .subscribe((inbox) => {
+      .subscribe(({ inbox, position, handled }) => {
         this.fillLoading.set(false);
         this.current.set(inbox.items[0] ?? null);
-        this.fillTotal.set(inbox.total);
+        this.fillProgress.set({ handled, total: handled + Math.max(inbox.total - position, 0) });
         this.errors.set({});
       });
   }
@@ -156,6 +164,7 @@ export class TasksPage implements OnInit {
 
   startQuickFill(): void {
     this.current.set(null);
+    this.handled = 0;
     this.showTaskAt(0);
   }
 
@@ -163,7 +172,7 @@ export class TasksPage implements OnInit {
     this.position.set(position);
     this.error.set(null);
     this.fillLoading.set(true);
-    this.fillRequests.next({ page: position, size: 1 });
+    this.fillRequests.next({ position, handled: this.handled });
   }
 
   /** Saves the answered fields; a task that still misses a field is still in the list, so move past it. */
@@ -181,6 +190,7 @@ export class TasksPage implements OnInit {
     this.taskService.complete(task.entry.id, request).subscribe({
       next: (left) => {
         this.busy.set(false);
+        this.handled++;
         this.showTaskAt(left.missingFields.length > 0 ? position + 1 : position);
       },
       error: (err: unknown) => {
@@ -193,6 +203,7 @@ export class TasksPage implements OnInit {
   skip(): void {
     const position = this.position();
     if (position !== null) {
+      this.handled++;
       this.showTaskAt(position + 1);
     }
   }
@@ -204,4 +215,10 @@ export class TasksPage implements OnInit {
     this.errors.set({});
     this.reload();
   }
+}
+
+/** Quick fill's counter: the tasks handled in this run and the run's total (handled + still open from the position). */
+interface FillProgress {
+  readonly handled: number;
+  readonly total: number;
 }
