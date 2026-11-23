@@ -213,10 +213,7 @@ mat-toolbar .mat-mdc-button {
     color: var(--pmdb-text);
     opacity: 1;
   }
-  &.flat:focus-visible {
-    box-shadow: none;
-    outline: 1px dotted var(--pmdb-text-muted);
-  }
+  // A taken (flat) value keeps the normal ring on focus (review R82): `&:focus-visible` above.
 }
 textarea.pmdb-input {
   height: auto;

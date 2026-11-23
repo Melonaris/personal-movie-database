@@ -56,7 +56,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** plan.md "Focus ring everywhere"; a keyboard walk through Check spends most stops on these inputs.
 - **Fix:** give `.flat:focus-visible` the normal `box-shadow: var(--pmdb-focus-ring)` (a box shadow changes no size, so the no-shift rule holds) and drop the outline (forced colours already get the global `Highlight` outline).
 - **Severity:** a11y · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R82: a taken input gets the normal focus ring`; global CSS, no spec: jsdom applies no global styles, verified by the build)
 
 ### R83: Every row's Unknown tick is named only "Unknown"
 - **Where:** `components/value-or-unknown/value-or-unknown.component.html` 90–98, `components/trailer-input/trailer-input.component.html` 25–33.
