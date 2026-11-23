@@ -793,19 +793,20 @@ describe('ListPage', () => {
       (el().querySelector('.advanced-toggle') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
       http.expectOne('/api/saved-searches').flush([SAVED]);
-      await answer();
+      http.expectNone(SEARCH); // the panel changes no request
+      await harness.fixture.whenStable();
       expect(url()).toBe(panelUrl);
       expect(el().querySelector('.advanced-panel .query-group')).not.toBeNull();
       expect(el().querySelector('.advanced-toggle')?.getAttribute('aria-expanded')).toBe('true');
       expect(el().querySelector('.saved-load')?.textContent).toContain('Old dramas');
       (el().querySelector('.advanced-toggle') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
-      await answer();
+      http.expectNone(SEARCH);
       expect(url()).toBe('/');
       expect(el().querySelector('.advanced-panel')).toBeNull();
       (el().querySelector('.advanced-toggle') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
-      await answer();
+      http.expectNone(SEARCH);
       http.expectNone('/api/saved-searches');
     });
 
@@ -1044,7 +1045,7 @@ describe('ListPage', () => {
       expect(dialogEl()).toBeNull();
       (el().querySelector('.add-button') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
-      await answer(page([normalEntry('1', 'Heat')]));
+      http.expectNone(SEARCH); // opening the dialog sends no search
       await opened();
       expect(url()).toBe('/?q=heat&filter=watched&add=1');
       expect(dialogEl()?.textContent).toContain('Add');
@@ -1062,7 +1063,7 @@ describe('ListPage', () => {
       (dialogEl()!.querySelector('.add-close') as HTMLButtonElement).click();
       await closed();
       await harness.fixture.whenStable();
-      await answer();
+      http.expectNone(SEARCH); // closing it sends none either
       expect(url()).toBe('/?filter=watched');
     });
 
@@ -1072,7 +1073,7 @@ describe('ListPage', () => {
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
       await closed();
       await harness.fixture.whenStable();
-      await answer();
+      http.expectNone(SEARCH);
       expect(url()).toBe('/');
     });
 
@@ -1106,7 +1107,7 @@ describe('ListPage', () => {
       await render(NORMAL_FIELDS, page([]), '/?add=1');
       await opened();
       await harness.navigateByUrl('/');
-      await answer();
+      http.expectNone(SEARCH);
       await closed();
     });
 

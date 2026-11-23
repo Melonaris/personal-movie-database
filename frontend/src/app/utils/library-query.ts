@@ -288,9 +288,13 @@ export function conditionCount(filter: FilterNode | null): number {
   return 1;
 }
 
-/** Whether two states load the same list: everything but the view, which only changes how the results are shown. */
-export function sameExceptView(a: LibraryState, b: LibraryState): boolean {
-  return JSON.stringify({ ...a, view: null }) === JSON.stringify({ ...b, view: null });
+/**
+ * Whether two states send the same search: everything but the view, the Advanced panel and the add dialog, which only
+ * change how the results are shown or what is open beside them.
+ */
+export function sameRequest(a: LibraryState, b: LibraryState): boolean {
+  const strip = (s: LibraryState) => JSON.stringify({ ...s, view: null, panel: null, add: null });
+  return strip(a) === strip(b);
 }
 
 /** Whether two advanced filters are the same tree. */

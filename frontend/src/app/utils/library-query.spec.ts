@@ -13,7 +13,7 @@ import {
   libraryRequest,
   parseLibraryParams,
   VIEW_OPTIONS,
-  sameExceptView,
+  sameRequest,
   sameFilter,
   sortKeyOf,
   sortOf,
@@ -95,8 +95,10 @@ describe('library-query: URL parameters', () => {
   it('the view is not part of the search request', () => {
     const list = libraryRequest({ ...DEFAULT_STATE, filter: 'watched' });
     expect(libraryRequest({ ...DEFAULT_STATE, filter: 'watched', view: 'cards' })).toEqual(list);
-    expect(sameExceptView({ ...DEFAULT_STATE, view: 'cards' }, DEFAULT_STATE)).toBe(true);
-    expect(sameExceptView({ ...DEFAULT_STATE, page: 1 }, DEFAULT_STATE)).toBe(false);
+    expect(sameRequest({ ...DEFAULT_STATE, view: 'cards' }, DEFAULT_STATE)).toBe(true);
+    expect(sameRequest({ ...DEFAULT_STATE, page: 1 }, DEFAULT_STATE)).toBe(false);
+    expect(sameRequest({ ...DEFAULT_STATE, panel: true }, DEFAULT_STATE)).toBe(true);
+    expect(sameRequest({ ...DEFAULT_STATE, add: true }, DEFAULT_STATE)).toBe(true);
   });
 
   it('the view switch offers list then cards, icon only', () => {

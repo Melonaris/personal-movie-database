@@ -50,7 +50,7 @@ import {
   libraryRequest,
   parseLibraryParams,
   VIEW_OPTIONS,
-  sameExceptView,
+  sameRequest,
   sameFilter,
   sortKeyOf,
   sortOf,
@@ -305,7 +305,7 @@ export class ListPage implements OnInit {
       this.savedLoaded = true;
       this.refreshSaved();
     }
-    if (first || !sameExceptView(previous, next)) this.reload();
+    if (first || !sameRequest(previous, next)) this.reload();
   }
 
   private remember(view: LibraryView): void {

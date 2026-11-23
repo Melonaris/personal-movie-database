@@ -110,7 +110,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** two needless requests per dialog open / close; the list may jump under the closing dialog.
 - **Fix:** `sameRequest(a, b)`: everything but `view`, `panel` and `add` (rename `sameExceptView`); specs: opening the dialog and the panel send no search.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: applied (sameRequest ignores view, panel and add)
 
 ### R89: Three copies of the reduced-motion query
 - **Where:** `pages/add/add.page.ts` 51–58, `components/segmented-control/segmented-control.component.ts` 46–49, `app.config.ts` 25–29.
