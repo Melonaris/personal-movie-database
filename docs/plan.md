@@ -613,7 +613,7 @@ Checked for step 18 (2026-11-22):
 - **The trailer's Unknown tick in every form (review R100, the user's choice):** the trailer row has the Unknown tick wherever the entry form shows it: Add by hand, the entry page's edit form and the quick fill (`offerUnknown` in every mode), not only in the add flow. Unknown is a valid trailer state everywhere else, and the tick keeps every row's slots aligned; the rest of the edit form's behaviour is unchanged.
 
 ## Feature 10: Demo mode (step 19)
-A demo copy of the app to click through, built the way Docker builds the real one, without touching the real data. **Status: design, waiting for the user's approval** (decision Z1 below is open; Z2 is answered).
+A demo copy of the app to click through, built the way Docker builds the real one, without touching the real data. **Status: design approved by the user 2026-11-23 (Z1, Z2 answered); being built in step 19.**
 
 ### What it is
 - **Its own image and its own database.** `docker compose --profile demo up -d --build db-demo app-demo` starts the demo next to the real app: `app-demo` (container `pmdb-demo-app`, image `pmdb-app-demo`, Dockerfile target `runtime-demo`) on `127.0.0.1:${DEMO_PORT:-8081}`, and `db-demo` (container `pmdb-demo-db`, not published to the host). Both are under the compose profile `demo`, so plain `docker compose up -d` and `up -d --build` start only `db` and `app`, as before; `app` names its Dockerfile target (`runtime`) explicitly, and the demo stages come before `runtime` in the Dockerfile, so a plain `docker build .` still builds the real image.
@@ -641,8 +641,8 @@ A demo copy of the app to click through, built the way Docker builds the real on
 - **Backend:** `backend/src/demo/java` and `src/demo/resources` (demo tests in `src/demo-test/java`), added only by the Maven profile `demo`, which only the demo Dockerfile target and the demo-profile test run (`./mvnw test -Pdemo`) use. The real jar has no demo class and no demo file, checked in the real Docker build and by a test of the normal run. Demo code follows the same layer rules (it sits in the layer packages; `ArchitectureTest` covers it in the demo-profile run), and `HiddenModeLeakTest` covers the demo endpoints in that run.
 - Details: [architecture.md](architecture.md) → "Demo build".
 
-### Decisions to ask the user (with the design approval)
-- **Z1:** `tmpfs` (fresh database every start) or a demo volume (kept until Reset data). Suggestion: `tmpfs`; Reset data gives a fresh start without a restart.
+### Decisions (answered by the user, 2026-11-23)
+- **Z1:** `tmpfs`: a fresh database every start; Reset data gives a fresh start without a restart.
 - **Z2 (answered 2026-11-23):** yes, and more: the demo login page shows the demo passwords, the Unauthenticated button's wrong password and the demo database credentials as text, next to the autofill buttons.
 
 ## Trash

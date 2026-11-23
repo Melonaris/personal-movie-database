@@ -352,7 +352,7 @@ Everything else (models, services, pages, other components, utils) is shared and
 
 ## Demo build
 
-Step 19 (plan.md → Feature 10). **Status: design, waiting for approval.** The demo is a separate image; the real image (`pmdb-app`, one image with the normal and the full build) contains no demo code, text, data or file, frontend or backend. Demo code lives only in demo files and is added only by the demo build.
+Step 19 (plan.md → Feature 10). **Status: approved 2026-11-23, being built.** The demo is a separate image; the real image (`pmdb-app`, one image with the normal and the full build) contains no demo code, text, data or file, frontend or backend. Demo code lives only in demo files and is added only by the demo build.
 
 **Frontend: `*.demo.*` slots.** Like the `.full` files: each `*.demo.ts` (with its `*.demo.html` / `*.demo.scss` for a component) sits next to a stand-in of the same name without `.demo`: the same public API, an empty template, neutral names and no demo text. The slots:
 
