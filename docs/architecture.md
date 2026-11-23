@@ -292,7 +292,7 @@ plan.md → Feature 8. Browsing, searching and adding are one page, `pages/list/
 
 ### Restyle (step 18)
 
-Being built: the styles (18.3), the segmented control with the library's quick filter (18.4), the building blocks poster, clipped text, status pill and progress track (18.5), the library's rows and cards with the list / card switch (18.6), the top bar (18.7), the add dialog's shell, Title and TMDB steps (18.8), the Check step with the plain inputs (18.9) the Preview step with Create and U7's Watching (18.10) and Add by hand with the entry form's rows (18.11) are done, the rest is planned.
+Being built: the styles (18.3), the segmented control with the library's quick filter (18.4), the building blocks poster, clipped text, status pill and progress track (18.5), the library's rows and cards with the list / card switch (18.6), the top bar (18.7), the add dialog's shell, Title and TMDB steps (18.8), the Check step with the plain inputs (18.9), the other pages (18.13: the comparison screen with take switches, the sort direction and AND / OR as segmented controls, tokens in the pages' styles) the Preview step with Create and U7's Watching (18.10) and Add by hand with the entry form's rows (18.11) are done, the rest is planned.
 
 plan.md → Feature 9; approved by the user on 2026-11-22 (decisions U6–U9, Q1). What moves or is added:
 

@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CastChoice } from '../../models/cast.model';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
@@ -8,6 +7,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
 import { fieldValueOf, known, MISSING, toEntryRequest } from '../../utils/field-values';
 import { seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
+import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 
 /** One differing field (or the seasons) of the comparison screen. */
@@ -33,7 +33,7 @@ const NO_CAST_CHANGE: CastChoice = { addCast: [], removeCast: [] };
  */
 @Component({
   selector: 'app-tmdb-diff',
-  imports: [MatButtonModule, MatCheckboxModule, CastPickerComponent],
+  imports: [MatButtonModule, CastPickerComponent, ToggleSwitchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-diff.component.html',
   styleUrl: './tmdb-diff.component.scss',

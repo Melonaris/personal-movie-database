@@ -4,8 +4,8 @@
 }
 .query-group.nested {
   margin: 8px 0;
-  border-left: 3px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+  border-left: 3px solid var(--pmdb-hairline);
+  background: var(--pmdb-raised);
 }
 .group-head {
   display: flex;
@@ -14,7 +14,7 @@
   margin-bottom: 4px;
 }
 .empty-group {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
   margin: 4px 0;
 }
 .group-actions {

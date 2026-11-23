@@ -83,10 +83,10 @@ describe('QueryGroupComponent', () => {
       ],
     });
 
-    expect(el().querySelector('.op-toggle [data-op=AND]')!.textContent!.trim()).toBe('AND');
-    expect(el().querySelector('.op-toggle [data-op=OR]')!.textContent!.trim()).toBe('OR');
+    expect(el().querySelector('.op-toggle [data-value=AND]')!.textContent!.trim()).toBe('AND');
+    expect(el().querySelector('.op-toggle [data-value=OR]')!.textContent!.trim()).toBe('OR');
     // switch the root to OR, then remove the nested group
-    await click('.op-toggle [data-op=OR] button');
+    await click('.op-toggle [data-value=OR]');
     expect(host().query().op).toBe('OR');
     await click('.remove-group', nested);
     expect(json()).toEqual({ op: 'OR', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] });

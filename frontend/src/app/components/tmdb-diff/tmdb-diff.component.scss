@@ -7,7 +7,7 @@
   margin: 0 0 4px;
 }
 .hint {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }
 .diff {
   width: 100%;
@@ -19,11 +19,11 @@
   text-align: left;
   vertical-align: top;
   padding: 8px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  border-bottom: 1px solid var(--pmdb-hairline);
 }
 .diff thead th {
   font: var(--mat-sys-label-large);
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }
 .diff tbody th {
   font: var(--mat-sys-title-small);
@@ -34,7 +34,10 @@
   white-space: pre-line;
 }
 .tmdb {
-  background: var(--mat-sys-tertiary-container);
+  background: var(--pmdb-raised);
+}
+.take {
+  display: inline-flex;
 }
 .selected .tmdb {
   font-weight: 500;
@@ -45,5 +48,5 @@
   margin-top: 16px;
 }
 .same {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }

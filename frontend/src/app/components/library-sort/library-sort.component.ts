@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { FieldDef } from '../../models/field.model';
 import { SortDir } from '../../models/search.model';
 import { SORT_PRESETS, fieldSortKey, fieldSortOf } from '../../utils/library-query';
+import { SegmentedOption, SegmentedControlComponent } from '../segmented-control/segmented-control.component';
 import { fieldLabel } from '../../utils/search-query';
 
 /**
@@ -13,7 +13,7 @@ import { fieldLabel } from '../../utils/search-query';
  */
 @Component({
   selector: 'app-library-sort',
-  imports: [MatButtonToggleModule, MatFormFieldModule, MatSelectModule],
+  imports: [MatFormFieldModule, MatSelectModule, SegmentedControlComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './library-sort.component.html',
   styleUrl: './library-sort.component.scss',
@@ -27,6 +27,10 @@ export class LibrarySortComponent {
   readonly changed = output<string>();
 
   protected readonly presets = SORT_PRESETS;
+  protected readonly dirOptions: SegmentedOption<SortDir>[] = [
+    { value: 'ASC', label: 'Ascending' },
+    { value: 'DESC', label: 'Descending' },
+  ];
   /** The fields the select offers next to the presets. */
   protected readonly sortFields = computed(() => this.fields().map((f) => ({ key: f.key, label: fieldLabel(f) })));
   protected readonly fieldSort = computed(() => fieldSortOf(this.sortKey()));

@@ -3,7 +3,7 @@
   margin: 4px 0;
 }
 .since {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
   margin: 0 0 8px;
 }
 .progress-form,
@@ -19,7 +19,7 @@ label {
   display: flex;
   flex-direction: column;
   font: var(--mat-sys-label-medium);
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }
 input[type='number'] {
   width: 5em;
@@ -33,5 +33,5 @@ input[type='number'] {
 }
 .past {
   margin: 4px 0;
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }

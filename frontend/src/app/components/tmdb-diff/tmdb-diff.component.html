@@ -15,11 +15,11 @@
         @for (row of rows(); track row.key) {
           <tr [attr.data-row]="row.key" [class.selected]="isSelected(row.key)">
             <td>
-              <mat-checkbox
+              <app-toggle-switch
                 class="take"
                 [checked]="isSelected(row.key)"
-                (change)="toggle(row.key, $event.checked)"
-                [aria-label]="'Take ' + row.label + ' from TMDB'"
+                (checkedChange)="toggle(row.key, $event)"
+                [label]="'Take ' + row.label + ' from TMDB'"
               />
             </td>
             <th scope="row">{{ row.label }}</th>
@@ -33,7 +33,7 @@
             </td>
             <td class="tmdb">
               @if (row.key === 'composer' && composers().length > 1) {
-                <select class="composer-choice" aria-label="Composer from TMDB" (change)="chooseComposer($event)">
+                <select class="composer-choice pmdb-input" aria-label="Composer from TMDB" (change)="chooseComposer($event)">
                   @for (c of composers(); track c.tmdbPersonId; let i = $index) {
                     <option [value]="i" [selected]="i === composerChoice()">{{ c.name }}</option>
                   }

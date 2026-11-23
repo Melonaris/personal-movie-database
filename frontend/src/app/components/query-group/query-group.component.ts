@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { FieldDef } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
 import { GroupOp, QueryCondition, QueryGroup, QueryNode } from '../../models/search.model';
 import { MAX_DEPTH, newCondition, newGroup, withChild } from '../../utils/search-query';
+import { SegmentedOption, SegmentedControlComponent } from '../segmented-control/segmented-control.component';
 import { QueryConditionComponent } from '../query-condition/query-condition.component';
 
 /** A tag or genre value is being typed in a condition of this field. */
@@ -21,7 +21,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-query-group',
-  imports: [MatButtonModule, MatButtonToggleModule, MatIconModule, QueryConditionComponent],
+  imports: [MatButtonModule, MatIconModule, SegmentedControlComponent, QueryConditionComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './query-group.component.html',
   styleUrl: './query-group.component.scss',
@@ -43,6 +43,11 @@ export class QueryGroupComponent {
 
   /** A nested group's conditions must stay within the backend's depth limit. */
   protected readonly canAddGroup = computed(() => this.depth() + 2 <= MAX_DEPTH);
+
+  protected readonly opOptions: SegmentedOption<GroupOp>[] = [
+    { value: 'AND', label: 'AND' },
+    { value: 'OR', label: 'OR' },
+  ];
 
   setOp(op: GroupOp): void {
     this.group.update((g) => ({ ...g, op }));

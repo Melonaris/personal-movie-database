@@ -84,9 +84,9 @@ describe('LibrarySortComponent', () => {
   it('the direction toggle shows the direction of a field sort and flips it', async () => {
     await sortKey('releaseDate.asc');
     const toggle = el().querySelector('.sort-dir')!;
-    expect(toggle.getAttribute('aria-label')).toBe('Sort direction');
-    expect(toggle.querySelector('.mat-button-toggle-checked')?.textContent?.trim()).toBe('Ascending');
-    (toggle.querySelectorAll('button')[1] as HTMLButtonElement).click();
+    expect(toggle.querySelector('[role=radiogroup]')!.getAttribute('aria-label')).toBe('Sort direction');
+    expect(toggle.querySelector('[aria-checked=true]')?.textContent?.trim()).toBe('Ascending');
+    (toggle.querySelector('[data-value=DESC]') as HTMLButtonElement).click();
     expect(host().picked).toEqual(['releaseDate.desc']);
   });
 

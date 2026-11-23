@@ -14,8 +14,11 @@
   </mat-select>
 </mat-form-field>
 @if (fieldSort(); as field) {
-  <mat-button-toggle-group class="sort-dir" [value]="field.dir" (change)="setSortDir($event.value)" aria-label="Sort direction">
-    <mat-button-toggle value="ASC">Ascending</mat-button-toggle>
-    <mat-button-toggle value="DESC">Descending</mat-button-toggle>
-  </mat-button-toggle-group>
+  <app-segmented-control
+    class="sort-dir"
+    label="Sort direction"
+    [options]="dirOptions"
+    [value]="field.dir"
+    (changed)="setSortDir($event)"
+  />
 }

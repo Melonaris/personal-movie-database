@@ -1,10 +1,13 @@
 @let g = group();
 <div class="query-group" [class.root]="depth() === 1" [class.nested]="depth() > 1" [attr.data-id]="g.id" [attr.data-depth]="depth()">
   <div class="group-head">
-    <mat-button-toggle-group [value]="g.op" (change)="setOp($event.value)" aria-label="Combine conditions" class="op-toggle">
-      <mat-button-toggle value="AND" data-op="AND">AND</mat-button-toggle>
-      <mat-button-toggle value="OR" data-op="OR">OR</mat-button-toggle>
-    </mat-button-toggle-group>
+    <app-segmented-control
+      class="op-toggle"
+      label="Combine conditions"
+      [options]="opOptions"
+      [value]="g.op"
+      (changed)="setOp($event)"
+    />
     @if (depth() > 1) {
       <button mat-icon-button type="button" class="remove-group" aria-label="Remove group" (click)="remove.emit()">
         <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>

@@ -8,7 +8,7 @@ label {
   display: flex;
   flex-direction: column;
   font: var(--mat-sys-label-medium);
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }
 .error {
   color: var(--mat-sys-error);
@@ -25,5 +25,5 @@ label {
 }
 .note,
 .empty {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-muted);
 }
