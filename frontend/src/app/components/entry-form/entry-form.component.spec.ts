@@ -434,6 +434,26 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     expect(host.created()).toBeNull();
   });
 
+  it('a refused Create moves the focus to the first row with an error (review R86)', async () => {
+    await render('SERIES');
+    const create = el().querySelector('button[type=submit]') as HTMLButtonElement;
+    fillTheRest();
+    await type('[data-row=rating] input[type=number]', '11');
+    create.focus();
+    create.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(row('rating').querySelector('input[type=number]'));
+
+    await type('[data-row=rating] input[type=number]', '8');
+    await pick('WATCHING');
+    await type('[data-row=status] input[name=currentEpisode]', '0');
+    create.focus();
+    create.click();
+    await fixture.whenStable();
+    // the status row: its first invalid input (Season, both are marked), not the Watching option
+    expect(document.activeElement).toBe(row('status').querySelector('input[name=currentSeason]'));
+  });
+
   it('Watched sends no start', async () => {
     await render('SERIES');
     fillTheRest();

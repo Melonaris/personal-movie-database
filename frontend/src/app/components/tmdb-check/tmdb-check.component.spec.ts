@@ -629,6 +629,26 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     expect(t.ctx.emitted).toEqual([]);
   });
 
+  it('a refused Next moves the focus to the first row with an error (review R86)', async () => {
+    await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, RATING]);
+    const next = t.el().querySelector('button.next') as HTMLButtonElement;
+    const rating = rowEl('rating').querySelector('input:not([type=checkbox])') as HTMLInputElement;
+    await type(rating, '11');
+    next.focus();
+    next.click();
+    await stable();
+    expect(document.activeElement).toBe(rating);
+    await type(rating, '8');
+    cmp().setStatus('WATCHING');
+    await stable();
+    await type(inputs()[1], '0');
+    next.focus();
+    next.click();
+    await stable();
+    // the status row: its first invalid input (Season, both are marked)
+    expect(document.activeElement).toBe(inputs()[0]);
+  });
+
   it('the inputs are absent without Watching', async () => {
     await t.render(BREAKING_BAD_PREVIEW);
     cmp().setStatus('WATCHING');

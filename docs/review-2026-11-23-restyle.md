@@ -88,7 +88,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** keyboard and screen-magnifier users don't see what to fix (WCAG 3.3.1 is met by the texts; this is the usability side).
 - **Fix:** after a refused submit focus the first row with an error (its input, or the row's first focusable element) with `preventScroll: false`. Spec: the focus lands in the first invalid row.
 - **Severity:** a11y · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R86: a refused Next / Create focuses the first row with an error`; `utils/first-error-focus.ts`, also covers Save of the edit form and the quick fill)
 
 ### R87: The genre combobox points `aria-controls` at a list that is not in the DOM
 - **Where:** `components/label-chips/label-chips.component.html` 28.

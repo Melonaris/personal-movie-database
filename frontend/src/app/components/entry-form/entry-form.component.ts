@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
@@ -6,6 +19,7 @@ import { Label, LabelKind } from '../../models/label.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { validateFieldValue } from '../../utils/field-format';
+import { focusFirstError } from '../../utils/first-error-focus';
 import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
@@ -106,6 +120,8 @@ export class EntryFormComponent {
 
   protected readonly values = signal<Record<string, FieldValue>>({});
   protected readonly localErrors = signal<FieldErrors>({});
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly options = viewChild(EntryOptionsComponent);
   /** Create: Watching is picked (a series only); it is saved as Watchlist, the watchthrough starts after the create. */
   protected readonly watching = signal(false);
@@ -229,6 +245,8 @@ export class EntryFormComponent {
     }
     this.localErrors.set(errors);
     if (Object.keys(errors).length) {
+      // review R86: to the first row with an error once it is rendered
+      afterNextRender(() => focusFirstError(this.host.nativeElement), { injector: this.injector });
       return false;
     }
     const changed: Record<string, FieldValue> = {};

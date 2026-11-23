@@ -1,4 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { CastPick } from '../../models/cast.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
@@ -9,6 +23,7 @@ import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
+import { focusFirstError } from '../../utils/first-error-focus';
 import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
@@ -132,6 +147,8 @@ export class TmdbCheckComponent {
   /** The roles ticked in the Cast section (step 13), sent as `addCast`. */
   protected readonly picks = signal<CastPick[]>([]);
   protected readonly localErrors = signal<FieldErrors>({});
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   /** The last typed genre text, to offer TMDB's genres that match it. */
   private readonly genreQuery = signal('');
   /** TMDB's composer candidates (step 15) and the chosen one's index (the first by default). */
@@ -359,6 +376,8 @@ export class TmdbCheckComponent {
     }
     this.localErrors.set(errors);
     if (Object.keys(errors).length) {
+      // review R86: to the first row with an error once it is rendered
+      afterNextRender(() => focusFirstError(this.host.nativeElement), { injector: this.injector });
       return false;
     }
     const chosen = Object.fromEntries(Object.entries(values).filter(([, v]) => v.state !== 'MISSING'));
