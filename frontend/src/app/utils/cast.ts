@@ -29,6 +29,8 @@ export interface CastPickRow {
 export interface CastPickActor {
   tmdbPersonId: number;
   name: string;
+  /** TMDB's photo path (step 18, U9), absent without one. */
+  profilePath?: string;
   rows: CastPickRow[];
 }
 
@@ -37,6 +39,7 @@ export function castRows(cast: readonly TmdbCastMember[]): CastPickActor[] {
   return cast.map((member) => ({
     tmdbPersonId: member.tmdbPersonId,
     name: member.name,
+    profilePath: member.profilePath,
     rows: member.roles.map((role, i) => ({
       key: `${member.tmdbPersonId}/${i}`,
       tmdbPersonId: member.tmdbPersonId,

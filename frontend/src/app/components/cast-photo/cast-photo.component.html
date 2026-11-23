@@ -1,0 +1,52 @@
+@if (url(); as src) {
+  <button
+    #button
+    type="button"
+    class="photo-button"
+    [attr.aria-label]="'Show photo of ' + name()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="open() ? panelId : null"
+    (click)="toggle()"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">portrait</mat-icon>
+  </button>
+  @if (open()) {
+    @if (phone()) {
+      <div class="photo-backdrop" aria-hidden="true" (click)="close(true)"></div>
+      <div
+        class="photo-overlay"
+        role="dialog"
+        aria-modal="true"
+        [id]="panelId"
+        [attr.aria-label]="'Photo of ' + name()"
+        (keydown)="trapTab($event)"
+      >
+        <button #closeButton type="button" class="photo-close" aria-label="Close photo" (click)="close(true)">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+        </button>
+        <ng-container [ngTemplateOutlet]="photo" />
+      </div>
+    } @else {
+      <div class="photo-popover" role="group" [id]="panelId" [attr.aria-label]="'Photo of ' + name()">
+        <ng-container [ngTemplateOutlet]="photo" />
+      </div>
+    }
+  }
+  <ng-template #photo>
+    @if (failed()) {
+      <span class="no-photo">No photo</span>
+    } @else {
+      <img
+        class="photo"
+        width="185"
+        height="278"
+        referrerpolicy="no-referrer"
+        [src]="src"
+        [alt]="name()"
+        (error)="failed.set(true)"
+      />
+    }
+  </ng-template>
+} @else {
+  <span class="photo-slot" aria-hidden="true"></span>
+}

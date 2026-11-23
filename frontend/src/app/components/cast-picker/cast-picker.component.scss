@@ -4,11 +4,32 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+}
+// The Check step: two columns over the full width, one at phone width (the dialog's full-screen breakpoint).
+.cast-picker.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+@media (max-width: 599px) {
+  .cast-picker.columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
+.actor {
+  min-width: 0;
+}
+.actor-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
 .actor-name {
-  font-weight: 500;
+  font-weight: var(--pmdb-weight-medium);
+  overflow-wrap: anywhere;
 }
 
 .role {
@@ -16,24 +37,31 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  padding-left: 12px;
+  padding: 2px 0 2px 12px;
+  border-radius: var(--pmdb-radius-dense);
 }
-
 .role.ticked {
-  background: var(--mat-sys-surface-container-low);
+  background: var(--pmdb-control);
 }
 
+// The character wraps and grows with its text (nothing is cut off); at least the plain input's 30 px.
 .character {
-  flex: 1 1 220px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.character-text {
+  display: block;
+  min-height: 30px;
+  field-sizing: content;
+  overflow-wrap: anywhere;
 }
 
 .attached,
 .episodes,
 .no-cast {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-secondary);
   font-size: 0.9em;
 }
-
 .attached {
   min-width: 88px;
 }

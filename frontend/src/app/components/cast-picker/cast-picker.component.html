@@ -1,8 +1,18 @@
 @if (actors().length) {
-  <ul class="cast-picker">
+  <ul class="cast-picker" [class.columns]="columns()">
     @for (actor of actors(); track actor.tmdbPersonId) {
       <li class="actor" [attr.data-actor]="actor.tmdbPersonId">
-        <span class="actor-name">{{ actor.name }}</span>
+        <div class="actor-head">
+          @if (photos()) {
+            <app-cast-photo
+              [name]="actor.name"
+              [profilePath]="actor.profilePath"
+              [open]="openPhoto() === actor.tmdbPersonId"
+              (openChange)="setPhoto(actor.tmdbPersonId, $event)"
+            />
+          }
+          <span class="actor-name">{{ actor.name }}</span>
+        </div>
         @for (row of actor.rows; track row.key) {
           @let s = stateOf(row);
           <div class="role" [attr.data-role]="row.key" [class.ticked]="s.ticked">
@@ -12,16 +22,18 @@
             @if (row.attached) {
               <span class="attached">{{ s.ticked ? 'attached' : 'removed on save' }}</span>
             }
-            <mat-form-field class="character" subscriptSizing="dynamic">
-              <mat-label>Character</mat-label>
-              <input
-                matInput
+            <span class="character">
+              <textarea
+                class="pmdb-input character-text"
+                rows="1"
                 maxlength="200"
+                [attr.aria-label]="'Character of ' + actor.name"
                 [value]="s.character"
                 [disabled]="row.attached"
-                (input)="setCharacter(row, $any($event.target).value)"
-              />
-            </mat-form-field>
+                (keydown.enter)="$event.preventDefault()"
+                (input)="setCharacter(row, oneLine($event))"
+              ></textarea>
+            </span>
             <mat-checkbox class="voice" [checked]="s.voice" [disabled]="row.attached" (change)="setVoice(row, $event.checked)"
               >Voice</mat-checkbox
             >
