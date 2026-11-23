@@ -1,4 +1,4 @@
-import { localDate, localDay } from './dates';
+import { fullDate, localDate, localDay } from './dates';
 
 describe('localDate', () => {
   afterEach(() => vi.useRealTimers());
@@ -28,5 +28,17 @@ describe('localDay', () => {
   it('is empty without an instant', () => {
     expect(localDay(undefined)).toBe('');
     expect(localDay('')).toBe('');
+  });
+});
+
+describe('fullDate', () => {
+  it('writes the day in full, without moving it', () => {
+    expect(fullDate('1995-12-15')).toBe('15 December 1995');
+    expect(fullDate('2008-01-01')).toBe('1 January 2008');
+  });
+
+  it('leaves anything else as it is', () => {
+    expect(fullDate('1995')).toBe('1995');
+    expect(fullDate('1995-13-01')).toBe('1995-13-01');
   });
 });

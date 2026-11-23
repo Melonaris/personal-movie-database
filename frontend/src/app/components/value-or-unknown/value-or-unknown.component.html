@@ -1,67 +1,107 @@
 @let f = field();
-<div class="value-or-unknown" [class.is-unknown]="isUnknown()" [attr.data-field]="f.key">
+<div
+  class="value-or-unknown"
+  [class.is-unknown]="isUnknown()"
+  [class.inline]="inline()"
+  [class.taken]="taken()"
+  [attr.data-field]="f.key"
+>
   @if (f.readOnly) {
     <div class="readonly">
       <span class="readonly-label">{{ f.label }}</span>
       <span class="readonly-value">{{ display() }}</span>
     </div>
   } @else {
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value-input">
-      <mat-label>{{ f.label }}</mat-label>
-      @switch (f.widget) {
-        @case ('textarea') {
-          <textarea
-            matInput
-            rows="3"
-            [value]="text()"
-            [disabled]="inputDisabled()"
-            [placeholder]="placeholder()"
-            (input)="onInput($event)"
-          ></textarea>
-        }
-        @case ('select') {
-          <select matNativeControl [disabled]="inputDisabled()" (change)="onInput($event)">
-            <option value="" [selected]="text() === ''">{{ placeholder() }}</option>
-            @for (o of f.options; track o.value) {
-              <option [value]="o.value" [selected]="text() === o.value">{{ o.label }}</option>
+    @if (!inline()) {
+      <label class="field-label" [attr.for]="id">{{ f.label }}</label>
+    }
+    <div class="value-cell">
+      <span class="control">
+        @switch (f.widget) {
+          @case ('textarea') {
+            <textarea
+              #control
+              class="pmdb-input value-input"
+              rows="4"
+              [id]="id"
+              [class.flat]="taken()"
+              [attr.aria-label]="inline() ? f.label : null"
+              [readOnly]="taken()"
+              [value]="text()"
+              [disabled]="inputDisabled()"
+              [placeholder]="shownPlaceholder()"
+              (input)="onInput($event)"
+            ></textarea>
+          }
+          @case ('select') {
+            <select
+              #control
+              class="pmdb-input value-input"
+              [id]="id"
+              [class.flat]="taken()"
+              [attr.aria-label]="inline() ? f.label : null"
+              [disabled]="inputDisabled()"
+              (change)="onInput($event)"
+            >
+              <option value="" [selected]="text() === ''">{{ shownPlaceholder() }}</option>
+              @for (o of f.options; track o.value) {
+                <option [value]="o.value" [selected]="text() === o.value">{{ o.label }}</option>
+              }
+            </select>
+          }
+          @case ('boolean') {
+            <select
+              #control
+              class="pmdb-input value-input"
+              [id]="id"
+              [class.flat]="taken()"
+              [attr.aria-label]="inline() ? f.label : null"
+              [disabled]="inputDisabled()"
+              (change)="onInput($event)"
+            >
+              <option value="" [selected]="text() === ''">{{ shownPlaceholder() }}</option>
+              <option value="true" [selected]="text() === 'true'">Yes</option>
+              <option value="false" [selected]="text() === 'false'">No</option>
+            </select>
+          }
+          @default {
+            <input
+              #control
+              class="pmdb-input value-input"
+              [id]="id"
+              [class.flat]="taken()"
+              [type]="htmlInputType()"
+              [attr.aria-label]="inline() ? f.label : null"
+              [attr.min]="taken() ? null : (f.min ?? null)"
+              [attr.max]="taken() ? null : (f.max ?? null)"
+              [readOnly]="taken()"
+              [value]="text()"
+              [disabled]="inputDisabled()"
+              [placeholder]="shownPlaceholder()"
+              (input)="onInput($event)"
+            />
+            @if (f.widget === 'duration') {
+              <span class="suffix" [class.reserved]="taken()">min</span>
             }
-          </select>
-        }
-        @case ('boolean') {
-          <select matNativeControl [disabled]="inputDisabled()" (change)="onInput($event)">
-            <option value="" [selected]="text() === ''">{{ placeholder() }}</option>
-            <option value="true" [selected]="text() === 'true'">Yes</option>
-            <option value="false" [selected]="text() === 'false'">No</option>
-          </select>
-        }
-        @default {
-          <input
-            matInput
-            [type]="htmlInputType()"
-            [attr.min]="f.min ?? null"
-            [attr.max]="f.max ?? null"
-            [value]="text()"
-            [disabled]="inputDisabled()"
-            [placeholder]="placeholder()"
-            (input)="onInput($event)"
-          />
-          @if (f.widget === 'duration') {
-            <span matTextSuffix>min</span>
           }
         }
+      </span>
+      @if (f.supportsUnknown) {
+        <label class="pmdb-check unknown-toggle" [class.reserved]="taken()">
+          <input
+            type="checkbox"
+            [checked]="isUnknown()"
+            [disabled]="disabled() || taken()"
+            (change)="onUnknownChange($any($event.target).checked)"
+          />
+          {{ unknownText }}
+        </label>
+      } @else if (inline()) {
+        <span class="unknown-toggle empty" aria-hidden="true"></span>
       }
-      @if (needsInputHint()) {
-        <mat-hint class="needs-input">{{ needsInputText }}</mat-hint>
-      }
-    </mat-form-field>
-    @if (f.supportsUnknown) {
-      <mat-checkbox
-        class="unknown-toggle"
-        [checked]="isUnknown()"
-        [disabled]="disabled()"
-        (change)="onUnknownChange($event.checked)"
-        >Unknown</mat-checkbox
-      >
+    </div>
+    @if (needsInputHint()) {
+      <span class="needs-input">{{ needsInputText }}</span>
     }
     @if (error(); as message) {
       <div class="field-error" role="alert">{{ message }}</div>

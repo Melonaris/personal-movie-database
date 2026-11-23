@@ -17,12 +17,24 @@ import { ValueOrUnknownComponent } from './value-or-unknown.component';
 
 @Component({
   imports: [ValueOrUnknownComponent],
-  template: `<app-value-or-unknown [field]="field()" [(value)]="value" [disabled]="disabled()" />`,
+  template: `<app-value-or-unknown
+    [field]="field()"
+    [(value)]="value"
+    [disabled]="disabled()"
+    [inline]="inline()"
+    [taken]="taken()"
+    [placeholder]="placeholder()"
+    [emptyIsUnknown]="emptyIsUnknown()"
+  />`,
 })
 class Host {
   readonly field = signal<FieldDef>(RELEASE_DATE);
   readonly value = signal<FieldValue>(MISSING);
   readonly disabled = signal(false);
+  readonly inline = signal(false);
+  readonly taken = signal(false);
+  readonly placeholder = signal('');
+  readonly emptyIsUnknown = signal(false);
 }
 
 describe('ValueOrUnknownComponent', () => {
@@ -104,7 +116,7 @@ describe('ValueOrUnknownComponent', () => {
     expect(host.value()).toEqual(UNKNOWN);
     expect(control().disabled).toBe(true);
     expect(control().value).toBe('');
-    expect(control().getAttribute('placeholder')).toBe('–');
+    expect(control().getAttribute('placeholder')).toBe('Unknown');
     expect(checkbox()!.checked).toBe(true);
   });
 
@@ -175,6 +187,82 @@ describe('ValueOrUnknownComponent', () => {
     expect(control()).toBeNull();
     expect(el().querySelector('.readonly')?.textContent).toContain('Last watched');
     expect(el().querySelector('.readonly-value')?.textContent).toBe('2024-01-02');
+  });
+
+  describe('plain inputs and the Check step (step 18.9)', () => {
+    const slot = () => el().querySelector('.unknown-toggle') as HTMLElement;
+
+    it('is a plain input with a visible label, no Material form field', async () => {
+      await render(RATING);
+      expect(el().querySelector('mat-form-field')).toBeNull();
+      expect(control().classList).toContain('pmdb-input');
+      const label = el().querySelector('label.field-label') as HTMLLabelElement;
+      expect(label.textContent?.trim()).toBe('Rating');
+      expect(label.htmlFor).toBe(control().id);
+    });
+
+    it('the description is a text area four lines high', async () => {
+      await render(DESCRIPTION);
+      expect(control().getAttribute('rows')).toBe('4');
+    });
+
+    it('inline: named by aria-label, and the Unknown slot is there even for a field that cannot be unknown', async () => {
+      await render(TITLE, known('Heat'));
+      host.inline.set(true);
+      await fixture.whenStable();
+      expect(el().querySelector('label.field-label')).toBeNull();
+      expect(control().getAttribute('aria-label')).toBe('Title');
+      expect(slot().classList).toContain('empty');
+    });
+
+    it('taken: the same input, flat and read-only, the Unknown tick kept invisible in its slot', async () => {
+      await render(RELEASE_DATE, known('1995-12-15'));
+      host.inline.set(true);
+      host.taken.set(true);
+      await fixture.whenStable();
+      const before = control();
+      const tick = slot();
+      expect(before.classList).toContain('flat');
+      expect((before as HTMLInputElement).readOnly).toBe(true);
+      expect(before.getAttribute('type')).toBe('text');
+      expect((before as HTMLInputElement).value).toBe('15 December 1995');
+      expect(tick.classList).toContain('reserved');
+
+      host.taken.set(false);
+      await fixture.whenStable();
+      expect(control()).toBe(before);
+      expect(slot()).toBe(tick);
+      expect(before.classList).not.toContain('flat');
+      expect((before as HTMLInputElement).readOnly).toBe(false);
+      expect(before.getAttribute('type')).toBe('date');
+      expect((before as HTMLInputElement).value).toBe('1995-12-15');
+      expect(tick.classList).not.toContain('reserved');
+    });
+
+    it('shows the placeholder in the empty input, and "Unknown" while unknown', async () => {
+      await render(DESCRIPTION);
+      host.placeholder.set('A crime saga.');
+      await fixture.whenStable();
+      expect(control().getAttribute('placeholder')).toBe('A crime saga.');
+      expect(control().value).toBe('');
+      await toggleUnknown();
+      expect(control().getAttribute('placeholder')).toBe('Unknown');
+    });
+
+    it('empty is unknown (U8): the tick starts ticked, unticks on a number, ticks again when cleared', async () => {
+      await render(RATING, UNKNOWN);
+      host.emptyIsUnknown.set(true);
+      await fixture.whenStable();
+      expect(checkbox()!.checked).toBe(true);
+      expect(control().disabled).toBe(false);
+      expect(control().getAttribute('placeholder')).toBe('Unknown');
+      await type('8');
+      expect(host.value()).toEqual(known(8));
+      expect(checkbox()!.checked).toBe(false);
+      await type('');
+      expect(host.value()).toEqual(UNKNOWN);
+      expect(checkbox()!.checked).toBe(true);
+    });
   });
 
   it('can be disabled as a whole', async () => {

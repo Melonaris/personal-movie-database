@@ -169,6 +169,75 @@ mat-toolbar .mat-mdc-button {
   }
 }
 
+// Plain inputs (step 18.9, plan.md → Feature 9 "Add dialog"): the rows of the Check step and the entry form use
+// these instead of a Material form field (which can't be lower than 36 px): 30 px high (a text area by its rows), one
+// thin border in the editable input token, the inset background; amber with the glow on hover and focus. `flat` is
+// a value that looks like text (the Check step's taken value): transparent border and background, the same padding,
+// so switching between the two moves nothing. Disabled ones (an Unknown value) keep their size with a quiet border.
+.pmdb-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--pmdb-border-input);
+  border-radius: var(--pmdb-radius-dense);
+  background: var(--pmdb-inset);
+  color: var(--pmdb-text);
+  font: var(--mat-sys-body-medium);
+  line-height: 20px;
+  transition:
+    border-color var(--pmdb-motion-fast) ease,
+    box-shadow var(--pmdb-motion-fast) ease;
+
+  &:hover:not(:disabled):not(.flat),
+  &:focus-visible:not(.flat) {
+    border-color: var(--pmdb-amber);
+  }
+  &:focus-visible {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+  &:disabled {
+    border-color: var(--pmdb-border);
+    color: var(--pmdb-text-muted);
+  }
+  &.flat {
+    border-color: transparent;
+    background: transparent;
+    color: var(--pmdb-text);
+    opacity: 1;
+  }
+  &.flat:focus-visible {
+    box-shadow: none;
+    outline: 1px dotted var(--pmdb-text-muted);
+  }
+}
+textarea.pmdb-input {
+  height: auto;
+  resize: none;
+}
+select.pmdb-input.flat {
+  appearance: none;
+}
+// The Unknown tick and the other plain check boxes: native, in amber.
+.pmdb-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+  white-space: nowrap;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--pmdb-amber);
+  }
+}
+
 // Text for screen readers only.
 .sr-only {
   position: absolute;

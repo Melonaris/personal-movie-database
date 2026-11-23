@@ -12,3 +12,28 @@ export function localDate(d: Date = new Date()): string {
 export function localDay(iso: string | undefined): string {
   return iso ? localDate(new Date(iso)) : '';
 }
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/**
+ * A calendar day (`YYYY-MM-DD`) in full, "15 December 1995" (step 18.9: the add flow's release date). The day is the
+ * one written, not moved by a time zone; anything that is no such day is returned as it is.
+ */
+export function fullDate(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month && Number(m[3]) >= 1 ? `${Number(m[3])} ${month} ${m[1]}` : day;
+}

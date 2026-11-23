@@ -1,25 +1,53 @@
 .value-or-unknown {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
 }
-.value-input {
-  flex: 1 1 240px;
+.value-or-unknown.inline {
+  margin-bottom: 0;
+}
+.field-label {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+// The input and, at its right end, the Unknown tick's slot (the same width in every row, so the inputs line up).
+.value-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.control {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.suffix {
+  flex: none;
+  color: var(--pmdb-text-secondary);
+}
+.unknown-toggle {
+  flex: none;
+  width: 92px;
+}
+// Kept in place but invisible while the value is taken (the slot stays, nothing moves).
+.reserved {
+  visibility: hidden;
 }
 .field-error {
-  flex-basis: 100%;
   color: var(--mat-sys-error);
   font: var(--mat-sys-body-small);
 }
 .needs-input {
-  color: var(--mat-sys-tertiary);
+  color: var(--pmdb-amber);
+  font: var(--mat-sys-body-small);
 }
 .readonly {
   display: flex;
   gap: 8px;
 }
 .readonly-label {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--pmdb-text-secondary);
 }

@@ -1,0 +1,69 @@
+:host {
+  display: inline-flex;
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--pmdb-radius-pill);
+  background: none;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+  cursor: pointer;
+}
+.switch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.text:empty {
+  display: none;
+}
+// Off: an outlined track with the thumb on the left; on: the amber track with the dark thumb on the right.
+.track {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--pmdb-border-input);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-inset);
+  transition:
+    background-color var(--pmdb-motion-fast) ease,
+    border-color var(--pmdb-motion-fast) ease;
+}
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pmdb-text-secondary);
+  transition:
+    left var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    background-color var(--pmdb-motion-fast) ease;
+}
+.switch[aria-checked='true'] {
+  .track {
+    border-color: var(--pmdb-amber);
+    background: var(--pmdb-amber);
+  }
+  .thumb {
+    left: 18px;
+    background: var(--pmdb-on-amber);
+  }
+}
+@media (forced-colors: active) {
+  .track {
+    border-color: CanvasText;
+  }
+  .thumb {
+    background: CanvasText;
+  }
+  .switch[aria-checked='true'] .track {
+    background: Highlight;
+  }
+}
