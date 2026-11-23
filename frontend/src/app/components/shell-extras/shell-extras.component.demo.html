@@ -1,1 +1,18 @@
 <span class="demo-label">Demo</span>
+@if (loggedIn()) {
+  <button mat-button type="button" class="demo-menu-button" [matMenuTriggerFor]="demoMenu">
+    Demo
+    <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
+  </button>
+  <mat-menu #demoMenu="matMenu" xPosition="before">
+    <button mat-menu-item type="button" class="demo-reset" (click)="run.emit('reset')">
+      <span>Reset data</span>
+    </button>
+    <button mat-menu-item type="button" class="demo-logout" (click)="run.emit('logout')">
+      <span>Log out</span>
+    </button>
+    <button mat-menu-item type="button" class="demo-expire" (click)="run.emit('expire')">
+      <span>Expire session</span>
+    </button>
+  </mat-menu>
+}

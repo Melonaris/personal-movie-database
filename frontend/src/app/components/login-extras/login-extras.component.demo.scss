@@ -16,3 +16,25 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.demo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.demo-credentials {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: 8px;
+  color: var(--pmdb-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+
+  dd {
+    margin: 0;
+  }
+}
+.demo-credentials-title {
+  font-weight: 500;
+  color: var(--pmdb-text);
+}

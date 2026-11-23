@@ -258,3 +258,23 @@ describe('check-build.mjs: demo markers and --demo', () => {
     );
   });
 });
+
+describe('demo login box: constants match docker/demo.env', () => {
+  it('the database name, user and password shown in the demo credentials box are the ones in docker/demo.env', () => {
+    const env = fs.readFileSync(path.resolve(frontend, '..', 'docker', 'demo.env'), 'utf8');
+    const source = fs.readFileSync(
+      path.join(frontend, 'src/app/components/login-extras/login-extras.component.demo.ts'),
+      'utf8',
+    );
+    const envValue = (key) => env.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1].trim();
+    const constant = (name) => source.match(new RegExp(`export const ${name} = '([^']*)'`))?.[1];
+    for (const [key, name] of [
+      ['POSTGRES_DB', 'DEMO_DB_NAME'],
+      ['POSTGRES_USER', 'DEMO_DB_USER'],
+      ['POSTGRES_PASSWORD', 'DEMO_DB_PASSWORD'],
+    ]) {
+      assert.ok(envValue(key), `${key} missing in docker/demo.env`);
+      assert.equal(constant(name), envValue(key), `${name} differs from ${key} in docker/demo.env`);
+    }
+  });
+});

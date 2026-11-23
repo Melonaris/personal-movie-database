@@ -1,3 +1,15 @@
 <div class="demo-extras">
   <span class="demo-label">Demo</span>
+  <div class="demo-buttons">
+    <button mat-stroked-button type="button" class="demo-normal" (click)="submitWith.emit(normal)">Normal</button>
+    <button mat-stroked-button type="button" class="demo-full" (click)="submitWith.emit(full)">Full (hidden)</button>
+    <button mat-stroked-button type="button" class="demo-wrong" (click)="submitWith.emit(wrong)">Unauthenticated</button>
+  </div>
+  <dl class="demo-credentials">
+    <dt class="demo-credentials-title">Demo credentials</dt>
+    <dd>Normal: <code>{{ normal }}</code></dd>
+    <dd>Full: <code>{{ full }}</code></dd>
+    <dd>Wrong: <code>{{ wrong }}</code></dd>
+    <dd>Database: <code>{{ dbName }}</code>, user <code>{{ dbUser }}</code>, password <code>{{ dbPassword }}</code></dd>
+  </dl>
 </div>
