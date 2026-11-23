@@ -215,7 +215,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) leave it (a personal library, cheap enough; the API stays as designed); (b) a `counts=false` parameter the frontend sends (badge, quick fill, inbox), default true; (c) drop the counts and `field` from API and model (an API change; the backend tests of them go).
 - **Recommendation:** (a) for now; (b) if the badge's extra queries ever matter. Any change keeps the counts session-filtered (`HiddenModeLeakTest` covers `/api/tasks`).
 - **Severity:** decision · **Size:** S (b), M (c) · **Model:** opus, medium (backend, hidden-mode counts)
-- Status: open
+- Status: left as is (user's choice, option (a))
 
 ---
 
