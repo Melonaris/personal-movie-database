@@ -1,6 +1,12 @@
-import { FieldDef, FieldValue } from '../models/field.model';
+import { EntryType, FieldDef, FieldValue } from '../models/field.model';
 import { MISSING, known } from './field-values';
 import { TRAILER_LINK_ERROR, isTrailerKey, trailerKey, trimLink, watchUrl } from './trailer-link';
+
+/** "Movie · 1995", or just "Movie" without a year. */
+export function typeYearText(type: EntryType, year?: string | number | null): string {
+  const name = type === 'MOVIE' ? 'Movie' : 'Series';
+  return year ? `${name} · ${year}` : name;
+}
 
 /** Shown for a MISSING field that needs input (it is an open task). */
 export const NEEDS_INPUT = 'needs input';

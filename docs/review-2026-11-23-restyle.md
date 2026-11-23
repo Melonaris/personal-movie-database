@@ -123,7 +123,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Where:** `components/library-item/library-item.component.ts` 76, `components/similar-entries/similar-entries.component.ts` 29 and 34–43 (`strongDetails`: Watchlist / Watching / Watched), `components/entry-card/entry-card.component.ts` 49, `pages/import/import.page.ts` 100; `components/status-pill/status-pill.component.ts` 7 (`PILL_TEXT`).
 - **Fix:** `utils/field-format.ts` `typeYearText(type, year?)` used by all four; `strongDetails` takes its word from `PILL_TEXT` (the pill's status chosen as in `library-item`: Watching for a running watchthrough, else Watchlist / Watched). Specs follow.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: applied (typeYearText in utils/field-format.ts; strongDetails takes its words from PILL_TEXT)
 
 ### R91: The add flow's status choice lives in the entry form's component file
 - **Where:** `components/entry-form/entry-form.component.ts` 23–38 (`CheckStatus`, `STATUS_OPTIONS`, `statusOptionsFor`), imported by `components/tmdb-check/tmdb-check.component.ts` 17 (which also holds `STATUS_PILL`, 29).

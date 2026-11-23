@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { SimilarEntry } from '../../models/tmdb.model';
+import { typeYearText } from '../../utils/field-format';
+import { PILL_TEXT, PillStatus } from '../status-pill/status-pill.component';
 import { ItemBadgeComponent } from '../item-badge/item-badge.component';
 import { PosterComponent } from '../poster/poster.component';
 
@@ -27,19 +29,19 @@ export class SimilarEntriesComponent {
   readonly proceed = output<void>();
 
   protected describe(m: SimilarEntry): string {
-    const type = m.type === 'MOVIE' ? 'Movie' : 'Series';
-    return m.year ? `${type} · ${m.year}` : type;
+    return typeYearText(m.type, m.year);
   }
 
   /** "1995, Watched": the year and the status as the library names it (Watching for a running watchthrough). */
   protected strongDetails(m: SimilarEntry): string {
-    const status = m.watching
-      ? 'Watching'
+    const pill: PillStatus | undefined = m.watching
+      ? 'watching'
       : m.status === 'WANT_TO_WATCH'
-        ? 'Watchlist'
+        ? 'watchlist'
         : m.status === 'WATCHED'
-          ? 'Watched'
+          ? 'watched'
           : undefined;
+    const status = pill && PILL_TEXT[pill];
     return [m.year, status].filter((part) => part !== undefined).join(', ') || this.describe(m);
   }
 }

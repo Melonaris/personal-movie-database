@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { EntryType } from '../../models/field.model';
+import { typeYearText } from '../../utils/field-format';
 import { PosterComponent } from '../poster/poster.component';
 import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.component';
 
@@ -46,6 +47,6 @@ export class EntryCardComponent {
 
   protected readonly typeYear = computed(() => {
     const c = this.card();
-    return [c.type === 'MOVIE' ? 'Movie' : 'Series', c.year].filter((x) => x !== undefined).join(' · ');
+    return typeYearText(c.type, c.year);
   });
 }

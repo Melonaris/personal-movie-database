@@ -4,6 +4,7 @@ import {
   inputText,
   NEEDS_INPUT,
   parseInput,
+  typeYearText,
   validateFieldValue,
 } from './field-format';
 import { MISSING, UNKNOWN, known } from './field-values';
@@ -121,5 +122,14 @@ describe('the trailer field (step 16)', () => {
     expect(validateFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBeNull();
     expect(validateFieldValue(TRAILER, known('https://vimeo.com/1'))).toBe('Not a YouTube video link');
     expect(validateFieldValue(TRAILER, MISSING)).toBeNull();
+  });
+});
+
+describe('typeYearText', () => {
+  it('joins the type and the year, and leaves the year out when there is none', () => {
+    expect(typeYearText('MOVIE', 1995)).toBe('Movie · 1995');
+    expect(typeYearText('SERIES', '2022')).toBe('Series · 2022');
+    expect(typeYearText('SERIES')).toBe('Series');
+    expect(typeYearText('MOVIE', null)).toBe('Movie');
   });
 });

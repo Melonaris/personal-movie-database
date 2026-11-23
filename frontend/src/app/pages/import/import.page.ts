@@ -7,6 +7,7 @@ import { ExportFile, ImportPreview, ImportResult } from '../../models/backup.mod
 import { SimilarEntry } from '../../models/tmdb.model';
 import { BackupService } from '../../services/backup.service';
 import { failureMessage, fieldErrorsOf, readableErrors } from '../../utils/api-error';
+import { typeYearText } from '../../utils/field-format';
 import { parseExportFile } from '../../utils/import-file';
 
 /**
@@ -97,8 +98,7 @@ export class ImportPage {
   }
 
   protected describe(m: SimilarEntry): string {
-    const type = m.type === 'MOVIE' ? 'Movie' : 'Series';
-    return m.year ? `${type} · ${m.year}` : type;
+    return typeYearText(m.type, m.year);
   }
 
   private fail(error: unknown, fallback: string): void {

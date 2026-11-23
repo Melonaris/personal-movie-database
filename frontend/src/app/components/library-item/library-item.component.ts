@@ -4,6 +4,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Entry } from '../../models/entry.model';
 import { Watchthrough } from '../../models/watch.model';
+import { typeYearText } from '../../utils/field-format';
 import { episodeFraction, episodeText } from '../../utils/watch-format';
 import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
 import { ItemBadgeComponent } from '../item-badge/item-badge.component';
@@ -73,8 +74,7 @@ export class LibraryItemComponent {
   /** "Series · 2022". */
   protected readonly typeYear = computed(() => {
     const e = this.entry();
-    const type = e.type === 'MOVIE' ? 'Movie' : 'Series';
-    return e.releaseDate ? `${type} · ${e.releaseDate.slice(0, 4)}` : type;
+    return typeYearText(e.type, e.releaseDate?.slice(0, 4));
   });
   private readonly running = computed(() => (this.watching() ? (this.progress() ?? null) : null));
   /** "S2E5 of 10" for a series being watched (nothing before the first progress update). */
