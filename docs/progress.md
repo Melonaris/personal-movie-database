@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 19 (demo mode): design written into plan.md (Feature 10), architecture.md ("Demo build") and build-steps.md; **waiting for the user's approval and decisions Z1, Z2** before any code. Then 19.1. Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 19 (demo mode): design written into plan.md (Feature 10), architecture.md ("Demo build") and build-steps.md; **waiting for the user's approval and decision Z1** before any code (Z2 answered: passwords and DB credentials as text, plus the buttons). Then 19.1. Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -17,7 +17,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 Steps 1 to 18 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
 ### Step 19: Demo mode
-- [ ] 19.0 Design approved by the user, decisions Z1 (tmpfs or volume) and Z2 (passwords as text) answered
+- [ ] 19.0 Design approved by the user, decision Z1 (tmpfs or volume) answered (Z2 answered 2026-11-23: passwords and DB credentials as text, plus the buttons)
 - [ ] 19.1 Frontend demo configurations, slots, architecture and build check rules (opus, high)
 - [ ] 19.2 Backend demo source folder, Maven profile, Dockerfile demo target, ArchitectureTest and leak test coverage (opus, high)
 - [ ] 19.3 Startup guard, no demo in the real jar and builds (opus, high)

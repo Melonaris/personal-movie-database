@@ -613,7 +613,7 @@ Checked for step 18 (2026-11-22):
 - **The trailer's Unknown tick in every form (review R100, the user's choice):** the trailer row has the Unknown tick wherever the entry form shows it: Add by hand, the entry page's edit form and the quick fill (`offerUnknown` in every mode), not only in the add flow. Unknown is a valid trailer state everywhere else, and the tick keeps every row's slots aligned; the rest of the edit form's behaviour is unchanged.
 
 ## Feature 10: Demo mode (step 19)
-A demo copy of the app to click through, built the way Docker builds the real one, without touching the real data. **Status: design, waiting for the user's approval** (decisions Z1 and Z2 below are open).
+A demo copy of the app to click through, built the way Docker builds the real one, without touching the real data. **Status: design, waiting for the user's approval** (decision Z1 below is open; Z2 is answered).
 
 ### What it is
 - **Its own image and its own database.** `docker compose --profile demo up -d --build db-demo app-demo` starts the demo next to the real app: `app-demo` (container `pmdb-demo-app`, image `pmdb-app-demo`, Dockerfile target `runtime-demo`) on `127.0.0.1:${DEMO_PORT:-8081}`, and `db-demo` (container `pmdb-demo-db`, not published to the host). Both are under the compose profile `demo`, so plain `docker compose up -d` and `up -d --build` start only `db` and `app`, as before; `app` names its Dockerfile target (`runtime`) explicitly, and the demo stages come before `runtime` in the Dockerfile, so a plain `docker build .` still builds the real image.
@@ -623,7 +623,7 @@ A demo copy of the app to click through, built the way Docker builds the real on
 - **Reachable only through Docker:** nothing else starts a demo backend. The demo frontend builds (`npm run build:demo`, `build:full-demo`) exist for the checks; only the `runtime-demo` image serves them.
 
 ### What the demo adds
-- **Login shortcuts** above the password field, in one row: **Normal**, **Full (hidden)** and **Unauthenticated**. Each fills the password field and then submits through the normal login (the same request, the same rate limit, the page reload after a login): Normal and Full with their demo passwords, Unauthenticated with a wrong password, so the error and, after several clicks, the rate limit are visible (the limit is the real one: once reached, Normal and Full wait too). The demo passwords are shown as text under the buttons (decision Z2).
+- **Login shortcuts** above the password field, in one row: **Normal**, **Full (hidden)** and **Unauthenticated**. Each fills the password field and then submits through the normal login (the same request, the same rate limit, the page reload after a login): Normal and Full with their demo passwords, Unauthenticated with a wrong password, so the error and, after several clicks, the rate limit are visible (the limit is the real one: once reached, Normal and Full wait too). Under the buttons a small "Demo credentials" box shows everything as text (decision Z2, the user's choice 2026-11-23): the normal and the full demo password, the wrong password the Unauthenticated button uses, and the demo database's name, user and password from `docker/demo.env` (throwaway values; `db-demo` is not published to the host, so they only work through `docker exec`). The buttons stay the quick way; the text is for typing or copying by hand.
 - **"Demo" label** on the login page and in the toolbar (always shown), so it is obvious which app this is.
 - **Demo menu** in the toolbar (only when logged in), the place for demo helpers. Starts with:
   - **Reset data:** wipes the library (entries, labels, actors, composers, saved searches; the field definitions, Flyway's history and the sessions stay) and seeds again, then loads the page again. Keeps the current session.
@@ -643,7 +643,7 @@ A demo copy of the app to click through, built the way Docker builds the real on
 
 ### Decisions to ask the user (with the design approval)
 - **Z1:** `tmpfs` (fresh database every start) or a demo volume (kept until Reset data). Suggestion: `tmpfs`; Reset data gives a fresh start without a restart.
-- **Z2:** show the demo passwords as text on the demo login page. Suggestion: yes, it's a demo.
+- **Z2 (answered 2026-11-23):** yes, and more: the demo login page shows the demo passwords, the Unauthenticated button's wrong password and the demo database credentials as text, next to the autofill buttons.
 
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
