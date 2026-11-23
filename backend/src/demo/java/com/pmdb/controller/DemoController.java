@@ -18,14 +18,27 @@ public class DemoController {
 
 	private final DemoService demo;
 
-	public DemoController(DemoService demo) {
+	private final DemoSeeder seeder;
+
+	public DemoController(DemoService demo, DemoSeeder seeder) {
 		this.demo = demo;
+		this.seeder = seeder;
 	}
 
 	/** Ends the current session as if it had run out; the cookie stays, so the next request shows the expired session. */
 	@PostMapping("/session/expire")
 	public ResponseEntity<Void> expire(HttpServletRequest request) {
 		demo.expire(SessionCookie.read(request).orElse(null));
+		return ResponseEntity.noContent().build();
+	}
+
+	/**
+	 * Wipes the library and seeds it again (the Demo menu's "Reset data"). For any session: the answer is the same bare
+	 * 204 in both modes, and the session stays (its row is not touched).
+	 */
+	@PostMapping("/reset")
+	public ResponseEntity<Void> reset() {
+		demo.reset(seeder.load());
 		return ResponseEntity.noContent().build();
 	}
 

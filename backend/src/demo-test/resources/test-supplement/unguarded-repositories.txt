@@ -1,2 +1,3 @@
 # The demo's repositories that hold nothing hidden-relevant, merged into ArchitectureTest.UNGUARDED_REPOSITORIES in the
-# demo run (com.pmdb.TestSupplement; docs/architecture.md → "Demo build"). None yet; 19.5 adds DemoResetRepository.
+# demo run (com.pmdb.TestSupplement; docs/architecture.md → "Demo build").
+com.pmdb.repository.DemoResetRepository

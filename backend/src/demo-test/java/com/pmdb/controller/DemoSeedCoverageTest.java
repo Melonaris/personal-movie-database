@@ -1,0 +1,595 @@
+package com.pmdb.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.model.SessionContext;
+import com.pmdb.model.SimilarEntry;
+import com.pmdb.security.AuthTestSupport;
+import com.pmdb.service.DemoService;
+import com.pmdb.service.EntryService;
+import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The coverage test of the demo seed: every minimum of plan.md → Feature 10 → "Test data" is asserted against the
+ * imported database, so a thin seed (a file that lost entries, a state or a hidden case) fails here by name. The
+ * numbers are the plan's minimums, not the seed's counts (those are in {@link DemoSeedTest}); the seed has more.
+ * <p>
+ * "Live" is not trashed, "visible" is not hidden; a field is MISSING when its column is empty without an unknown
+ * marker, UNKNOWN when it has the marker, KNOWN otherwise (the same rule as {@code FieldStateService}).
+ */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class DemoSeedCoverageTest {
+
+	/** The default page size of the library (frontend utils/library-query.ts DEFAULT_SIZE). */
+	static final int PAGE = 50;
+
+	/** The fields that need input, per type, as field keys. */
+	static final List<String> MOVIE_FIELDS = List.of("status", "originalTitle", "releaseDate", "description",
+			"runtimeMinutes", "rating");
+
+	static final List<String> SERIES_FIELDS = List.of("status", "originalTitle", "releaseDate", "description",
+			"seriesStatus", "rating");
+
+	static final String VISIBLE_LIVE = "not e.hidden and e.deleted_at is null";
+
+	static final String HIDDEN_LIVE = "e.hidden and e.deleted_at is null";
+
+	@Autowired
+	MockMvc mvc;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	@Autowired
+	DemoService demo;
+
+	@Autowired
+	DemoSeeder seeder;
+
+	@Autowired
+	EntryService entryService;
+
+	EntryApi api;
+
+	Cookie normal;
+
+	Cookie full;
+
+	/** Every entry with its field states. */
+	record Row(UUID id, String type, boolean hidden, boolean trashed, Map<String, Object> values, Set<String> unknown,
+			Integer tmdbId) {
+
+		boolean live() {
+			return !trashed;
+		}
+
+		boolean visibleLive() {
+			return !trashed && !hidden;
+		}
+
+		List<String> needsInput() {
+			return type.equals("MOVIE") ? MOVIE_FIELDS : SERIES_FIELDS;
+		}
+
+		String state(String key) {
+			if (values.get(key) != null) {
+				return "KNOWN";
+			}
+			return unknown.contains(key) ? "UNKNOWN" : "MISSING";
+		}
+
+		Set<String> missing() {
+			return needsInput().stream().filter(k -> state(k).equals("MISSING")).collect(Collectors.toSet());
+		}
+
+		boolean hasTask() {
+			return !missing().isEmpty();
+		}
+
+	}
+
+	List<Row> rows;
+
+	@BeforeAll
+	void seed() throws Exception {
+		TestData.wipe(jdbc);
+		assertThat(demo.seedIfEmpty(seeder.load())).isTrue();
+		api = new EntryApi(mvc);
+		normal = AuthTestSupport.normal(mvc);
+		full = AuthTestSupport.full(mvc);
+		Map<UUID, Set<String>> unknown = new LinkedHashMap<>();
+		jdbc.query("select entry_id, field_key from entry_unknown_field",
+				rs -> {
+					unknown.computeIfAbsent(rs.getObject(1, UUID.class), k -> new HashSet<>()).add(rs.getString(2));
+				});
+		rows = jdbc.query("""
+				select id, type, hidden, deleted_at is not null as trashed, tmdb_id, status as "status",
+				       original_title as "originalTitle", release_date as "releaseDate", description as "description",
+				       runtime_minutes as "runtimeMinutes", series_status as "seriesStatus", rating as "rating"
+				from entry""", (rs, i) -> {
+			Map<String, Object> values = new LinkedHashMap<>();
+			for (String key : List.of("status", "originalTitle", "releaseDate", "description", "runtimeMinutes",
+					"seriesStatus", "rating")) {
+				values.put(key, rs.getObject(key));
+			}
+			UUID id = rs.getObject("id", UUID.class);
+			return new Row(id, rs.getString("type"), rs.getBoolean("hidden"), rs.getBoolean("trashed"), values,
+					unknown.getOrDefault(id, Set.of()), (Integer) rs.getObject("tmdb_id"));
+		});
+	}
+
+	@AfterAll
+	void clean() {
+		TestData.wipe(jdbc);
+	}
+
+	private int count(String sql, Object... args) {
+		return jdbc.queryForObject(sql, Integer.class, args);
+	}
+
+	private List<Row> visibleLive() {
+		return rows.stream().filter(Row::visibleLive).toList();
+	}
+
+	private List<Row> hiddenLive() {
+		return rows.stream().filter(r -> r.hidden() && r.live()).toList();
+	}
+
+	private long total(Cookie session, String url) throws Exception {
+		return EntryApi.ok(api.get(session, url)).get("total").asLong();
+	}
+
+	private List<String> names(Cookie session, String url) throws Exception {
+		return StreamSupport.stream(EntryApi.ok(api.get(session, url)).spliterator(), false)
+			.map(n -> n.get("name").asString())
+			.toList();
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Size
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void size() throws Exception {
+		List<Row> visible = visibleLive();
+		assertThat(visible.size()).as("live entries in normal mode").isGreaterThanOrEqualTo(60).isGreaterThan(2 * PAGE);
+		long movies = visible.stream().filter(r -> r.type().equals("MOVIE")).count();
+		assertThat((double) movies / visible.size()).as("about two thirds movies").isBetween(0.6, 0.75);
+		assertThat(hiddenLive().size()).as("hidden live entries on top").isGreaterThanOrEqualTo(12);
+		assertThat(rows.stream().filter(Row::trashed).count()).as("trashed entries").isGreaterThanOrEqualTo(8);
+		// every quick filter that matters fills more than one page (as normal mode counts them)
+		for (String filter : List.of("ALL", "WATCHLIST", "WATCHED")) {
+			assertThat(total(normal, "/api/entries?size=1&filter=" + filter)).as(filter).isGreaterThan(PAGE);
+		}
+		assertThat(total(normal, "/api/entries?size=1&filter=WATCHING")).as("WATCHING").isGreaterThanOrEqualTo(5);
+		assertThat(total(normal, "/api/entries?size=1&type=SERIES")).isGreaterThan(0);
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Every field state
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void everyFieldThatNeedsInputIsKnownOnMostEntriesMissingOnThreeAndUnknownOnTwo() {
+		for (String key : List.of("status", "originalTitle", "releaseDate", "description", "runtimeMinutes",
+				"seriesStatus", "rating")) {
+			List<Row> applicable = visibleLive().stream().filter(r -> r.needsInput().contains(key)).toList();
+			Map<String, Long> states = applicable.stream().collect(Collectors.groupingBy(r -> r.state(key), Collectors.counting()));
+			assertThat(states.getOrDefault("MISSING", 0L)).as(key + " MISSING").isGreaterThanOrEqualTo(3);
+			assertThat(states.getOrDefault("UNKNOWN", 0L)).as(key + " UNKNOWN").isGreaterThanOrEqualTo(2);
+			if (!key.equals("rating")) { // a watchlist entry has no rating yet, so "unknown" is its normal state
+				assertThat(states.getOrDefault("KNOWN", 0L)).as(key + " KNOWN").isGreaterThan(applicable.size() / 2);
+			}
+			else {
+				assertThat(states.getOrDefault("KNOWN", 0L)).as("rating KNOWN").isGreaterThanOrEqualTo(30);
+			}
+		}
+	}
+
+	@Test
+	void everyFieldWithoutNeedsInputIsEmptyOnSomeEntriesAndFilledOnOthers() {
+		String live = "from entry e where " + VISIBLE_LIVE;
+		Map<String, String> empty = new LinkedHashMap<>();
+		empty.put("poster", "select count(*) " + live + " and e.poster_path is null");
+		empty.put("tmdbId", "select count(*) " + live + " and e.tmdb_id is null");
+		empty.put("trailer", "select count(*) " + live + " and e.trailer_key is null");
+		empty.put("composer", "select count(*) " + live + " and e.composer_id is null");
+		empty.put("tags", "select count(*) " + live + " and not exists (select 1 from entry_tag t where t.entry_id = e.id)");
+		empty.put("genres", "select count(*) " + live + " and not exists (select 1 from entry_genre g where g.entry_id = e.id)");
+		empty.put("cast", "select count(*) " + live + " and not exists (select 1 from entry_cast c where c.entry_id = e.id)");
+		int all = visibleLive().size();
+		empty.forEach((key, sql) -> assertThat(count(sql)).as(key + " empty").isBetween(1, all - 1));
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Tasks
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void tasks() throws Exception {
+		List<Row> tasks = visibleLive().stream().filter(Row::hasTask).toList();
+		assertThat(tasks.size()).as("visible entries with open tasks").isGreaterThanOrEqualTo(15);
+		assertThat(tasks.stream().anyMatch(r -> r.missing().size() == 1)).as("missing one field").isTrue();
+		assertThat(tasks.stream().anyMatch(r -> r.missing().size() >= 3)).as("missing three or more").isTrue();
+		assertThat(tasks.stream().anyMatch(r -> r.missing().size() == r.needsInput().size()))
+			.as("an imported bare entry: every needs-input field missing")
+			.isTrue();
+		assertThat(tasks.stream().anyMatch(r -> r.type().equals("MOVIE") && r.missing().equals(Set.of("runtimeMinutes"))))
+			.as("a movie whose only missing field is the runtime")
+			.isTrue();
+		assertThat(tasks.stream().anyMatch(r -> r.type().equals("SERIES") && r.missing().equals(Set.of("seriesStatus"))))
+			.as("a series whose only missing field is the airing status")
+			.isTrue();
+		assertThat(tasks.stream().filter(r -> r.tmdbId() != null).count()).as("tasks with a TMDB id").isGreaterThanOrEqualTo(3);
+		assertThat(tasks.stream().anyMatch(r -> r.needsInput().stream().anyMatch(k -> r.state(k).equals("UNKNOWN"))))
+			.as("both MISSING and UNKNOWN fields")
+			.isTrue();
+		assertThat(hiddenLive().stream().filter(Row::hasTask).count()).as("hidden entries with tasks")
+			.isGreaterThanOrEqualTo(4);
+		assertThat(rows.stream().filter(r -> r.trashed() && r.hasTask()).count()).as("trashed entries with MISSING fields")
+			.isGreaterThanOrEqualTo(2);
+
+		// the app counts the same tasks: the live ones of each mode, never a trashed entry
+		assertThat(total(normal, "/api/tasks?size=1")).isEqualTo(tasks.size());
+		assertThat(total(full, "/api/tasks?size=1"))
+			.isEqualTo(rows.stream().filter(r -> r.live() && r.hasTask()).count());
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Watch data
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void movieWatchData() {
+		String movies = "from entry e where " + VISIBLE_LIVE + " and e.type = 'MOVIE' and e.status = 'WATCHED'";
+		assertThat(count("select count(*) " + movies
+				+ " and not exists (select 1 from watch_event w where w.entry_id = e.id)")).as("watched by hand, no event")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) " + movies
+				+ " and (select count(*) from watch_event w where w.entry_id = e.id) = 1")).as("one event")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) " + movies
+				+ " and (select count(*) from watch_event w where w.entry_id = e.id) >= 2")).as("rewatches")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from watch_event w join entry e on e.id = w.entry_id where " + VISIBLE_LIVE
+				+ " and w.note is not null")).as("events with a note").isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) " + movies
+				+ " and (select max(w.watched_on) - min(w.watched_on) from watch_event w where w.entry_id = e.id) >= 1095"))
+			.as("a rewatch years apart")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) " + movies + " and exists (select 1 from watch_event w where w.entry_id = e.id"
+				+ " and w.watched_on > e.release_date + 3650)")).as("last watched far from the release date")
+			.isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
+	void seriesSeasonsAndWatchthroughs() {
+		String series = "from entry e where " + VISIBLE_LIVE + " and e.type = 'SERIES'";
+		assertThat(count("select min(c) from (select count(*) c from series_season s join entry e on e.id = s.entry_id"
+				+ " where " + VISIBLE_LIVE + " group by s.entry_id) x")).as("fewest seasons").isEqualTo(1);
+		assertThat(count("select max(c) from (select count(*) c from series_season s join entry e on e.id = s.entry_id"
+				+ " where " + VISIBLE_LIVE + " group by s.entry_id) x")).as("most seasons").isGreaterThanOrEqualTo(10);
+		assertThat(count("select count(*) " + series + " and (select count(distinct s.episode_count) from series_season s"
+				+ " where s.entry_id = e.id) > 1")).as("uneven episode counts").isGreaterThanOrEqualTo(3);
+		assertThat(count("select count(*) " + series + " and not exists (select 1 from series_season s where s.entry_id = e.id)"))
+			.as("series without season data")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from watchthrough w join entry e on e.id = w.entry_id where " + VISIBLE_LIVE
+				+ " and w.current_season is not null and not exists (select 1 from series_season s where s.entry_id = e.id)"))
+			.as("free progress without season data")
+			.isGreaterThanOrEqualTo(1);
+
+		String open = "from watchthrough w join entry e on e.id = w.entry_id where " + VISIBLE_LIVE
+				+ " and w.status = 'IN_PROGRESS'";
+		assertThat(count("select count(*) " + open)).as("IN_PROGRESS").isGreaterThanOrEqualTo(5);
+		assertThat(count("select count(*) " + open + " and w.current_season = 1 and w.current_episode = 1")).as("at the start")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) " + open + " and exists (select 1 from series_season s where s.entry_id = e.id"
+				+ " and s.season_number = w.current_season and w.current_episode > 1 and w.current_episode < s.episode_count)"))
+			.as("mid-season")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) " + open + " and exists (select 1 from series_season s where s.entry_id = e.id"
+				+ " and s.season_number = w.current_season and w.current_episode = s.episode_count)"))
+			.as("at the last episode of a season")
+			.isGreaterThanOrEqualTo(1);
+		for (String status : List.of("FINISHED", "ABANDONED")) {
+			assertThat(count("select count(*) from watchthrough w join entry e on e.id = w.entry_id where " + VISIBLE_LIVE
+					+ " and w.status = ?", status)).as(status).isGreaterThanOrEqualTo(1);
+		}
+		assertThat(count("select count(*) " + series + " and exists (select 1 from watchthrough w where w.entry_id = e.id"
+				+ " and w.status = 'FINISHED') and exists (select 1 from watchthrough w where w.entry_id = e.id"
+				+ " and w.status = 'IN_PROGRESS')")).as("a finished and a later open watchthrough")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(jdbc.queryForList("select distinct series_status from entry e where " + VISIBLE_LIVE
+				+ " and series_status is not null", String.class))
+			.as("every series status")
+			.containsExactlyInAnyOrder("RETURNING", "ENDED", "CANCELED", "IN_PRODUCTION");
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Values for search and sorting
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void valuesForSearchAndSorting() {
+		String live = "from entry e where " + VISIBLE_LIVE;
+		assertThat(count("select count(distinct floor(extract(year from e.release_date) / 10)) " + live))
+			.as("decades")
+			.isGreaterThanOrEqualTo(8);
+		assertThat(count("select count(*) from (select 1 " + live
+				+ " and e.release_date is not null group by extract(year from e.release_date) having count(*) >= 3) y"))
+			.as("a year several entries share")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from (select 1 " + live
+				+ " and e.release_date is not null group by e.release_date having count(*) >= 2) d")).as("same-day releases")
+			.isGreaterThanOrEqualTo(2);
+		assertThat(jdbc.queryForList("select distinct rating " + live + " and e.rating is not null", Integer.class))
+			.as("ratings")
+			.containsAll(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
+		assertThat(count("select min(runtime_minutes) " + live)).as("shortest runtime").isLessThan(90);
+		assertThat(count("select max(runtime_minutes) " + live)).as("longest runtime").isGreaterThan(180);
+		assertThat(count("select count(*) " + live + " and e.original_title <> e.title")).as("different original title")
+			.isGreaterThanOrEqualTo(10);
+		assertThat(count("select count(*) " + live + " and e.original_title = e.title")).as("equal original title")
+			.isGreaterThanOrEqualTo(10);
+		assertThat(count("select count(*) " + live + " and length(e.description) >= 400")).as("long descriptions")
+			.isGreaterThanOrEqualTo(5);
+		assertThat(count("select count(*) " + live + " and length(e.description) < 60")).as("short descriptions")
+			.isGreaterThanOrEqualTo(3);
+		assertThat(count("select count(*) " + live + " and e.title ~ '^(The|A|An) '")).as("leading article")
+			.isGreaterThanOrEqualTo(2);
+		assertThat(count("select count(*) " + live + " and e.title ~ '^[0-9]'")).as("leading digit").isGreaterThanOrEqualTo(2);
+		assertThat(count("select count(*) " + live + " and e.title ~ '[^ -~]'")).as("umlaut or accent")
+			.isGreaterThanOrEqualTo(3);
+		assertThat(count("select count(*) from entry a join entry b on lower(a.title) = lower(b.title) and a.type = 'MOVIE'"
+				+ " and b.type = 'SERIES' where not a.hidden and a.deleted_at is null and not b.hidden and b.deleted_at is null"))
+			.as("a movie and a series with the same title")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from (select 1 " + live + " and e.tmdb_id is not null group by e.tmdb_id, e.type"
+				+ " having count(*) >= 2) t")).as("the same TMDB id, visible and visible").isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
+	void similarTitlesForTheDuplicateCheck() {
+		// pairs of visible entries whose titles the duplicate check calls (nearly) the same: found from either side
+		Set<Set<UUID>> pairs = new HashSet<>();
+		for (var row : jdbc.queryForList("select id, title, type from entry e where " + VISIBLE_LIVE)) {
+			for (SimilarEntry s : entryService.similar(SessionContext.NORMAL, (String) row.get("title"), null, null)) {
+				UUID self = (UUID) row.get("id");
+				if (!s.id().equals(self) && s.score() >= 0.6 && !s.sameTmdbId()) {
+					pairs.add(Set.of(self, s.id()));
+				}
+			}
+		}
+		assertThat(pairs.size()).as("pairs of similar titles").isGreaterThanOrEqualTo(2);
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Labels, composers, actors, pictures
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void labels() throws Exception {
+		for (String kind : List.of("tag", "genre")) {
+			assertThat(count("select count(distinct l.id) from " + kind + " l join entry_" + kind + " j on j." + kind
+					+ "_id = l.id join entry e on e.id = j.entry_id where not l.hidden and " + VISIBLE_LIVE))
+				.as("visible " + kind + "s in use")
+				.isGreaterThanOrEqualTo(12);
+		}
+		String perTag = "select count(*) c from entry_tag j join tag t on t.id = j.tag_id join entry e on e.id = j.entry_id"
+				+ " where not t.hidden and " + VISIBLE_LIVE + " group by t.id";
+		assertThat(count("select max(c) from (" + perTag + ") x")).as("a tag many entries use").isGreaterThanOrEqualTo(10);
+		assertThat(count("select count(*) from (" + perTag + ") x where c = 1")).as("a tag one entry uses")
+			.isGreaterThanOrEqualTo(1);
+		String used = "select 1 from entry_tag j join entry e on e.id = j.entry_id where j.tag_id = t.id and ";
+		assertThat(count("select count(*) from tag t where not t.hidden and exists (" + used + "e.deleted_at is not null)"
+				+ " and not exists (" + used + "e.deleted_at is null)")).as("a tag only a trashed entry uses")
+			.isGreaterThanOrEqualTo(1);
+		String onlyTrashedTag = jdbc.queryForObject("select t.name from tag t where not t.hidden and exists (" + used
+				+ "e.deleted_at is not null) and not exists (" + used + "e.deleted_at is null) limit 1", String.class);
+		assertThat(names(normal, "/api/tags?limit=500")).as("not offered in normal mode").doesNotContain(onlyTrashedTag);
+		String perEntry = "select (select count(*) from entry_tag j where j.entry_id = e.id) c from entry e where "
+				+ VISIBLE_LIVE;
+		assertThat(count("select count(*) from (" + perEntry + ") x where c = 0")).as("entries without a tag")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from (" + perEntry + ") x where c = 1")).as("entries with one tag")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from (" + perEntry + ") x where c >= 3")).as("entries with many tags")
+			.isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
+	void composers() throws Exception {
+		assertThat(count("select count(distinct e.composer_id) from entry e where " + VISIBLE_LIVE)).as("composers in use")
+			.isGreaterThanOrEqualTo(8);
+		assertThat(count("select count(*) from (select 1 from entry e where " + VISIBLE_LIVE
+				+ " and e.composer_id is not null group by e.composer_id having count(*) >= 2) c")).as("on several entries")
+			.isGreaterThanOrEqualTo(1);
+		String only = "from composer c where exists (select 1 from entry e where e.composer_id = c.id and e.deleted_at is not null)"
+				+ " and not exists (select 1 from entry e where e.composer_id = c.id and e.deleted_at is null)";
+		assertThat(count("select count(*) " + only)).as("a composer only trashed entries use").isGreaterThanOrEqualTo(1);
+		assertThat(names(normal, "/api/composers?limit=500")).doesNotContain(
+				jdbc.queryForObject("select c.name " + only + " limit 1", String.class));
+	}
+
+	@Test
+	void actorsAndRoles() {
+		String onVisible = "exists (select 1 from entry_cast r join entry e on e.id = r.entry_id where r.person_id = p.id and "
+				+ VISIBLE_LIVE + ")";
+		assertThat(count("select count(*) from person p where not p.hidden and " + onVisible)).as("actors in normal mode")
+			.isGreaterThanOrEqualTo(30);
+		assertThat(count("select count(*) from (select r.person_id from entry_cast r join entry e on e.id = r.entry_id where "
+				+ VISIBLE_LIVE + " group by r.person_id having count(distinct r.entry_id) >= 3) x")).as("actors in several entries")
+			.isGreaterThanOrEqualTo(10);
+		String shown = "select count(*) from person p where not p.hidden and " + onVisible;
+		assertThat(count(shown + " and p.picture_url is not null")).as("with a picture URL").isGreaterThanOrEqualTo(1);
+		assertThat(count(shown + " and p.picture_url is null and p.tmdb_profile_path is null")).as("no picture at all")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count(shown + " and p.picture_url is null and p.tmdb_profile_path is not null"))
+			.as("TMDB profile path only")
+			.isGreaterThanOrEqualTo(1);
+		String roles = "select count(*) from entry_cast r join entry e on e.id = r.entry_id where " + VISIBLE_LIVE;
+		assertThat(count(roles + " and r.character_name is null")).as("role without a character").isGreaterThanOrEqualTo(1);
+		assertThat(count(roles + " and r.character_name is not null")).as("role with a character").isGreaterThanOrEqualTo(1);
+		assertThat(count(roles + " and r.voice")).as("voice roles").isGreaterThanOrEqualTo(1);
+		assertThat(count(roles + " and r.episode_count is not null and e.type = 'SERIES'")).as("series roles with episodes")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from (select r.entry_id, r.person_id from entry_cast r join entry e on e.id = r.entry_id"
+				+ " where " + VISIBLE_LIVE + " group by r.entry_id, r.person_id having count(*) >= 2) x"))
+			.as("one actor, two characters on one entry")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from (select r.entry_id from entry_cast r join entry e on e.id = r.entry_id where "
+				+ VISIBLE_LIVE + " group by r.entry_id having count(*) > 20) x")).as("an entry with more than 20 roles")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE
+				+ " and not exists (select 1 from entry_cast r where r.entry_id = e.id)")).as("entries without roles")
+			.isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
+	void postersAndTrailers() {
+		int all = visibleLive().size();
+		int posters = count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.poster_path is not null");
+		assertThat(posters).as("most entries have a poster").isGreaterThan(all / 2).isLessThan(all);
+		int trailers = count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.trailer_key is not null");
+		assertThat(trailers).as("trailers on about half").isBetween(all * 3 / 10, all * 7 / 10);
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
+	// Hidden data: Normal and Full differ in every place
+	// ---------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void hiddenEntriesHaveTheSameVarietyAsTheVisibleOnes() {
+		String hidden = "from entry e where " + HIDDEN_LIVE;
+		for (String type : List.of("MOVIE", "SERIES")) {
+			assertThat(count("select count(*) " + hidden + " and e.type = ?", type)).as("hidden " + type)
+				.isGreaterThanOrEqualTo(1);
+		}
+		assertThat(count("select count(*) " + hidden + " and e.status = 'WATCHED'")).as("hidden watched").isPositive();
+		assertThat(count("select count(*) " + hidden + " and e.status = 'WANT_TO_WATCH'")).as("hidden watchlist").isPositive();
+		assertThat(count("select count(*) " + hidden + " and exists (select 1 from watchthrough w where w.entry_id = e.id"
+				+ " and w.status = 'IN_PROGRESS')")).as("hidden watching").isPositive();
+		assertThat(hiddenLive().stream().filter(Row::hasTask).count()).as("hidden tasks").isGreaterThanOrEqualTo(4);
+		assertThat(count("select count(*) " + hidden + " and e.rating is not null")).as("hidden ratings").isPositive();
+		assertThat(count("select count(*) " + hidden + " and exists (select 1 from entry_tag t where t.entry_id = e.id)"))
+			.as("hidden with tags")
+			.isPositive();
+		assertThat(count("select count(*) " + hidden + " and exists (select 1 from entry_cast c where c.entry_id = e.id)"))
+			.as("hidden with cast")
+			.isPositive();
+		assertThat(count("select count(*) " + hidden + " and e.composer_id is not null")).as("hidden with a composer")
+			.isPositive();
+		assertThat(count("select count(*) " + hidden + " and e.trailer_key is not null")).as("hidden with a trailer")
+			.isPositive();
+		assertThat(count("select count(*) from entry e where e.hidden and e.deleted_at is not null")).as("hidden in the trash")
+			.isGreaterThanOrEqualTo(2);
+	}
+
+	@Test
+	void hiddenTagsGenresActorsAndComposers() {
+		for (String kind : List.of("tag", "genre")) {
+			String on = "exists (select 1 from entry_" + kind + " j join entry e on e.id = j.entry_id where j." + kind
+					+ "_id = l.id and ";
+			assertThat(count("select count(*) from " + kind + " l where l.hidden and " + on + VISIBLE_LIVE + ") and " + on
+					+ HIDDEN_LIVE + ")")).as("hidden " + kind + "s on visible and on hidden entries")
+				.isGreaterThanOrEqualTo(2);
+		}
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE
+				+ " and exists (select 1 from entry_tag j join tag t on t.id = j.tag_id where j.entry_id = e.id)"
+				+ " and not exists (select 1 from entry_tag j join tag t on t.id = j.tag_id where j.entry_id = e.id and not t.hidden)"))
+			.as("a visible entry whose only tags are hidden")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from tag h join tag v on lower(v.name) = lower(h.name) and not v.hidden where h.hidden"))
+			.as("a hidden tag named like a visible one")
+			.isGreaterThanOrEqualTo(1);
+		String roles = "exists (select 1 from entry_cast r join entry e on e.id = r.entry_id where r.person_id = p.id and ";
+		assertThat(count("select count(*) from person p where p.hidden and " + roles + VISIBLE_LIVE + ") and " + roles
+				+ HIDDEN_LIVE + ")")).as("hidden actors with roles on visible and on hidden entries")
+			.isGreaterThanOrEqualTo(2);
+		assertThat(count("select count(*) from person p where not p.hidden and exists (select 1 from entry_cast r where r.person_id = p.id)"
+				+ " and not exists (select 1 from entry_cast r join entry e on e.id = r.entry_id where r.person_id = p.id and not e.hidden)"))
+			.as("a visible actor whose roles are only on hidden entries")
+			.isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from composer c where exists (select 1 from entry e where e.composer_id = c.id)"
+				+ " and not exists (select 1 from entry e where e.composer_id = c.id and not e.hidden)"))
+			.as("a composer only hidden entries use")
+			.isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
+	void duplicatesOfHiddenEntriesAreOnlyReportedForTheVisibleOnes() {
+		assertThat(count("select count(*) from entry h join entry v on v.tmdb_id = h.tmdb_id and v.type = h.type"
+				+ " and not v.hidden and v.deleted_at is null where h.hidden and h.deleted_at is null"))
+			.as("a hidden entry with the TMDB id of a visible one")
+			.isGreaterThanOrEqualTo(1);
+		List<Row> hidden = hiddenLive();
+		boolean tmdbChecked = false;
+		boolean similarChecked = false;
+		Set<UUID> hiddenIds = rows.stream().filter(Row::hidden).map(Row::id).collect(Collectors.toSet());
+		for (Row h : hidden) {
+			var e = jdbc.queryForMap("select title, tmdb_id from entry where id = ?", h.id());
+			List<SimilarEntry> found = entryService.similar(SessionContext.NORMAL, (String) e.get("title"), null, null);
+			assertThat(found).as("normal mode finds no hidden entry").noneMatch(s -> hiddenIds.contains(s.id()));
+			if (h.tmdbId() != null) {
+				List<SimilarEntry> byId = entryService.similar(SessionContext.NORMAL, (String) e.get("title"),
+						com.pmdb.model.enums.EntryType.valueOf(h.type()), h.tmdbId());
+				assertThat(byId).noneMatch(s -> hiddenIds.contains(s.id()));
+				tmdbChecked |= byId.stream().anyMatch(SimilarEntry::sameTmdbId);
+			}
+			similarChecked |= found.stream().anyMatch(s -> s.score() >= 0.6 && !s.sameTmdbId());
+			// and full mode sees the hidden twin
+		}
+		assertThat(tmdbChecked).as("normal mode reports the visible entry with the hidden one's TMDB id").isTrue();
+		assertThat(similarChecked).as("a hidden entry with a title similar to a visible one").isTrue();
+	}
+
+	@Test
+	void hiddenEntriesAreSpreadAcrossTheSortOrdersAndPages() throws Exception {
+		for (String sort : List.of("TITLE", "CREATED", "RELEASE_DATE")) {
+			List<Integer> pages = new ArrayList<>();
+			for (int page = 0; page < 3; page++) {
+				JsonNode list = EntryApi.ok(api.get(full, "/api/entries?size=" + PAGE + "&sort=" + sort + "&page=" + page));
+				int hiddenOnPage = (int) StreamSupport.stream(list.get("items").spliterator(), false)
+					.filter(item -> item.get("hidden").asBoolean())
+					.count();
+				pages.add(hiddenOnPage);
+			}
+			assertThat(pages).as("hidden entries per page of 50, sorted by " + sort).allMatch(n -> n >= 1);
+		}
+	}
+
+	@Test
+	void trashInBothModes() throws Exception {
+		assertThat(total(full, "/api/trash?size=1")).isGreaterThanOrEqualTo(8);
+		long hiddenTrash = rows.stream().filter(r -> r.trashed() && r.hidden()).count();
+		assertThat(hiddenTrash).isGreaterThanOrEqualTo(2);
+		assertThat(total(normal, "/api/trash?size=1")).isEqualTo(total(full, "/api/trash?size=1") - hiddenTrash);
+		assertThat(total(normal, "/api/trash?size=1")).as("visible trashed entries").isGreaterThanOrEqualTo(1);
+	}
+
+}

@@ -3,3 +3,6 @@
 com.pmdb.controller.DemoController
 com.pmdb.service.DemoService
 com.pmdb.security.DemoPasswordGuard
+com.pmdb.controller.DemoSeeder
+com.pmdb.model.DemoSeed
+com.pmdb.repository.DemoResetRepository

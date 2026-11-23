@@ -262,6 +262,8 @@
 						<configuration>
 							<systemPropertyVariables>
 								<pmdb.demo>true</pmdb.demo>
+								<!-- the startup seed (DemoSeeder) is off in the demo tests, which expect an empty database; the seed tests switch it on or call it -->
+								<app.demo.seed>false</app.demo.seed>
 								<spring.config.additional-location>classpath:/test-supplement/auth.properties</spring.config.additional-location>
 							</systemPropertyVariables>
 						</configuration>
