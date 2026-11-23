@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { prefersReducedMotion } from '../../utils/motion';
 
 /** One option of a segmented control. */
 export interface SegmentedOption<T extends string = string> {
@@ -41,12 +42,6 @@ export interface SegmentedOption<T extends string = string> {
 export const COLLAPSE_MS = 480;
 
 const isPresent = (o: SegmentedOption): boolean => o.present !== false;
-
-/** Whether the user asked for reduced motion (false where the browser can't tell). */
-function reducedMotion(): boolean {
-  const view = typeof window === 'undefined' ? undefined : window;
-  return typeof view?.matchMedia === 'function' && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /**
  * The sliding segmented control (plan.md → Feature 9 "Sliding segmented control"): a radio group whose active option
@@ -161,7 +156,7 @@ export class SegmentedControlComponent<T extends string = string> {
     const before = this.presentBefore;
     this.presentBefore = now;
     if (before) {
-      const animate = !reducedMotion();
+      const animate = !prefersReducedMotion();
       const leaving = new Set(this.leaving());
       const entering = new Set(this.entering());
       for (const value of now) {

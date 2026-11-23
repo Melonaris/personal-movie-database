@@ -117,7 +117,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** the same `matchMedia('(prefers-reduced-motion: reduce)')` guard three times (one fewer if R97 drops the provider).
 - **Fix:** `utils/motion.ts` `prefersReducedMotion(view = globalThis.window)`; the callers use it; one spec.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: applied (utils/motion.ts prefersReducedMotion; app.config keeps the provider, R97 defers the More menu instead)
 
 ### R90: "Movie · 1995" is built in four places, the status words in two
 - **Where:** `components/library-item/library-item.component.ts` 76, `components/similar-entries/similar-entries.component.ts` 29 and 34–43 (`strongDetails`: Watchlist / Watching / Watched), `components/entry-card/entry-card.component.ts` 49, `pages/import/import.page.ts` 100; `components/status-pill/status-pill.component.ts` 7 (`PILL_TEXT`).

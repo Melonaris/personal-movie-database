@@ -36,6 +36,7 @@ import { causeOf, fieldErrorsOf, readableErrors } from '../../utils/api-error';
 import { localDate } from '../../utils/dates';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
+import { prefersReducedMotion } from '../../utils/motion';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 import { START_NOTE_STATE, StartProgress, startFailedNote } from '../../utils/watch-format';
 
@@ -47,15 +48,6 @@ const STEP_ORDER: Record<AddStep, number> = { title: 0, search: 1, manual: 2, ch
 
 /** How long the strong warning takes to collapse (plan.md → Feature 9: about 300 ms; the slow motion token). */
 export const WARNING_COLLAPSE_MS = 300;
-
-/** Whether the user asked for reduced motion (false where the browser can't tell). */
-function reducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 /** Movie / Series: the sliding control of the Title step and of Add by hand. */
 export const TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
@@ -370,7 +362,7 @@ export class AddPage implements OnInit {
     }
     this.dismissedTmdbIds.update((ids) => new Set([...ids, values.tmdbId]));
     this.currentHeading()?.nativeElement.focus();
-    if (reducedMotion()) {
+    if (prefersReducedMotion()) {
       return;
     }
     this.warningCollapsing.set(true);

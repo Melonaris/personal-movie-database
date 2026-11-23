@@ -6,6 +6,7 @@ import { Router, provideRouter, withNavigationErrorHandler } from '@angular/rout
 import { routes } from './app.routes';
 import { authInterceptor } from './interceptors/auth.interceptor';
 import { AuthService } from './services/auth.service';
+import { prefersReducedMotion } from './utils/motion';
 
 /**
  * A navigation failed, typically because a page's lazily loaded file is gone for the current session (review R53).
@@ -23,9 +24,7 @@ function onNavigationError(): void {
  * the motion tokens of styles/_motion.scss). Checked once, when the app starts.
  */
 function materialAnimations(): AnimationsConfig {
-  const view = inject(DOCUMENT).defaultView;
-  const reduce = typeof view?.matchMedia === 'function' && view.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return { animationsDisabled: reduce };
+  return { animationsDisabled: prefersReducedMotion(inject(DOCUMENT).defaultView) };
 }
 
 export const appConfig: ApplicationConfig = {
