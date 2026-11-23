@@ -20,7 +20,9 @@ services:
   # The backend with the built Angular app: one origin, http://localhost:8080 (no CORS, same session cookie).
   # For development run only the database (`docker compose up -d db`) and start backend and frontend from source.
   app:
-    build: .
+    build:
+      context: .
+      target: runtime
     image: pmdb-app
     container_name: pmdb-app
     restart: unless-stopped
@@ -39,6 +41,48 @@ services:
       TZ: ${TZ:-UTC}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
+
+  # Demo mode (step 19): `docker compose --profile demo up --build db-demo app-demo`, http://localhost:8081.
+  # Independent of db / app and of .env / backend/.env: its own database in tmpfs (no volume, no port, gone when
+  # the container stops) and the throwaway values of docker/demo.env. Never started by a plain `docker compose up`.
+  db-demo:
+    profiles: [demo]
+    image: postgres:17
+    container_name: pmdb-demo-db
+    restart: "no"
+    env_file:
+      - path: docker/demo.env
+        format: raw
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app-demo:
+    profiles: [demo]
+    build:
+      context: .
+      target: runtime-demo
+    image: pmdb-app-demo
+    container_name: pmdb-demo-app
+    restart: "no"
+    depends_on:
+      db-demo:
+        condition: service_healthy
+    env_file:
+      # raw: no $-interpolation, the BCrypt hashes contain $ characters
+      - path: docker/demo.env
+        format: raw
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db-demo:5432/pmdb_demo
+      # optional: the demo's TMDB search; without a key those calls fail like in the real app
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8081}:8080"
 
 volumes:
   pmdb-pgdata:
