@@ -39,6 +39,9 @@ export function episodeFraction(w: Progress): { value: number; max: number } | n
   return { value: w.episodesWatched ?? 0, max: w.totalEpisodes };
 }
 
+/** The range problem of a progress input (season 0 holds the specials). */
+export const PROGRESS_RANGE_PROBLEM = 'Season must be 0 or more and episode 1 or more.';
+
 /** The first problem with a progress input, or null; mirrors the backend's check against the seasons. */
 export function progressProblem(
   seasons: { seasonNumber: number; episodeCount: number }[],
@@ -52,7 +55,7 @@ export function progressProblem(
     return 'Enter both season and episode.';
   }
   if (!Number.isInteger(season) || season < 0 || !Number.isInteger(episode) || episode < 1) {
-    return 'Season must be 0 or more and episode 1 or more.';
+    return PROGRESS_RANGE_PROBLEM;
   }
   if (seasons.length === 0) {
     return null;
@@ -75,8 +78,9 @@ export const START_TEXT = { season: '1', episode: '1' } as const;
 
 /**
  * The start progress typed in the add flow's Season and Episode inputs (decision U7), or the first problem with it:
- * whole numbers from 1, then checked like the watchthrough panel's progress against the known seasons (none known:
- * only the numbers). The backend checks the same on the start call.
+ * checked exactly like the watchthrough panel's progress (review R96): whole numbers, season 0 or more (0 = the
+ * specials), episode 1 or more, then against the known seasons (none known: only the numbers). The backend checks the
+ * same on the start call.
  */
 export function startProgressOf(
   seasons: { seasonNumber: number; episodeCount: number }[],
@@ -85,8 +89,8 @@ export function startProgressOf(
 ): { progress: StartProgress } | { problem: string } {
   const season = wholeNumber(seasonText);
   const episode = wholeNumber(episodeText);
-  if (season === null || episode === null || season < 1 || episode < 1) {
-    return { problem: 'Season and episode must be whole numbers from 1.' };
+  if (season === null || episode === null) {
+    return { problem: PROGRESS_RANGE_PROBLEM };
   }
   const problem = progressProblem(seasons, season, episode);
   return problem ? { problem } : { progress: { currentSeason: season, currentEpisode: episode } };

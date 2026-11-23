@@ -77,18 +77,23 @@ describe('progressProblem', () => {
 describe('startProgressOf (U7)', () => {
   const seasons = [{ seasonNumber: 1, episodeCount: 7 }];
 
-  it('takes whole numbers from 1 within the known seasons', () => {
+  it('takes whole numbers within the known seasons, season 0 like the watchthrough panel (R96)', () => {
     expect(startProgressOf(seasons, '1', '1')).toEqual({ progress: { currentSeason: 1, currentEpisode: 1 } });
+    expect(startProgressOf([], '0', '2')).toEqual({ progress: { currentSeason: 0, currentEpisode: 2 } });
+    expect(startProgressOf([{ seasonNumber: 0, episodeCount: 3 }], '0', '3')).toEqual({
+      progress: { currentSeason: 0, currentEpisode: 3 },
+    });
     expect(startProgressOf(seasons, ' 1 ', '7')).toEqual({ progress: { currentSeason: 1, currentEpisode: 7 } });
     expect(startProgressOf([], '4', '30')).toEqual({ progress: { currentSeason: 4, currentEpisode: 30 } });
   });
 
   it('refuses anything else', () => {
-    const problem = 'Season and episode must be whole numbers from 1.';
-    for (const [s, e] of [['', '1'], ['1', ''], ['0', '1'], ['1', '0'], ['1.5', '1'], ['-1', '2'], ['a', '1']]) {
+    const problem = 'Season must be 0 or more and episode 1 or more.';
+    for (const [s, e] of [['', '1'], ['1', ''], ['1', '0'], ['1.5', '1'], ['-1', '2'], ['a', '1']]) {
       expect(startProgressOf([], s, e)).toEqual({ problem });
     }
     expect(startProgressOf(seasons, '2', '1')).toEqual({ problem: "Season 2 doesn't exist." });
+    expect(startProgressOf(seasons, '0', '1')).toEqual({ problem: "Season 0 doesn't exist." });
     expect(startProgressOf(seasons, '1', '8')).toEqual({ problem: 'Season 1 has only 7 episodes.' });
   });
 });

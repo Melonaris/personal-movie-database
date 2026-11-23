@@ -599,9 +599,9 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     await type(inputs()[1], '0');
     expect(cmp().submit()).toBe(false);
     await stable();
-    expect(error()?.textContent?.trim()).toBe('Season and episode must be whole numbers from 1.');
+    expect(error()?.textContent?.trim()).toBe('Season must be 0 or more and episode 1 or more.');
     expect(t.ctx.emitted).toEqual([]);
-    // without TMDB's seasons taken nothing is known about them: only whole numbers from 1
+    // without TMDB's seasons taken nothing is known about them: only the numbers (season 0 or more, episode 1 or more)
     (rowEl('seasons').querySelector('[role=switch]') as HTMLButtonElement).click();
     await type(inputs()[0], '9');
     await type(inputs()[1], '30');
@@ -609,7 +609,7 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     expect(t.ctx.results[0].start).toEqual({ currentSeason: 9, currentEpisode: 30 });
   });
 
-  it("a rating of 11 or a season 0 gets the form's own message under the row through Next (review R81)", async () => {
+  it("a rating of 11 or an episode 0 gets the form's own message under the row through Next (review R81)", async () => {
     await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, RATING]);
     const next = () => (t.el().querySelector('button.next') as HTMLButtonElement).click();
     const rating = rowEl('rating').querySelector('input:not([type=checkbox])') as HTMLInputElement;
@@ -620,11 +620,11 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     await type(rating, '8');
     cmp().setStatus('WATCHING');
     await stable();
-    await type(inputs()[0], '0');
+    await type(inputs()[1], '0');
     next();
     await stable();
     expect(rowEl('status').querySelector('[data-error-for=status]')?.textContent?.trim()).toBe(
-      'Season and episode must be whole numbers from 1.',
+      'Season must be 0 or more and episode 1 or more.',
     );
     expect(t.ctx.emitted).toEqual([]);
   });

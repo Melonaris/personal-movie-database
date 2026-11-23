@@ -175,7 +175,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) allow season 0 exactly like the panel (`startProgressOf` hands both numbers to `progressProblem`; `min="0"` for the season; the plan's "whole numbers from 1" becomes "like the watchthrough panel"); (b) keep 1 as the lowest season when adding (specials are started on the entry page) and fix the plan's wording only.
 - **Recommendation:** (a): one rule for both places, and the plan already says "validated like the watchthrough panel's progress".
 - **Severity:** decision · **Size:** S · **Model:** sonnet, medium
-- Status: open
+- Status: done (option (a), the user's choice: `startProgressOf` hands both numbers to `progressProblem`, season `min="0"`, plan.md wording)
 
 ### R97: The initial bundle is 524.7 kB, over the 500 kB warning budget (open item 4)
 - **Where:** `app.config.ts` 4 and 21–36 (`MATERIAL_ANIMATIONS` from `@angular/material/core`), `angular.json` 39–44 (budget), `app.config.spec.ts`; docs: plan.md 524, architecture.md "Restyle (step 18)" styles bullet, `styles/_motion.scss` 5–6.

@@ -401,21 +401,23 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     expect(host.created()?.start).toEqual({ currentSeason: 2, currentEpisode: 5 });
   });
 
-  it('refuses a Season or Episode that is not a whole number from 1, under the row', async () => {
+  it('refuses an Episode below 1 under the row, takes a Season 0 like the watchthrough panel (R96)', async () => {
     await render('SERIES');
     await pick('WATCHING');
     await type('[data-row=status] input[name=currentEpisode]', '0');
     fillTheRest();
     expect(form().submit()).toBe(false);
     fixture.detectChanges();
-    expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('whole numbers from 1');
+    expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('episode 1 or more');
     expect(host.created()).toBeNull();
     await type('[data-row=status] input[name=currentEpisode]', '3');
     expect(row('status').querySelector('[data-error-for=status]')).toBeNull();
+    await type('[data-row=status] input[name=currentSeason]', '0');
     expect(form().submit()).toBe(true);
+    expect(host.created()?.start).toEqual({ currentSeason: 0, currentEpisode: 3 });
   });
 
-  it("a rating or season out of range reaches the form's own message under the row, not the browser's (R81)", async () => {
+  it("a rating or episode out of range reaches the form's own message under the row, not the browser's (R81)", async () => {
     await render('SERIES');
     const create = () => (el().querySelector('button[type=submit]') as HTMLButtonElement).click();
     fillTheRest();
@@ -427,10 +429,10 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
 
     await type('[data-row=rating] input[type=number]', '8');
     await pick('WATCHING');
-    await type('[data-row=status] input[name=currentSeason]', '0');
+    await type('[data-row=status] input[name=currentEpisode]', '0');
     create();
     fixture.detectChanges();
-    expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('whole numbers from 1');
+    expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('episode 1 or more');
     expect(host.created()).toBeNull();
   });
 

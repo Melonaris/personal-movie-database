@@ -417,18 +417,17 @@ describe('AddPage', () => {
       http.expectNone(() => true);
     });
 
-    it('a start that is not a whole number from 1 is refused before anything is sent', async () => {
+    it('a start with episode 0 is refused before anything is sent', async () => {
       await manual('SERIES', 'Breaking Bad');
       fillTheRest();
       await click('[data-row=status] [data-value=WATCHING]');
-      const input = row('status').querySelector('input[name=currentSeason]') as HTMLInputElement;
+      const input = row('status').querySelector('input[name=currentEpisode]') as HTMLInputElement;
       input.value = '0';
       input.dispatchEvent(new Event('input'));
-      // (the browser's own check of min=1 would stop the submit button first)
       expect(form().submit()).toBe(false);
       await stable();
       http.expectNone('/api/entries');
-      expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('whole numbers from 1');
+      expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('episode 1 or more');
     });
 
     it('Cancel closes the dialog without saving', async () => {
