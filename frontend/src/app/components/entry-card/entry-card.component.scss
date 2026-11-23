@@ -1,51 +1,73 @@
 .entry-card {
   display: flex;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--mat-sys-surface-container);
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-raised);
 }
-.poster {
-  width: 92px;
-  height: 138px;
-  object-fit: cover;
-  border-radius: 6px;
+.cover {
+  position: relative;
   flex: none;
 }
-.poster.placeholder {
-  background: var(--mat-sys-surface-container-highest);
+.pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.rating {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: var(--pmdb-badge-bg);
+  color: var(--pmdb-amber);
+  font-size: 12px;
+  line-height: 16px;
+
+  mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
 }
 .body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 .title {
-  margin: 0 0 4px;
-  font: var(--mat-sys-title-medium);
+  margin: 0;
+  color: var(--pmdb-text-title);
+  font: var(--mat-sys-title-large);
+  overflow-wrap: anywhere;
 }
-.facts,
-.composer {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
+.meta {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
 }
-.labels {
+.genres {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin: 8px 0;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.label {
-  font: var(--mat-sys-label-small);
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--mat-sys-secondary-container);
+.genre {
+  padding: 2px 10px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-label-medium);
 }
-.label.tag {
-  background: var(--mat-sys-tertiary-container);
-}
-.description {
-  font: var(--mat-sys-body-small);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+@media (forced-colors: active) {
+  .rating {
+    border: 1px solid CanvasText;
+  }
 }

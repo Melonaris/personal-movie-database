@@ -2,14 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, output, si
 import { MatButtonModule } from '@angular/material/button';
 import { CastPick } from '../../models/cast.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
-import { FieldDef, FieldValue } from '../../models/field.model';
+import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
+import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
 import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
+import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
@@ -17,6 +19,8 @@ import { EntryOptionsComponent } from '../entry-options/entry-options.component'
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
 import { SegmentedControlComponent, SegmentedOption } from '../segmented-control/segmented-control.component';
+import { StartProgressComponent } from '../start-progress/start-progress.component';
+import { PillStatus } from '../status-pill/status-pill.component';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
@@ -24,15 +28,37 @@ import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.co
 /** The Check step's status choice: Watching (series only, decision U7) is saved as Watchlist plus a watchthrough. */
 export type CheckStatus = 'WANT_TO_WATCH' | 'WATCHING' | 'WATCHED';
 
-/**
- * Watchlist · Watching · Watched (the library's order). Watching is not present yet: step 18.10 makes it present for
- * a series (the same `present` mechanism as the library's quick filter).
- */
+/** Watchlist · Watching · Watched (the library's order). */
 export const STATUS_OPTIONS: SegmentedOption<CheckStatus>[] = [
   { value: 'WANT_TO_WATCH', label: 'Watchlist' },
-  { value: 'WATCHING', label: 'Watching', present: false },
+  { value: 'WATCHING', label: 'Watching' },
   { value: 'WATCHED', label: 'Watched' },
 ];
+
+/**
+ * The status options for a type (decision U7): Watching is present only for a series (the same `present` mechanism as
+ * the library's quick filter, so it grows in and fades out); for a movie it is not shown at all.
+ */
+export function statusOptionsFor(type: EntryType): SegmentedOption<CheckStatus>[] {
+  return STATUS_OPTIONS.map((o) => (o.value === 'WATCHING' ? { ...o, present: type === 'SERIES' } : o));
+}
+
+/** The Preview card's pill per status (Watched included there). */
+export const STATUS_PILL: Record<CheckStatus, PillStatus> = {
+  WANT_TO_WATCH: 'watchlist',
+  WATCHING: 'watching',
+  WATCHED: 'watched',
+};
+
+/**
+ * What Next emits (step 18.10): the create request (status Watchlist for Watching), the finished entry as the Preview
+ * card and summary, and, for Watching (a series only), where the watchthrough starts after the create.
+ */
+export interface CheckResult {
+  request: EntryRequest;
+  card: EntryCard;
+  start: StartProgress | null;
+}
 
 /** How a row's value cell is drawn. */
 type RowKind = 'status' | 'chips' | 'reference' | 'trailer' | 'poster' | 'value';
@@ -70,8 +96,12 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  * in two columns with their photos on request (decision U9); the ticked roles go into the same create as `addCast`,
  * nothing is ticked by default. The entry options start from the preview and over again for each new title.
  *
- * Saves nothing itself: emits the EntryRequest for a normal create (until step 18.10 straight from its button; then
- * it goes to the Preview step). Inputs and outputs only.
+ * Watching (decision U7) is present only for a series; with it, the Season and Episode inputs (S1E1 by default) show
+ * below the control and are checked against TMDB's seasons while that row is taken. If Watching ever disappears while
+ * picked, the status falls back to Watchlist.
+ *
+ * Saves nothing itself: Next validates and emits a `CheckResult` (the request, the Preview card, the start progress);
+ * the page shows the Preview step and creates from there. Inputs and outputs only.
  */
 @Component({
   selector: 'app-tmdb-check',
@@ -84,6 +114,7 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
     EntryOptionsComponent,
     CastPickerComponent,
     SegmentedControlComponent,
+    StartProgressComponent,
     ToggleSwitchComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,18 +132,20 @@ export class TmdbCheckComponent {
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
 
-  readonly saved = output<EntryRequest>();
+  readonly checked = output<CheckResult>();
   readonly cancelled = output<void>();
   readonly labelSearch = output<LabelSearch>();
   /** A trailer key to play (step 16): TMDB's, or the overwrite link as typed; the page opens the overlay. */
   readonly trailerPreview = output<string>();
 
-  protected readonly statusOptions = STATUS_OPTIONS;
   /** Switches turned off (key → false). */
   protected readonly apply = signal<Record<string, boolean>>({});
   /** The user's own values (overwrites, and fields TMDB doesn't provide). */
   protected readonly own = signal<Record<string, FieldValue>>({});
   readonly status = signal<CheckStatus>('WANT_TO_WATCH');
+  /** The Season and Episode inputs as typed (with Watching only; S1E1 by default). */
+  readonly startSeason = signal<string>(START_TEXT.season);
+  readonly startEpisode = signal<string>(START_TEXT.episode);
   protected readonly applySeasons = signal(true);
   /** The roles ticked in the Cast section (step 13), sent as `addCast`. */
   protected readonly picks = signal<CastPick[]>([]);
@@ -127,6 +160,9 @@ export class TmdbCheckComponent {
   protected readonly type = computed(() => this.tmdb().type);
   protected readonly seasons = computed(() => (this.type() === 'SERIES' ? (this.tmdb().seasons ?? []) : []));
   protected readonly seasonsText = computed(() => seasonsSummary(this.seasons()));
+  protected readonly statusOptions = computed(() => statusOptionsFor(this.type()));
+  /** The Season and Episode inputs show: Watching is picked (a series only). */
+  protected readonly watching = computed(() => this.status() === 'WATCHING');
 
   /** Editable fields of the type, except `type` (fixed) and the entry options. */
   readonly formFields = computed<FieldDef[]>(() =>
@@ -169,35 +205,38 @@ export class TmdbCheckComponent {
     return [...this.genreSuggestions(), ...fromTmdb];
   });
 
-  /** The finished entry as a card (for the Preview step of 18.10). */
+  /** The finished entry as the Preview step shows it: the card and the summary (step 18.10). */
   readonly card = computed<EntryCard>(() => {
     const v = this.effective();
     const fields = new Map(this.formFields().map((f) => [f.key, f]));
     const text = (key: string): string | undefined => {
       const f = fields.get(key);
       const value = v[key];
-      return f && value?.state === 'KNOWN' ? formatFieldValue(f, value) : undefined;
+      return f && value?.state === 'KNOWN' ? formatFieldValue(f, value) || undefined : undefined;
     };
     const names = (key: string): string[] => {
       const value = v[key];
       return value?.state === 'KNOWN' && Array.isArray(value.value) ? (value.value as string[]) : [];
     };
-    const release = v['releaseDate'];
-    const year = release?.state === 'KNOWN' ? Number(String(release.value).slice(0, 4)) : undefined;
-    const poster = v['posterPath'];
+    const raw = (key: string): string | undefined => {
+      const value = v[key];
+      return value?.state === 'KNOWN' && value.value !== null && value.value !== '' ? String(value.value) : undefined;
+    };
+    const release = raw('releaseDate');
+    const year = release ? Number(release.slice(0, 4)) : undefined;
     return {
       type: this.type(),
       title: text('title') ?? '',
-      year: Number.isFinite(year) ? year : undefined,
-      status: text('status'),
+      year: year !== undefined && Number.isFinite(year) ? year : undefined,
+      pill: STATUS_PILL[this.status()],
+      rating: text('rating'),
+      releaseDate: release ? fullDate(release) : undefined,
       runtime: text('runtimeMinutes'),
-      airing: text('seriesStatus'),
-      composer: text('composer'),
       seasons: this.seasons().length && this.applySeasons() ? this.seasonsText() : undefined,
+      trailer: raw('trailer'),
+      castCount: this.picks().length,
       genres: names('genre'),
-      tags: names('tag'),
-      posterPath: poster?.state === 'KNOWN' ? String(poster.value) : undefined,
-      description: text('description'),
+      posterPath: raw('posterPath'),
     };
   });
 
@@ -221,12 +260,20 @@ export class TmdbCheckComponent {
         this.apply.set({});
         this.own.set(start);
         this.status.set('WANT_TO_WATCH');
+        this.startSeason.set(START_TEXT.season);
+        this.startEpisode.set(START_TEXT.episode);
         this.applySeasons.set(true);
         this.picks.set([]);
         this.composerChoice.set(0);
         this.genreQuery.set('');
         this.localErrors.set({});
       });
+    });
+    // decision U7: Watching is there for a series only; if it ever disappears while picked, Watchlist is picked
+    effect(() => {
+      if (this.type() !== 'SERIES' && this.status() === 'WATCHING') {
+        this.status.set('WANT_TO_WATCH');
+      }
     });
   }
 
@@ -254,6 +301,25 @@ export class TmdbCheckComponent {
   setStatus(status: CheckStatus): void {
     this.status.set(status);
     this.clearError('status');
+  }
+
+  setStartSeason(text: string): void {
+    this.startSeason.set(text);
+    this.clearError('status');
+  }
+
+  setStartEpisode(text: string): void {
+    this.startEpisode.set(text);
+    this.clearError('status');
+  }
+
+  /** Where the watchthrough starts, or the problem with the inputs: checked against TMDB's seasons while taken. */
+  private startProgress(): ReturnType<typeof startProgressOf> | null {
+    if (!this.watching()) {
+      return null;
+    }
+    const known = this.applySeasons() ? this.seasons() : [];
+    return startProgressOf(known, this.startSeason(), this.startEpisode());
   }
 
   /** Turns a row's switch on or off. Off, the own value starts empty (a date or select from TMDB's value). */
@@ -292,10 +358,14 @@ export class TmdbCheckComponent {
     this.labelSearch.emit({ kind: field.key === 'genre' ? 'genre' : 'tag', query });
   }
 
-  /** Validates and emits the create request; returns whether it was valid. */
+  /** Next: validates and emits the create request with the Preview card; returns whether it was valid. */
   submit(): boolean {
     const values = this.effective();
     const errors: FieldErrors = {};
+    const start = this.startProgress();
+    if (start && 'problem' in start) {
+      errors['status'] = start.problem;
+    }
     for (const f of this.formFields()) {
       const v = values[f.key] ?? MISSING;
       const message = validateFieldValue(f, v);
@@ -327,7 +397,11 @@ export class TmdbCheckComponent {
       request.addCast = this.picks();
     }
     this.options()?.addTo(request);
-    this.saved.emit(request);
+    this.checked.emit({
+      request,
+      card: this.card(),
+      start: start && 'progress' in start ? start.progress : null,
+    });
     return true;
   }
 }

@@ -1,0 +1,43 @@
+.add-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.summary {
+  margin: 0;
+}
+// A hairline between lines, like the Check step's rows: label (96 px) · value.
+.line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  min-height: 30px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--pmdb-hairline);
+}
+dt {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+}
+dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--pmdb-text);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+}
+.unknown {
+  color: var(--pmdb-text-muted);
+}
+.form-error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 8px;
+}

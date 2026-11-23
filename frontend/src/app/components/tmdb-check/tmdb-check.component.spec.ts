@@ -7,13 +7,14 @@ import { HIDDEN_FIELD } from '../../testing/test-entries';
 import { COMPOSER, RATING, TRAILER } from '../../testing/test-fields';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
-import { TmdbCheckComponent } from './tmdb-check.component';
+import { CheckResult, TmdbCheckComponent } from './tmdb-check.component';
 
 /** Renders the Check step and collects what it emits. */
 function setup() {
   const ctx = {
     fixture: undefined as unknown as ComponentFixture<TmdbCheckComponent>,
     emitted: [] as EntryRequest[],
+    results: [] as CheckResult[],
     played: [] as string[],
   };
   const api = {
@@ -22,8 +23,12 @@ function setup() {
       ctx.fixture.componentRef.setInput('fields', fields);
       ctx.fixture.componentRef.setInput('tmdb', tmdb);
       ctx.emitted = [];
+      ctx.results = [];
       ctx.played = [];
-      ctx.fixture.componentInstance.saved.subscribe((r) => ctx.emitted.push(r));
+      ctx.fixture.componentInstance.checked.subscribe((r) => {
+        ctx.results.push(r);
+        ctx.emitted.push(r.request);
+      });
       ctx.fixture.componentInstance.trailerPreview.subscribe((k) => ctx.played.push(k));
       ctx.fixture.detectChanges();
       await ctx.fixture.whenStable();
@@ -159,10 +164,12 @@ describe('TmdbCheckComponent', () => {
     expect(control('description').getAttribute('rows')).toBe('4');
   });
 
-  it('the status is Watchlist · Watched (Watching not yet), Watchlist by default', async () => {
+  it("a movie's status is Watchlist · Watched (no Watching in the DOM, U7), Watchlist by default", async () => {
     await t.render(HEAT_PREVIEW);
     const options = [...rowEl('status').querySelectorAll('[role=radio]')];
     expect(options.map((o) => o.textContent?.trim())).toEqual(['Watchlist', 'Watched']);
+    expect(rowEl('status').textContent).not.toContain('Watching');
+    expect(rowEl('status').querySelector('app-start-progress')).toBeNull();
     expect(rowEl('status').querySelector('[role=radiogroup]')?.getAttribute('aria-label')).toBe('Status');
     expect(options[0].getAttribute('aria-checked')).toBe('true');
     expect(cmp().submit()).toBe(true);
@@ -217,6 +224,35 @@ describe('TmdbCheckComponent', () => {
     }
     expect(cmp().submit()).toBe(true);
     expect(t.ctx.emitted[0].unknownFields).toEqual(['originalTitle', 'description', 'releaseDate', 'runtimeMinutes']);
+  });
+
+  it("Next emits the Preview card with the Check step's current values", async () => {
+    await t.render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' }, [...TMDB_FIELDS, RATING, TRAILER]);
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.results[0].card).toEqual({
+      type: 'MOVIE',
+      title: 'Heat',
+      year: 1995,
+      pill: 'watchlist',
+      rating: undefined,
+      releaseDate: '15 December 1995',
+      runtime: '2 h 50 min',
+      seasons: undefined,
+      trailer: '14oNcFxiVaQ',
+      castCount: 0,
+      genres: ['Action', 'Crime'],
+      posterPath: '/heat.jpg',
+    });
+    expect(t.ctx.results[0].start).toBeNull();
+    // changed in Check: the next card follows
+    toggle('title')!.click();
+    toggle('trailer')!.click();
+    await stable();
+    cmp().setOwn('title', known('Heat (1995)'));
+    cmp().setOwn('rating', known(8));
+    cmp().setStatus('WATCHED');
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.results[1].card).toMatchObject({ title: 'Heat (1995)', rating: '8', pill: 'watched', trailer: undefined });
   });
 
   it('a series takes its seasons and airing status from TMDB, and the seasons can be left out', async () => {
@@ -399,7 +435,6 @@ describe('TmdbCheckComponent: the composer (step 15)', () => {
     expect(control('composer').value).toBe('Elliot Goldenthal');
     expect(control('composer').readOnly).toBe(true);
     expect(el().querySelector('select.composer-choice')).toBeNull();
-    expect(cmp().card().composer).toBe('Elliot Goldenthal');
     expect(cmp().submit()).toBe(true);
     expect(t.ctx.emitted[0].tmdbComposerId).toBe(5581);
     expect(t.ctx.emitted[0].composer).toBeUndefined();
@@ -485,5 +520,102 @@ describe('TmdbCheckComponent: the trailer (step 16)', () => {
     expect((rowEl('trailer').querySelector('button.preview') as HTMLButtonElement).disabled).toBe(true);
     cmp().submit();
     expect(t.ctx.emitted[0].trailer).toBeUndefined();
+  });
+});
+
+describe('TmdbCheckComponent: Watching for a series (U7)', () => {
+  const t = setup();
+  const { cmp, rowEl, stable } = t;
+  const radios = () => [...rowEl('status').querySelectorAll('[role=radio]')] as HTMLButtonElement[];
+  const radio = (text: string) => radios().find((r) => r.textContent?.trim() === text)!;
+  const inputs = () => [...rowEl('status').querySelectorAll('app-start-progress input')] as HTMLInputElement[];
+  async function type(input: HTMLInputElement, value: string) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await stable();
+  }
+
+  it('offers Watchlist · Watching · Watched for a series; Watching shows Season and Episode, 1 and 1', async () => {
+    await t.render(BREAKING_BAD_PREVIEW);
+    expect(radios().map((r) => r.textContent?.trim())).toEqual(['Watchlist', 'Watching', 'Watched']);
+    expect(inputs()).toEqual([]);
+    radio('Watching').click();
+    await stable();
+    expect(cmp().status()).toBe('WATCHING');
+    expect(inputs().map((i) => [i.name, i.value])).toEqual([
+      ['currentSeason', '1'],
+      ['currentEpisode', '1'],
+    ]);
+    expect([...rowEl('status').querySelectorAll('app-start-progress label')].map((l) => l.textContent?.trim())).toEqual([
+      'Season',
+      'Episode',
+    ]);
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].status).toBe('WANT_TO_WATCH');
+    expect(t.ctx.results[0].start).toEqual({ currentSeason: 1, currentEpisode: 1 });
+    expect(t.ctx.results[0].card.pill).toBe('watching');
+    expect(t.ctx.results[0].card.seasons).toBe('2 seasons · 20 episodes');
+  });
+
+  it('an overwritten season and episode are sent as typed', async () => {
+    await t.render(BREAKING_BAD_PREVIEW);
+    cmp().setStatus('WATCHING');
+    await stable();
+    await type(inputs()[0], '2');
+    await type(inputs()[1], '5');
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.results[0].start).toEqual({ currentSeason: 2, currentEpisode: 5 });
+  });
+
+  it('a season or episode beyond the known seasons is refused under the row', async () => {
+    await t.render(BREAKING_BAD_PREVIEW);
+    cmp().setStatus('WATCHING');
+    await stable();
+    await type(inputs()[0], '3');
+    expect(cmp().submit()).toBe(false);
+    await stable();
+    const error = () => rowEl('status').querySelector('[data-error-for=status]');
+    expect(error()?.textContent?.trim()).toBe("Season 3 doesn't exist.");
+    expect(inputs()[0].getAttribute('aria-invalid')).toBe('true');
+    await type(inputs()[0], '1');
+    expect(error()).toBeNull();
+    await type(inputs()[1], '8');
+    expect(cmp().submit()).toBe(false);
+    await stable();
+    expect(error()?.textContent?.trim()).toBe('Season 1 has only 7 episodes.');
+    await type(inputs()[1], '0');
+    expect(cmp().submit()).toBe(false);
+    await stable();
+    expect(error()?.textContent?.trim()).toBe('Season and episode must be whole numbers from 1.');
+    expect(t.ctx.emitted).toEqual([]);
+    // without TMDB's seasons taken nothing is known about them: only whole numbers from 1
+    (rowEl('seasons').querySelector('[role=switch]') as HTMLButtonElement).click();
+    await type(inputs()[0], '9');
+    await type(inputs()[1], '30');
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.results[0].start).toEqual({ currentSeason: 9, currentEpisode: 30 });
+  });
+
+  it('the inputs are absent without Watching', async () => {
+    await t.render(BREAKING_BAD_PREVIEW);
+    cmp().setStatus('WATCHING');
+    await stable();
+    expect(inputs().length).toBe(2);
+    radio('Watched').click();
+    await stable();
+    expect(inputs()).toEqual([]);
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].status).toBe('WATCHED');
+    expect(t.ctx.results[0].start).toBeNull();
+  });
+
+  it('falls back to Watchlist when Watching disappears while picked (a movie)', async () => {
+    await t.render(BREAKING_BAD_PREVIEW);
+    cmp().setStatus('WATCHING');
+    await stable();
+    t.ctx.fixture.componentRef.setInput('tmdb', HEAT_PREVIEW);
+    await stable();
+    expect(cmp().status()).toBe('WANT_TO_WATCH');
+    expect(rowEl('status').querySelector('app-start-progress')).toBeNull();
   });
 });

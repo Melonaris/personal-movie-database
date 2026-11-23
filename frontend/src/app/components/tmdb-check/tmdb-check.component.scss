@@ -59,6 +59,13 @@
 .status-control {
   display: inline-flex;
 }
+// With Watching (a series only, decision U7) the Season and Episode inputs sit below the control.
+.status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
 .composer-choice {
   width: calc(100% - 104px);
 }

@@ -1,0 +1,28 @@
+@let c = card();
+<div class="add-preview">
+  <app-entry-card class="card" [card]="c" />
+  <dl class="summary">
+    @for (line of lines(); track line.key) {
+      <div class="line" [attr.data-summary]="line.key">
+        <dt>{{ line.label }}</dt>
+        <dd>
+          @if (line.key === 'trailer' && c.trailer) {
+            <button mat-stroked-button type="button" class="watch-trailer" (click)="trailerPreview.emit(c.trailer)">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">play_arrow</mat-icon>
+              Watch trailer
+            </button>
+          } @else {
+            <span [class.unknown]="line.text === unknown">{{ line.text }}</span>
+          }
+        </dd>
+      </div>
+    }
+  </dl>
+  @for (line of errors(); track $index) {
+    <p class="form-error" role="alert">{{ line }}</p>
+  }
+  <div class="actions">
+    <button mat-button type="button" class="back" (click)="back.emit()">Back</button>
+    <button mat-flat-button type="button" class="create" [disabled]="busy()" (click)="created.emit()">Create</button>
+  </div>
+</div>

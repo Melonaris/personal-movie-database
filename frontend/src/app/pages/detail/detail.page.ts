@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import {
   CastListComponent,
@@ -34,6 +34,7 @@ import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
 import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
+import { START_NOTE_STATE } from '../../utils/watch-format';
 
 /**
  * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
@@ -103,6 +104,11 @@ export class DetailPage implements OnInit {
   readonly seasons = signal<Season[]>([]);
   readonly watchErrors = signal<FieldErrors>({});
   readonly watchBusy = signal(false);
+  /**
+   * The add flow created this series but could not start its watchthrough (decision U7): its note, passed once in the
+   * navigation state, shown over the watchthrough panel until a watchthrough is started here.
+   */
+  readonly startNote = signal<string | null>(startNoteOf(this.router.currentNavigation()?.extras.state));
   protected readonly fields = this.fieldService.fields;
   /** The entry's fields as form values. */
   protected readonly initial = computed(() => {
@@ -281,7 +287,7 @@ export class DetailPage implements OnInit {
   }
 
   startWatching(request: StartWatchthroughRequest): void {
-    this.withEntry((id) => this.change(this.watchService.start(id, request)));
+    this.withEntry((id) => this.change(this.watchService.start(id, request).pipe(tap(() => this.startNote.set(null)))));
   }
 
   setProgress(update: ProgressUpdate): void {
@@ -362,4 +368,10 @@ export class DetailPage implements OnInit {
       });
     }
   }
+}
+
+/** The add flow's start note from a navigation state, if it carries one. */
+function startNoteOf(state: Record<string, unknown> | undefined): string | null {
+  const note = state?.[START_NOTE_STATE];
+  return typeof note === 'string' && note ? note : null;
 }

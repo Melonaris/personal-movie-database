@@ -1,28 +1,27 @@
 @let c = card();
 <article class="entry-card" aria-label="Preview">
-  @if (poster(); as src) {
-    <img class="poster" [src]="src" alt="Poster" width="92" height="138" />
-  } @else {
-    <div class="poster placeholder" aria-hidden="true"></div>
-  }
+  <div class="cover">
+    <app-poster size="preview" [path]="c.posterPath" [title]="c.title" />
+    @if (c.pill; as status) {
+      <app-status-pill class="pill" [status]="status" />
+    }
+    @if (c.rating; as r) {
+      <span class="rating"
+        ><span class="sr-only">Rating </span>{{ r }}<mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+          >star</mat-icon
+        ></span
+      >
+    }
+  </div>
   <div class="body">
-    <h3 class="title">{{ c.title || 'Untitled' }}</h3>
-    <div class="facts">{{ facts().join(' · ') }}</div>
-    @if (c.composer) {
-      <div class="composer">Music: {{ c.composer }}</div>
-    }
-    @if (c.genres.length || c.tags.length) {
-      <div class="labels">
+    <h4 class="title">{{ c.title || 'Untitled' }}</h4>
+    <div class="meta">{{ typeYear() }}</div>
+    @if (c.genres.length) {
+      <ul class="genres" aria-label="Genres">
         @for (g of c.genres; track g) {
-          <span class="label genre">{{ g }}</span>
+          <li class="genre">{{ g }}</li>
         }
-        @for (t of c.tags; track t) {
-          <span class="label tag">{{ t }}</span>
-        }
-      </div>
-    }
-    @if (c.description) {
-      <p class="description">{{ c.description }}</p>
+      </ul>
     }
   </div>
 </article>

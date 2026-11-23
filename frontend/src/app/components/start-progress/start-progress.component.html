@@ -1,0 +1,34 @@
+<div class="start-progress" role="group" aria-label="Start at">
+  <label class="part" [attr.for]="id + '-season'">
+    <span class="part-label">Season</span>
+    <input
+      class="pmdb-input number"
+      type="number"
+      name="currentSeason"
+      min="1"
+      step="1"
+      inputmode="numeric"
+      [id]="id + '-season'"
+      [value]="season()"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="season.set(text($event))"
+    />
+  </label>
+  <label class="part" [attr.for]="id + '-episode'">
+    <span class="part-label">Episode</span>
+    <input
+      class="pmdb-input number"
+      type="number"
+      name="currentEpisode"
+      min="1"
+      step="1"
+      inputmode="numeric"
+      [id]="id + '-episode'"
+      [value]="episode()"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="episode.set(text($event))"
+    />
+  </label>
+</div>

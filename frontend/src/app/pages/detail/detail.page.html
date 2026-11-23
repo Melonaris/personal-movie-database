@@ -81,6 +81,9 @@
         (removed)="removeViewing($event)"
       />
     } @else {
+      @if (startNote(); as note) {
+        <p class="start-note" role="alert">{{ note }}</p>
+      }
       <app-watchthrough-panel
         [items]="watchthroughs()"
         [seasons]="seasons()"

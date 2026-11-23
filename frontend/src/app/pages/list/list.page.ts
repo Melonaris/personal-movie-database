@@ -59,6 +59,7 @@ import {
   watchingShown,
 } from '../../utils/library-query';
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
+import { START_NOTE_STATE } from '../../utils/watch-format';
 import type { AddPage, AddResult } from '../add/add.page';
 
 /** How long the title input and the advanced conditions wait after the last change before they filter the list. */
@@ -482,7 +483,10 @@ export class ListPage implements OnInit {
           this.addRef = null;
           if (this.destroyed) return;
           if (result) {
-            void this.router.navigate(['/entries', result.entryId]);
+            void this.router.navigate(
+              ['/entries', result.entryId],
+              result.note ? { state: { [START_NOTE_STATE]: result.note } } : undefined,
+            );
           } else if (this.state().add) {
             this.go({ add: false }, true);
           }

@@ -1,40 +1,40 @@
 import { TestBed } from '@angular/core/testing';
-import { EntryCardComponent } from './entry-card.component';
+import { EntryCard, EntryCardComponent } from './entry-card.component';
 
 describe('EntryCardComponent', () => {
-  it('shows title, facts, labels and the poster', async () => {
+  async function render(card: EntryCard) {
     const fixture = TestBed.createComponent(EntryCardComponent);
-    fixture.componentRef.setInput('card', {
+    fixture.componentRef.setInput('card', card);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows the poster with the pill and the rating, title, type and year, genres', async () => {
+    const el = await render({
       type: 'SERIES',
       title: 'Breaking Bad',
       year: 2008,
-      seasons: '5 seasons · 62 episodes',
-      airing: 'Ended',
-      composer: 'Dave Porter',
-      status: 'Want to watch',
-      genres: ['Drama'],
-      tags: ['comfort watch'],
+      pill: 'watched',
+      rating: '9',
+      castCount: 0,
+      genres: ['Drama', 'Crime'],
       posterPath: '/bb.jpg',
-      description: 'A teacher turns to crime.',
     });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.title')?.textContent).toContain('Breaking Bad');
-    expect(el.querySelector('.facts')?.textContent).toBe('Series · 2008 · 5 seasons · 62 episodes · Ended · Want to watch');
-    expect(el.querySelector('.composer')?.textContent).toBe('Music: Dave Porter');
-    expect(el.querySelector('.genre')?.textContent).toBe('Drama');
-    expect(el.querySelector('.tag')?.textContent).toBe('comfort watch');
-    expect(el.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w154/bb.jpg');
+    expect(el.querySelector('.title')?.textContent).toBe('Breaking Bad');
+    expect(el.querySelector('.meta')?.textContent).toBe('Series · 2008');
+    expect(el.querySelector('app-poster')?.getAttribute('data-size')).toBe('preview');
+    expect(el.querySelector('.cover app-status-pill')?.textContent?.trim()).toBe('Watched');
+    expect(el.querySelector('.cover .rating')?.textContent).toContain('9');
+    expect([...el.querySelectorAll('.genre')].map((g) => g.textContent)).toEqual(['Drama', 'Crime']);
+    expect(el.querySelector('img')?.getAttribute('src')).toContain('/bb.jpg');
   });
 
-  it('works without a poster or a title', async () => {
-    const fixture = TestBed.createComponent(EntryCardComponent);
-    fixture.componentRef.setInput('card', { type: 'MOVIE', title: '', genres: [], tags: [] });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
+  it('works without a poster, a title, a pill or a rating', async () => {
+    const el = await render({ type: 'MOVIE', title: '', castCount: 0, genres: [] });
     expect(el.querySelector('img')).toBeNull();
-    expect(el.querySelector('.title')?.textContent).toContain('Untitled');
+    expect(el.querySelector('.title')?.textContent).toBe('Untitled');
+    expect(el.querySelector('.meta')?.textContent).toBe('Movie');
+    expect(el.querySelector('app-status-pill, .rating, .genres')).toBeNull();
   });
 });

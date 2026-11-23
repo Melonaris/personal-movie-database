@@ -5,12 +5,16 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
+import { TrailerService } from '../../services/trailer.service';
 import { FieldDef } from '../../models/field.model';
-import { TmdbValues } from '../../models/tmdb.model';
+import { TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, HIDDEN_FIELD, NORMAL_FIELDS, normalEntry } from '../../testing/test-entries';
-import { HEAT_PREVIEW, HEAT_RESULT, TMDB_FIELDS } from '../../testing/test-tmdb';
-import { known } from '../../utils/field-values';
+import { RATING, TRAILER } from '../../testing/test-fields';
+import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, HEAT_RESULT, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
+import { localDate } from '../../utils/dates';
+import { UNKNOWN, known } from '../../utils/field-values';
+import { START_NOTE_STATE } from '../../utils/watch-format';
 import { AddPage } from './add.page';
 
 describe('AddPage', () => {
@@ -67,20 +71,238 @@ describe('AddPage', () => {
     await stable();
   }
 
-  it('walks title check, TMDB search and Check, then creates the entry (from Check until step 18.10)', async () => {
+  it('walks title check, TMDB search, Check and Preview, then creates the entry from Preview', async () => {
     await render();
     await toPreview();
     expect(page().step()).toBe('check');
     expect(el().querySelector('.attribution')?.textContent).toContain('not endorsed or certified by TMDB');
-    const preview = component(TmdbCheckComponent);
-    preview.setStatus('WATCHED');
+    const check = component(TmdbCheckComponent);
+    check.setStatus('WATCHED');
+    await stable();
+    const next = el().querySelector('app-tmdb-check button.next') as HTMLButtonElement;
+    expect(next.textContent?.trim()).toBe('Next');
+    next.click();
+    await stable();
+    http.expectNone('/api/entries');
+    expect(page().step()).toBe('preview');
+    expect(el().querySelector('.attribution')?.textContent).toContain('not endorsed or certified by TMDB');
+    expect(el().querySelector('.preview-step .step-heading')?.textContent).toBe('Preview');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    expect(preview.submit()).toBe(true);
+    (el().querySelector('app-add-preview button.create') as HTMLButtonElement).click();
     const create = http.expectOne('/api/entries');
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', tmdbId: 949, status: 'WATCHED' });
     create.flush(normalEntry('e1', 'Heat'));
+    http.expectNone((r) => r.url.includes('/watchthroughs'));
     expect(navigate).toHaveBeenCalledWith(['/entries', 'e1']);
+  });
+
+  describe('the Preview step (step 18.10)', () => {
+    const checkPane = () => el().querySelector('section.check-step') as HTMLElement;
+    const line = (key: string) => el().querySelector(`[data-summary="${key}"] dd`) as HTMLElement;
+    const next = async () => {
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
+      await stable();
+    };
+
+    it('the Check step stays mounted (offstage and inert) while Preview shows; Back finds it as it was', async () => {
+      await render([...TMDB_FIELDS, RATING]);
+      await toPreview({ ...HEAT_PREVIEW, cast: TEST_CAST });
+      const check = component(TmdbCheckComponent);
+      // own values: the title switched off and retyped, a rating, a cast role ticked
+      (checkPane().querySelector('[data-row=title] [role=switch]') as HTMLButtonElement).click();
+      await stable();
+      const title = checkPane().querySelector('[data-row=title] input') as HTMLInputElement;
+      title.value = 'Heat (1995)';
+      title.dispatchEvent(new Event('input'));
+      check.setOwn('rating', known(8));
+      (checkPane().querySelector('[data-row=cast] .attach input') as HTMLInputElement).click();
+      await stable();
+      await next();
+      expect(page().step()).toBe('preview');
+      expect(checkPane().classList).toContain('offstage');
+      expect(checkPane().hasAttribute('inert')).toBe(true);
+      expect(component(TmdbCheckComponent)).toBe(check);
+      expect(line('title').textContent?.trim()).toBe('Heat (1995)');
+      expect(line('rating').textContent?.trim()).toBe('8');
+      expect(line('cast').textContent?.trim()).toBe('1 role');
+      (el().querySelector('app-add-preview button.back') as HTMLButtonElement).click();
+      await stable();
+      expect(page().step()).toBe('check');
+      expect(el().querySelector('app-add-preview')).toBeNull();
+      expect(checkPane().classList).not.toContain('offstage');
+      expect(checkPane().hasAttribute('inert')).toBe(false);
+      expect(component(TmdbCheckComponent)).toBe(check);
+      expect(checkPane().querySelector('[data-row=title] [role=switch]')?.getAttribute('aria-checked')).toBe('false');
+      expect(checkPane().querySelector('[data-row=title] input')).toBe(title);
+      expect(title.value).toBe('Heat (1995)');
+      expect((checkPane().querySelector('[data-row=cast] .attach input') as HTMLInputElement).checked).toBe(true);
+      expect(document.activeElement).toBe(checkPane().querySelector('.step-heading'));
+      // the summary follows a change made after Back
+      check.setOwn('rating', known(6));
+      await stable();
+      await next();
+      expect(line('rating').textContent?.trim()).toBe('6');
+      expect(document.activeElement).toBe(el().querySelector('.preview-step .step-heading'));
+    });
+
+    it('Create sends exactly the request the Check step emitted', async () => {
+      await render();
+      await toPreview();
+      const emitted: unknown[] = [];
+      component(TmdbCheckComponent).checked.subscribe((r) => emitted.push(r.request));
+      await next();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page().createChecked();
+      const create = http.expectOne('/api/entries');
+      expect(create.request.body).toEqual(emitted[0]);
+      create.flush(normalEntry('e1', 'Heat'));
+    });
+
+    it('"Watch trailer" opens the overlay; "Unknown" without a trailer or with an unknown one', async () => {
+      const play = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
+      await render([...TMDB_FIELDS, TRAILER]);
+      await toPreview({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' });
+      await next();
+      (line('trailer').querySelector('button.watch-trailer') as HTMLButtonElement).click();
+      expect(play).toHaveBeenCalledWith('14oNcFxiVaQ', 'Heat');
+      page().backToCheck();
+      await stable();
+      const check = component(TmdbCheckComponent);
+      (checkPane().querySelector('[data-row=trailer] [role=switch]') as HTMLButtonElement).click();
+      await stable();
+      check.setOwn('trailer', UNKNOWN);
+      await next();
+      expect(line('trailer').querySelector('button')).toBeNull();
+      expect(line('trailer').textContent?.trim()).toBe('Unknown');
+    });
+
+    it('a failed create shows its lines in Preview and under the rows in Check', async () => {
+      await render();
+      await toPreview();
+      await next();
+      page().createChecked();
+      http
+        .expectOne('/api/entries')
+        .flush({ errors: { title: 'is too long' } }, { status: 400, statusText: 'Bad Request' });
+      await stable();
+      expect(page().step()).toBe('preview');
+      expect(el().querySelector('app-add-preview [role=alert]')?.textContent?.trim()).toBe('Title is too long');
+      page().backToCheck();
+      await stable();
+      expect(checkPane().querySelector('[data-error-for=title]')?.textContent?.trim()).toBe('is too long');
+    });
+  });
+
+  describe('Watching for a series (U7)', () => {
+    const BB_RESULT: TmdbSearchResult = {
+      tmdbId: 1396,
+      type: 'SERIES',
+      title: 'Breaking Bad',
+      releaseDate: '2008-01-20',
+      year: 2008,
+    };
+    const ref = { close: vi.fn() };
+
+    beforeEach(() => {
+      ref.close.mockClear();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AddPage],
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: MatDialogRef, useValue: ref },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+    });
+
+    async function toSeriesCheck() {
+      await render();
+      page().setType('SERIES');
+      page().setTitle('Breaking Bad');
+      page().checkTitle();
+      expectSimilar({ title: 'Breaking Bad', type: 'SERIES' }).flush([]);
+      http.expectOne((r) => r.url === '/api/tmdb/search').flush([BB_RESULT]);
+      await stable();
+      page().pick(BB_RESULT);
+      expectSimilar({ type: 'SERIES', tmdbId: '1396' }).flush([]);
+      http.expectOne((r) => r.url === '/api/tmdb/preview').flush(BREAKING_BAD_PREVIEW);
+      await stable();
+    }
+    const watching = async (season?: string, episode?: string) => {
+      const check = component(TmdbCheckComponent);
+      check.setStatus('WATCHING');
+      if (season) check.setStartSeason(season);
+      if (episode) check.setStartEpisode(episode);
+      await stable();
+      expect(check.submit()).toBe(true);
+      await stable();
+    };
+
+    it('creates with Watchlist, then starts the watchthrough on the local day at S1E1', async () => {
+      await toSeriesCheck();
+      await watching();
+      expect(el().querySelector('app-add-preview app-status-pill')?.textContent?.trim()).toBe('Watching');
+      page().createChecked();
+      const create = http.expectOne('/api/entries');
+      expect(create.request.body).toMatchObject({ type: 'SERIES', title: 'Breaking Bad', status: 'WANT_TO_WATCH' });
+      create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      const start = http.expectOne('/api/entries/e7/watchthroughs');
+      expect(start.request.method).toBe('POST');
+      expect(start.request.body).toEqual({ startedOn: localDate(), currentSeason: 1, currentEpisode: 1 });
+      expect(ref.close).not.toHaveBeenCalled();
+      start.flush({ id: 'w1', status: 'IN_PROGRESS', createdAt: '2026-11-23T08:00:00Z' });
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
+    });
+
+    it('sends an overwritten season and episode as typed', async () => {
+      await toSeriesCheck();
+      await watching('2', '5');
+      page().createChecked();
+      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      const start = http.expectOne('/api/entries/e7/watchthroughs');
+      expect(start.request.body).toMatchObject({ currentSeason: 2, currentEpisode: 5 });
+      start.flush({ id: 'w1', status: 'IN_PROGRESS', createdAt: '2026-11-23T08:00:00Z' });
+    });
+
+    it('a failing start still opens the entry, with the note; nothing is deleted or retried', async () => {
+      await toSeriesCheck();
+      await watching();
+      page().createChecked();
+      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      http
+        .expectOne('/api/entries/e7/watchthroughs')
+        .flush({ errors: { currentSeason: "Season 1 doesn't exist." } }, { status: 400, statusText: 'Bad Request' });
+      expect(ref.close).toHaveBeenCalledWith({
+        entryId: 'e7',
+        note: "Added to your watchlist, but the watchthrough could not be started (Season 1 doesn't exist). Start it below.",
+      });
+      http.expectNone(() => true);
+    });
+
+    it('without a dialog the page opens the entry itself, passing the note in the navigation state', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AddPage],
+        providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      });
+      http = TestBed.inject(HttpTestingController);
+      await toSeriesCheck();
+      await watching();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page().createChecked();
+      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      http.expectOne('/api/entries/e7/watchthroughs').flush(null, { status: 500, statusText: 'Server Error' });
+      expect(navigate).toHaveBeenCalledWith(['/entries', 'e7'], {
+        state: {
+          [START_NOTE_STATE]:
+            'Added to your watchlist, but the watchthrough could not be started (The server had a problem. Try again in a moment). Start it below.',
+        },
+      });
+    });
   });
 
   describe('as the content of a dialog (step 17)', () => {
@@ -300,6 +522,7 @@ describe('AddPage', () => {
     const preview = component(TmdbCheckComponent);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     expect(preview.submit()).toBe(true);
+    page().createChecked();
     const create = http.expectOne('/api/entries');
     expect(create.request.body).toMatchObject({ tmdbId: 949, hidden: true });
     create.flush(normalEntry('e1', 'Heat'));
@@ -375,6 +598,11 @@ describe('AddPage', () => {
       expect(current()).toBe('check');
       expect(done()).toEqual(['title', 'search']);
       expect(el().querySelectorAll('.steps [aria-current]').length).toBe(1);
+      page().dismissWarning();
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
+      await stable();
+      expect(current()).toBe('preview');
+      expect(done()).toEqual(['title', 'search', 'check']);
     });
 
     it('Add by hand has no step bar', async () => {

@@ -28,3 +28,12 @@ dd {
   gap: 8px;
   margin-top: 16px;
 }
+// The add flow created the series but could not start its watchthrough (decision U7): a note over the panel.
+.start-note {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--pmdb-note-strong-border);
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-note-strong-bg);
+  color: var(--pmdb-note-strong-text);
+}

@@ -1,4 +1,4 @@
-import { episodeFraction, episodeText, formatProgress, progressProblem } from './watch-format';
+import { episodeFraction, episodeText, formatProgress, progressProblem, startFailedNote, startProgressOf } from './watch-format';
 
 describe('formatProgress', () => {
   it('shows the full form "S2E5 of 8 · 13/24 episodes"', () => {
@@ -71,5 +71,32 @@ describe('progressProblem', () => {
     expect(progressProblem([], 9, 99)).toBeNull();
     expect(progressProblem([], -1, 1)).not.toBeNull();
     expect(progressProblem([], 1, 0)).not.toBeNull();
+  });
+});
+
+describe('startProgressOf (U7)', () => {
+  const seasons = [{ seasonNumber: 1, episodeCount: 7 }];
+
+  it('takes whole numbers from 1 within the known seasons', () => {
+    expect(startProgressOf(seasons, '1', '1')).toEqual({ progress: { currentSeason: 1, currentEpisode: 1 } });
+    expect(startProgressOf(seasons, ' 1 ', '7')).toEqual({ progress: { currentSeason: 1, currentEpisode: 7 } });
+    expect(startProgressOf([], '4', '30')).toEqual({ progress: { currentSeason: 4, currentEpisode: 30 } });
+  });
+
+  it('refuses anything else', () => {
+    const problem = 'Season and episode must be whole numbers from 1.';
+    for (const [s, e] of [['', '1'], ['1', ''], ['0', '1'], ['1', '0'], ['1.5', '1'], ['-1', '2'], ['a', '1']]) {
+      expect(startProgressOf([], s, e)).toEqual({ problem });
+    }
+    expect(startProgressOf(seasons, '2', '1')).toEqual({ problem: "Season 2 doesn't exist." });
+    expect(startProgressOf(seasons, '1', '8')).toEqual({ problem: 'Season 1 has only 7 episodes.' });
+  });
+});
+
+describe('startFailedNote', () => {
+  it('names the cause without its full stop', () => {
+    expect(startFailedNote('The server had a problem. Try again in a moment.')).toBe(
+      'Added to your watchlist, but the watchthrough could not be started (The server had a problem. Try again in a moment). Start it below.',
+    );
   });
 });

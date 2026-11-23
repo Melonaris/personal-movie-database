@@ -1,0 +1,15 @@
+.start-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+}
+.number {
+  width: 64px;
+}

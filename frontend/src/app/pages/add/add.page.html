@@ -81,37 +81,6 @@
       }
     </section>
   }
-  @case ('check') {
-    @if (preview(); as values) {
-      <section class="step-pane check-step" [attr.data-direction]="direction()">
-        <h3 #stepHeading class="step-heading" tabindex="-1">Check TMDB's data</h3>
-        @if (warningShown()) {
-          <div class="warning-slot" [class.collapsed]="warningDismissed()" [attr.inert]="warningDismissed() ? '' : null">
-            <app-similar-entries
-              class="same-tmdb-id"
-              [matches]="sameTmdbId()"
-              [strong]="true"
-              (proceed)="dismissWarning()"
-            />
-          </div>
-        }
-        <p class="hint">Switch a row off to write your own value or tick "Unknown".</p>
-        <app-tmdb-check
-          [fields]="fields()"
-          [tmdb]="values"
-          [serverErrors]="errors()"
-          [busy]="busy()"
-          [tagSuggestions]="tagSuggestions()"
-          [genreSuggestions]="genreSuggestions()"
-          [composerSuggestions]="composerSuggestions()"
-          (labelSearch)="searchLabels($event)"
-          (saved)="create($event)"
-          (cancelled)="backToResults()"
-          (trailerPreview)="playTrailer($event, values.title)"
-        />
-      </section>
-    }
-  }
   @case ('manual') {
     <section class="step-pane" [attr.data-direction]="direction()">
       <h3 #stepHeading class="step-heading" tabindex="-1">Add by hand</h3>
@@ -139,6 +108,59 @@
         (trailerPreview)="playTrailer($event)"
       />
     </section>
+  }
+}
+
+<!-- The Check step stays mounted while Preview shows (offstage and inert), so Back finds it as it was. -->
+@if (step() === 'check' || step() === 'preview') {
+  @if (preview(); as values) {
+    <section
+      class="step-pane check-step"
+      [class.offstage]="step() === 'preview'"
+      [attr.inert]="step() === 'preview' ? '' : null"
+      [attr.data-direction]="direction()"
+    >
+      <h3 #checkHeading class="step-heading" tabindex="-1">Check TMDB's data</h3>
+      @if (warningShown()) {
+        <div class="warning-slot" [class.collapsed]="warningDismissed()" [attr.inert]="warningDismissed() ? '' : null">
+          <app-similar-entries
+            class="same-tmdb-id"
+            [matches]="sameTmdbId()"
+            [strong]="true"
+            (proceed)="dismissWarning()"
+          />
+        </div>
+      }
+      <p class="hint">Switch a row off to write your own value or tick "Unknown".</p>
+      <app-tmdb-check
+        [fields]="fields()"
+        [tmdb]="values"
+        [serverErrors]="errors()"
+        [busy]="busy()"
+        [tagSuggestions]="tagSuggestions()"
+        [genreSuggestions]="genreSuggestions()"
+        [composerSuggestions]="composerSuggestions()"
+        (labelSearch)="searchLabels($event)"
+        (checked)="toPreview($event)"
+        (cancelled)="backToResults()"
+        (trailerPreview)="playTrailer($event, values.title)"
+      />
+    </section>
+    @if (step() === 'preview') {
+      @if (checked(); as result) {
+        <section class="step-pane preview-step" [attr.data-direction]="direction()">
+          <h3 #stepHeading class="step-heading" tabindex="-1">Preview</h3>
+          <app-add-preview
+            [card]="result.card"
+            [errors]="errorLines()"
+            [busy]="busy()"
+            (created)="createChecked()"
+            (back)="backToCheck()"
+            (trailerPreview)="playTrailer($event, values.title)"
+          />
+        </section>
+      }
+    }
   }
 }
 

@@ -1,0 +1,56 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { EntryCard, EntryCardComponent } from '../entry-card/entry-card.component';
+import { UNKNOWN_TEXT } from '../value-or-unknown/value-or-unknown.component';
+
+/** One line of the summary list; `trailer` is drawn as the "Watch trailer" button. */
+interface SummaryLine {
+  key: string;
+  label: string;
+  text: string;
+}
+
+/**
+ * The add flow's Preview step (step 18.10, plan.md → Feature 9 "Add dialog" 4): nothing to edit. The larger
+ * `app-entry-card` and a summary list of what will be saved: title, release date in full, runtime (seasons for a
+ * series), rating, trailer ("Watch trailer" opens the overlay, else "Unknown"), cast (the number of picked roles,
+ * "None" without); any other empty value reads "Unknown". A failed create's errors show as lines. "Create" (primary)
+ * and "Back". Inputs and outputs only: the page creates and plays the trailer.
+ */
+@Component({
+  selector: 'app-add-preview',
+  imports: [MatButtonModule, MatIconModule, EntryCardComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './add-preview.component.html',
+  styleUrl: './add-preview.component.scss',
+})
+export class AddPreviewComponent {
+  readonly card = input.required<EntryCard>();
+  /** A failed create's errors, one line each. */
+  readonly errors = input<string[]>([]);
+  readonly busy = input(false);
+
+  readonly created = output<void>();
+  readonly back = output<void>();
+  /** The trailer key to play; the page opens the overlay. */
+  readonly trailerPreview = output<string>();
+
+  protected readonly unknown = UNKNOWN_TEXT;
+
+  protected readonly lines = computed<SummaryLine[]>(() => {
+    const c = this.card();
+    const or = (text: string | undefined): string => (text ? text : UNKNOWN_TEXT);
+    const cast = c.castCount === 0 ? 'None' : c.castCount === 1 ? '1 role' : `${c.castCount} roles`;
+    return [
+      { key: 'title', label: 'Title', text: or(c.title) },
+      { key: 'releaseDate', label: 'Release date', text: or(c.releaseDate) },
+      c.type === 'SERIES'
+        ? { key: 'seasons', label: 'Seasons', text: or(c.seasons) }
+        : { key: 'runtime', label: 'Runtime', text: or(c.runtime) },
+      { key: 'rating', label: 'Rating', text: or(c.rating) },
+      { key: 'trailer', label: 'Trailer', text: or(c.trailer) },
+      { key: 'cast', label: 'Cast', text: cast },
+    ];
+  });
+}

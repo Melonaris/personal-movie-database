@@ -17,10 +17,11 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
+import { AddPreviewComponent } from '../../components/add-preview/add-preview.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
-import { TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
+import { CheckResult, TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { TmdbResultsComponent } from '../../components/tmdb-results/tmdb-results.component';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldValue } from '../../models/field.model';
@@ -30,11 +31,15 @@ import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { TmdbService } from '../../services/tmdb.service';
 import { TrailerService } from '../../services/trailer.service';
+import { WatchService } from '../../services/watch.service';
+import { causeOf, fieldErrorsOf, readableErrors } from '../../utils/api-error';
+import { localDate } from '../../utils/dates';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
+import { START_NOTE_STATE, StartProgress, startFailedNote } from '../../utils/watch-format';
 
-/** The steps of the add flow; `manual` is the "Skip TMDB" path. `preview` is built in step 18.10. */
+/** The steps of the add flow; `manual` is the "Skip TMDB" path. */
 export type AddStep = 'title' | 'search' | 'check' | 'preview' | 'manual';
 
 /** The order of the steps, for the direction of the step slide (forward from the right, back from the left). */
@@ -58,9 +63,13 @@ export const TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
   { value: 'SERIES', label: 'Series', icon: 'tv' },
 ];
 
-/** What the add dialog closes with after saving: the library then opens the new entry (step 17). */
+/**
+ * What the add dialog closes with after saving: the library then opens the new entry (step 17), passing `note` (the
+ * watchthrough could not be started, decision U7) in the navigation state under `START_NOTE_STATE`.
+ */
 export interface AddResult {
   entryId: string;
+  note?: string;
 }
 
 /**
@@ -72,7 +81,10 @@ export interface AddResult {
  * 3. Check (`tmdb-check`): TMDB's data with a take switch per row, the status, genres, cast; the TMDB id check is
  *    loaded together with the data, and the strong warning (an entry with the same TMDB id) sits at the top of the
  *    step until "This is a new entry" dismisses it, which it stays for that TMDB title while the dialog is open.
- *    Until step 18.10 the Check step creates the entry itself (a normal POST /api/entries); then 4. Preview does.
+ *    Its Next emits the request and the card; the Check step stays mounted (`offstage`, `inert`) while
+ * 4. Preview shows them, so Back finds it as it was. Create there posts the request; with Watching (a series, decision
+ *    U7) it then starts the watchthrough (the local day, the Check step's season and episode). A failed start still
+ *    opens the entry, with a note; nothing is deleted or retried.
  * Both duplicate checks are warnings, never blocks. Every step change moves the focus to the new step's heading.
  */
 @Component({
@@ -84,6 +96,7 @@ export interface AddResult {
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    AddPreviewComponent,
     EntryFormComponent,
     SegmentedControlComponent,
     SimilarEntriesComponent,
@@ -101,12 +114,13 @@ export class AddPage implements OnInit {
   private readonly labelService = inject(LabelService);
   private readonly router = inject(Router);
   private readonly trailers = inject(TrailerService);
+  private readonly watch = inject(WatchService);
   /** The dialog this page is the content of; without one (a spec) saving navigates itself. */
   private readonly dialogRef = inject<MatDialogRef<AddPage, AddResult>>(MatDialogRef, { optional: true });
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly typeOptions = TYPE_OPTIONS;
-  /** The step indicator: 1 Title · 2 TMDB · 3 Check · 4 Preview (Preview from step 18.10). */
+  /** The step indicator: 1 Title · 2 TMDB · 3 Check · 4 Preview. */
   protected readonly stepLabels: { step: AddStep; label: string }[] = [
     { step: 'title', label: 'Title' },
     { step: 'search', label: 'TMDB' },
@@ -134,6 +148,12 @@ export class AddPage implements OnInit {
   protected readonly warningCollapsing = signal(false);
   readonly preview = signal<TmdbValues | null>(null);
   readonly errors = signal<FieldErrors>({});
+  /** What the Check step's Next emitted: the Preview step shows it and Create posts it. */
+  readonly checked = signal<CheckResult | null>(null);
+  /** A failed create's errors as lines for the Preview step (the fields by their labels). */
+  protected readonly errorLines = computed(() =>
+    readableErrors(this.errors(), (key) => this.fieldService.field(key)?.label),
+  );
   readonly busy = signal(false);
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   readonly tagSuggestions = this.labels.tags;
@@ -141,8 +161,15 @@ export class AddPage implements OnInit {
   readonly composerSuggestions = this.labels.composers;
   /** The result whose data failed to load, so "Try again" loads it again; null after a failed search. */
   private failedPick: TmdbSearchResult | null = null;
-  /** The current step's heading; it takes the focus on every step change (not when the dialog opens). */
+  /**
+   * The current step's heading; it takes the focus on every step change (not when the dialog opens). The Check step's
+   * own heading stays in the DOM while Preview shows, so it has its own reference.
+   */
   private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
+  private readonly checkHeading = viewChild<ElementRef<HTMLElement>>('checkHeading');
+  private readonly currentHeading = computed(() =>
+    this.step() === 'check' ? this.checkHeading() : this.stepHeading(),
+  );
   private lastHeading: HTMLElement | null = null;
   protected readonly fields = this.fieldService.fields;
   /** The strong warning shows: an entry with this TMDB id exists and the warning is not dismissed (or still collapsing). */
@@ -165,7 +192,7 @@ export class AddPage implements OnInit {
 
   constructor() {
     afterRenderEffect(() => {
-      const heading = this.stepHeading()?.nativeElement ?? null;
+      const heading = this.currentHeading()?.nativeElement ?? null;
       if (heading && heading !== this.lastHeading) {
         // The first heading is the one the dialog opens with; the dialog puts the focus into the title input then.
         if (this.lastHeading) {
@@ -263,6 +290,7 @@ export class AddPage implements OnInit {
     this.failedPick = null;
     this.pickedId.set(result.tmdbId);
     this.errors.set({});
+    this.checked.set(null);
     forkJoin({
       values: this.tmdb.preview(result.tmdbId, result.type),
       same: this.entries
@@ -335,7 +363,7 @@ export class AddPage implements OnInit {
       return;
     }
     this.dismissedTmdbIds.update((ids) => new Set([...ids, values.tmdbId]));
-    this.stepHeading()?.nativeElement.focus();
+    this.currentHeading()?.nativeElement.focus();
     if (reducedMotion()) {
       return;
     }
@@ -343,15 +371,51 @@ export class AddPage implements OnInit {
     setTimeout(() => this.warningCollapsing.set(false), WARNING_COLLAPSE_MS);
   }
 
-  /** Until step 18.10: a normal create, from the Check step or Add by hand. */
-  create(request: EntryRequest): void {
+  /** The Check step's Next: its request and card go to the Preview step (the Check step stays as it is). */
+  toPreview(result: CheckResult): void {
+    this.checked.set(result);
+    this.errors.set({});
+    this.goTo('preview');
+  }
+
+  /** Preview's Back: the Check step again, with everything as it was. */
+  backToCheck(): void {
+    this.goTo('check');
+  }
+
+  /** Preview's Create: posts exactly the Check step's request, then starts the watchthrough for Watching. */
+  createChecked(): void {
+    const result = this.checked();
+    if (result) {
+      this.create(result.request, result.start);
+    }
+  }
+
+  /**
+   * Creates the entry (Preview or Add by hand). With `start` (Watching, a series: decision U7) the request carries the
+   * status Watchlist and the watchthrough is started afterwards on the user's local day (review R37) at the given
+   * season and episode, which sets the status to Watched. If that start fails, the entry stays on the watchlist and
+   * opens with the note; nothing is deleted or retried. A failed create keeps the dialog open with its errors.
+   */
+  create(request: EntryRequest, start: StartProgress | null = null): void {
+    if (this.busy()) {
+      return;
+    }
     this.busy.set(true);
+    this.errors.set({});
     this.entries.create(request).subscribe({
-      next: (e) => this.opened(e.id),
+      next: (e) => (start ? this.startWatchthrough(e.id, start) : this.opened(e.id)),
       error: (err: unknown) => {
         this.busy.set(false);
         this.errors.set(errorsOf(err));
       },
+    });
+  }
+
+  private startWatchthrough(entryId: string, start: StartProgress): void {
+    this.watch.start(entryId, { startedOn: localDate(), ...start }).subscribe({
+      next: () => this.opened(entryId),
+      error: (err: unknown) => this.opened(entryId, startFailedNote(startFailureCause(err))),
     });
   }
 
@@ -373,10 +437,15 @@ export class AddPage implements OnInit {
     }
   }
 
-  /** The new entry is saved: the dialog closes and hands its id to the library, which opens the entry's page. */
-  private opened(entryId: string): void {
+  /**
+   * The new entry is saved: the dialog closes and hands its id (and the note, if any) to the library, which opens the
+   * entry's page.
+   */
+  private opened(entryId: string, note?: string): void {
     if (this.dialogRef) {
-      this.dialogRef.close({ entryId });
+      this.dialogRef.close(note ? { entryId, note } : { entryId });
+    } else if (note) {
+      void this.router.navigate(['/entries', entryId], { state: { [START_NOTE_STATE]: note } });
     } else {
       void this.router.navigate(['/entries', entryId]);
     }
@@ -394,4 +463,13 @@ export class AddPage implements OnInit {
   protected stepIndex(step: AddStep): number {
     return this.stepLabels.findIndex((s) => s.step === step);
   }
+}
+
+/** Why the start failed, in words: the field errors of a 400 as lines, else the status' cause. */
+function startFailureCause(err: unknown): string {
+  const fields = fieldErrorsOf(err);
+  if (fields) {
+    return readableErrors(fields).join(' ');
+  }
+  return causeOf(err) ?? 'the server gave no reason';
 }

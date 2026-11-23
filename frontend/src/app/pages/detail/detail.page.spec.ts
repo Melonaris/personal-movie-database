@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { CastRole } from '../../models/cast.model';
 import { Entry } from '../../models/entry.model';
@@ -10,6 +10,7 @@ import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
 import { localDate } from '../../utils/dates';
+import { START_NOTE_STATE } from '../../utils/watch-format';
 import { TrailerService } from '../../services/trailer.service';
 import { TRAILER } from '../../testing/test-fields';
 import { DetailPage } from './detail.page';
@@ -293,6 +294,29 @@ describe('DetailPage', () => {
       post.flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
       http.expectOne('/api/entries/e1').flush({ ...lost(), status: 'WATCHED', watchthroughStatus: 'IN_PROGRESS' });
       http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
+    });
+
+    it("U7: the add flow's note when the start failed shows over the watchthrough panel until one is started", async () => {
+      const note = 'Added to your watchlist, but the watchthrough could not be started (The server had a problem). Start it below.';
+      vi.spyOn(TestBed.inject(Router), 'currentNavigation').mockReturnValue({
+        extras: { state: { [START_NOTE_STATE]: note } },
+      } as unknown as Navigation);
+      await render(NORMAL_FIELDS, lost(), { watchthroughs: { seasons, items: [] } });
+      const shown = () => el().querySelector('.start-note');
+      expect(shown()?.getAttribute('role')).toBe('alert');
+      expect(shown()?.textContent?.trim()).toBe(note);
+      expect(shown()?.nextElementSibling?.tagName).toBe('APP-WATCHTHROUGH-PANEL');
+      (el().querySelector('button.start') as HTMLButtonElement).click();
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
+      http.expectOne('/api/entries/e1').flush({ ...lost(), status: 'WATCHED', watchthroughStatus: 'IN_PROGRESS' });
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
+      await fixture.whenStable();
+      expect(shown()).toBeNull();
+    });
+
+    it('no note without one in the navigation state', async () => {
+      await render(NORMAL_FIELDS, lost(), { watchthroughs: { seasons, items: [] } });
+      expect(el().querySelector('.start-note')).toBeNull();
     });
 
     it('updates progress and finishes through the watch service', async () => {

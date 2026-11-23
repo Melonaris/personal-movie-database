@@ -63,3 +63,47 @@ export function progressProblem(
   }
   return episode > s.episodeCount ? `Season ${season} has only ${s.episodeCount} episodes.` : null;
 }
+
+/** Where a new watchthrough starts (decision U7: the add flow's Watching, S1E1 unless overwritten). */
+export interface StartProgress {
+  currentSeason: number;
+  currentEpisode: number;
+}
+
+/** The season and episode a Watching entry starts at by default. */
+export const START_TEXT = { season: '1', episode: '1' } as const;
+
+/**
+ * The start progress typed in the add flow's Season and Episode inputs (decision U7), or the first problem with it:
+ * whole numbers from 1, then checked like the watchthrough panel's progress against the known seasons (none known:
+ * only the numbers). The backend checks the same on the start call.
+ */
+export function startProgressOf(
+  seasons: { seasonNumber: number; episodeCount: number }[],
+  seasonText: string,
+  episodeText: string,
+): { progress: StartProgress } | { problem: string } {
+  const season = wholeNumber(seasonText);
+  const episode = wholeNumber(episodeText);
+  if (season === null || episode === null || season < 1 || episode < 1) {
+    return { problem: 'Season and episode must be whole numbers from 1.' };
+  }
+  const problem = progressProblem(seasons, season, episode);
+  return problem ? { problem } : { progress: { currentSeason: season, currentEpisode: episode } };
+}
+
+function wholeNumber(text: string): number | null {
+  const trimmed = text.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/**
+ * The note the entry page shows when the add flow created the entry but could not start its watchthrough (decision
+ * U7): the entry stays on the watchlist, nothing is deleted or retried.
+ */
+export function startFailedNote(cause: string): string {
+  return `Added to your watchlist, but the watchthrough could not be started (${cause.replace(/\.\s*$/, '')}). Start it below.`;
+}
+
+/** The navigation state key that carries `startFailedNote` to the entry page (`router.navigate(..., {state})`). */
+export const START_NOTE_STATE = 'startNote';

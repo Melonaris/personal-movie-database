@@ -12,6 +12,7 @@ import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../
 import { QueryGroup, SavedSearch } from '../../models/search.model';
 import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
 import { newCondition, newGroup } from '../../utils/search-query';
+import { START_NOTE_STATE } from '../../utils/watch-format';
 import { ListPage, TYPING_DELAY_MS, VIEW_STORAGE_KEY } from './list.page';
 
 const SEARCH = '/api/entries/search';
@@ -1084,6 +1085,20 @@ describe('ListPage', () => {
       http.expectOne('/api/entries').flush(normalEntry('e1', 'Heat'));
       await closed();
       await harness.fixture.whenStable();
+      expect(url()).toBe('/entries/e1');
+    });
+
+    it("U7: a failed start's note goes to the entry page in the navigation state", async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate');
+      component().addDialog!.close({ entryId: 'e1', note: 'Added to your watchlist, but …' });
+      await closed();
+      await harness.fixture.whenStable();
+      expect(navigate).toHaveBeenCalledWith(['/entries', 'e1'], {
+        state: { [START_NOTE_STATE]: 'Added to your watchlist, but …' },
+      });
       expect(url()).toBe('/entries/e1');
     });
 
