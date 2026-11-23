@@ -64,7 +64,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** WCAG 2.4.6 / 1.3.1 (labels describe the purpose); the rows were introduced in 18.9 / 18.11 (before, the check box sat under a labelled form field).
 - **Fix:** keep the visible "Unknown" and add the field for screen readers: `Unknown<span class="sr-only"> {{ f.label }}</span>` (the name starts with the visible text, so label-in-name holds). Spec: the tick's accessible name contains the field label.
 - **Severity:** a11y · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R83: the Unknown tick is named with its field`)
 
 ### R84: The cast's character text area lost its visible label
 - **Where:** `components/cast-picker/cast-picker.component.html` 25–35.

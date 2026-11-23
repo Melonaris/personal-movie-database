@@ -102,6 +102,15 @@ describe('TrailerInputComponent', () => {
       expect(input().disabled).toBe(false);
     });
 
+    it('the Unknown tick is named with its field for screen readers (review R83)', async () => {
+      await render();
+      fixture.componentRef.setInput('offerUnknown', true);
+      fixture.detectChanges();
+      const label = tick()!.closest('label')!;
+      expect(label.textContent?.replace(/\s+/g, ' ').trim()).toBe('Unknown ' + TRAILER.label);
+      expect(label.querySelector('.sr-only')?.textContent?.trim()).toBe(TRAILER.label);
+    });
+
     it("taken: TMDB's link flat and read-only in the same input, Preview plays it, the tick invisible", async () => {
       await render(known('14oNcFxiVaQ'));
       fixture.componentRef.setInput('offerUnknown', true);

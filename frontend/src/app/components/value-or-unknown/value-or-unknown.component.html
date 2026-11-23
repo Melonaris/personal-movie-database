@@ -94,7 +94,7 @@
             [disabled]="disabled() || taken()"
             (change)="onUnknownChange($any($event.target).checked)"
           />
-          {{ unknownText }}
+          {{ unknownText }}<span class="sr-only"> {{ f.label }}</span>
         </label>
       } @else if (inline()) {
         <span class="unknown-toggle empty" aria-hidden="true"></span>

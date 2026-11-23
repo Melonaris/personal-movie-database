@@ -120,6 +120,13 @@ describe('ValueOrUnknownComponent', () => {
     expect(checkbox()!.checked).toBe(true);
   });
 
+  it('the Unknown tick is named with its field for screen readers (review R83)', async () => {
+    await render(RELEASE_DATE, known('1998-05-01'));
+    const label = checkbox()!.closest('label')!;
+    expect(label.textContent?.replace(/\s+/g, ' ').trim()).toBe('Unknown Release date');
+    expect(label.querySelector('.sr-only')?.textContent?.trim()).toBe('Release date');
+  });
+
   it('unticking unknown gives MISSING and enables the input again', async () => {
     await render(RELEASE_DATE, UNKNOWN);
     expect(control().disabled).toBe(true);
