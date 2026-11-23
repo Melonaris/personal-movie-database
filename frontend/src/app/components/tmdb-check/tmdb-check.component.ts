@@ -21,6 +21,7 @@ import { Label } from '../../models/label.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
+import { CheckStatus, STATUS_PILL, statusOptionsFor } from '../../utils/add-status';
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
@@ -29,23 +30,15 @@ import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
-import { CheckStatus, LabelSearch, NEEDS_VALUE_OR_UNKNOWN, statusOptionsFor } from '../entry-form/entry-form.component';
+import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
 import { SegmentedControlComponent } from '../segmented-control/segmented-control.component';
 import { StartProgressComponent } from '../start-progress/start-progress.component';
-import { PillStatus } from '../status-pill/status-pill.component';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
-
-/** The Preview card's pill per status (Watched included there). */
-export const STATUS_PILL: Record<CheckStatus, PillStatus> = {
-  WANT_TO_WATCH: 'watchlist',
-  WATCHING: 'watching',
-  WATCHED: 'watched',
-};
 
 /**
  * What Next emits (step 18.10): the create request (status Watchlist for Watching), the finished entry as the Preview

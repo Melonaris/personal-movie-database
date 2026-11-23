@@ -130,7 +130,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** a component imports constants from another component's file; the Check step depends on the entry form for a pure mapping. `utils/library-query.ts` shows the pattern for the library's options (`QUICK_FILTERS`, `VIEW_OPTIONS`).
 - **Fix:** move `CheckStatus`, `STATUS_OPTIONS`, `statusOptionsFor` and `STATUS_PILL` to a util (e.g. `utils/add-status.ts`, options typed structurally like `VIEW_OPTIONS`), with their spec cases.
 - **Severity:** rule (structure) · **Size:** S · **Decision:** no
-- Status: open
+- Status: applied (utils/add-status.ts)
 
 ### R92: `clipped-text` measures on every window resize as well as through its `ResizeObserver`
 - **Where:** `components/clipped-text/clipped-text.component.ts` 25 (`host: { '(window:resize)': 'measure()' }`).
