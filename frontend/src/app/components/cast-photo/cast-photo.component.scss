@@ -35,7 +35,6 @@
 .photo {
   display: block;
   width: 185px;
-  max-width: 100%;
   height: auto;
   border-radius: var(--pmdb-radius-dense);
   filter: grayscale(1);
@@ -54,6 +53,7 @@
   z-index: 5;
   top: calc(100% + 4px);
   left: 0;
+  width: max-content;
   padding: 6px;
   border: 1px solid var(--pmdb-border-menu);
   border-radius: var(--pmdb-radius-card);
@@ -73,6 +73,8 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
