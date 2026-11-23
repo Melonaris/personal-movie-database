@@ -10,11 +10,9 @@ Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (onl
 
 ---
 
-## 4. Director
+Planned: 4. Director and creator, now plan.md Feature 11 and build-steps.md step 20 (moves to the archive when built).
 
-One director per entry, taken from the same TMDB credits as the composer (crew member with job `Director`). Could follow Feature 6 (composer) almost 1:1: own table or a shared crew-person table, candidates on the TMDB preview, a difference on the comparison screen, filterable.
-- **Open question, series:** TMDB rarely has one director for a show (it changes per episode); it has `created_by`. Store the creator for series, or leave the field empty?
-- Widens the step 15 decision "only the composer, no other crew"; needs the user's agreement and a plan.md feature when picked.
+---
 
 ## 5. Studio / network
 
