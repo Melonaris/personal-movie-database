@@ -191,7 +191,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) leave it (by design; shared code can't name it); (b) a neutral slot state in the URL, e.g. `opt=<string>` that `ListPage` only passes through to `app-list-options` (`state` input) and back (`changed` emits the conditions and the state); the stand-in ignores it, the full file reads `opt=1` as Only hidden. The parameter name and value must carry no marker word; `HiddenModeLeakTest` / the build check unchanged, a normal session's `opt` does nothing.
 - **Recommendation:** (a) unless it bothers in use; (b) is M-sized and touches the slot API in both files.
 - **Severity:** decision · **Size:** M for (b) · **Model:** opus, high (full / normal separation)
-- Status: open
+- Status: left as designed (user's choice, option (a))
 
 ### R99: The full build's switches are still Material slide toggles
 - **Where:** `components/list-options/list-options.component.full.*` (Only hidden), `components/entry-options/entry-options.component.full.*` (the hide toggle, also in the Check step next to the take switches), `components/person-options/person-options.component.full.*` (an actor's Hidden); session 50 left them on purpose.
