@@ -207,7 +207,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) keep it and say so in plan.md Feature 9 "As built"; (b) offer it only when creating (`offerUnknown` = `creating() && f.supportsUnknown`, with an empty slot otherwise).
 - **Recommendation:** (a): consistent rows, and Unknown is a valid trailer state everywhere else.
 - **Severity:** decision · **Size:** S · **Model:** sonnet, medium
-- Status: open
+- Status: done (option (a), the user's choice: the tick stays in every mode; plan.md Feature 9 "As built (step 18)" says so, the outdated step 16 line fixed)
 
 ### R101: `GET /api/tasks` still counts every task field on every call, but no screen shows the counts
 - **Where:** backend `TaskService` (one count query per task field per request, step 7 review note 2), callers: the Tasks page (inbox), each quick-fill step (`size=1`) and the badge after every path change.

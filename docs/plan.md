@@ -421,7 +421,7 @@ Nothing new: the trailer is a column of the entry, so it is only in responses fo
 
 ### As built (step 16): closest readings
 - The overlay is opened by the pages (add, detail, refresh) through `TrailerService`: components never import services, so the form, the preview and the comparison screen emit the key (`trailerPreview`).
-- The form's trailer input has no "unknown" box ("set, change or clear it by hand"); an entry whose trailer is UNKNOWN shows an empty input and keeps the marker unless the input is changed.
+- The form's trailer input is set, changed or cleared by hand; since step 18 it has the Unknown tick in every mode (Feature 9 → "As built", review R100).
 - The preview's and the comparison screen's trailer row show TMDB's key as its watch link (`https://www.youtube.com/watch?v=<key>`), the comparison screen's own side too.
 - Before step 16 the app sent only Spring Security's default headers (no CSP, no Referrer-Policy).
 - Review of step 16: the overlay is named "Trailer: <title>" (the entry's on the detail and comparison pages, TMDB's on the preview; plain "Trailer" in the hand-made add form).
@@ -607,6 +607,9 @@ Checked for step 18 (2026-11-22):
 - A switched-off row starts empty with TMDB's value as the placeholder; for a **date** or **select** input, which shows no placeholder, switching off starts the own value from TMDB's (today's behaviour), since the placeholder can't be shown.
 - The Preview shows seasons instead of the runtime for a series; the cast count reads "None" rather than "Unknown" (the cast is no field).
 - Specs run in jsdom (no layout): "switching off keeps the row's height" and "the tooltip only when cut" are specced through the DOM (the same input element and slots in both states; measured widths stubbed), the sizes are confirmed in the manual check.
+
+### As built (step 18)
+- **The trailer's Unknown tick in every form (review R100, the user's choice):** the trailer row has the Unknown tick wherever the entry form shows it: Add by hand, the entry page's edit form and the quick fill (`offerUnknown` in every mode), not only in the add flow. Unknown is a valid trailer state everywhere else, and the tick keeps every row's slots aligned; the rest of the edit form's behaviour is unchanged.
 
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
