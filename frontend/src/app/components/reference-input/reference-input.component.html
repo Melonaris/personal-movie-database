@@ -1,9 +1,24 @@
-<mat-form-field appearance="outline" subscriptSizing="dynamic" class="reference" [attr.data-field]="field().key">
-  <mat-label>{{ field().label }}</mat-label>
-  <input matInput class="reference-text" [value]="text()" [matAutocomplete]="auto" (input)="onType($event)" />
+@let f = field();
+<div class="reference" [class.inline]="inline()" [attr.data-field]="f.key">
+  @if (!inline()) {
+    <label class="field-label" [attr.for]="id">{{ f.label }}</label>
+  }
+  <input
+    class="pmdb-input reference-text"
+    autocomplete="off"
+    [id]="id"
+    [class.flat]="taken()"
+    [readOnly]="taken()"
+    [attr.aria-label]="inline() ? f.label : null"
+    [placeholder]="taken() ? '' : placeholder()"
+    [value]="text()"
+    [matAutocomplete]="auto"
+    [matAutocompleteDisabled]="taken()"
+    (input)="onType($event)"
+  />
   <mat-autocomplete #auto="matAutocomplete" (optionSelected)="select($event)">
     @for (s of suggestions(); track s.id) {
       <mat-option [value]="s.name">{{ s.name }}</mat-option>
     }
   </mat-autocomplete>
-</mat-form-field>
+</div>

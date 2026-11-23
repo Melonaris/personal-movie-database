@@ -1,26 +1,53 @@
-<mat-form-field appearance="outline" subscriptSizing="dynamic" class="chips" [attr.data-field]="field().key">
-  <mat-label>{{ field().label }}</mat-label>
-  <mat-chip-grid #grid [attr.aria-label]="field().label">
-    @for (name of names(); track name) {
-      <mat-chip-row (removed)="remove(name)" [attr.data-name]="name">
-        {{ name }}
-        <app-item-badge [item]="labelFor(name)" />
-        <button matChipRemove [attr.aria-label]="'Remove ' + name">
-          <mat-icon fontSet="material-symbols-outlined">cancel</mat-icon>
-        </button>
-      </mat-chip-row>
+@let f = field();
+<div class="label-chips" [class.inline]="inline()" [attr.data-field]="f.key">
+  @if (!inline()) {
+    <label class="field-label" [attr.for]="id">{{ f.label }}</label>
+  }
+  <div class="chip-box">
+    @if (names().length) {
+      <ul class="chips" [attr.aria-label]="f.label">
+        @for (name of names(); track name) {
+          <li class="chip" [attr.data-name]="name">
+            <span class="chip-name">{{ name }}</span>
+            <app-item-badge [item]="labelFor(name)" />
+            <button type="button" class="chip-remove" [attr.aria-label]="'Remove ' + name" (click)="remove(name)">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+            </button>
+          </li>
+        }
+      </ul>
     }
     <input
-      [matChipInputFor]="grid"
-      [matAutocomplete]="auto"
+      class="chip-input"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      [id]="id"
+      [attr.aria-label]="inline() ? f.label : null"
+      [attr.aria-expanded]="expanded()"
+      [attr.aria-controls]="id + '-list'"
+      [attr.aria-activedescendant]="expanded() && active() >= 0 ? optionId(active()) : null"
       [value]="query()"
       (input)="onType($event)"
-      (matChipInputTokenEnd)="addFromInput($event)"
+      (keydown)="onKeydown($event)"
+      (blur)="close()"
     />
-  </mat-chip-grid>
-  <mat-autocomplete #auto="matAutocomplete" (optionSelected)="select($event)">
-    @for (s of offered(); track s.id) {
-      <mat-option [value]="s.name">{{ s.name }} <app-item-badge [item]="s" /></mat-option>
-    }
-  </mat-autocomplete>
-</mat-form-field>
+  </div>
+  @if (expanded()) {
+    <ul class="suggestions" role="listbox" [id]="id + '-list'" [attr.aria-label]="f.label + ' suggestions'">
+      @for (s of offered(); track s.id; let i = $index) {
+        <li
+          class="suggestion"
+          role="option"
+          [id]="optionId(i)"
+          [attr.aria-selected]="i === active()"
+          [class.active]="i === active()"
+          (pointerdown)="$event.preventDefault()"
+          (click)="add(s.name)"
+        >
+          {{ s.name }} <app-item-badge [item]="s" />
+        </li>
+      }
+    </ul>
+  }
+</div>

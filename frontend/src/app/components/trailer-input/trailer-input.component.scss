@@ -1,19 +1,37 @@
 .trailer-input {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
 }
-
+.trailer-input.inline {
+  margin-bottom: 0;
+}
+.field-label,
+.hint {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.value-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .link {
-  flex: 1 1 280px;
-  min-width: 0;
+  flex: 1 1 auto;
 }
-
 .preview {
-  margin-top: 8px;
+  flex: none;
+  --mat-button-outlined-container-height: 30px;
 }
-
+.unknown-toggle {
+  flex: none;
+  width: 92px;
+}
+.reserved {
+  visibility: hidden;
+}
 .link-error {
   color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
 }

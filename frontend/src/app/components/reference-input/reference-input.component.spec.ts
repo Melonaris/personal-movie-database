@@ -62,4 +62,23 @@ describe('ReferenceInputComponent', () => {
     fixture.componentInstance.set('Howard Shore');
     expect(values.at(-1)).toEqual(known('Howard Shore'));
   });
+  it('taken: the name flat and read-only; off: the placeholder in the empty input (step 18.9)', async () => {
+    await render(known('Elliot Goldenthal'));
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput('taken', true);
+    fixture.detectChanges();
+    const before = input();
+    expect(before.readOnly).toBe(true);
+    expect(before.classList).toContain('flat');
+    expect(before.getAttribute('aria-label')).toBe('Composer');
+    fixture.componentRef.setInput('taken', false);
+    fixture.componentRef.setInput('value', MISSING);
+    fixture.componentRef.setInput('placeholder', 'Elliot Goldenthal');
+    fixture.detectChanges();
+    expect(input()).toBe(before);
+    expect(before.readOnly).toBe(false);
+    expect(before.value).toBe('');
+    expect(before.placeholder).toBe('Elliot Goldenthal');
+  });
 });
+

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FieldValue } from '../../models/field.model';
 import { TRAILER } from '../../testing/test-fields';
-import { MISSING, known } from '../../utils/field-values';
+import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { TrailerInputComponent } from './trailer-input.component';
 
 describe('TrailerInputComponent', () => {
@@ -76,4 +76,54 @@ describe('TrailerInputComponent', () => {
     await fixture.whenStable();
     expect(input().value).toBe('');
   });
+  describe('the Check step (step 18.9)', () => {
+    const tick = () => el().querySelector('.unknown-toggle input') as HTMLInputElement | null;
+
+    it('has no Unknown tick unless offered', async () => {
+      await render();
+      expect(tick()).toBeNull();
+      expect(el().querySelector('mat-form-field')).toBeNull();
+    });
+
+    it('offered, ticking Unknown clears and disables the input, which shows "Unknown"', async () => {
+      await render(known('dQw4w9WgXcQ'));
+      fixture.componentRef.setInput('offerUnknown', true);
+      fixture.detectChanges();
+      tick()!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(values.at(-1)).toEqual(UNKNOWN);
+      expect(input().disabled).toBe(true);
+      expect(input().value).toBe('');
+      expect(input().placeholder).toBe('Unknown');
+      tick()!.click();
+      fixture.detectChanges();
+      expect(values.at(-1)).toEqual(MISSING);
+      expect(input().disabled).toBe(false);
+    });
+
+    it("taken: TMDB's link flat and read-only in the same input, Preview plays it, the tick invisible", async () => {
+      await render(known('14oNcFxiVaQ'));
+      fixture.componentRef.setInput('offerUnknown', true);
+      fixture.componentRef.setInput('taken', true);
+      fixture.detectChanges();
+      const before = input();
+      expect(before.readOnly).toBe(true);
+      expect(before.classList).toContain('flat');
+      expect(before.value).toBe('https://www.youtube.com/watch?v=14oNcFxiVaQ');
+      expect(el().querySelector('.unknown-toggle')?.classList).toContain('reserved');
+      button().click();
+      expect(previews).toEqual(['14oNcFxiVaQ']);
+      fixture.componentRef.setInput('taken', false);
+      fixture.componentRef.setInput('value', MISSING);
+      fixture.componentRef.setInput('placeholder', 'https://www.youtube.com/watch?v=14oNcFxiVaQ');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(input()).toBe(before);
+      expect(before.readOnly).toBe(false);
+      expect(before.value).toBe('');
+      expect(before.placeholder).toBe('https://www.youtube.com/watch?v=14oNcFxiVaQ');
+    });
+  });
 });
+

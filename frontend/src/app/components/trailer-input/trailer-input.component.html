@@ -1,22 +1,41 @@
-<div class="trailer-input" [attr.data-field]="field().key">
-  <mat-form-field appearance="outline" class="link">
-    <mat-label>{{ field().label }}</mat-label>
+@let f = field();
+<div class="trailer-input" [class.inline]="inline()" [attr.data-field]="f.key">
+  @if (!inline()) {
+    <label class="field-label" [attr.for]="id">{{ f.label }}</label>
+  }
+  <div class="value-cell">
     <input
-      matInput
+      class="pmdb-input link"
       type="url"
       inputmode="url"
       autocomplete="off"
       spellcheck="false"
-      placeholder="https://www.youtube.com/watch?v=…"
+      [id]="id"
+      [class.flat]="taken()"
+      [readOnly]="taken()"
+      [disabled]="isUnknown()"
+      [attr.aria-label]="inline() ? f.label : null"
+      [placeholder]="shownPlaceholder()"
       [value]="text()"
       (input)="onInput($any($event.target).value)"
       [attr.aria-invalid]="invalid()"
     />
-    @if (invalid()) {
-      <mat-hint class="link-error" role="alert">{{ error }}</mat-hint>
-    } @else {
-      <mat-hint>A YouTube link</mat-hint>
+    <button mat-stroked-button type="button" class="preview" [disabled]="!key()" (click)="play()">Preview</button>
+    @if (offerUnknown()) {
+      <label class="pmdb-check unknown-toggle" [class.reserved]="taken()">
+        <input
+          type="checkbox"
+          [checked]="isUnknown()"
+          [disabled]="taken()"
+          (change)="onUnknownChange($any($event.target).checked)"
+        />
+        {{ unknownText }}
+      </label>
     }
-  </mat-form-field>
-  <button mat-stroked-button type="button" class="preview" [disabled]="!key()" (click)="play()">Preview</button>
+  </div>
+  @if (invalid() && !taken()) {
+    <span class="link-error" role="alert">{{ error }}</span>
+  } @else if (!inline()) {
+    <span class="hint">A YouTube link</span>
+  }
 </div>

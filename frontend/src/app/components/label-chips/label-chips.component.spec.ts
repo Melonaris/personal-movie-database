@@ -63,4 +63,118 @@ describe('LabelChipsComponent', () => {
     input.dispatchEvent(new Event('input'));
     await vi.waitFor(() => expect(fixture.componentInstance.searched()).toBe('com'));
   });
+  describe('plain chips with a suggestion list (step 18.9)', () => {
+    const input = () => el().querySelector('input.chip-input') as HTMLInputElement;
+    const list = () => el().querySelector('[role=listbox]');
+    const options = () => [...el().querySelectorAll('[role=option]')].map((o) => o.textContent?.trim());
+    const key = (k: string) => {
+      const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      input().dispatchEvent(event);
+      return event;
+    };
+
+    async function typeAndSuggest(text: string, suggestions: Label[]) {
+      input().value = text;
+      input().dispatchEvent(new Event('input'));
+      fixture.componentInstance.suggestions.set(suggestions);
+      await fixture.whenStable();
+    }
+
+    it('has no Material form field, chips or autocomplete; the input is a combobox', async () => {
+      expect(el().querySelector('mat-form-field, mat-chip-grid, mat-autocomplete')).toBeNull();
+      expect(input().getAttribute('role')).toBe('combobox');
+      expect(input().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('shows the suggestions while typing, without the chosen ones (ignoring case)', async () => {
+      fixture.componentInstance.value.set(known(['Crime']));
+      await typeAndSuggest('cr', [
+        { id: '1', name: 'crime' },
+        { id: '2', name: 'Crimea' },
+      ]);
+      expect(input().getAttribute('aria-expanded')).toBe('true');
+      expect(options()).toEqual(['Crimea']);
+    });
+
+    it('the arrow keys highlight a suggestion and Enter adds it', async () => {
+      await typeAndSuggest('dr', [
+        { id: '1', name: 'Drama' },
+        { id: '2', name: 'Dream' },
+      ]);
+      key('ArrowDown');
+      key('ArrowDown');
+      await fixture.whenStable();
+      expect(input().getAttribute('aria-activedescendant')).toBe(el().querySelectorAll('[role=option]')[1].id);
+      expect(key('Enter').defaultPrevented).toBe(true);
+      await fixture.whenStable();
+      expect(fixture.componentInstance.value()).toEqual(known(['Dream']));
+      expect(list()).toBeNull();
+      expect(input().value).toBe('');
+    });
+
+    it('Enter adds the typed name; a click on a suggestion adds that one', async () => {
+      await typeAndSuggest('Heist', [{ id: '1', name: 'Heist movie' }]);
+      key('Enter');
+      await fixture.whenStable();
+      expect(fixture.componentInstance.value()).toEqual(known(['Heist']));
+      await typeAndSuggest('he', [{ id: '1', name: 'Heist movie' }]);
+      (el().querySelector('[role=option]') as HTMLElement).click();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.value()).toEqual(known(['Heist', 'Heist movie']));
+    });
+
+    it('the list closes on Escape, which goes no further', async () => {
+      await typeAndSuggest('dr', [{ id: '1', name: 'Drama' }]);
+      expect(list()).not.toBeNull();
+      const outer = vi.fn();
+      el().addEventListener('keydown', outer);
+      key('Escape');
+      await fixture.whenStable();
+      expect(list()).toBeNull();
+      expect(outer).not.toHaveBeenCalled();
+      // closed, Escape is not the list's any more (the dialog may close)
+      key('Escape');
+      expect(outer).toHaveBeenCalledTimes(1);
+    });
+
+    it('the list closes when the input loses the focus', async () => {
+      await typeAndSuggest('dr', [{ id: '1', name: 'Drama' }]);
+      input().dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+      expect(list()).toBeNull();
+    });
+
+    it('the list closes on a press elsewhere, not on a press on a suggestion', async () => {
+      await typeAndSuggest('dr', [{ id: '1', name: 'Drama' }]);
+      el().querySelector('[role=option]')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await fixture.whenStable();
+      expect(list()).not.toBeNull();
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await fixture.whenStable();
+      expect(list()).toBeNull();
+    });
+
+    it('Backspace in the empty input removes the last chip', async () => {
+      fixture.componentInstance.value.set(known(['Action', 'Crime']));
+      await fixture.whenStable();
+      expect(key('Backspace').defaultPrevented).toBe(true);
+      await fixture.whenStable();
+      expect(fixture.componentInstance.value()).toEqual(known(['Action']));
+      input().value = 'x';
+      input().dispatchEvent(new Event('input'));
+      expect(key('Backspace').defaultPrevented).toBe(false);
+      expect(fixture.componentInstance.value()).toEqual(known(['Action']));
+    });
+
+    it('a chip is removed by its button', async () => {
+      fixture.componentInstance.value.set(known(['Action', 'Crime']));
+      await fixture.whenStable();
+      const remove = el().querySelector('[data-name=Action] .chip-remove') as HTMLButtonElement;
+      expect(remove.getAttribute('aria-label')).toBe('Remove Action');
+      remove.click();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.value()).toEqual(known(['Crime']));
+    });
+  });
 });
+
