@@ -12,6 +12,11 @@ dd {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+// The edit form as a page block (the form itself has no width cap, review R80).
+app-entry-form {
+  display: block;
+  max-width: 720px;
+}
 .needs-input {
   color: var(--mat-sys-tertiary);
   font-style: italic;

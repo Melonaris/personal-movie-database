@@ -1,9 +1,10 @@
 // The form's rows (plan.md → Feature 9 "Add dialog" 5), the Check step's style without the switch column: label
-// (96 px) · input, a hairline between rows. Below 600 px the label goes above the input.
+// (96 px) · input, a hairline between rows. Below 600 px the label goes above the input. No width cap here: in the add
+// dialog the rows use the whole width like the Check rows; the pages that show the form as a block cap its host
+// (detail and Tasks page, review R80).
 .entry-form {
   display: flex;
   flex-direction: column;
-  max-width: 720px;
 }
 .row {
   display: grid;

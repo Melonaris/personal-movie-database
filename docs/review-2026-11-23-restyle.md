@@ -34,7 +34,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** the plan's "same row style" as Check; the two create paths look different in the same dialog.
 - **Fix:** drop `max-width` from `.entry-form` and set it where the form is a page block: the detail page's and the Tasks page's host of `app-entry-form` (`app-entry-form { display: block; max-width: 720px; }` in `detail.page.scss` / `tasks.page.scss`). Check at 1280 px and 375 px (manual or the next throwaway run).
 - **Severity:** bug (layout) · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R80: the entry form's width cap moves to the page hosts`; checked in the browser with R81)
 
 ### R81: The browser's own form validation blocks a bare trailer key and hides the forms' messages
 - **Where:** `<form>` without `novalidate` in `components/tmdb-check/tmdb-check.component.html` 1 and `components/entry-form/entry-form.component.html` 1 (no `FormsModule`, so Angular adds no `novalidate`); the constraints `type="url"` in `components/trailer-input/trailer-input.component.html` 8, `[attr.min]` / `[attr.max]` in `components/value-or-unknown/value-or-unknown.component.html` 75–76, `min="1"` in `components/start-progress/start-progress.component.html` 8 and 24.

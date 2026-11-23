@@ -124,6 +124,12 @@ app-clipped-text {
   margin-bottom: 16px;
 }
 
+// The quick-fill form as a page block (the form itself has no width cap, review R80).
+app-entry-form {
+  display: block;
+  max-width: 720px;
+}
+
 .fill-entry {
   display: flex;
   align-items: center;
