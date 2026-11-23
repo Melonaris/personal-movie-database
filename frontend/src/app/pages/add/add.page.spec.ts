@@ -763,6 +763,15 @@ describe('AddPage', () => {
       expect(heading().getAttribute('tabindex')).toBe('-1');
     });
 
+    it('a new step starts at the top of the dialog content, not at the old step\'s scroll offset', async () => {
+      await render();
+      const content = el().querySelector<HTMLElement>('.add-content')!;
+      content.scrollTop = 300;
+      await toResults();
+      expect(content.scrollTop).toBe(0);
+      expect(document.activeElement).toBe(heading());
+    });
+
     it('the new step slides in from the side it comes from', async () => {
       await render();
       expect(el().querySelector('.step-pane')?.getAttribute('data-direction')).toBe('forward');

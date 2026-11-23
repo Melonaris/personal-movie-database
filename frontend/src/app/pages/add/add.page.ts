@@ -195,8 +195,14 @@ export class AddPage implements OnInit {
       const heading = this.currentHeading()?.nativeElement ?? null;
       if (heading && heading !== this.lastHeading) {
         // The first heading is the one the dialog opens with; the dialog puts the focus into the title input then.
+        // Each step starts at its top: without this the dialog kept the old step's scroll offset (Preview opened
+        // with the step bar scrolled away), since the focus scrolled while the old step still took space.
         if (this.lastHeading) {
-          heading.focus();
+          const content = heading.closest('.add-content');
+          if (content) {
+            content.scrollTop = 0;
+          }
+          heading.focus({ preventScroll: true });
         }
         this.lastHeading = heading;
       }
