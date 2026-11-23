@@ -135,6 +135,30 @@
   margin: 0;
 }
 
+// The strong warning at the top of Check (step 18.9): "This is a new entry" collapses it (height and opacity, the
+// slow motion token, 0 ms under reduced motion), then it is removed and stays dismissed.
+.warning-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-bottom: 12px;
+  transition:
+    grid-template-rows var(--pmdb-motion-slow) var(--pmdb-ease-out),
+    opacity var(--pmdb-motion-slow) var(--pmdb-ease-out),
+    margin-bottom var(--pmdb-motion-slow) var(--pmdb-ease-out);
+}
+.warning-slot > .same-tmdb-id {
+  min-height: 0;
+  overflow: hidden;
+}
+.warning-slot.collapsed {
+  grid-template-rows: 0fr;
+  margin-bottom: 0;
+  opacity: 0;
+}
+.check-step .hint {
+  margin: 0 0 8px;
+}
+
 .attribution {
   margin-top: 32px;
   color: var(--pmdb-text-muted);

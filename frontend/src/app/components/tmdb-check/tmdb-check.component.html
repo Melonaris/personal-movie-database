@@ -1,0 +1,139 @@
+<form class="tmdb-check" (submit)="$event.preventDefault(); submit()">
+  <div class="rows-head" aria-hidden="true">
+    <span></span>
+    <span></span>
+    <span class="switch-head">Take from TMDB</span>
+  </div>
+  @for (row of rows(); track row.field.key) {
+    @let f = row.field;
+    <div class="row" [attr.data-row]="f.key" [class.applied]="row.applied" [class.tall]="f.widget === 'textarea'">
+      <span class="row-label">{{ f.label }}</span>
+      <div class="row-value">
+        @switch (row.kind) {
+          @case ('status') {
+            <app-segmented-control
+              class="status-control"
+              label="Status"
+              [options]="statusOptions"
+              [value]="status()"
+              (changed)="setStatus($event)"
+            />
+          }
+          @case ('chips') {
+            <app-label-chips
+              [field]="f"
+              [inline]="true"
+              [value]="valueFor(row)"
+              (valueChange)="setOwn(f.key, $event)"
+              [suggestions]="f.key === 'genre' ? genreOffer() : tagSuggestions()"
+              (search)="searchLabels(f, $event)"
+            />
+          }
+          @case ('reference') {
+            @if (row.applied && composers().length > 1) {
+              <select class="pmdb-input composer-choice" aria-label="Composer from TMDB" (change)="chooseComposer($event)">
+                @for (c of composers(); track c.tmdbPersonId; let i = $index) {
+                  <option [value]="i" [selected]="i === composerChoice()">{{ c.name }}</option>
+                }
+              </select>
+            } @else {
+              <app-reference-input
+                [field]="f"
+                [inline]="true"
+                [taken]="row.applied"
+                [placeholder]="row.placeholder"
+                [value]="valueFor(row)"
+                (valueChange)="setOwn(f.key, $event)"
+                [suggestions]="composerSuggestions()"
+                (search)="labelSearch.emit({ kind: 'composer', query: $event })"
+              />
+            }
+          }
+          @case ('trailer') {
+            <app-trailer-input
+              [field]="f"
+              [inline]="true"
+              [taken]="row.applied"
+              [offerUnknown]="f.supportsUnknown"
+              [placeholder]="row.placeholder"
+              [value]="valueFor(row)"
+              (valueChange)="setOwn(f.key, $event)"
+              (preview)="trailerPreview.emit($event)"
+            />
+          }
+          @case ('poster') {
+            <div class="poster-cell">
+              <span class="thumb-slot">
+                @if (row.applied && tmdbPoster(row); as src) {
+                  <img class="poster" [src]="src" alt="Poster" width="32" height="48" />
+                }
+              </span>
+              <app-value-or-unknown
+                class="poster-path"
+                [field]="f"
+                [inline]="true"
+                [taken]="row.applied"
+                [placeholder]="row.placeholder"
+                [value]="valueFor(row)"
+                (valueChange)="setOwn(f.key, $event)"
+              />
+            </div>
+          }
+          @default {
+            <app-value-or-unknown
+              [field]="f"
+              [inline]="true"
+              [taken]="row.applied"
+              [placeholder]="row.placeholder"
+              [emptyIsUnknown]="isUnknownWhenEmpty(f)"
+              [value]="valueFor(row)"
+              (valueChange)="setOwn(f.key, $event)"
+            />
+          }
+        }
+      </div>
+      <div class="row-switch">
+        @if (row.switchable) {
+          <app-toggle-switch
+            [label]="'Take ' + f.label + ' from TMDB'"
+            [checked]="row.applied"
+            (checkedChange)="setApplied(row, $event)"
+          />
+        }
+      </div>
+      @if (errorFor(f.key); as message) {
+        <div class="form-error" role="alert" [attr.data-error-for]="f.key">{{ message }}</div>
+      }
+    </div>
+  }
+  @if (seasons().length) {
+    <div class="row" data-row="seasons" [class.applied]="applySeasons()">
+      <span class="row-label">Seasons</span>
+      <div class="row-value">
+        <span class="seasons-text" data-tmdb-value="seasons">{{ applySeasons() ? seasonsText() : 'None' }}</span>
+      </div>
+      <div class="row-switch">
+        <app-toggle-switch label="Take Seasons from TMDB" [checked]="applySeasons()" (checkedChange)="applySeasons.set($event)" />
+      </div>
+    </div>
+  }
+  @if (tmdb().cast?.length) {
+    <section class="cast-section" data-row="cast" aria-labelledby="check-cast-label">
+      <h4 class="cast-label" id="check-cast-label">Cast</h4>
+      <app-cast-picker
+        [cast]="tmdb().cast ?? []"
+        [columns]="true"
+        [photos]="true"
+        (choiceChange)="picks.set($event.addCast)"
+      />
+    </section>
+  }
+  <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />
+  @if (generalError(); as message) {
+    <div class="form-error" role="alert">{{ message }}</div>
+  }
+  <div class="actions">
+    <button mat-button type="button" class="back" (click)="cancelled.emit()">Back</button>
+    <button mat-flat-button type="submit" class="create" [disabled]="busy()">Create</button>
+  </div>
+</form>

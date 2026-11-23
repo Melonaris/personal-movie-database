@@ -16,10 +16,11 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
-import { TmdbPreviewComponent } from '../../components/tmdb-preview/tmdb-preview.component';
+import { TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { TmdbResultsComponent } from '../../components/tmdb-results/tmdb-results.component';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldValue } from '../../models/field.model';
@@ -33,11 +34,23 @@ import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 
-/** The steps of the add flow; `manual` is the "Skip TMDB" path. */
-export type AddStep = 'title' | 'search' | 'tmdbCheck' | 'preview' | 'manual';
+/** The steps of the add flow; `manual` is the "Skip TMDB" path. `preview` is built in step 18.10. */
+export type AddStep = 'title' | 'search' | 'check' | 'preview' | 'manual';
 
 /** The order of the steps, for the direction of the step slide (forward from the right, back from the left). */
-const STEP_ORDER: Record<AddStep, number> = { title: 0, search: 1, manual: 2, tmdbCheck: 2, preview: 3 };
+const STEP_ORDER: Record<AddStep, number> = { title: 0, search: 1, manual: 2, check: 2, preview: 3 };
+
+/** How long the strong warning takes to collapse (plan.md → Feature 9: about 300 ms; the slow motion token). */
+export const WARNING_COLLAPSE_MS = 300;
+
+/** Whether the user asked for reduced motion (false where the browser can't tell). */
+function reducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 /** Movie / Series: the sliding control of the Title step and of Add by hand. */
 export const TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
@@ -56,8 +69,10 @@ export interface AddResult {
  * 1. Title: Movie or Series and the title; possible duplicates by title (`/api/entries/similar`) show as a note, and
  *    the button then reads "This is a new entry"
  * 2. TMDB: pick a result, or "Skip TMDB" for manual entry (also offered when TMDB is not configured or down)
- * 3. the TMDB id check: a stronger warning when an entry with the same TMDB id exists (a step of its own until 18.9)
- * 4. the data screen: apply / overwrite / unknown per field, the status; Create (a normal POST /api/entries)
+ * 3. Check (`tmdb-check`): TMDB's data with a take switch per row, the status, genres, cast; the TMDB id check is
+ *    loaded together with the data, and the strong warning (an entry with the same TMDB id) sits at the top of the
+ *    step until "This is a new entry" dismisses it, which it stays for that TMDB title while the dialog is open.
+ *    Until step 18.10 the Check step creates the entry itself (a normal POST /api/entries); then 4. Preview does.
  * Both duplicate checks are warnings, never blocks. Every step change moves the focus to the new step's heading.
  */
 @Component({
@@ -73,7 +88,7 @@ export interface AddResult {
     SegmentedControlComponent,
     SimilarEntriesComponent,
     TmdbResultsComponent,
-    TmdbPreviewComponent,
+    TmdbCheckComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './add.page.html',
@@ -91,14 +106,11 @@ export class AddPage implements OnInit {
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly typeOptions = TYPE_OPTIONS;
-  /**
-   * The step indicator: 1 Title · 2 TMDB · 3 Check · 4 Preview. Until step 18.9 the same-TMDB-id warning
-   * (`tmdbCheck`) is still a step of its own and counts as Check, today's data screen (`preview`) as Preview.
-   */
+  /** The step indicator: 1 Title · 2 TMDB · 3 Check · 4 Preview (Preview from step 18.10). */
   protected readonly stepLabels: { step: AddStep; label: string }[] = [
     { step: 'title', label: 'Title' },
     { step: 'search', label: 'TMDB' },
-    { step: 'tmdbCheck', label: 'Check' },
+    { step: 'check', label: 'Check' },
     { step: 'preview', label: 'Preview' },
   ];
 
@@ -114,7 +126,12 @@ export class AddPage implements OnInit {
   readonly tmdbError = signal<string | null>(null);
   /** The TMDB result whose card is outlined (`aria-pressed`) while its data loads. */
   readonly pickedId = signal<number | null>(null);
+  /** Visible entries with the picked title's TMDB id: the strong warning at the top of Check. */
   readonly sameTmdbId = signal<SimilarEntry[]>([]);
+  /** The TMDB ids whose strong warning was dismissed ("This is a new entry"); kept while the dialog is open. */
+  readonly dismissedTmdbIds = signal<ReadonlySet<number>>(new Set());
+  /** The dismissed warning is still collapsing (its 300 ms). */
+  protected readonly warningCollapsing = signal(false);
   readonly preview = signal<TmdbValues | null>(null);
   readonly errors = signal<FieldErrors>({});
   readonly busy = signal(false);
@@ -122,14 +139,21 @@ export class AddPage implements OnInit {
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;
   readonly composerSuggestions = this.labels.composers;
-  /** The TMDB result waiting for "Add it anyway" after the TMDB id warning. */
-  private pendingPick: TmdbSearchResult | null = null;
   /** The result whose data failed to load, so "Try again" loads it again; null after a failed search. */
   private failedPick: TmdbSearchResult | null = null;
   /** The current step's heading; it takes the focus on every step change (not when the dialog opens). */
   private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
   private lastHeading: HTMLElement | null = null;
   protected readonly fields = this.fieldService.fields;
+  /** The strong warning shows: an entry with this TMDB id exists and the warning is not dismissed (or still collapsing). */
+  protected readonly warningShown = computed(() => {
+    const values = this.preview();
+    return !!values && this.sameTmdbId().length > 0 && (!this.warningDismissed() || this.warningCollapsing());
+  });
+  protected readonly warningDismissed = computed(() => {
+    const values = this.preview();
+    return !!values && this.dismissedTmdbIds().has(values.tmdbId);
+  });
   protected readonly manualInitial = computed<Record<string, FieldValue>>(() => {
     const title = this.title().trim();
     const initial: Record<string, FieldValue> = {};
@@ -221,54 +245,37 @@ export class AddPage implements OnInit {
     });
   }
 
-  /** Step 3: the TMDB id check; shows the stronger warning only when an entry with this TMDB id exists. */
+  /** A picked TMDB result: its data for the Check step (a pick while something loads is ignored). */
   pick(result: TmdbSearchResult): void {
     if (this.loading()) {
       return;
     }
-    this.pickedId.set(result.tmdbId);
-    this.loading.set(true);
-    this.entries.similar({ type: result.type, tmdbId: result.tmdbId }).subscribe({
-      next: (list) => {
-        const same = list.filter((m) => m.sameTmdbId);
-        this.loading.set(false);
-        this.sameTmdbId.set(same);
-        if (same.length) {
-          this.preview.set(null);
-          this.pendingPick = result;
-          this.pickedId.set(null);
-          this.goTo('tmdbCheck');
-        } else {
-          this.loadPreview(result);
-        }
-      },
-      error: () => {
-        this.loading.set(false);
-        this.loadPreview(result);
-      },
-    });
+    this.loadPreview(result);
   }
 
-  /** "Add it anyway" after the TMDB id warning. */
-  confirmTmdbDuplicate(): void {
-    if (this.pendingPick) {
-      this.loadPreview(this.pendingPick);
-    }
-  }
-
-  /** Step 4: the preview; saves nothing. A failure shows the error note in the TMDB step. */
+  /**
+   * Step 3: TMDB's data and the TMDB id check together; saves nothing. The check is only a warning: when it fails, the
+   * Check step shows no warning. A failure of the data shows the error note in the TMDB step.
+   */
   loadPreview(result: TmdbSearchResult): void {
     this.loading.set(true);
     this.tmdbError.set(null);
     this.failedPick = null;
     this.pickedId.set(result.tmdbId);
     this.errors.set({});
-    this.tmdb.preview(result.tmdbId, result.type).subscribe({
-      next: (values) => {
+    forkJoin({
+      values: this.tmdb.preview(result.tmdbId, result.type),
+      same: this.entries
+        .similar({ type: result.type, tmdbId: result.tmdbId })
+        .pipe(catchError(() => of([] as SimilarEntry[]))),
+    }).subscribe({
+      next: ({ values, same }) => {
         this.loading.set(false);
         this.pickedId.set(null);
+        this.sameTmdbId.set(same.filter((m) => m.sameTmdbId));
+        this.warningCollapsing.set(false);
         this.preview.set(values);
-        this.goTo('preview');
+        this.goTo('check');
       },
       error: (err: unknown) => {
         this.loading.set(false);
@@ -318,7 +325,25 @@ export class AddPage implements OnInit {
     }
   }
 
-  /** Step 5: a normal create. */
+  /**
+   * The strong warning's "This is a new entry": it collapses (about 300 ms, at once under reduced motion) and stays
+   * dismissed for this TMDB title while the dialog is open. The focus goes to the step's heading (the button is gone).
+   */
+  dismissWarning(): void {
+    const values = this.preview();
+    if (!values) {
+      return;
+    }
+    this.dismissedTmdbIds.update((ids) => new Set([...ids, values.tmdbId]));
+    this.stepHeading()?.nativeElement.focus();
+    if (reducedMotion()) {
+      return;
+    }
+    this.warningCollapsing.set(true);
+    setTimeout(() => this.warningCollapsing.set(false), WARNING_COLLAPSE_MS);
+  }
+
+  /** Until step 18.10: a normal create, from the Check step or Add by hand. */
   create(request: EntryRequest): void {
     this.busy.set(true);
     this.entries.create(request).subscribe({

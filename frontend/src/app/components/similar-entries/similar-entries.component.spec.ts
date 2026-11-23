@@ -59,18 +59,29 @@ describe('SimilarEntriesComponent', () => {
     expect(el().querySelector('button')).toBeNull();
   });
 
-  it('the TMDB-id warning is the stronger one and can be confirmed or left', async () => {
-    await render([{ ...lotr, sameTmdbId: true }], true);
-    expect(el().querySelector('.note.strong')).not.toBeNull();
-    expect(el().textContent).toContain('already have this TMDB title');
+  it('the TMDB-id warning names the title with year and status, and "This is a new entry" dismisses it', async () => {
+    await render([{ ...lotr, sameTmdbId: true, status: 'WATCHED' }], true);
+    expect(el().querySelector('.note.strong')?.getAttribute('role')).toBe('status');
+    expect(el().querySelector('.same-title')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'You already have this TMDB title: The Lord of the Rings (2001, Watched)',
+    );
+    expect(el().querySelector('a.open-existing')?.getAttribute('href')).toBe('/entries/e1');
+    const buttons = [...el().querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(buttons).toEqual(['This is a new entry']);
     let proceeded = false;
-    let back = false;
     fixture.componentInstance.proceed.subscribe(() => (proceeded = true));
-    fixture.componentInstance.back.subscribe(() => (back = true));
     (el().querySelector('.proceed') as HTMLButtonElement).click();
-    (el().querySelector('.back') as HTMLButtonElement).click();
     expect(proceeded).toBe(true);
-    expect(back).toBe(true);
+  });
+
+  it('the TMDB-id warning says Watchlist, Watching for a running watchthrough, and nothing without a status', async () => {
+    const text = () => el().querySelector('.same-title')?.textContent?.replace(/\s+/g, ' ').trim();
+    await render([{ ...lotr, sameTmdbId: true, status: 'WANT_TO_WATCH' }], true);
+    expect(text()).toContain('(2001, Watchlist)');
+    await render([{ ...lotr, sameTmdbId: true, status: 'WATCHED', watching: true }], true);
+    expect(text()).toContain('(2001, Watching)');
+    await render([{ ...lotr, sameTmdbId: true }], true);
+    expect(text()).toContain('(2001)');
   });
 
   it.runIf(FULL_BUILD)('shows the hidden icon only for full-mode matches that are hidden', async () => {

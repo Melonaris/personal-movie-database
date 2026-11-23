@@ -1,7 +1,5 @@
 <div class="note" [class.strong]="strong()" role="status">
-  @if (strong()) {
-    <p class="warning">You already have this TMDB title in your library:</p>
-  } @else {
+  @if (!strong()) {
     <p class="warning">You may already have this:</p>
   }
   <ul class="matches">
@@ -9,8 +7,15 @@
       <li class="match" [attr.data-id]="m.id">
         <app-poster size="thumb" [path]="m.posterPath" [title]="m.title" />
         <div class="text">
-          <span class="name"><span class="title">{{ m.title }}</span><app-item-badge [item]="m" /></span>
-          <span class="meta">{{ describe(m) }}</span>
+          @if (strong()) {
+            <span class="warning same-title"
+              >You already have this TMDB title: <span class="title">{{ m.title }}</span
+              ><app-item-badge [item]="m" /> ({{ strongDetails(m) }})</span
+            >
+          } @else {
+            <span class="name"><span class="title">{{ m.title }}</span><app-item-badge [item]="m" /></span>
+            <span class="meta">{{ describe(m) }}</span>
+          }
         </div>
         <a class="open-existing" [routerLink]="['/entries', m.id]"
           >Open it<span class="sr-only">: {{ m.title }}</span></a
@@ -20,8 +25,7 @@
   </ul>
   @if (strong()) {
     <div class="actions">
-      <button mat-button type="button" class="back" (click)="back.emit()">Back</button>
-      <button mat-flat-button type="button" class="proceed" (click)="proceed.emit()">Add it anyway</button>
+      <button mat-stroked-button type="button" class="proceed" (click)="proceed.emit()">This is a new entry</button>
     </div>
   }
 </div>

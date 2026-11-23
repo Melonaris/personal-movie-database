@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
-import { TmdbPreviewComponent } from '../../components/tmdb-preview/tmdb-preview.component';
+import { TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
@@ -49,7 +49,7 @@ describe('AddPage', () => {
     );
   }
 
-  /** Title check with no duplicates → TMDB search → pick Heat → TMDB id check clean → preview (with this answer). */
+  /** Title check with no duplicates → TMDB search → pick Heat → its data and a clean TMDB id check → Check. */
   async function toPreview(preview: TmdbValues = HEAT_PREVIEW) {
     page().setTitle('Heat');
     page().checkTitle();
@@ -67,13 +67,13 @@ describe('AddPage', () => {
     await stable();
   }
 
-  it('walks title check, TMDB search, TMDB id check and preview, then creates the entry', async () => {
+  it('walks title check, TMDB search and Check, then creates the entry (from Check until step 18.10)', async () => {
     await render();
     await toPreview();
-    expect(page().step()).toBe('preview');
+    expect(page().step()).toBe('check');
     expect(el().querySelector('.attribution')?.textContent).toContain('not endorsed or certified by TMDB');
-    const preview = component(TmdbPreviewComponent);
-    preview.setOwn('status', known('WATCHED'));
+    const preview = component(TmdbCheckComponent);
+    preview.setStatus('WATCHED');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     expect(preview.submit()).toBe(true);
     const create = http.expectOne('/api/entries');
@@ -142,21 +142,94 @@ describe('AddPage', () => {
     expect(el().textContent).toContain('TMDB found nothing');
   });
 
-  it('shows the stronger warning when the TMDB id is already in the library, and can go on', async () => {
-    await render();
-    page().setTitle('Heat');
-    page().checkTitle();
-    expectSimilar({ title: 'Heat' }).flush([]);
-    http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
-    page().pick(HEAT_RESULT);
-    expectSimilar({ tmdbId: '949' }).flush([{ id: 'e9', type: 'MOVIE', title: 'Heat', year: 1995, watching: false, sameTmdbId: true }]);
-    await stable();
-    expect(page().step()).toBe('tmdbCheck');
-    expect(el().querySelector('.note.strong')).not.toBeNull();
-    page().confirmTmdbDuplicate();
-    http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
-    await stable();
-    expect(page().step()).toBe('preview');
+  describe('the strong warning at the top of Check (step 18.9)', () => {
+    const SAME = { id: 'e9', type: 'MOVIE' as const, title: 'Heat', year: 1995, status: 'WATCHED' as const, watching: false, sameTmdbId: true };
+    const warning = () => el().querySelector('.check-step .warning-slot .note.strong');
+
+    /** Picks Heat; the data and the TMDB id check load together (answered in either order). */
+    async function pickHeat(same: unknown[] = [SAME]) {
+      page().pick(HEAT_RESULT);
+      http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
+      expectSimilar({ type: 'MOVIE', tmdbId: '949' }).flush(same);
+      await stable();
+    }
+
+    async function toResults() {
+      page().setTitle('Heat');
+      page().checkTitle();
+      expectSimilar({ title: 'Heat' }).flush([]);
+      http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
+      await stable();
+    }
+
+    it('shows above the rows when a visible entry has the same TMDB id, with "Open it"', async () => {
+      await render();
+      await toResults();
+      await pickHeat();
+      expect(page().step()).toBe('check');
+      expect(warning()?.textContent?.replace(/\s+/g, ' ')).toContain('You already have this TMDB title: Heat (1995, Watched)');
+      expect(warning()?.querySelector('a.open-existing')?.getAttribute('href')).toBe('/entries/e9');
+      expect(el().querySelector('.check-step app-tmdb-check')).not.toBeNull();
+    });
+
+    it('is not there without a same TMDB id, or when the check fails', async () => {
+      await render();
+      await toResults();
+      await pickHeat([]);
+      expect(warning()).toBeNull();
+      page().backToResults();
+      page().pick(HEAT_RESULT);
+      expectSimilar({ tmdbId: '949' }).flush({}, { status: 500, statusText: 'Server Error' });
+      http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
+      await stable();
+      expect(page().step()).toBe('check');
+      expect(warning()).toBeNull();
+    });
+
+    it('"This is a new entry" collapses it, and it stays dismissed for that title (back to TMDB and the same pick)', async () => {
+      vi.useFakeTimers();
+      try {
+        await render();
+        await toResults();
+        await pickHeat();
+        (warning()!.querySelector('.proceed') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        // collapsing: still there with the collapse class, not focusable
+        const slot = el().querySelector('.warning-slot')!;
+        expect(slot.classList).toContain('collapsed');
+        expect(slot.hasAttribute('inert')).toBe(true);
+        expect(document.activeElement).toBe(el().querySelector('.step-heading'));
+        vi.advanceTimersByTime(300);
+        fixture.detectChanges();
+        expect(el().querySelector('.warning-slot')).toBeNull();
+
+        (el().querySelector('app-tmdb-check .back') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(page().step()).toBe('search');
+        page().pick(HEAT_RESULT);
+        http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
+        expectSimilar({ tmdbId: '949' }).flush([SAME]);
+        fixture.detectChanges();
+        expect(page().step()).toBe('check');
+        expect(el().querySelector('.warning-slot')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('another TMDB title with a same entry shows its own warning', async () => {
+      await render();
+      await toResults();
+      await pickHeat();
+      (warning()!.querySelector('.proceed') as HTMLButtonElement).click();
+      page().backToResults();
+      const other = { ...HEAT_RESULT, tmdbId: 950 };
+      page().pick(other);
+      http.expectOne((r) => r.url === '/api/tmdb/preview').flush({ ...HEAT_PREVIEW, tmdbId: 950 });
+      expectSimilar({ tmdbId: '950' }).flush([{ ...SAME, id: 'e10' }]);
+      await stable();
+      expect(warning()).not.toBeNull();
+    });
   });
 
   it('without a TMDB key it shows the message and offers manual entry with the title filled in', async () => {
@@ -224,8 +297,7 @@ describe('AddPage', () => {
     await render([...TMDB_FIELDS, HIDDEN_FIELD]);
     await toPreview({ ...HEAT_PREVIEW, hidden: true } as TmdbValues);
     expect(toggleChecked()).toBe('true');
-    const preview = component(TmdbPreviewComponent);
-    preview.setOwn('status', known('WANT_TO_WATCH'));
+    const preview = component(TmdbCheckComponent);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     expect(preview.submit()).toBe(true);
     const create = http.expectOne('/api/entries');
@@ -248,7 +320,7 @@ describe('AddPage', () => {
   it('normal mode shows no hide toggle in the preview', async () => {
     await render(TMDB_FIELDS);
     await toPreview();
-    expect(page().step()).toBe('preview');
+    expect(page().step()).toBe('check');
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
   });
@@ -298,14 +370,10 @@ describe('AddPage', () => {
       expect(done()).toEqual(['title']);
       page().pick(HEAT_RESULT);
       expectSimilar({ tmdbId: '949' }).flush([{ id: 'e9', type: 'MOVIE', title: 'Heat', watching: false, sameTmdbId: true }]);
-      await stable();
-      expect(current()).toBe('tmdbCheck');
-      expect(done()).toEqual(['title', 'search']);
-      page().confirmTmdbDuplicate();
       http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
       await stable();
-      expect(current()).toBe('preview');
-      expect(done()).toEqual(['title', 'search', 'tmdbCheck']);
+      expect(current()).toBe('check');
+      expect(done()).toEqual(['title', 'search']);
       expect(el().querySelectorAll('.steps [aria-current]').length).toBe(1);
     });
 
@@ -418,7 +486,7 @@ describe('AddPage', () => {
       expect(button('[data-tmdb-id="949"]').getAttribute('aria-pressed')).toBe('true');
       http.expectOne((r) => r.url === '/api/tmdb/preview').flush(HEAT_PREVIEW);
       await stable();
-      expect(page().step()).toBe('preview');
+      expect(page().step()).toBe('check');
       expect(el().querySelector('mat-progress-bar')).toBeNull();
     });
 
@@ -483,6 +551,7 @@ describe('AddPage', () => {
         expect(page().step()).toBe('search');
         expect(el().querySelector('.note.tmdb-error')?.textContent).toContain('TMDB is not available right now.');
         button('.error-actions .retry').click();
+        expectSimilar({ tmdbId: '949' }).flush([]);
         const again = http.expectOne((r) => r.url === '/api/tmdb/preview');
         expect(again.request.params.get('tmdbId')).toBe('949');
         again.flush({}, { status: 502, statusText: 'Bad Gateway' });

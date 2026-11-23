@@ -1,0 +1,129 @@
+// The Check step's rows (plan.md → Feature 9 "Add dialog" 3): a fixed grid, label (96 px) · value · switch (128 px),
+// a hairline between rows, no box per row. Below 600 px the label goes above the value, with the switch on the label's
+// line; switching a row never changes its size.
+.tmdb-check {
+  display: flex;
+  flex-direction: column;
+}
+.rows-head,
+.row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 128px;
+  grid-template-areas: 'label value switch';
+  column-gap: 12px;
+  align-items: center;
+}
+.rows-head {
+  padding-bottom: 4px;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+}
+.switch-head {
+  grid-area: switch;
+  text-align: right;
+}
+.row {
+  min-height: 30px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pmdb-hairline);
+}
+.row.tall {
+  align-items: start;
+}
+.row.tall .row-label {
+  padding-top: 5px;
+}
+.row-label {
+  grid-area: label;
+  color: var(--pmdb-text-secondary);
+  overflow-wrap: anywhere;
+}
+.row-value {
+  grid-area: value;
+  min-width: 0;
+}
+.row-switch {
+  grid-area: switch;
+  display: flex;
+  justify-content: flex-end;
+}
+.form-error {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+}
+.row .form-error {
+  grid-column: 2 / -1;
+}
+.status-control {
+  display: inline-flex;
+}
+.composer-choice {
+  width: calc(100% - 104px);
+}
+.poster-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.thumb-slot {
+  flex: none;
+  width: 32px;
+  height: 48px;
+}
+.poster {
+  display: block;
+  width: 32px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.poster-path {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.seasons-text {
+  display: block;
+  padding: 5px 9px;
+  line-height: 20px;
+}
+.row:not(.applied) .seasons-text {
+  color: var(--pmdb-text-muted);
+}
+// The cast: its label above the list, which uses the full width.
+.cast-section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--pmdb-hairline);
+}
+.cast-label {
+  margin: 0 0 8px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+@media (max-width: 599px) {
+  .rows-head {
+    display: none;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label switch'
+      'value value';
+    row-gap: 6px;
+  }
+  .row .form-error {
+    grid-column: 1 / -1;
+  }
+  .row.tall .row-label {
+    padding-top: 0;
+  }
+}

@@ -8,8 +8,9 @@ import { PosterComponent } from '../poster/poster.component';
 /**
  * A duplicate note of the add flow (`role="status"`): each possible duplicate with its small poster, title, type and
  * year, and "Open it" to the existing entry. A warning, never a block: on the Title step the page's own button reads
- * "This is a new entry". `strong` is the TMDB-id warning (an entry with the same TMDB id exists), which until step
- * 18.9 carries its own "Add it anyway" and "Back". Inputs and outputs only.
+ * "This is a new entry". `strong` is the TMDB-id warning at the top of the Check step (step 18.9: an entry with the
+ * same TMDB id exists): "You already have this TMDB title: <title> (<year>, <status>)" and its own "This is a new
+ * entry" (`proceed`), which dismisses it. Inputs and outputs only.
  */
 @Component({
   selector: 'app-similar-entries',
@@ -21,13 +22,23 @@ import { PosterComponent } from '../poster/poster.component';
 export class SimilarEntriesComponent {
   readonly matches = input<SimilarEntry[]>([]);
   readonly strong = input(false);
-  /** The strong warning's "Add it anyway": go on with the add flow. */
+  /** The strong warning's "This is a new entry": dismiss it and go on. */
   readonly proceed = output<void>();
-  /** The strong warning's "Back". */
-  readonly back = output<void>();
 
   protected describe(m: SimilarEntry): string {
     const type = m.type === 'MOVIE' ? 'Movie' : 'Series';
     return m.year ? `${type} · ${m.year}` : type;
+  }
+
+  /** "1995, Watched": the year and the status as the library names it (Watching for a running watchthrough). */
+  protected strongDetails(m: SimilarEntry): string {
+    const status = m.watching
+      ? 'Watching'
+      : m.status === 'WANT_TO_WATCH'
+        ? 'Watchlist'
+        : m.status === 'WATCHED'
+          ? 'Watched'
+          : undefined;
+    return [m.year, status].filter((part) => part !== undefined).join(', ') || this.describe(m);
   }
 }
