@@ -24,13 +24,21 @@ export const PHONE_QUERY = '(max-width: 599px)';
 
 let nextId = 0;
 
+/** The popover's size before it is measured: the photo (185 x 278) plus padding and border. */
+const POPOVER_WIDTH = 199;
+const POPOVER_HEIGHT = 292;
+/** The space kept free between the popover and the window's edge, and between it and the button. */
+const EDGE = 8;
+const GAP = 4;
+
 /**
  * An actor's photo on request in the Check step's cast (decision U9, plan.md → Feature 9 "Add dialog"): a small icon
  * button ("Show photo of <name>", `aria-expanded`) that shows TMDB's photo (w185, greyscale, `referrerpolicy=
  * "no-referrer"`, `alt` the name); "No photo" when it fails to load. The `<img>` exists only while open, so nothing is
  * requested before the click.
  *
- * - Desktop: a floating popover over the list; a second click, Escape (the focus back on the button) or a press
+ * - Desktop: a floating popover next to the button (`position: fixed`, so the dialog's scrolling content can't clip it):
+ *   below it, or above it when there is no room below, and kept inside the window; scrolling the page or the dialog closes it; a second click, Escape (the focus back on the button) or a press
  *   anywhere else closes it.
  * - Phone width (`PHONE_QUERY`, the dialog's full-screen breakpoint): a modal overlay over a dimmed backdrop with a ×
  *   ("Close photo"); the ×, a click on the backdrop and Escape close it; the focus moves to the × and returns to the
@@ -68,6 +76,10 @@ export class CastPhotoComponent {
   protected readonly failed = signal(false);
   private readonly button = viewChild<ElementRef<HTMLButtonElement>>('button');
   private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly popover = viewChild<ElementRef<HTMLElement>>('popover');
+  /** The desktop popover's place in the window (px), set by `place()`. */
+  protected readonly popoverTop = signal(0);
+  protected readonly popoverLeft = signal(0);
 
   constructor() {
     // a new photo, or the same opened again, tries to load again
@@ -95,17 +107,56 @@ export class CastPhotoComponent {
           this.close(false);
         }
       };
+      // the popover is fixed to the window: it can't follow its button, so scrolling the dialog's content closes it
+      // (a popover, not the phone's modal overlay, which covers the page), and a resize moves it
+      const onScroll = () => {
+        if (!this.phone()) {
+          this.close(false);
+        }
+      };
+      const onResize = () => this.place();
+      const view = doc.defaultView;
       doc.addEventListener('keydown', onKey, true);
       doc.addEventListener('pointerdown', onPress, true);
+      doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      view?.addEventListener('resize', onResize);
       onCleanup(() => {
         doc.removeEventListener('keydown', onKey, true);
         doc.removeEventListener('pointerdown', onPress, true);
+        doc.removeEventListener('scroll', onScroll, true);
+        view?.removeEventListener('resize', onResize);
       });
+    });
+    // the popover's place: when it opens, and again when its size is known or changes (the photo failed to load)
+    afterRenderEffect(() => {
+      if (this.open() && !this.phone()) {
+        this.popover();
+        this.failed();
+        untracked(() => this.place());
+      }
     });
     // the overlay takes the focus when it opens
     afterRenderEffect(() => {
       this.closeButton()?.nativeElement.focus();
     });
+  }
+
+  /** Below the button, or above it when the window has no room below; always inside the window. */
+  private place(): void {
+    const view = this.host.nativeElement.ownerDocument.defaultView;
+    if (!view) {
+      return;
+    }
+    const button = this.host.nativeElement.getBoundingClientRect();
+    const box = this.popover()?.nativeElement;
+    const width = box?.offsetWidth || POPOVER_WIDTH;
+    const height = box?.offsetHeight || POPOVER_HEIGHT;
+    let top = button.bottom + GAP;
+    if (top + height > view.innerHeight - EDGE) {
+      top = button.top - GAP - height;
+    }
+    this.popoverTop.set(Math.max(EDGE, Math.min(top, view.innerHeight - height - EDGE)));
+    this.popoverLeft.set(Math.max(EDGE, Math.min(button.left, view.innerWidth - width - EDGE)));
   }
 
   protected toggle(): void {

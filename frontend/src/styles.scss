@@ -51,7 +51,8 @@ a {
   background: var(--pmdb-backdrop-dim);
 }
 
-// The focus ring everywhere (plan.md → Feature 9 "Look: effects and transitions"): the 3 px amber glow, keyboard
+// The focus ring everywhere (plan.md → Feature 9 "Look: effects and transitions"): a solid 2 px amber ring with the
+// soft amber glow around it (the glow alone is 1.3:1 against the page; the ring is 9:1 or more, step 18.14); keyboard
 // focus only. Not on elements that show focus their own way: inputs in a Material form field (the field's outline
 // turns amber), menu items and options (Material's state layer), and elements focused by script only (tabindex -1,
 // e.g. a dialog's container).
@@ -84,8 +85,11 @@ a {
     transform: var(--pmdb-move-button-hover);
     box-shadow: var(--pmdb-hover-shadow);
   }
+  &:focus-visible {
+    box-shadow: var(--pmdb-focus-ring-gap);
+  }
   &:hover:focus-visible {
-    box-shadow: var(--pmdb-focus-ring), var(--pmdb-hover-shadow);
+    box-shadow: var(--pmdb-focus-ring-gap), var(--pmdb-hover-shadow);
   }
 }
 
@@ -196,6 +200,7 @@ mat-toolbar .mat-mdc-button {
     border-color: var(--pmdb-amber);
   }
   &:focus-visible {
+    outline: none;
     box-shadow: var(--pmdb-focus-ring);
   }
   &:disabled {

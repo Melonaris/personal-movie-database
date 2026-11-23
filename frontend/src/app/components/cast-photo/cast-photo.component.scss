@@ -47,12 +47,11 @@
   height: 80px;
   color: var(--pmdb-text-secondary);
 }
-// Desktop: floating over the list, below the button.
+// Desktop: floating next to the button, fixed to the window (the component sets top and left: below the button, above
+// it when there is no room), so the dialog's scrolling content can't clip it.
 .photo-popover {
-  position: absolute;
+  position: fixed;
   z-index: 5;
-  top: calc(100% + 4px);
-  left: 0;
   width: max-content;
   padding: 6px;
   border: 1px solid var(--pmdb-border-menu);

@@ -51,3 +51,25 @@
 .readonly-label {
   color: var(--pmdb-text-secondary);
 }
+
+// Phone width (step 18.14): the Unknown slot shrinks to its text (about 80 px instead of 92 px), which leaves a
+// single-line input about 240 px at 375 px. A text area (the description) takes the whole line and the Unknown tick
+// sits on a line of its own below it. The slot stays reserved while the value is taken, so switching off moves nothing.
+@media (max-width: 599px) {
+  .value-cell {
+    gap: 8px;
+  }
+  .unknown-toggle {
+    width: 80px;
+  }
+  .value-cell:has(textarea) {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .value-cell:has(textarea) .control {
+    flex-basis: 100%;
+  }
+  .value-cell:has(textarea) .unknown-toggle {
+    width: auto;
+  }
+}

@@ -94,6 +94,39 @@ describe('CastPhotoComponent', () => {
     expect(img()).toBeNull();
   });
 
+  it('the popover opens above the button when there is no room below, inside the window', async () => {
+    await render();
+    const host = el().querySelector('app-cast-photo') as HTMLElement;
+    const rect = { top: window.innerHeight - 40, bottom: window.innerHeight - 12, left: 50, right: 78, width: 28, height: 28 };
+    host.getBoundingClientRect = () => rect as DOMRect;
+    button().click();
+    await stable();
+    const popover = el().querySelector('.photo-popover') as HTMLElement;
+    const top = parseFloat(popover.style.top);
+    expect(top).toBeLessThan(rect.top);
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect(parseFloat(popover.style.left)).toBe(50);
+  });
+
+  it('the popover opens below the button when there is room', async () => {
+    await render();
+    const host = el().querySelector('app-cast-photo') as HTMLElement;
+    host.getBoundingClientRect = () => ({ top: 20, bottom: 48, left: 30, right: 58, width: 28, height: 28 }) as DOMRect;
+    button().click();
+    await stable();
+    expect(parseFloat((el().querySelector('.photo-popover') as HTMLElement).style.top)).toBe(52);
+  });
+
+  it('scrolling closes the popover (it is fixed to the window and cannot follow its button)', async () => {
+    await render();
+    button().click();
+    await stable();
+    expect(img()).not.toBeNull();
+    document.dispatchEvent(new Event('scroll'));
+    await stable();
+    expect(img()).toBeNull();
+  });
+
   it('a photo that fails to load shows "No photo"', async () => {
     await render();
     button().click();

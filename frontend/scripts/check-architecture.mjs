@@ -126,6 +126,22 @@ for (const file of srcFiles.filter((f) => f.endsWith('.scss') && !f.startsWith('
   });
 }
 
+// Icons (step 18.14): index.html loads Material Symbols with the FILL axis and only the icons the app uses
+// (`icon_names`, a few KB instead of the whole font). A literal icon name in a template (`<mat-icon>name</mat-icon>`)
+// or in an `icon: 'name'` option must be in that list, or the browser shows the word instead of the icon.
+const indexHtml = fs.readFileSync(path.join(srcRoot, 'index.html'), 'utf8');
+const loadedIcons = new Set((/icon_names=([a-z0-9_,]+)/.exec(indexHtml)?.[1] ?? '').split(','));
+for (const file of srcFiles.filter((f) => /\.(?:html|ts)$/.test(f) && !f.endsWith('.spec.ts'))) {
+  const text = fs.readFileSync(path.join(srcRoot, file), 'utf8');
+  const names = [
+    ...[...text.matchAll(/<mat-icon\b[^>]*>\s*([a-z0-9_]+)\s*<\/mat-icon/g)].map((m) => m[1]),
+    ...[...text.matchAll(/\bicon:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]),
+  ];
+  for (const name of names) {
+    if (!loadedIcons.has(name)) fail(`src/${file}`, `icon ${name} is not in the icon_names list of src/index.html`);
+  }
+}
+
 // Every full-build file has its normal stand-in and is one of the full configuration's fileReplacements, and every
 // replacement names existing files (docs/architecture.md → "Normal and full build").
 const angular = JSON.parse(fs.readFileSync(path.join(root, '..', '..', 'angular.json'), 'utf8'));

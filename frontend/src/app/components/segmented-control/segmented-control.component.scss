@@ -62,10 +62,11 @@
         transform var(--pmdb-motion-segment-label) var(--pmdb-ease-out);
     }
   }
-  // The slot clips, so it carries the focus ring of its button (the ring would be cut off on the button).
-  &:has(> .option:focus-visible) {
-    box-shadow: var(--pmdb-focus-ring);
-  }
+}
+// The slot clips and the active option is an amber pill, so the focus ring goes around the whole control (a ring on the
+// slot would merge with the pill): the focused option is the active one, as arrow keys move and select together.
+.segmented:has(.option:focus-visible) {
+  box-shadow: var(--pmdb-focus-ring);
 }
 
 .option {

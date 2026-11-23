@@ -35,3 +35,18 @@
   color: var(--mat-sys-error);
   font: var(--mat-sys-body-small);
 }
+
+// Phone width (step 18.14): the link takes the whole line (a YouTube link needs it), Preview and the reserved
+// Unknown slot (80 px instead of 92 px) share the line below.
+@media (max-width: 599px) {
+  .value-cell {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .link {
+    flex-basis: 100%;
+  }
+  .unknown-toggle {
+    width: 80px;
+  }
+}

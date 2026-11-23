@@ -40,9 +40,15 @@
   --pmdb-on-amber: #2a1c00;
   --pmdb-amber-end: #ff8a3d; // the progress gradient's end
   --pmdb-progress: linear-gradient(90deg, var(--pmdb-amber), var(--pmdb-amber-end));
-  --pmdb-glow: rgba(245, 185, 66, 0.15); // the focus ring
+  --pmdb-glow: rgba(245, 185, 66, 0.15); // the soft halo around the focus ring
   --pmdb-glow-strong: rgba(245, 185, 66, 0.35); // the primary button's hover shadow
-  --pmdb-focus-ring: 0 0 0 3px var(--pmdb-glow);
+  // The focus ring (step 18.14): the 15% glow alone is 1.3:1 against the page, far below the 3:1 of WCAG 1.4.11 /
+  // 2.4.11, so the ring is a solid 2 px amber line (9.4:1 to 10.5:1 on every surface) with the glow around it.
+  // A box shadow, not an outline: Material's buttons set their own `outline: none` with a higher specificity. An amber
+  // button gets a 2 px gap in the page colour inside the ring (`--pmdb-focus-ring-gap`), or the ring would merge with it.
+  --pmdb-glow-ring: 0 0 0 3px var(--pmdb-glow); // hover on a field: the glow without the ring
+  --pmdb-focus-ring: 0 0 0 2px var(--pmdb-amber), 0 0 0 5px var(--pmdb-glow);
+  --pmdb-focus-ring-gap: 0 0 0 2px var(--pmdb-page), 0 0 0 4px var(--pmdb-amber), 0 0 0 7px var(--pmdb-glow);
   --pmdb-hover-shadow: 0 4px 14px var(--pmdb-glow-strong);
 
   // A missing field's chip on the Tasks page (step 18.12): dashed amber outline, a faint amber fill

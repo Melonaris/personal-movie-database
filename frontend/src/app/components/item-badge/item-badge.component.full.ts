@@ -1,14 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 /**
- * Full build only. The full-mode marker on hidden entries, tags and genres (an eye-off icon). Renders nothing unless
+ * Full build only. The full-mode marker on hidden entries, tags and genres (an eye-off drawing). Renders nothing unless
  * the item has `hidden: true`, which only full-mode responses can contain.
  */
 @Component({
   selector: 'app-item-badge',
-  imports: [MatIconModule, MatTooltipModule],
+  imports: [MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './item-badge.component.full.html',
   styleUrl: './item-badge.component.full.scss',

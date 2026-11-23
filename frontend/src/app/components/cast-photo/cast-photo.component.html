@@ -27,7 +27,15 @@
         <ng-container [ngTemplateOutlet]="photo" />
       </div>
     } @else {
-      <div class="photo-popover" role="group" [id]="panelId" [attr.aria-label]="'Photo of ' + name()">
+      <div
+        #popover
+        class="photo-popover"
+        role="group"
+        [id]="panelId"
+        [attr.aria-label]="'Photo of ' + name()"
+        [style.top.px]="popoverTop()"
+        [style.left.px]="popoverLeft()"
+      >
         <ng-container [ngTemplateOutlet]="photo" />
       </div>
     }
