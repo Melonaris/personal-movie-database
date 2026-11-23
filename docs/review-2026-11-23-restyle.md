@@ -72,7 +72,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** WCAG 3.3.2 (labels or instructions); sighted users can't tell what the box is for.
 - **Fix:** `placeholder="Character"` (the placeholder token is 4.6:1 or more on the inset background) and keep the `aria-label`. Spec: the placeholder.
 - **Severity:** a11y · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R84: the cast's character box shows "Character" as placeholder`)
 
 ### R85: The duplicate note and the strong warning are live regions inserted together with their text (plausible)
 - **Where:** `components/similar-entries/similar-entries.component.html` 1 (`role="status"` on the note itself), rendered only when there are matches: `pages/add/add.page.html` 44–48 (Title step) and 124–133 (Check).

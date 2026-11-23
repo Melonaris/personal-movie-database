@@ -106,6 +106,8 @@ describe('CastPickerComponent', () => {
       const text = el().querySelector('[data-actor="1158"] .character textarea') as HTMLTextAreaElement;
       expect(text.value).toBe(LONG);
       expect(text.getAttribute('maxlength')).toBe('200');
+      expect(text.getAttribute('placeholder')).toBe('Character');
+      expect(text.getAttribute('aria-label')).toBe('Character of Al Pacino');
       for (const node of el().querySelectorAll<HTMLElement>('.cast-picker *')) {
         expect(getComputedStyle(node).textOverflow).not.toBe('ellipsis');
         expect(node.getAttribute('class') ?? '').not.toMatch(/ellipsis|truncat|clip/);

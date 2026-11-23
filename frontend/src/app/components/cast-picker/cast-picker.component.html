@@ -28,6 +28,7 @@
                 rows="1"
                 maxlength="200"
                 [attr.aria-label]="'Character of ' + actor.name"
+                placeholder="Character"
                 [value]="s.character"
                 [disabled]="row.attached"
                 (keydown.enter)="$event.preventDefault()"
