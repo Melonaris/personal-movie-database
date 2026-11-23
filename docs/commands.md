@@ -48,6 +48,37 @@ Only the database (development): `docker compose up -d db`. Data lives in the na
 `src/test/resources/wiremock/tmdb`. Never use the dev DB for manual checks. With `TMDB_LIVE_TEST=true` in front, the
 same run uses the real TMDB (token from `TMDB_API_KEY` or `backend/.env`).
 
+## Demo mode (step 19)
+A separate copy of the app with made-up data to click through, next to the real one. Its own image (`pmdb-app-demo`),
+its own database in `tmpfs` (nothing of `pmdb-db` / `pmdb-pgdata`), its own config (`docker/demo.env`, never
+`backend/.env`). Plain `docker compose up -d` never starts it. Details: plan.md → "Feature 10", architecture.md →
+"Demo build".
+- **Start:** `docker compose --profile demo up -d --build db-demo app-demo`, then http://127.0.0.1:8081 (`DEMO_PORT` in
+  the shell or the root `.env` changes the port).
+- **Stop:** `docker compose --profile demo stop app-demo db-demo`, or remove the containers with
+  `docker compose --profile demo rm -sf app-demo db-demo`. Always name the demo services: a plain
+  `docker compose down` on the default project would stop the real `app` and `db` too, and never run
+  `docker compose down -v` without asking.
+- **Fresh data:** the library is seeded at startup into the empty database. **Demo → Reset data** (toolbar menu, after
+  login) wipes and seeds again without a restart and keeps the session; a restart of the two services
+  (`docker compose --profile demo restart db-demo app-demo`) gives a new database, since the `tmpfs` goes with the
+  container. The seed has 130 live entries in normal mode (154 in full mode), plus 9 / 12 in the trash.
+- **Logins:** the buttons on the login page (Normal, Full (hidden), Unauthenticated) or type the passwords: normal
+  `demo-normal`, full `demo-full`, the wrong one `wrong-password`. The login page also lists them and the demo
+  database's values as text (database, user and password `pmdb_demo`; the database is not published to the host, use
+  `docker exec`). The login rate limit is the real one.
+- **TMDB (optional):** without a key the demo has manual entries only. With `TMDB_API_KEY` set in the shell, or in a
+  root `.env` that defines it, the demo uses the real TMDB (read only; what it adds lands in the demo database).
+- **Tests:** backend `cd backend && ./mvnw test -Pdemo` (every test plus the demo ones; no `clean` when switching);
+  frontend `npm run test:quick:demo` (demo specs only) and `npm run check:build:demo` (both demo builds and the
+  `--demo` build check); `npm test -- --watch=false` runs all of it. Demo builds: `npm run build:demo`,
+  `npm run build:full-demo`.
+- **Adding a helper** to the Demo menu touches demo files only (menu item, service case, backend demo endpoint with its
+  leak-test line): architecture.md → "Demo build".
+- **Agents:** a manual check with the demo is fine (it never touches `pmdb-db`, `pmdb-app` or `pmdb-pgdata`): start only
+  the two demo services by name, stop and remove them afterwards, and check that `docker compose ps` shows the real
+  services unchanged.
+
 ## TMDB fixtures and live tests
 - Fixtures are recorded real responses (`__files/recorded/`, edge cases in `__files/edge/` and `mappings/edge-*`);
   stubs match `Authorization: Bearer .+`. The normal `./mvnw test` never calls the real TMDB.
