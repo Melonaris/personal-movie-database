@@ -3,6 +3,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+  width: 100%;
   max-width: 320px;
   margin-bottom: 16px;
 }
@@ -17,9 +18,19 @@
   text-transform: uppercase;
 }
 .demo-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+
+  button {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+    white-space: normal;
+    line-height: 1.2;
+  }
 }
 .demo-credentials {
   margin: 0;

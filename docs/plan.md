@@ -667,7 +667,7 @@ A demo copy of the app to click through, built the way Docker builds the real on
 - **Guard.** `DemoPasswordGuard` checks in its constructor (before any `ApplicationRunner`) and also implements a no-op `FlywayConfigurationCustomizer`, so no migration runs before the check. `AmbiguousPasswordLoginTest` is off in the demo run, since the guard never accepts that configuration.
 - **Frontend.** Two Angular configurations, `demo` and `full-demo` (Angular replaces `fileReplacements` when configurations combine, so `full-demo` repeats the full list; the architecture check proves it). `*.demo.spec.ts` specs count as demo files for the marker rule. The login slot sits between the heading and the form; its outputs go through `LoginPage.submitWith`, which fills the field and runs the normal `submit()`. The menu items have no icons (the icon font subset is fixed), Reset data has no confirmation, and the buttons are not disabled while the page is busy.
 - **Real build.** `RealBuildHasNoDemoTest` and the Dockerfile's `jar tf` check fail on any path with `demo` in the real jar; `check-build.mjs` does the same for the real frontend builds.
-- **Known, accepted.** The demo builds' initial bundle is 534 kB (the 500 kB budget warns; the real builds stay at 449.86 kB) because the Demo menu loads Material's menu eagerly. In a window of about 800 px the three login buttons wrap onto two rows (the plan says one row; not fixed).
+- **Known, accepted.** The demo builds' initial bundle is 534 kB (the 500 kB budget warns; the real builds stay at 449.86 kB) because the Demo menu loads Material's menu eagerly.
 
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
