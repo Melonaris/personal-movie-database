@@ -102,6 +102,11 @@
 .type-switch {
   align-self: flex-start;
 }
+// The duplicate note's live region is always there (review R85: a region inserted already filled is often not
+// announced); empty, it takes back the column's gap so the layout is as without it.
+.duplicates-region:empty {
+  margin-top: -12px;
+}
 .title-input {
   width: 100%;
 }

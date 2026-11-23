@@ -80,7 +80,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** the note is the reason the button changed; plan.md asks `role="status"` for the warnings.
 - **Fix:** a permanent `<div role="status">` in the Title step that the note is rendered into (and `similar-entries` without its own role), the same for the Check step's warning slot. Spec: the region exists before the check answers and contains the note afterwards.
 - **Severity:** a11y · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R85: the duplicate note and the strong warning render into permanent live regions`; the Check step's data and its TMDB id check load together (forkJoin), so that region enters with the step, right under the focused heading)
 
 ### R86: After a refused Next / Create the focus stays on the button, far below the first error
 - **Where:** `components/tmdb-check/tmdb-check.component.ts` 360–362 and `components/entry-form/entry-form.component.ts` 230 (`localErrors.set(errors)`, then `return false`).

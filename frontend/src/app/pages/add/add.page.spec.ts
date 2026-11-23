@@ -523,9 +523,25 @@ describe('AddPage', () => {
       await toResults();
       await pickHeat();
       expect(page().step()).toBe('check');
+      expect(el().querySelector('.check-step .warning-region')?.getAttribute('role')).toBe('status');
+      expect(warning()?.closest('.warning-region')).not.toBeNull();
       expect(warning()?.textContent?.replace(/\s+/g, ' ')).toContain('You already have this TMDB title: Heat (1995, Watched)');
       expect(warning()?.querySelector('a.open-existing')?.getAttribute('href')).toBe('/entries/e9');
       expect(el().querySelector('.check-step app-tmdb-check')).not.toBeNull();
+    });
+
+    it("renders into the Check step's permanent live region, which is there (empty) without a warning (review R85)", async () => {
+      // The data and the TMDB id check load together (forkJoin), so the region enters with the step; the focus goes
+      // to the heading right above it.
+      await render();
+      await toResults();
+      await pickHeat([]);
+      const region = el().querySelector('.check-step .step-heading + .warning-region')!;
+      expect(region.getAttribute('role')).toBe('status');
+      expect(region.textContent?.trim()).toBe('');
+      page().backToResults();
+      await pickHeat();
+      expect(el().querySelector('.check-step .warning-region .note.strong')).not.toBeNull();
     });
 
     it('is not there without a same TMDB id, or when the check fails', async () => {
@@ -805,14 +821,19 @@ describe('AddPage', () => {
       await render();
       expect(button('.title-step .next').textContent?.trim()).toBe('Next');
       expect(button('.title-step .next').disabled).toBe(true);
+      // review R85: the live region is there, empty, before the check answers, and gets the note
+      const region = el().querySelector('.title-step .title-input + .duplicates-region')!;
+      expect(region.getAttribute('role')).toBe('status');
+      expect(region.textContent?.trim()).toBe('');
       page().setTitle('lord of the ring');
       page().next();
       expectSimilar({ title: 'lord of the ring' }).flush([
         { id: 'x', type: 'MOVIE', title: 'The Lord of the Rings', year: 2001, watching: false, sameTmdbId: false },
       ]);
       await stable();
-      const note = el().querySelector('.title-step .title-input + app-similar-entries .note')!;
-      expect(note.getAttribute('role')).toBe('status');
+      expect(el().querySelector('.title-step .duplicates-region')).toBe(region);
+      const note = region.querySelector('app-similar-entries .note')!;
+      expect(note).not.toBeNull();
       expect(note.querySelector('a.open-existing')?.getAttribute('href')).toBe('/entries/x');
       expect(button('.title-step .next').textContent?.trim()).toBe('This is a new entry');
       expect(el().querySelectorAll('.title-step button[mat-flat-button]').length).toBe(1);

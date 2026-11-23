@@ -29,10 +29,10 @@ describe('SimilarEntriesComponent', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  it('is a status note listing each possible duplicate with a small poster, title, type and year', async () => {
+  it('is a note (no live region of its own) listing each possible duplicate with a small poster, title, type and year', async () => {
     await render([lotr, { id: 'e2', type: 'SERIES', title: 'Rings', watching: false, sameTmdbId: false }]);
     const note = el().querySelector('.note')!;
-    expect(note.getAttribute('role')).toBe('status');
+    expect(note.hasAttribute('role')).toBe(false);
     expect(note.classList.contains('strong')).toBe(false);
     expect(note.textContent).toContain('You may already have this');
     const first = el().querySelector('[data-id=e1]')!;
@@ -61,7 +61,7 @@ describe('SimilarEntriesComponent', () => {
 
   it('the TMDB-id warning names the title with year and status, and "This is a new entry" dismisses it', async () => {
     await render([{ ...lotr, sameTmdbId: true, status: 'WATCHED' }], true);
-    expect(el().querySelector('.note.strong')?.getAttribute('role')).toBe('status');
+    expect(el().querySelector('.note.strong')).not.toBeNull();
     expect(el().querySelector('.same-title')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'You already have this TMDB title: The Lord of the Rings (2001, Watched)',
     );

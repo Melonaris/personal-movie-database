@@ -41,11 +41,13 @@
         <mat-label>Title</mat-label>
         <input matInput name="title" [value]="title()" (input)="setTitle($any($event.target).value)" />
       </mat-form-field>
-      @if (similar(); as matches) {
-        @if (matches.length) {
-          <app-similar-entries class="duplicates" [matches]="matches" />
+      <div class="duplicates-region" role="status">
+        @if (similar(); as matches) {
+          @if (matches.length) {
+            <app-similar-entries class="duplicates" [matches]="matches" />
+          }
         }
-      }
+      </div>
       <div class="actions">
         <button mat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
         <button mat-flat-button type="submit" class="next" [disabled]="!title().trim() || loading()">
@@ -121,16 +123,18 @@
       [attr.data-direction]="direction()"
     >
       <h3 #checkHeading class="step-heading" tabindex="-1">Check TMDB's data</h3>
-      @if (warningShown()) {
-        <div class="warning-slot" [class.collapsed]="warningDismissed()" [attr.inert]="warningDismissed() ? '' : null">
-          <app-similar-entries
-            class="same-tmdb-id"
-            [matches]="sameTmdbId()"
-            [strong]="true"
-            (proceed)="dismissWarning()"
-          />
-        </div>
-      }
+      <div class="warning-region" role="status">
+        @if (warningShown()) {
+          <div class="warning-slot" [class.collapsed]="warningDismissed()" [attr.inert]="warningDismissed() ? '' : null">
+            <app-similar-entries
+              class="same-tmdb-id"
+              [matches]="sameTmdbId()"
+              [strong]="true"
+              (proceed)="dismissWarning()"
+            />
+          </div>
+        }
+      </div>
       <p class="hint">Switch a row off to write your own value or tick "Unknown".</p>
       <app-tmdb-check
         [fields]="fields()"

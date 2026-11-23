@@ -6,7 +6,8 @@ import { ItemBadgeComponent } from '../item-badge/item-badge.component';
 import { PosterComponent } from '../poster/poster.component';
 
 /**
- * A duplicate note of the add flow (`role="status"`): each possible duplicate with its small poster, title, type and
+ * A duplicate note of the add flow (no role of its own: the page renders it into a permanent `role="status"`
+ * region, review R85): each possible duplicate with its small poster, title, type and
  * year, and "Open it" to the existing entry. A warning, never a block: on the Title step the page's own button reads
  * "This is a new entry". `strong` is the TMDB-id warning at the top of the Check step (step 18.9: an entry with the
  * same TMDB id exists): "You already have this TMDB title: <title> (<year>, <status>)" and its own "This is a new
