@@ -175,7 +175,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) allow season 0 exactly like the panel (`startProgressOf` hands both numbers to `progressProblem`; `min="0"` for the season; the plan's "whole numbers from 1" becomes "like the watchthrough panel"); (b) keep 1 as the lowest season when adding (specials are started on the entry page) and fix the plan's wording only.
 - **Recommendation:** (a): one rule for both places, and the plan already says "validated like the watchthrough panel's progress".
 - **Severity:** decision · **Size:** S · **Model:** sonnet, medium
-- Status: done (option (a), the user's choice: `startProgressOf` hands both numbers to `progressProblem`, season `min="0"`, plan.md wording)
+- Status: done (2d73a61; option (a), the user's choice: `startProgressOf` hands both numbers to `progressProblem`, season `min="0"`, plan.md wording)
 
 ### R97: The initial bundle is 524.7 kB, over the 500 kB warning budget (open item 4)
 - **Where:** `app.config.ts` 4 and 21–36 (`MATERIAL_ANIMATIONS` from `@angular/material/core`), `angular.json` 39–44 (budget), `app.config.spec.ts`; docs: plan.md 524, architecture.md "Restyle (step 18)" styles bullet, `styles/_motion.scss` 5–6.
@@ -183,7 +183,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) drop the provider and its spec, and say in the docs that Material switches its animations off under reduced motion by itself (the motion tokens cover the app's own effects); (b) keep it and raise the warning budget to 550 kB.
 - **Recommendation:** (a).
 - **Severity:** decision · **Size:** S · **Model:** sonnet, medium
-- Status: applied with the user's alternative (not (a) or (b)): `MATERIAL_ANIMATIONS` and the 500 kB budget kept, the More menu loaded with `@defer (on idle; on hover; on interaction)` behind a stand-in that looks the same and hands its hover / focus / click over (`MoreStart`); initial 524.65 → 449.26 kB, no warning
+- Status: applied with the user's alternative (0d0611b; not (a) or (b)): `MATERIAL_ANIMATIONS` and the 500 kB budget kept, the More menu loaded with `@defer (on idle; on hover; on interaction)` behind a stand-in that looks the same and hands its hover / focus / click over (`MoreStart`); initial 524.65 → 449.26 kB, no warning
 
 ### R98: The full build's "Only hidden" switch is not kept in the URL (open item 3)
 - **Where:** `components/list-options/list-options.component.full.ts` (`onlyHidden` signal, `changed` → `ListPage.options`), plan.md Feature 8 ("the list options' extra conditions (not part of the URL)").
@@ -199,7 +199,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) use `app-toggle-switch` in the three `.full` files (visible text as its content, the name containing it), their specs in the full variant; (b) leave them.
 - **Recommendation:** (a), small and only in `.full` files.
 - **Severity:** decision · **Size:** S · **Model:** opus, medium (full files)
-- Status: done (option (a), the user's choice: `app-toggle-switch` in the three `.full` files, specs in the full variant, normal build untouched)
+- Status: done (cc4867c; option (a), the user's choice: `app-toggle-switch` in the three `.full` files, specs in the full variant, normal build untouched)
 
 ### R100: The trailer's Unknown tick now also shows in the edit form and the quick fill
 - **Where:** `components/entry-form/entry-form.component.html` (`[offerUnknown]="f.supportsUnknown"` for every mode), session 48 closest reading 2.
@@ -207,7 +207,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) keep it and say so in plan.md Feature 9 "As built"; (b) offer it only when creating (`offerUnknown` = `creating() && f.supportsUnknown`, with an empty slot otherwise).
 - **Recommendation:** (a): consistent rows, and Unknown is a valid trailer state everywhere else.
 - **Severity:** decision · **Size:** S · **Model:** sonnet, medium
-- Status: done (option (a), the user's choice: the tick stays in every mode; plan.md Feature 9 "As built (step 18)" says so, the outdated step 16 line fixed)
+- Status: done (585b6af; option (a), the user's choice: the tick stays in every mode; plan.md Feature 9 "As built (step 18)" says so, the outdated step 16 line fixed)
 
 ### R101: `GET /api/tasks` still counts every task field on every call, but no screen shows the counts
 - **Where:** backend `TaskService` (one count query per task field per request, step 7 review note 2), callers: the Tasks page (inbox), each quick-fill step (`size=1`) and the badge after every path change.
