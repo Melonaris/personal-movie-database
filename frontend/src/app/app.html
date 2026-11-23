@@ -19,7 +19,27 @@
           <span class="sr-only">, {{ taskCount() }} {{ taskCount() === 1 ? 'entry needs' : 'entries need' }} input</span>
         }</a
       >
-      <app-more-menu [active]="moreActive()" />
+      <!-- the Material menu and its overlay code load after the first paint (review R97); the stand-in looks the same -->
+      @defer (on idle; on hover; on interaction) {
+        <app-more-menu [active]="moreActive()" [start]="moreEarly()" />
+      } @placeholder {
+        <button
+          mat-button
+          type="button"
+          class="nav-more"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          [class.active]="moreActive()"
+          (pointerenter)="earlyMore($event)"
+          (pointerleave)="earlyMore($event)"
+          (focus)="earlyMore($event)"
+          (blur)="earlyMore($event)"
+          (click)="earlyMore($event)"
+        >
+          More
+          <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
+        </button>
+      }
     </nav>
   }
   <span class="spacer"></span>

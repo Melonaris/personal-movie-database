@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
@@ -13,9 +13,15 @@ class Stub {}
 describe('App', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<App>;
+  /** The browser's idle callbacks, held back so a spec decides when the deferred More menu loads on idle (R97). */
+  let idleCallbacks: (() => void)[];
 
   beforeEach(async () => {
+    idleCallbacks = [];
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => idleCallbacks.push(cb));
+    vi.stubGlobal('cancelIdleCallback', () => undefined);
     await TestBed.configureTestingModule({
+      deferBlockBehavior: DeferBlockBehavior.Playthrough,
       imports: [App],
       providers: [
         provideRouter(
@@ -32,6 +38,7 @@ describe('App', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
   });
 
@@ -51,6 +58,14 @@ describe('App', () => {
   }
 
   const more = () => el().querySelector('.nav-more') as HTMLButtonElement;
+  const realMore = () => el().querySelector('nav app-more-menu .nav-more') as HTMLButtonElement | null;
+  const menu = () => document.querySelector('.mat-mdc-menu-panel') as HTMLElement | null;
+  /** The browser is idle: the deferred More menu loads. */
+  async function idle() {
+    idleCallbacks.splice(0).forEach((cb) => cb());
+    await vi.waitFor(() => expect(realMore()).not.toBeNull());
+    await fixture.whenStable();
+  }
 
   it('should create the app', () => {
     fixture = TestBed.createComponent(App);
@@ -153,29 +168,76 @@ describe('App', () => {
     });
   });
 
-  describe('More (components/more-menu has the menu itself)', () => {
-    it('is in the bar, as a menu button', async () => {
+  describe('More (components/more-menu has the menu itself, deferred: review R97)', () => {
+    it('is in the bar as a menu button: first the stand-in, the menu once the browser is idle', async () => {
       await loggedIn();
-      expect(el().querySelector('nav app-more-menu .nav-more')).not.toBeNull();
+      expect(realMore()).toBeNull();
+      expect(menu()).toBeNull();
+      expect(el().querySelector('nav > .nav-more')).toBe(more());
+      expect(more().textContent?.replace(/\s+/g, ' ').trim()).toBe('More arrow_drop_down');
+      expect(more().getAttribute('aria-haspopup')).toBe('menu');
+      expect(more().getAttribute('aria-expanded')).toBe('false');
+      await idle();
+      expect(el().querySelectorAll('.nav-more').length).toBe(1);
+      expect(more()).toBe(realMore());
+      expect(more().textContent?.replace(/\s+/g, ' ').trim()).toBe('More arrow_drop_down');
       expect(more().getAttribute('aria-haspopup')).toBe('menu');
     });
 
-    it('is highlighted while Trash, Export or Import is the active route', async () => {
+    it('is highlighted while Trash, Export or Import is the active route, the stand-in too', async () => {
       await loggedIn();
       const router = TestBed.inject(Router);
-      expect(more().classList.contains('active')).toBe(false);
-      for (const url of ['/trash', '/export', '/import']) {
+      const visit = async (url: string) => {
         await router.navigateByUrl(url);
         await fixture.whenStable();
         tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
         await fixture.whenStable();
+      };
+      expect(more().classList.contains('active')).toBe(false);
+      await visit('/trash');
+      expect(realMore()).toBeNull();
+      expect(more().classList.contains('active')).toBe(true);
+      await idle();
+      expect(more().classList.contains('active')).toBe(true);
+      for (const url of ['/export', '/import']) {
+        await visit(url);
         expect(more().classList.contains('active'), url).toBe(true);
       }
-      await router.navigateByUrl('/tasks');
-      await fixture.whenStable();
-      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
-      await fixture.whenStable();
+      await visit('/tasks');
       expect(more().classList.contains('active')).toBe(false);
+    });
+
+    // (once the menu's code is loaded, the first hover or focus swaps the stand-in at once; what the stand-in records
+    // while the code still loads, a click included, is replayed by the menu: more-menu.component.spec.ts)
+    it('the focus on the stand-in loads the menu and stays on More, closed', async () => {
+      await loggedIn();
+      more().focus();
+      await vi.waitFor(() => expect(realMore()).not.toBeNull());
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(realMore());
+      expect(menu()).toBeNull();
+    });
+
+    it('a mouse over the stand-in loads the menu and opens it like a hover, the focus left alone', async () => {
+      await loggedIn();
+      const search = document.createElement('input');
+      document.body.appendChild(search);
+      search.focus();
+      more().dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+      more().dispatchEvent(new MouseEvent('mouseenter'));
+      await vi.waitFor(() => expect(menu()).not.toBeNull());
+      expect(document.activeElement).toBe(search);
+      search.remove();
+    });
+
+    it('a mouse that left the stand-in before the menu loaded opens nothing', async () => {
+      await loggedIn();
+      const pointer = (type: string) => more().dispatchEvent(Object.assign(new Event(type), { pointerType: 'mouse' }));
+      pointer('pointerenter');
+      pointer('pointerleave');
+      await new Promise((r) => setTimeout(r));
+      await idle();
+      expect(menu()).toBeNull();
     });
   });
 

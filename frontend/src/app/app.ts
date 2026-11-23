@@ -1,10 +1,12 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
 import { MoreMenuComponent } from './components/more-menu/more-menu.component';
+import type { MoreStart } from './components/more-menu/more-menu.component';
 import { AuthService } from './services/auth.service';
 import { TaskService } from './services/task.service';
 
@@ -13,7 +15,8 @@ const MORE_ROUTES = ['/trash', '/export', '/import'];
 
 /**
  * The top bar (plan.md → Feature 8): Library, Tasks (with the number of entries with open tasks), More (Trash, Export,
- * Import; `components/more-menu`, review R71) and Logout.
+ * Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97): until it has
+ * loaded, a stand-in button that looks the same holds its place and remembers what happened to it (`moreEarly`).
  */
 @Component({
   selector: 'app-root',
@@ -23,6 +26,7 @@ const MORE_ROUTES = ['/trash', '/export', '/import'];
     RouterLinkActive,
     MatToolbarModule,
     MatButtonModule,
+    MatIconModule,
     MoreMenuComponent,
   ],
   templateUrl: './app.html',
@@ -44,6 +48,9 @@ export class App {
     const path = pathOf(this.url());
     return MORE_ROUTES.some((r) => path === r || path.startsWith(`${r}/`));
   });
+  /** Hover, focus and a click on the stand-in More before the menu loaded; the menu replays them once (R97). */
+  protected readonly moreEarly = signal<MoreStart>({ hovered: false, focused: false, opened: null });
+
   /** Library is the path `/` alone; its query (filter, sort, page, typed title) and fragment don't matter (R78). */
   protected readonly libraryActive: IsActiveMatchOptions = {
     paths: 'exact',
@@ -84,6 +91,36 @@ export class App {
         untracked(() => this.taskCount.set(0));
       }
     });
+  }
+
+  /**
+   * Records an event of the stand-in More. Leaving it only counts while it is still there: the swap to the real menu
+   * removes it under the pointer and the focus, which must not read as "left".
+   */
+  protected earlyMore(event: Event): void {
+    const button = event.currentTarget as HTMLElement;
+    const mouse = (event as PointerEvent).pointerType === 'mouse';
+    const later = (change: Partial<MoreStart>) =>
+      setTimeout(() => {
+        if (button.isConnected) this.moreEarly.update((s) => ({ ...s, ...change }));
+      });
+    switch (event.type) {
+      case 'pointerenter':
+        if (mouse) this.moreEarly.update((s) => ({ ...s, hovered: true }));
+        break;
+      case 'pointerleave':
+        if (mouse) later({ hovered: false });
+        break;
+      case 'focus':
+        this.moreEarly.update((s) => ({ ...s, focused: true }));
+        break;
+      case 'blur':
+        later({ focused: false });
+        break;
+      case 'click':
+        this.moreEarly.update((s) => ({ ...s, opened: (event as MouseEvent).detail > 0 ? 'mouse' : 'keyboard' }));
+        break;
+    }
   }
 
   /** Logs out; the app is then loaded again at the login page. */

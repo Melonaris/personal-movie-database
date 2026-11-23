@@ -183,7 +183,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) drop the provider and its spec, and say in the docs that Material switches its animations off under reduced motion by itself (the motion tokens cover the app's own effects); (b) keep it and raise the warning budget to 550 kB.
 - **Recommendation:** (a).
 - **Severity:** decision · **Size:** S · **Model:** sonnet, medium
-- Status: open
+- Status: applied with the user's alternative (not (a) or (b)): `MATERIAL_ANIMATIONS` and the 500 kB budget kept, the More menu loaded with `@defer (on idle; on hover; on interaction)` behind a stand-in that looks the same and hands its hover / focus / click over (`MoreStart`); initial 524.65 → 449.26 kB, no warning
 
 ### R98: The full build's "Only hidden" switch is not kept in the URL (open item 3)
 - **Where:** `components/list-options/list-options.component.full.ts` (`onlyHidden` signal, `changed` → `ListPage.options`), plan.md Feature 8 ("the list options' extra conditions (not part of the URL)").

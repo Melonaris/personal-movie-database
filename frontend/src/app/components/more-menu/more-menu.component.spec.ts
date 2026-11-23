@@ -1,17 +1,18 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { HOVER_CLOSE_MS, MoreMenuComponent } from './more-menu.component';
+import { HOVER_CLOSE_MS, MoreMenuComponent, MoreStart } from './more-menu.component';
 
 @Component({ template: '' })
 class Stub {}
 
 @Component({
   imports: [MoreMenuComponent],
-  template: `<app-more-menu [active]="active()" />`,
+  template: `<app-more-menu [active]="active()" [start]="start()" />`,
 })
 class Host {
   readonly active = signal(false);
+  readonly start = signal<MoreStart | null>(null);
 }
 
 describe('MoreMenuComponent', () => {
@@ -28,8 +29,9 @@ describe('MoreMenuComponent', () => {
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
   });
 
-  async function render() {
+  async function render(start: MoreStart | null = null) {
     fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.start.set(start);
     await fixture.whenStable();
   }
 
@@ -199,5 +201,62 @@ describe('MoreMenuComponent', () => {
     more().dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await fixture.whenStable();
     expect(menu()).not.toBeNull();
+  });
+
+  describe("carries on from the shell's stand-in More when it replaces it (review R97)", () => {
+    let input: HTMLInputElement;
+    const start = (change: Partial<MoreStart>): MoreStart => ({ hovered: false, focused: false, opened: null, ...change });
+
+    beforeEach(() => {
+      input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+    });
+
+    afterEach(() => input.remove());
+
+    it('nothing happened to it: closed, the focus left alone', async () => {
+      await render(start({}));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('it had the focus: the focus moves onto More, closed', async () => {
+      await render(start({ focused: true }));
+      expect(document.activeElement).toBe(more());
+      expect(menu()).toBeNull();
+    });
+
+    it('the mouse is still over it: opens like a hover, the focus left alone, and a click then keeps it open', async () => {
+      await render(start({ hovered: true }));
+      expect(menu()).not.toBeNull();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(document.activeElement).toBe(input);
+      more().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+      await fixture.whenStable();
+      expect(menu()).not.toBeNull();
+    });
+
+    it('a mouse click on it: opens with the focus on More, no item focused; leaving closes it after the pause', async () => {
+      await render(start({ hovered: true, focused: true, opened: 'mouse' }));
+      expect(menu()).not.toBeNull();
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(document.activeElement).toBe(more());
+      // the pointer leaves: it closes after the pause, as after a hover and a click on the real button
+      pointer(more(), 'pointerleave', 'mouse');
+      await vi.waitFor(() => expect(menu()).toBeNull());
+      expect(document.activeElement).toBe(more());
+    });
+
+    it("the keyboard's click on it: opens with the first item focused; Escape returns the focus to More", async () => {
+      await render(start({ focused: true, opened: 'keyboard' }));
+      expect(menu()).not.toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(menuItems()[0]));
+      menu()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      await vi.waitFor(() => expect(menu()).toBeNull());
+      expect(document.activeElement).toBe(more());
+    });
   });
 });
