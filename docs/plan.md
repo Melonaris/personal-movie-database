@@ -30,6 +30,7 @@ personal-movie-database/
 - **Runs only on your own PC.** Browsers treat localhost as a secure context, so the cookie can still use `Secure`, and no TLS setup is needed. Login rate limiting stays simple and in memory.
 - **Two apps: one backend, one frontend.** In development, Angular uses `proxy.conf.json` to forward `/api` to the backend (`ng serve` on 4200, backend on 8080). If the frontend is later served from a different origin, CORS for that one origin is added then.
 - **Hosting as built (step 9.4, user's decision "all in Docker Compose"):** the `app` service of `docker-compose.yml` runs the backend as a container whose image also contains the built Angular app (multi-stage `Dockerfile`; the Angular output is Spring's static resources), so frontend and API share **one origin**, `http://localhost:8080`: no CORS, same session cookie. `docker compose up -d --build` starts `db` and `app`; both ports are bound to `127.0.0.1` only. `docker compose up -d db` keeps the development setup working. The container takes its configuration from `backend/.env` (`env_file`, raw) plus the datasource URL pointing at `db`; no secrets in the image. The image holds two builds of the Angular app (step 12): the normal build for everyone without a full session (it has the login page) and the full build for full sessions, at the same URLs (architecture.md → "Normal and full build"). Spring serves the session's `index.html` for paths that are not files, so deep links work; `/api/**` is never shadowed (an unknown API path is still the bare 404, and without a session a bare 401). The session cookie stays `Secure`: browsers accept it on `http://localhost`.
+- **Demo mode (step 19, Feature 10):** a separate image `pmdb-app-demo` with its own throwaway database, started only by `docker compose --profile demo up -d --build db-demo app-demo` (`127.0.0.1:8081`). Plain `docker compose up -d [--build]` starts only `db` and `app` as before. The real image contains no demo code, text, data or file.
 - **Database persistence:** `docker-compose.yml` uses a **named volume** (`pmdb-pgdata:/var/lib/postgresql/data`), so data survives `docker compose down` and container rebuilds. Only `docker compose down -v` would delete it.
 
 ### Configuration & secrets
@@ -611,6 +612,39 @@ Checked for step 18 (2026-11-22):
 ### As built (step 18)
 - **The trailer's Unknown tick in every form (review R100, the user's choice):** the trailer row has the Unknown tick wherever the entry form shows it: Add by hand, the entry page's edit form and the quick fill (`offerUnknown` in every mode), not only in the add flow. Unknown is a valid trailer state everywhere else, and the tick keeps every row's slots aligned; the rest of the edit form's behaviour is unchanged.
 
+## Feature 10: Demo mode (step 19)
+A demo copy of the app to click through, built the way Docker builds the real one, without touching the real data. **Status: design, waiting for the user's approval** (decisions Z1 and Z2 below are open).
+
+### What it is
+- **Its own image and its own database.** `docker compose --profile demo up -d --build db-demo app-demo` starts the demo next to the real app: `app-demo` (container `pmdb-demo-app`, image `pmdb-app-demo`, Dockerfile target `runtime-demo`) on `127.0.0.1:${DEMO_PORT:-8081}`, and `db-demo` (container `pmdb-demo-db`, not published to the host). Both are under the compose profile `demo`, so plain `docker compose up -d` and `up -d --build` start only `db` and `app`, as before; `app` names its Dockerfile target (`runtime`) explicitly, and the demo stages come before `runtime` in the Dockerfile, so a plain `docker build .` still builds the real image.
+- **Fresh data every start** (decision Z1): `db-demo` keeps its data on a `tmpfs`, no named volume, so nothing can ever mix with `pmdb-pgdata` and every start is a new database. Neither demo service restarts on its own (`restart: "no"`). Stopping: `docker compose --profile demo stop app-demo db-demo` (or `rm -sf app-demo db-demo`).
+- **Its own configuration:** `app-demo` reads only the committed `docker/demo.env` (fixed demo Postgres credentials and the BCrypt hashes of the two demo passwords; the file says these are throwaway values, not secrets), never `backend/.env`, and its datasource points at `db-demo`. TMDB is optional: without a key the demo has manual entries only; `TMDB_API_KEY` from the shell (compose interpolation, so also a root `.env` that defines it) gives it the real TMDB, read only, and whatever it adds lands in the demo DB.
+- **Startup guard:** the demo backend refuses to start unless both configured hashes match the demo passwords (BCrypt `matches` with the two demo passwords, not a string compare), so the demo image can never run with the real configuration by mistake. The real backend has no such guard and no demo code at all.
+- **Reachable only through Docker:** nothing else starts a demo backend. The demo frontend builds (`npm run build:demo`, `build:full-demo`) exist for the checks; only the `runtime-demo` image serves them.
+
+### What the demo adds
+- **Login shortcuts** above the password field, in one row: **Normal**, **Full (hidden)** and **Unauthenticated**. Each fills the password field and then submits through the normal login (the same request, the same rate limit, the page reload after a login): Normal and Full with their demo passwords, Unauthenticated with a wrong password, so the error and, after several clicks, the rate limit are visible (the limit is the real one: once reached, Normal and Full wait too). The demo passwords are shown as text under the buttons (decision Z2).
+- **"Demo" label** on the login page and in the toolbar (always shown), so it is obvious which app this is.
+- **Demo menu** in the toolbar (only when logged in), the place for demo helpers. Starts with:
+  - **Reset data:** wipes the library (entries, labels, actors, composers, saved searches; the field definitions, Flyway's history and the sessions stay) and seeds again, then loads the page again. Keeps the current session.
+  - **Log out:** the normal logout.
+  - **Expire session:** ends the current session as if its 8 hours had run out (sets its expiry to now), then loads the page again, so the app shows what an expired session looks like.
+- **Demo endpoints** under `/api/demo/**` (behind the session like every `/api` path, both modes): `POST /api/demo/reset` and `POST /api/demo/session/expire`, each 204 without a body, so a normal session learns nothing about hidden rows from them.
+
+### Test data
+- Seeded at startup of `app-demo`, **only into an empty database** (no entry, live or trashed), from the committed demo export file `src/demo/resources/demo/seed.json` (the app's own export format, file version 4, the newest), read like an import request and imported through the existing import (`ImportService.importFile`) as a **full** session. So the seed follows the schema: a demo-profile test fails if the file stops importing.
+- The export format has no trash, so a companion file `src/demo/resources/demo/seed-trash.json` lists the seed positions that are moved to the trash after the import (the normal delete, full session).
+- Content (a few dozen entries, enough for paging, sorting and search): movies and series; Watched, Want to watch and Watching; series with seasons and episode progress (an open watchthrough); ratings; Unknown values; tags, genres, composers, actors with roles and pictures, trailers, posters (TMDB image paths); entries with open tasks (fields left empty); some entries in the trash; **hidden data**: hidden entries, a hidden tag, a hidden genre and a hidden actor, so Normal vs Full shows the difference at once.
+
+### Where the code lives: demo-only sources
+- **Frontend:** `*.demo.*` files, each next to a normal stand-in with the same API that renders nothing (like the `.full` files). Two Angular configurations wire them: `demo` (the normal build plus the demo files) and `full-demo` (the full build plus the demo files). Angular replaces a `fileReplacements` list when configurations are combined, so `full-demo` repeats the full list, and the architecture check proves it is exactly the full list plus the demo list. The real builds never compile a demo file, shared code never names the demo mode, and the build check fails on any demo marker in the real builds. Inside the demo image the "Normal and full build" rules still hold for the two demo builds; the only full-mode text in the demo's normal build is the demo's own login button ("Full (hidden)"), allowlisted for the demo builds only.
+- **Backend:** `backend/src/demo/java` and `src/demo/resources` (demo tests in `src/demo-test/java`), added only by the Maven profile `demo`, which only the demo Dockerfile target and the demo-profile test run (`./mvnw test -Pdemo`) use. The real jar has no demo class and no demo file, checked in the real Docker build and by a test of the normal run. Demo code follows the same layer rules (it sits in the layer packages; `ArchitectureTest` covers it in the demo-profile run), and `HiddenModeLeakTest` covers the demo endpoints in that run.
+- Details: [architecture.md](architecture.md) → "Demo build".
+
+### Decisions to ask the user (with the design approval)
+- **Z1:** `tmpfs` (fresh database every start) or a demo volume (kept until Reset data). Suggestion: `tmpfs`; Reset data gives a fresh start without a restart.
+- **Z2:** show the demo passwords as text on the demo login page. Suggestion: yes, it's a demo.
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").
@@ -646,6 +680,7 @@ Checked for step 18 (2026-11-22):
 16. **Trailer:** Feature 7 (migration V7, the TRAILER field, TMDB videos, the trailer overlay on the form, preview, comparison screen and detail page, security headers, export file version 4).
 17. **UI rework:** Feature 8 (one library page with title search, Advanced panel, quick filters and the add dialog; top bar Library, Tasks, More, Logout).
 18. **UI restyle ("Cinema night"):** Feature 9 (dark amber theme, sliding controls, list / card switch with posters, the add dialog with Check and Preview steps, Tasks page without the filter bar). Design approved 2026-11-22 (decisions U6–U9, Q1).
+19. **Demo mode:** Feature 10 (the `demo` compose profile with `db-demo` / `app-demo`, the demo image with the demo frontend configurations and the backend `demo` Maven profile, the login shortcuts, the Demo menu, the seed export file).
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.

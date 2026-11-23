@@ -5,15 +5,27 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** no planned step left: steps 1 to 18 are done. Ideas for later: [future-features.md](future-features.md); build none unless the user asks. Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** step 19 (demo mode): design written into plan.md (Feature 10), architecture.md ("Demo build") and build-steps.md; **waiting for the user's approval and decisions Z1, Z2** before any code. Then 19.1. Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
   - Step 18: one subagent per sub-task (or a few small consecutive sub-tasks together) with the model and effort listed per sub-task in build-steps.md; the coordinator runs 18.2 to 18.15 without stopping and stops at the review 18.16 (user's choice, 2026-11-22)
+  - Step 19: one subagent per sub-task (or a few small consecutive sub-tasks of the same model together) with the model and effort listed per sub-task in build-steps.md: opus, high for 19.1 to 19.3; sonnet, medium for 19.4 to 19.7; 19.8 by the coordinator (the user's prompt, 2026-11-23)
 
 ## Checklist
 
 Steps 1 to 18 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 19: Demo mode
+- [ ] 19.0 Design approved by the user, decisions Z1 (tmpfs or volume) and Z2 (passwords as text) answered
+- [ ] 19.1 Frontend demo configurations, slots, architecture and build check rules (opus, high)
+- [ ] 19.2 Backend demo source folder, Maven profile, Dockerfile demo target, ArchitectureTest and leak test coverage (opus, high)
+- [ ] 19.3 Startup guard, no demo in the real jar and builds (opus, high)
+- [ ] 19.4 Compose services `db-demo` / `app-demo`, `docker/demo.env` (sonnet, medium)
+- [ ] 19.5 Seed export file, seeding and reset, import test (sonnet, medium)
+- [ ] 19.6 Login buttons and the Demo menu (sonnet, medium)
+- [ ] 19.7 Docs (sonnet, medium)
+- [ ] 19.8 Manual check with the demo (coordinator)
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
@@ -56,6 +68,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 59 (step 19 design; coordinator, opus):** from `docs/prompts/feature-demo-mode.md`. Design written (plan.md Feature 10, architecture.md "Demo build", build-steps.md step 19), nothing built. Adjustment to the prompt: two demo Angular configurations, `demo` and `full-demo`, because Angular replaces (does not merge) `fileReplacements` when configurations are combined; the architecture check proves `full-demo` = full + demo. Sub-task split as in the prompt, reordered so the seed (with the reset endpoint) comes before the login buttons and the menu, plus 19.8 for the manual check. Waiting for approval and Z1 / Z2.
 - **Session 58 (step 18.18, docs as built, full suites, archive; sonnet):** review wave 4 (R93–R95) applied; plan.md and architecture.md no longer say "planned" or "being built" for step 18; one dev server at a time noted in commands.md and CLAUDE.md. Step 18 (checklist, notes, description, review file, prompt) archived. Full suites green: backend `./mvnw test` 583 tests, 0 failures, 5 skipped; frontend `npm test -- --watch=false`: architecture check (183 files), normal 772 passed + 29 skipped, full 788 passed + 13 skipped, both production builds, build check (43 normal and 43 full files, 24 only in full).
 
 All notes (sessions 1 to 57) are in [progress-archive.md](archive/progress-archive.md).
