@@ -2,3 +2,4 @@
 # so its rules always cover the demo code (com.pmdb.TestSupplement; docs/architecture.md → "Demo build").
 com.pmdb.controller.DemoController
 com.pmdb.service.DemoService
+com.pmdb.security.DemoPasswordGuard

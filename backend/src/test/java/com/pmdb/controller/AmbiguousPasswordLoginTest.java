@@ -13,6 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,12 +32,15 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Review R38: both hashes are of the same password (two BCrypt hashes of one password are different strings, so the
  * startup check lets them through). That password is refused exactly like a wrong one, and only the server log says
- * why. Its own context, because the hashes differ from {@code application.properties}.
+ * why. Its own context, because the hashes differ from {@code application.properties}. Not in a profile run whose
+ * startup guard accepts only hashes of two given different passwords ({@code pmdb.demo}; docs/architecture.md →
+ * "Demo build"): the configuration this test needs can never start there.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
+@DisabledIfSystemProperty(named = "pmdb.demo", matches = "true")
 class AmbiguousPasswordLoginTest {
 
 	private static final String SAME_PASSWORD = "same-test-password-for-both";

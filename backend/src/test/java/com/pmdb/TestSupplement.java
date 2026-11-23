@@ -37,9 +37,22 @@ public final class TestSupplement {
 	 */
 	public static final String PROFILE_CLASSES = "test-supplement/profile-classes.txt";
 
+	/**
+	 * The login passwords of the profile's run (map: {@code normal = ...}, {@code full = ...}), used by
+	 * {@code AuthTestSupport} instead of the shared test passwords.
+	 */
+	public static final String PASSWORDS = "test-supplement/passwords.txt";
+
+	/**
+	 * Spring properties the profile's run loads over {@code src/test/resources/application.properties} (the hashes
+	 * behind {@link #PASSWORDS}). Not read by this class: the profile points {@code spring.config.additional-location}
+	 * at it (pom.xml).
+	 */
+	public static final String AUTH_PROPERTIES = "test-supplement/auth.properties";
+
 	/** Every supplement resource (none of them may exist without the profile). */
 	public static final List<String> ALL = List.of(WRITE_ENDPOINT_TESTS, GUARDED_REPOSITORIES, UNGUARDED_REPOSITORIES,
-			PROFILE_CLASSES);
+			PROFILE_CLASSES, PASSWORDS, AUTH_PROPERTIES);
 
 	private TestSupplement() {
 	}

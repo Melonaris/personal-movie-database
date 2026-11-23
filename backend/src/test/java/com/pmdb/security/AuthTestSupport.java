@@ -2,17 +2,25 @@ package com.pmdb.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.pmdb.TestSupplement;
 import jakarta.servlet.http.Cookie;
+import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-/** The dummy passwords behind the test hashes in {@code src/test/resources/application.properties}. */
+/**
+ * The dummy passwords behind the test hashes in {@code src/test/resources/application.properties}. A build profile
+ * that brings hashes of its own (docs/architecture.md → "Demo build") supplies their passwords as a test supplement
+ * ({@link TestSupplement#PASSWORDS}); then those are used.
+ */
 public final class AuthTestSupport {
 
-	public static final String NORMAL_PASSWORD = "normal-test-password";
+	private static final Map<String, String> SUPPLEMENT = TestSupplement.merged(Map.of(), TestSupplement.PASSWORDS);
 
-	public static final String FULL_PASSWORD = "full-test-password";
+	public static final String NORMAL_PASSWORD = SUPPLEMENT.getOrDefault("normal", "normal-test-password");
+
+	public static final String FULL_PASSWORD = SUPPLEMENT.getOrDefault("full", "full-test-password");
 
 	private AuthTestSupport() {
 	}

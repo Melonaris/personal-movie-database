@@ -254,12 +254,15 @@
 						</executions>
 					</plugin>
 					<plugin>
-						<!-- tells the shared tests that this is the demo run (ArchitectureTest checks the demo classes are there) -->
+						<!-- tells the shared tests that this is the demo run (ArchitectureTest checks the demo classes are there),
+						     and loads the demo hashes over the shared test hashes: the demo's startup guard
+						     (DemoPasswordGuard) refuses any other hashes -->
 						<groupId>org.apache.maven.plugins</groupId>
 						<artifactId>maven-surefire-plugin</artifactId>
 						<configuration>
 							<systemPropertyVariables>
 								<pmdb.demo>true</pmdb.demo>
+								<spring.config.additional-location>classpath:/test-supplement/auth.properties</spring.config.additional-location>
 							</systemPropertyVariables>
 						</configuration>
 					</plugin>

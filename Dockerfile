@@ -21,6 +21,11 @@ COPY backend/src src
 COPY --from=frontend /frontend/dist/frontend/browser/ src/main/resources/frontend/normal/
 COPY --from=frontend /frontend/dist/frontend-full/browser/ src/main/resources/frontend/full/
 RUN ./mvnw -B -q -DskipTests package && cp target/backend-0.0.1-SNAPSHOT.jar /app.jar
+# No demo in the real jar (docs/architecture.md → "Demo build"): the build fails on any entry whose path contains "demo",
+# ignoring case, and lists them. The first check proves the listing is the real jar's (an empty listing passes nothing).
+RUN jar tf /app.jar > /tmp/jar-entries \
+	&& grep -qx 'BOOT-INF/classes/com/pmdb/BackendApplication.class' /tmp/jar-entries \
+	&& if grep -i demo /tmp/jar-entries; then echo "The real jar has demo entries (listed above)." >&2; exit 1; fi
 
 # Demo stages (docs/architecture.md → "Demo build"): built only for the target runtime-demo (BuildKit builds only the
 # stages a target needs). They come before runtime, so the last stage, and with it a plain `docker build .`, stays the
