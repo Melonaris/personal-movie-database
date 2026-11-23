@@ -1,5 +1,5 @@
 const FOCUSABLE = [
-  'input:not([disabled]):not([type=hidden])',
+  'input:not([disabled])',
   'textarea:not([disabled])',
   'select:not([disabled])',
   'button:not([disabled])',
