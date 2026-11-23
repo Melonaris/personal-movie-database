@@ -59,7 +59,6 @@ const isPresent = (o: SegmentedOption): boolean => o.present !== false;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './segmented-control.component.html',
   styleUrl: './segmented-control.component.scss',
-  host: { '(window:resize)': 'measure()' },
 })
 export class SegmentedControlComponent<T extends string = string> {
   readonly options = input.required<SegmentedOption<T>[]>();
@@ -87,6 +86,8 @@ export class SegmentedControlComponent<T extends string = string> {
   private presentBefore: ReadonlySet<T> | null = null;
   private readonly timers = new Map<T, ReturnType<typeof setTimeout>>();
   private resizeObserver: ResizeObserver | null = null;
+  /** The window's resize listener, only where there is no `ResizeObserver`. */
+  private windowResize: (() => void) | null = null;
   private destroyed = false;
 
   /** The options in the DOM: the present ones and those still collapsing. */
@@ -133,6 +134,7 @@ export class SegmentedControlComponent<T extends string = string> {
       this.destroyed = true;
       this.timers.forEach((t) => clearTimeout(t));
       this.resizeObserver?.disconnect();
+      if (this.windowResize) window.removeEventListener('resize', this.windowResize);
     });
   }
 
@@ -223,7 +225,13 @@ export class SegmentedControlComponent<T extends string = string> {
 
   /** A button that changes size (a font that loads, a label that changes, a parent that shows it) is measured again. */
   private observe(): void {
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') {
+      if (!this.windowResize) {
+        this.windowResize = () => this.measure();
+        window.addEventListener('resize', this.windowResize);
+      }
+      return;
+    }
     this.resizeObserver ??= new ResizeObserver(() => this.measure());
     this.resizeObserver.disconnect();
     for (const button of this.buttons()) this.resizeObserver.observe(button);

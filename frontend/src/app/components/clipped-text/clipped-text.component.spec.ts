@@ -69,7 +69,7 @@ describe('ClippedTextComponent', () => {
     expect(host().cuts).toEqual([true, false]);
   });
 
-  it('is measured again on resize, emitting only changes', async () => {
+  it('without a ResizeObserver, is measured again on window resize, emitting only changes', async () => {
     await create('The Wire'); // 80
     box.width = 60;
     window.dispatchEvent(new Event('resize'));
@@ -99,6 +99,9 @@ describe('ClippedTextComponent', () => {
       expect(observed).toEqual([el()]);
       box.width = 50;
       notify();
+      expect(host().cuts).toEqual([true]);
+      box.width = 200;
+      window.dispatchEvent(new Event('resize')); // the observer does the measuring, not the window
       expect(host().cuts).toEqual([true]);
     } finally {
       vi.unstubAllGlobals();

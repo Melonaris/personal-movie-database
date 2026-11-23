@@ -137,7 +137,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** the observer on the host already fires when the box changes width (which a window resize causes); the window listener adds one more layout read per title on every resize event (up to 100 rows plus the Tasks list).
 - **Fix:** listen to the window only where `ResizeObserver` is missing; the spec's resize case moves to the observer. (The segmented control has the same pair; there the natural widths don't depend on the window either, so its window listener can go too: plausible, check the pill after a zoom.)
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: applied (the window's resize listener only where there is no ResizeObserver, in clipped-text and the segmented control)
 
 ---
 

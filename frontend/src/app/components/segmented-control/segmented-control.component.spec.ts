@@ -271,7 +271,7 @@ describe('SegmentedControlComponent', () => {
       expect(pill().style.width).toBe('70px');
     });
 
-    it('is measured again on resize', async () => {
+    it('without a ResizeObserver, is measured again on window resize', async () => {
       const widths = stubWidths();
       await create((h) => h.value.set('watchlist'));
       expect(pill().style.left).toBe('30px');
