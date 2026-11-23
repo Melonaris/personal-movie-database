@@ -1,25 +1,173 @@
-.field-filter {
-  flex-wrap: wrap;
-  margin-bottom: 16px;
+// The Tasks page and Quick fill (plan.md → Feature 9 "Tasks page"): tokens only; the moves are motion tokens (`none` and
+// 0 ms under reduced motion).
+.error {
+  color: var(--mat-sys-error);
 }
 
 .summary,
 .fill-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
+.total {
+  color: var(--pmdb-text-secondary);
+}
+
+.quick-fill mat-icon {
+  margin-right: 4px;
+}
+
+.empty {
+  color: var(--pmdb-text-secondary);
+}
+
+// --- the inbox ----------------------------------------------------------------------------------------------------
+
+.task-list,
 .missing {
-  color: var(--mat-sys-error);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.position {
-  color: var(--mat-sys-on-surface-variant);
-  margin: 0;
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-raised);
+}
+
+.poster-link {
+  display: block;
+  flex: none;
+  line-height: 0;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: var(--pmdb-weight-medium);
+}
+
+.title {
+  display: block;
+  min-width: 0;
+  color: var(--pmdb-text-title);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--pmdb-amber);
+  }
+}
+
+app-clipped-text {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// A missing field: a dashed amber chip (the label says what, so it never relies on colour alone).
+.missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 1px 8px;
+  border: 1px dashed var(--pmdb-chip-missing-border);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-chip-missing-bg);
+  color: var(--pmdb-amber);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .refresh {
+  flex: none;
+}
+
+// --- Quick fill ---------------------------------------------------------------------------------------------------
+
+.position {
+  margin: 0 0 6px;
+  color: var(--pmdb-text-secondary);
+}
+
+.fill-track {
   margin-bottom: 16px;
+}
+
+.fill-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  h3 {
+    margin: 0 0 8px;
+  }
+}
+
+.fill-title {
+  min-width: 0;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pmdb-text-title);
+}
+
+.done-mark {
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+  color: var(--pmdb-amber);
+  font-variation-settings: 'FILL' 1;
+  animation: done-pop var(--pmdb-motion-pop) var(--pmdb-ease-slide);
+}
+
+@keyframes done-pop {
+  from {
+    opacity: 0;
+    transform: var(--pmdb-move-pop);
+  }
+}
+
+@media (max-width: 599px) {
+  .task-row {
+    flex-wrap: wrap;
+  }
+
+  .refresh {
+    margin-left: 58px;
+  }
 }

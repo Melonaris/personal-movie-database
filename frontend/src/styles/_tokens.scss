@@ -45,6 +45,10 @@
   --pmdb-focus-ring: 0 0 0 3px var(--pmdb-glow);
   --pmdb-hover-shadow: 0 4px 14px var(--pmdb-glow-strong);
 
+  // A missing field's chip on the Tasks page (step 18.12): dashed amber outline, a faint amber fill
+  --pmdb-chip-missing-bg: rgba(245, 185, 66, 0.08);
+  --pmdb-chip-missing-border: var(--pmdb-amber);
+
   // Status pills (Watched only on the add flow's Preview card; the library shows no Watched pill)
   --pmdb-pill-watching-bg: #3a2f12;
   --pmdb-pill-watching-text: var(--pmdb-amber);

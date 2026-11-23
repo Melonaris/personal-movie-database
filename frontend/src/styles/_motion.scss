@@ -10,6 +10,7 @@
   --pmdb-motion-base: 180ms;
   --pmdb-motion-slow: 300ms;
   --pmdb-motion-slide: 320ms;
+  --pmdb-motion-pop: 420ms; // the check mark at the end of Quick fill
   --pmdb-ease-slide: cubic-bezier(0.3, 1.4, 0.5, 1); // the segmented control's pill
   --pmdb-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
@@ -21,6 +22,7 @@
   --pmdb-move-dialog-enter: translateY(16px); // the add dialog rises in (step 18.8)
   --pmdb-move-step-forward: translateX(16px); // the add dialog's next step slides in from the right
   --pmdb-move-step-back: translateX(-16px); // and a step back from the left
+  --pmdb-move-pop: scale(0.4); // the Quick fill check mark pops in from small
 
   // The segmented control's options that appear and disappear (step 18.4): appearing, the width grows, then the label
   // fades and rises in (after the label delay); disappearing, the label fades out first, then the width collapses
@@ -38,6 +40,7 @@
     --pmdb-motion-base: 0ms;
     --pmdb-motion-slow: 0ms;
     --pmdb-motion-slide: 0ms;
+    --pmdb-motion-pop: 0ms;
 
     --pmdb-move-button-hover: none;
     --pmdb-move-card-hover: none;
@@ -47,6 +50,7 @@
     --pmdb-move-dialog-enter: none;
     --pmdb-move-step-forward: none;
     --pmdb-move-step-back: none;
+    --pmdb-move-pop: none;
 
     --pmdb-motion-segment-width: 0ms;
     --pmdb-motion-segment-label: 0ms;

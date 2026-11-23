@@ -1,39 +1,46 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatListModule } from '@angular/material/list';
+import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { catchError, EMPTY, Subject, switchMap } from 'rxjs';
+import { ClippedTextComponent } from '../../components/clipped-text/clipped-text.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { PosterComponent } from '../../components/poster/poster.component';
+import { ProgressTrackComponent } from '../../components/progress-track/progress-track.component';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
-import { Task, TaskFieldCount, TaskQuery } from '../../models/task.model';
+import { Task, TaskQuery } from '../../models/task.model';
 import { FieldService } from '../../services/field.service';
 import { TaskService } from '../../services/task.service';
 import { failureMessage } from '../../utils/api-error';
 import { errorsOf, fieldValuesOf } from '../../utils/field-values';
 
 /**
- * The task inbox: how many entries miss each field (a field filters the list), the tasks with their missing fields,
- * and a quick-fill mode that shows one task after another with only its missing fields: Save → next, Skip → next.
- * Entries with a TMDB id offer "Refresh from TMDB" (the comparison screen), so TMDB can fill what it knows.
+ * The task inbox: the tasks with their missing fields as chips (the per-field filter bar is gone since step 18; the
+ * API keeps its `field` parameter and counts), and a quick-fill mode that shows one task after another with only its
+ * missing fields: Save → next, Skip → next. Entries with a TMDB id offer "Refresh from TMDB" (the comparison screen),
+ * so TMDB can fill what it knows.
  *
  * The quick-fill walks the task list by position: a task that is done disappears from the list, so the next one moves
- * up to the same position; a skipped task, or a partly answered one still in the (filtered) list, stays, so the position
- * moves on past it.
+ * up to the same position; a skipped task, or a partly answered one still in the list, stays, so the position moves
+ * on past it.
  */
 @Component({
   selector: 'app-tasks-page',
   imports: [
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
-    MatListModule,
+    MatIconModule,
     MatPaginatorModule,
+    MatTooltipModule,
+    ClippedTextComponent,
     EntryFormComponent,
     ItemBadgeComponent,
+    PosterComponent,
+    ProgressTrackComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tasks.page.html',
@@ -46,10 +53,8 @@ export class TasksPage implements OnInit {
   protected readonly fields = this.fieldService.fields;
 
   /** The inbox. */
-  readonly field = signal<string | null>(null);
   readonly page = signal(0);
   readonly size = signal(50);
-  readonly counts = signal<TaskFieldCount[]>([]);
   readonly tasks = signal<Task[]>([]);
   readonly total = signal(0);
   readonly loaded = signal(false);
@@ -60,6 +65,8 @@ export class TasksPage implements OnInit {
   readonly current = signal<Task | null>(null);
   /** Open tasks in the quick-fill's list, including skipped ones (they keep their positions). */
   readonly fillTotal = signal(0);
+  /** The first task of the quick-fill, or the next one, is loading (so the end text doesn't flash). */
+  readonly fillLoading = signal(false);
   readonly busy = signal(false);
   readonly errors = signal<FieldErrors>({});
   protected readonly currentValues = computed(() => {
@@ -78,7 +85,6 @@ export class TasksPage implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe((inbox) => {
-        this.counts.set(inbox.fields);
         this.tasks.set(inbox.items);
         this.total.set(inbox.total);
         this.loaded.set(true);
@@ -89,6 +95,7 @@ export class TasksPage implements OnInit {
         takeUntilDestroyed(),
       )
       .subscribe((inbox) => {
+        this.fillLoading.set(false);
         this.current.set(inbox.items[0] ?? null);
         this.fillTotal.set(inbox.total);
         this.errors.set({});
@@ -98,6 +105,7 @@ export class TasksPage implements OnInit {
   private load(query: TaskQuery) {
     return this.taskService.list(query).pipe(
       catchError((err: unknown) => {
+        this.fillLoading.set(false);
         this.error.set(
           failureMessage(err, this.position() === null ? 'Could not load the tasks.' : 'Could not load the next task.'),
         );
@@ -113,13 +121,7 @@ export class TasksPage implements OnInit {
 
   reload(): void {
     this.error.set(null);
-    this.inboxRequests.next({ field: this.field(), page: this.page(), size: this.size() });
-  }
-
-  setField(key: string | null): void {
-    this.field.set(key);
-    this.page.set(0);
-    this.reload();
+    this.inboxRequests.next({ page: this.page(), size: this.size() });
   }
 
   onPage(event: PageEvent): void {
@@ -132,8 +134,20 @@ export class TasksPage implements OnInit {
     return this.fieldService.field(key)?.label ?? key;
   }
 
-  protected missingText(task: Task): string {
-    return task.missingFields.map((k) => this.label(k)).join(', ');
+  /** The entries whose title is cut in the list (their link carries the tooltip). */
+  private readonly cutTitles = signal<ReadonlySet<string>>(new Set());
+
+  protected isCut(id: string): boolean {
+    return this.cutTitles().has(id);
+  }
+
+  protected setCut(id: string, cut: boolean): void {
+    this.cutTitles.update((ids) => {
+      const next = new Set(ids);
+      if (cut) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -148,13 +162,11 @@ export class TasksPage implements OnInit {
   private showTaskAt(position: number): void {
     this.position.set(position);
     this.error.set(null);
-    this.fillRequests.next({ field: this.field(), page: position, size: 1 });
+    this.fillLoading.set(true);
+    this.fillRequests.next({ page: position, size: 1 });
   }
 
-  /**
-   * Saves the answered fields; a task that is still in the list stays, so move past it. With a field filter, the
-   * task stays only while it still misses that field; without one, while it misses any field.
-   */
+  /** Saves the answered fields; a task that still misses a field is still in the list, so move past it. */
   save(request: EntryRequest): void {
     const task = this.current();
     const position = this.position();
@@ -169,9 +181,7 @@ export class TasksPage implements OnInit {
     this.taskService.complete(task.entry.id, request).subscribe({
       next: (left) => {
         this.busy.set(false);
-        const field = this.field();
-        const stays = field ? left.missingFields.includes(field) : left.missingFields.length > 0;
-        this.showTaskAt(stays ? position + 1 : position);
+        this.showTaskAt(left.missingFields.length > 0 ? position + 1 : position);
       },
       error: (err: unknown) => {
         this.busy.set(false);
@@ -190,6 +200,7 @@ export class TasksPage implements OnInit {
   stopQuickFill(): void {
     this.position.set(null);
     this.current.set(null);
+    this.fillLoading.set(false);
     this.errors.set({});
     this.reload();
   }

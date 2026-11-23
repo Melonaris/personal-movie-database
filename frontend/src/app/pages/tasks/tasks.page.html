@@ -3,37 +3,47 @@
   @if (error(); as message) {
     <p class="error" role="alert">{{ message }}</p>
   }
-  @if (counts().length) {
-    <mat-button-toggle-group class="field-filter" [value]="field()" (change)="setField($event.value)" aria-label="Missing field">
-      <mat-button-toggle [value]="null" data-field="all">All</mat-button-toggle>
-      @for (c of counts(); track c.key) {
-        <mat-button-toggle [value]="c.key" [attr.data-field]="c.key">{{ label(c.key) }} · {{ c.count }}</mat-button-toggle>
-      }
-    </mat-button-toggle-group>
-  }
   @if (loaded()) {
     @if (total()) {
       <div class="summary">
         <span class="total">{{ total() === 1 ? '1 entry needs input' : total() + ' entries need input' }}</span>
-        <button mat-flat-button type="button" class="quick-fill" (click)="startQuickFill()">Quick fill</button>
+        <button mat-flat-button type="button" class="quick-fill" (click)="startQuickFill()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">bolt</mat-icon>Quick fill
+        </button>
       </div>
     } @else {
       <p class="empty">No open tasks.</p>
     }
   }
-  <mat-list>
+  <ul class="task-list">
     @for (t of tasks(); track t.entry.id) {
-      <mat-list-item class="task-row" [attr.data-id]="t.entry.id">
-        <a matListItemTitle [routerLink]="['/entries', t.entry.id]">{{ t.entry.title }} <app-item-badge [item]="t.entry" /></a>
-        <span matListItemLine class="missing">Needs input: {{ missingText(t) }}</span>
+      <li class="task-row" [attr.data-id]="t.entry.id">
+        <a class="poster-link" [routerLink]="['/entries', t.entry.id]" tabindex="-1" aria-hidden="true">
+          <app-poster size="row" [path]="t.entry.posterPath" [title]="t.entry.title" />
+        </a>
+        <div class="body">
+          <span class="name">
+            <a
+              class="title"
+              [routerLink]="['/entries', t.entry.id]"
+              [matTooltip]="t.entry.title"
+              [matTooltipDisabled]="!isCut(t.entry.id)"
+              ><app-clipped-text [text]="t.entry.title" (cut)="setCut(t.entry.id, $event)"
+            /></a>
+            <app-item-badge [item]="t.entry" />
+          </span>
+          <ul class="missing" aria-label="Needs input">
+            @for (key of t.missingFields; track key) {
+              <li class="chip" [attr.data-missing]="key">{{ label(key) }}</li>
+            }
+          </ul>
+        </div>
         @if (t.entry.tmdbId) {
-          <a matListItemMeta mat-stroked-button class="refresh" [routerLink]="['/entries', t.entry.id, 'refresh']"
-            >Refresh from TMDB</a
-          >
+          <a mat-stroked-button class="refresh" [routerLink]="['/entries', t.entry.id, 'refresh']">Refresh from TMDB</a>
         }
-      </mat-list-item>
+      </li>
     }
-  </mat-list>
+  </ul>
   @if (total() > size()) {
     <mat-paginator
       [length]="total()"
@@ -53,10 +63,24 @@
   }
   @if (current(); as task) {
     <p class="position">Task {{ position()! + 1 }} of {{ fillTotal() }}</p>
-    <h3>{{ task.entry.title }} <app-item-badge [item]="task.entry" /></h3>
-    @if (task.entry.tmdbId) {
-      <a mat-stroked-button class="refresh" [routerLink]="['/entries', task.entry.id, 'refresh']">Refresh from TMDB</a>
-    }
+    <app-progress-track
+      class="fill-track"
+      label="Quick fill progress"
+      [value]="position()! + 1"
+      [max]="fillTotal()"
+      [text]="'Task ' + (position()! + 1) + ' of ' + fillTotal()"
+    />
+    <div class="fill-entry">
+      <app-poster size="row" [path]="task.entry.posterPath" [title]="task.entry.title" />
+      <div class="fill-title">
+        <h3>{{ task.entry.title }} <app-item-badge [item]="task.entry" /></h3>
+        @if (task.entry.tmdbId) {
+          <a mat-stroked-button class="refresh" [routerLink]="['/entries', task.entry.id, 'refresh']"
+            >Refresh from TMDB</a
+          >
+        }
+      </div>
+    </div>
     <app-entry-form
       [fields]="fields()"
       [type]="task.entry.type"
@@ -68,7 +92,10 @@
       (saved)="save($event)"
       (cancelled)="skip()"
     />
-  } @else if (!error()) {
-    <p class="done">No more tasks to fill in.</p>
+  } @else if (!error() && !fillLoading()) {
+    <p class="done">
+      <mat-icon class="done-mark" fontSet="material-symbols-outlined" aria-hidden="true">check_circle</mat-icon>
+      <span>No more tasks to fill in.</span>
+    </p>
   }
 }

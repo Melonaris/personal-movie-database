@@ -1,14 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { ClippedTextComponent } from '../../components/clipped-text/clipped-text.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { Entry } from '../../models/entry.model';
 import { Task, TaskInbox } from '../../models/task.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
-import { RATING } from '../../testing/test-fields';
 import { TasksPage } from './tasks.page';
 
 /** A task: the entry with `missing` set to MISSING in its field states. */
@@ -64,18 +65,59 @@ describe('TasksPage', () => {
   const heat = { ...normalEntry('1', 'Heat'), tmdbId: 949 };
   const ronin = normalEntry('2', 'Ronin');
 
-  it('lists the tasks with their missing fields and the counts per field, without any hidden trace', async () => {
+  it('lists the tasks with a chip per missing field, without any hidden trace', async () => {
     await render(NORMAL_FIELDS, inbox([task(heat, ['description', 'releaseDate']), task(ronin, ['description'])]));
     const rows = [...el().querySelectorAll('.task-row')];
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('Needs input: Description, Release date');
+    const chips = (row: Element) => [...row.querySelectorAll('.chip')].map((c) => c.textContent?.trim());
+    expect(chips(rows[0])).toEqual(['Description', 'Release date']);
+    expect(chips(rows[1])).toEqual(['Description']);
+    expect(rows[0].querySelector('.chip')?.getAttribute('data-missing')).toBe('description');
     expect(rows[0].querySelector('.refresh')?.getAttribute('href')).toBe('/entries/1/refresh');
     expect(rows[1].querySelector('.refresh')).toBeNull();
-    expect(el().querySelector('[data-field="description"]')?.textContent).toContain('Description · 2');
-    expect(el().querySelector('[data-field="releaseDate"]')?.textContent).toContain('Release date · 1');
+    expect(rows[0].querySelector('.title')?.getAttribute('href')).toBe('/entries/1');
+    expect(rows[0].querySelector('.title')?.textContent).toContain('Heat');
     expect(el().textContent).toContain('2 entries need input');
     expect(el().querySelector('.hidden-icon')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
+  });
+
+  it('the title link carries the tooltip only while the title is cut', async () => {
+    await render(NORMAL_FIELDS, inbox([task(heat, ['description'])]));
+    const link = fixture.debugElement.query(By.css('.task-row .title'));
+    const tooltip = link.injector.get(MatTooltip);
+    expect(tooltip.message).toBe('Heat');
+    expect(tooltip.disabled).toBe(true);
+    link.query(By.directive(ClippedTextComponent)).componentInstance.cut.emit(true);
+    fixture.detectChanges();
+    expect(tooltip.disabled).toBe(false);
+    link.query(By.directive(ClippedTextComponent)).componentInstance.cut.emit(false);
+    fixture.detectChanges();
+    expect(tooltip.disabled).toBe(true);
+  });
+
+  it('has no filter bar and no per-field counts, and always asks for all tasks', async () => {
+    await render(NORMAL_FIELDS, inbox([task(heat, ['description', 'releaseDate']), task(ronin, ['description'])]));
+    expect(el().querySelector('.field-filter')).toBeNull();
+    expect(el().querySelector('mat-button-toggle-group, [data-field]')).toBeNull();
+    expect(el().textContent).not.toMatch(/Description · d/);
+    expect(el().textContent).not.toContain('Release date · ');
+    page().onPage({ pageIndex: 1, pageSize: 25, length: 100, previousPageIndex: 0 });
+    const req = tasksRequest();
+    expect(req.request.params.has('field')).toBe(false);
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('size')).toBe('25');
+    req.flush(inbox([]));
+  });
+
+  it('shows a poster in every row and Quick fill as a primary button with the bolt icon', async () => {
+    await render(NORMAL_FIELDS, inbox([task({ ...heat, posterPath: '/h.jpg' }, ['description']), task(ronin, ['description'])]));
+    const rows = [...el().querySelectorAll('.task-row')];
+    expect(rows[0].querySelector('app-poster img')?.getAttribute('src')).toContain('/h.jpg');
+    expect(rows[1].querySelector('app-poster')).not.toBeNull();
+    const button = el().querySelector('.quick-fill')!;
+    expect(button.className).toContain('mat-mdc-unelevated-button');
+    expect(button.querySelector('mat-icon')?.textContent).toBe('bolt');
   });
 
   it('says so when there are no tasks', async () => {
@@ -89,23 +131,6 @@ describe('TasksPage', () => {
     expect(el().querySelector('.task-row .hidden-icon')).not.toBeNull();
   });
 
-  it('a field filters the list and starts again on the first page; the last request wins', async () => {
-    await render(NORMAL_FIELDS, inbox([task(heat, ['description', 'releaseDate']), task(ronin, ['description'])]));
-    page().onPage({ pageIndex: 1, pageSize: 50, length: 100, previousPageIndex: 0 });
-    tasksRequest().flush(inbox([]));
-    page().setField('releaseDate');
-    page().setField('description');
-    const [older, latest] = http.match((r) => r.url === '/api/tasks');
-    expect(latest.request.params.get('field')).toBe('description');
-    expect(latest.request.params.get('page')).toBe('0');
-    latest.flush(inbox([task(ronin, ['description'])]));
-    if (!older.cancelled) older.flush(inbox([task(heat, ['releaseDate'])]));
-    await fixture.whenStable();
-    expect(page().tasks().map((t) => t.entry.title)).toEqual(['Ronin']);
-    page().setField(null);
-    expect(tasksRequest().request.params.has('field')).toBe(false);
-  });
-
   it('quick fill shows one task with only its missing fields: save goes to the next one', async () => {
     await render(NORMAL_FIELDS, inbox([task(heat, ['description', 'releaseDate']), task(ronin, ['description'])]));
     el().querySelector<HTMLButtonElement>('.quick-fill')!.click();
@@ -115,7 +140,13 @@ describe('TasksPage', () => {
     await flush(req, inbox([task(heat, ['description', 'releaseDate'])], 2));
 
     expect(el().textContent).toContain('Task 1 of 2');
+    const track = el().querySelector('app-progress-track')!;
+    expect(track.getAttribute('role')).toBe('progressbar');
+    expect(track.getAttribute('aria-valuenow')).toBe('1');
+    expect(track.getAttribute('aria-valuemax')).toBe('2');
+    expect(el().querySelector('.fill-entry app-poster')).not.toBeNull();
     expect(el().querySelector('.refresh')).not.toBeNull();
+    expect(el().querySelector('.field-filter, mat-button-toggle-group')).toBeNull();
     expect(form().formFields().map((f) => f.key)).toEqual(['description', 'releaseDate']);
     form().set('description', { state: 'KNOWN', value: 'A heist' });
     form().set('releaseDate', { state: 'UNKNOWN' });
@@ -131,6 +162,16 @@ describe('TasksPage', () => {
     await flush(req, inbox([task(ronin, ['description'])], 1));
     expect(el().querySelector('h3')?.textContent).toContain('Ronin');
     expect(el().textContent).toContain('Task 1 of 1');
+    expect(el().querySelector('app-progress-track')?.getAttribute('aria-valuenow')).toBe('1');
+  });
+
+  it('the end text and its check mark wait until the next task has loaded', async () => {
+    await render(NORMAL_FIELDS, inbox([task(heat, ['description'])]));
+    page().startQuickFill();
+    fixture.detectChanges();
+    expect(el().querySelector('.done')).toBeNull();
+    await flush(tasksRequest(), inbox([], 0));
+    expect(el().querySelector('.done')).not.toBeNull();
   });
 
   it('a partly answered or skipped task stays, so quick fill moves past it', async () => {
@@ -152,31 +193,11 @@ describe('TasksPage', () => {
     expect(req.request.params.get('page')).toBe('2');
     await flush(req, inbox([], 2));
     expect(el().textContent).toContain('No more tasks to fill in.');
+    expect(el().querySelector('.done .done-mark')?.textContent).toBe('check_circle');
 
     el().querySelector<HTMLButtonElement>('.stop')!.click();
     await flush(tasksRequest(), inbox([task(heat, ['releaseDate']), task(ronin, ['description'])]));
     expect(el().querySelectorAll('.task-row').length).toBe(2);
-  });
-
-  it('with a field filter, a task that no longer misses that field leaves the list, so quick fill stays put', async () => {
-    await render([...NORMAL_FIELDS, RATING], inbox([task(heat, ['rating', 'description']), task(ronin, ['rating'])]));
-    page().setField('rating');
-    await flush(tasksRequest(), inbox([task(heat, ['rating', 'description']), task(ronin, ['rating'])]));
-    page().startQuickFill();
-    let req = tasksRequest();
-    expect(req.request.params.get('field')).toBe('rating');
-    await flush(req, inbox([task(heat, ['rating', 'description'])], 2));
-
-    form().set('rating', { state: 'KNOWN', value: 8 });
-    form().submit();
-    // the description is still missing, but Heat no longer misses a rating, so it left the filtered list
-    await flush(http.expectOne('/api/entries/1/fields'), { entry: heat, missingFields: ['description'] });
-    req = tasksRequest();
-    expect(req.request.params.get('field')).toBe('rating');
-    expect(req.request.params.get('page')).toBe('0');
-    await flush(req, inbox([task(ronin, ['rating'])], 1));
-    expect(el().querySelector('h3')?.textContent).toContain('Ronin');
-    expect(page().position()).toBe(0);
   });
 
   it('saving without any answer just skips, and a rejected answer stays on the task with the error', async () => {
