@@ -23,6 +23,8 @@ Only the database (development): `docker compose up -d db`. Data lives in the na
 - Tests: `./mvnw test` (needs Docker for Testcontainers); one class: `./mvnw -q test -Dtest=ClassName`. Test logs go to
   `target/surefire-reports/<class>-output.txt`; the console shows only the summary and the failures. Read a log file
   only when a test fails.
+- Demo profile (step 19): `./mvnw test -Pdemo` runs every test plus the demo tests with the demo sources compiled in
+  (architecture.md → "Demo build"); switching between the two runs needs no `clean`.
 
 ## Frontend
 - Dev servers: `cd frontend && npm start` (normal build) or `npm run start:full` (full build; full-mode UI only shows

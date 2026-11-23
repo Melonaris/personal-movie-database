@@ -1,0 +1,3 @@
+# The demo's write endpoints and the tests that cover them in normal mode with hidden data seeded, merged into
+# HiddenModeLeakTest.WRITE_ENDPOINT_TESTS in the demo run (com.pmdb.TestSupplement; docs/architecture.md → "Demo build").
+POST /api/demo/session/expire = com.pmdb.controller.DemoControllerTest#expireInNormalModeWithHiddenDataSeededSaysNothingAndTouchesNothingElse

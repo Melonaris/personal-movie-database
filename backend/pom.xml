@@ -147,6 +147,33 @@
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
 			<plugin>
+				<!-- The compiler removes the classes of a source folder that is gone, but copied resources stay in target/:
+				     after a -Pdemo run, a run without it would still see the demo's resources. So every build starts without
+				     them (the demo profile copies them again later); docs/architecture.md → "Demo build". -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-clean-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>remove-profile-resources</id>
+						<phase>initialize</phase>
+						<goals>
+							<goal>clean</goal>
+						</goals>
+						<configuration>
+							<excludeDefaultDirectories>true</excludeDefaultDirectories>
+							<filesets>
+								<fileset>
+									<directory>${project.build.outputDirectory}/demo</directory>
+								</fileset>
+								<fileset>
+									<directory>${project.build.testOutputDirectory}/test-supplement</directory>
+								</fileset>
+							</filesets>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
 				<!-- Test logs (Spring, Flyway, Testcontainers) go to target/surefire-reports/<class>-output.txt instead of
 				     the console, so a run prints only the per-class summary and the failures. Log levels are unchanged:
 				     the tests that check logs for leaked secrets still see everything production would log. -->
@@ -159,5 +186,86 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!-- The demo build (docs/architecture.md → "Demo build"): adds the demo sources and resources (src/demo) and the
+		     demo tests (src/demo-test). Only the Dockerfile's demo target and the demo test run (./mvnw test -Pdemo) use
+		     it; without -Pdemo nothing of it is compiled, tested or packaged. -->
+		<profile>
+			<id>demo</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>build-helper-maven-plugin</artifactId>
+						<executions>
+							<execution>
+								<id>demo-sources</id>
+								<phase>generate-sources</phase>
+								<goals>
+									<goal>add-source</goal>
+								</goals>
+								<configuration>
+									<sources>
+										<source>src/demo/java</source>
+									</sources>
+								</configuration>
+							</execution>
+							<execution>
+								<id>demo-resources</id>
+								<phase>generate-resources</phase>
+								<goals>
+									<goal>add-resource</goal>
+								</goals>
+								<configuration>
+									<resources>
+										<resource>
+											<directory>src/demo/resources</directory>
+										</resource>
+									</resources>
+								</configuration>
+							</execution>
+							<execution>
+								<id>demo-test-sources</id>
+								<phase>generate-test-sources</phase>
+								<goals>
+									<goal>add-test-source</goal>
+								</goals>
+								<configuration>
+									<sources>
+										<source>src/demo-test/java</source>
+									</sources>
+								</configuration>
+							</execution>
+							<execution>
+								<id>demo-test-resources</id>
+								<phase>generate-test-resources</phase>
+								<goals>
+									<goal>add-test-resource</goal>
+								</goals>
+								<configuration>
+									<resources>
+										<resource>
+											<directory>src/demo-test/resources</directory>
+										</resource>
+									</resources>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+					<plugin>
+						<!-- tells the shared tests that this is the demo run (ArchitectureTest checks the demo classes are there) -->
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<systemPropertyVariables>
+								<pmdb.demo>true</pmdb.demo>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

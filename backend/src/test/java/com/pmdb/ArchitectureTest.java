@@ -9,6 +9,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.model.SessionContext;
@@ -41,11 +42,14 @@ import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.BeanWrapperImpl;
 
 /**
@@ -198,12 +202,16 @@ class ArchitectureTest {
 			}
 		});
 
-	/** The repositories whose reads must always carry the session's visibility. */
+	/**
+	 * The repositories whose reads must always carry the session's visibility (plus those a build profile adds through
+	 * {@link TestSupplement#GUARDED_REPOSITORIES}).
+	 */
 	static final Set<String> GUARDED_REPOSITORIES = Stream
-		.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
-				WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class,
-				PersonRepository.class, CastRoleRepository.class, ComposerRepository.class)
-		.map(Class::getName)
+		.concat(Stream
+			.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
+					WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class,
+					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class)
+			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
 	/** Writes that return nothing the session couldn't see already. */
@@ -268,9 +276,13 @@ class ArchitectureTest {
 		.andShould()
 		.notBeMetaAnnotatedWith(org.springframework.stereotype.Controller.class);
 
-	/** Repositories that hold nothing hidden-relevant: login sessions and the field definitions. */
-	static final Set<String> UNGUARDED_REPOSITORIES = Stream.of(AuthSessionRepository.class, FieldDefinitionRepository.class)
-		.map(Class::getName)
+	/**
+	 * Repositories that hold nothing hidden-relevant: login sessions and the field definitions (plus those a build
+	 * profile adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}).
+	 */
+	static final Set<String> UNGUARDED_REPOSITORIES = Stream
+		.concat(Stream.of(AuthSessionRepository.class, FieldDefinitionRepository.class).map(Class::getName),
+				TestSupplement.lines(TestSupplement.UNGUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
 	/**
@@ -430,6 +442,31 @@ class ArchitectureTest {
 	@Test
 	void linkOnlyMethodsAreOnlyCalledWhereTheyLink() {
 		LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK.check(MAIN);
+	}
+
+	/** The system property the demo profile sets for its test run (pom.xml, profile {@code demo}). */
+	static final String DEMO_RUN = "pmdb.demo";
+
+	/**
+	 * In the demo run every rule above must also have looked at the profile's own main classes: the test fails if the
+	 * supplement lists none or one of them was not imported, so that coverage can't silently vanish.
+	 */
+	@Test
+	@EnabledIfSystemProperty(named = DEMO_RUN, matches = "true")
+	void theDemoRunImportedTheProfilesClasses() {
+		List<String> expected = TestSupplement.lines(TestSupplement.PROFILE_CLASSES);
+		assertThat(expected).as(TestSupplement.PROFILE_CLASSES + " (on the test classpath of the profile)").isNotEmpty();
+		assertThat(MAIN.stream().map(JavaClass::getName).toList()).as("main classes imported by ArchitectureTest")
+			.containsAll(expected);
+	}
+
+	/** Without the profile none of the supplements is on the classpath, so the shared lists are exactly the ones above. */
+	@Test
+	@DisabledIfSystemProperty(named = DEMO_RUN, matches = "true")
+	void theNormalRunHasNoSupplement() {
+		assertThat(TestSupplement.ALL).as("supplements on the classpath without the profile (left over in target/ from a"
+				+ " profile run? ./mvnw clean test)")
+			.noneMatch(TestSupplement::present);
 	}
 
 	/** The custom rules do catch violations (checked against the deliberately bad class below). */

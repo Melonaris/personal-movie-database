@@ -274,9 +274,10 @@ class HiddenModeLeakTest {
 
 	/**
 	 * "METHOD pattern" of a write endpoint → "fully.qualified.TestClass#testMethod" that covers it in normal mode
-	 * (several separated by commas when one endpoint has several parts, e.g. the entry update's removeCast, R60).
+	 * (several separated by commas when one endpoint has several parts, e.g. the entry update's removeCast, R60). A
+	 * build profile with endpoints of its own adds them through {@link TestSupplement#WRITE_ENDPOINT_TESTS}.
 	 */
-	static final Map<String, String> WRITE_ENDPOINT_TESTS = Map.ofEntries(
+	static final Map<String, String> WRITE_ENDPOINT_TESTS = TestSupplement.merged(Map.ofEntries(
 			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
@@ -317,7 +318,8 @@ class HiddenModeLeakTest {
 			Map.entry("PATCH /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("PUT /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
-			Map.entry("DELETE /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"));
+			Map.entry("DELETE /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404")),
+			TestSupplement.WRITE_ENDPOINT_TESTS);
 
 	@Test
 	void everyWriteEndpointHasANormalModeLeakTest() throws Exception {

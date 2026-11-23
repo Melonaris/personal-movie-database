@@ -1,0 +1,4 @@
+# The demo's main classes (src/demo/java). ArchitectureTest fails in the demo run unless it imported every one of them,
+# so its rules always cover the demo code (com.pmdb.TestSupplement; docs/architecture.md → "Demo build").
+com.pmdb.controller.DemoController
+com.pmdb.service.DemoService
