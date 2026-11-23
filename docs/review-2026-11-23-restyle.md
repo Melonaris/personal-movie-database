@@ -96,7 +96,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** a dangling IDREF (axe "aria-valid-attr-value"); harmless to most readers, noise in audits.
 - **Fix:** `[attr.aria-controls]="expanded() ? id + '-list' : null"`; spec.
 - **Severity:** a11y · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R87: the genre combobox names its list only while it is open`)
 
 ---
 

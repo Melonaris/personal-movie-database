@@ -84,6 +84,8 @@ describe('LabelChipsComponent', () => {
       expect(el().querySelector('mat-form-field, mat-chip-grid, mat-autocomplete')).toBeNull();
       expect(input().getAttribute('role')).toBe('combobox');
       expect(input().getAttribute('aria-expanded')).toBe('false');
+      // review R87: no IDREF to a list that is not in the DOM
+      expect(input().hasAttribute('aria-controls')).toBe(false);
     });
 
     it('shows the suggestions while typing, without the chosen ones (ignoring case)', async () => {
@@ -93,6 +95,8 @@ describe('LabelChipsComponent', () => {
         { id: '2', name: 'Crimea' },
       ]);
       expect(input().getAttribute('aria-expanded')).toBe('true');
+      const list = el().querySelector('[role=listbox]')!;
+      expect(input().getAttribute('aria-controls')).toBe(list.id);
       expect(options()).toEqual(['Crimea']);
     });
 

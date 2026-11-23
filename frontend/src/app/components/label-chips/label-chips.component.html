@@ -25,7 +25,7 @@
       [id]="id"
       [attr.aria-label]="inline() ? f.label : null"
       [attr.aria-expanded]="expanded()"
-      [attr.aria-controls]="id + '-list'"
+      [attr.aria-controls]="expanded() ? id + '-list' : null"
       [attr.aria-activedescendant]="expanded() && active() >= 0 ? optionId(active()) : null"
       [value]="query()"
       (input)="onType($event)"
