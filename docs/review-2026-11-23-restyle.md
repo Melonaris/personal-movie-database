@@ -149,20 +149,20 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Where and what:** 215 and 226 name `tmdb-preview` (now `tmdb-check`); 226 says `trailer-input` has "Material's fixed subscript space" and is "never 'unknown'" (now a plain input with `offerUnknown`) and calls `trailer-dialog` "the app's only Material dialog" (the add dialog is one since step 17); 277 lists "list, continue, tasks, trash, export" (the continue page is gone); 295 "Being built: … the rest is planned"; 310 says `tmdb-check` has the old preview's output `saved`, "Watching `present: false` until 18.10" and a cast-photo popover "absolute, below the button" (18.14 made it `position: fixed`, as 300 already says); the new-field checklist item 7 (363) says "the card in `components/tmdb-preview`" (now: the Check rows come from `/api/fields`; the Preview card `tmdb-check.card` / `entry-card` / `add-preview` only if it should show the field).
 - **Fix:** correct these lines (18.18 removes the "planned" marks anyway).
 - **Severity:** doc · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R93: architecture.md names the built widgets`)
 
 ### R94: plan.md Feature 9 promises a seasons check Add by hand can't do
 - **Where:** `docs/plan.md` 555 ("validated … against the known seasons …: the Check step's seasons when its switch is on, **Add by hand's seasons when entered**"; Add by hand has no seasons input, so only whole numbers are checked: session 48, closest reading 1), 555 again ("Validated like the watchthrough panel's progress (whole numbers from 1 …)": the panel allows season 0, see R96), 665 "(step 18, planned)", 689 (the hand-run walk "through the TMDB preview"), 524 (`MATERIAL_ANIMATIONS`, depends on R97).
 - **Fix:** say what was built (Add by hand: numbers only); the rest with 18.18.
 - **Severity:** doc · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R94: plan.md says what was built`)
 
 ### R95: Running the normal and the full dev server at once gives a blank page (open item 5)
 - **Where:** `docs/commands.md` 28–30 (both servers "on 4200"), CLAUDE.md "Commands" (owned by the coordinator).
 - **What's wrong:** two `ng serve` at once (on different ports) share the Vite dependency cache under `.angular/cache` and break each other ("504 Outdated Optimize Dep", a blank page; session 52). Not a step 18 code change; the docs don't warn.
 - **Fix:** one line in commands.md: run one dev server at a time (stop one before starting the other; a blank page after switching: restart it). A separate cache per configuration was not tried (plausible, not verified).
 - **Severity:** doc · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (`review R95: one dev server at a time`; also one line in CLAUDE.md, the user approved)
 
 ---
 

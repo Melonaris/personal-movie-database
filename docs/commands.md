@@ -28,6 +28,9 @@ Only the database (development): `docker compose up -d db`. Data lives in the na
 - Dev servers: `cd frontend && npm start` (normal build) or `npm run start:full` (full build; full-mode UI only shows
   there, log in with the full password), both on 4200 with the `/api` proxy. A local `spring-boot:run` has no frontend
   builds; use `ng serve`.
+- Run **one dev server at a time**: two `ng serve` (even on different ports) share the Vite cache under
+  `.angular/cache` and break each other ("504 Outdated Optimize Dep", a blank page). Stop one before starting the
+  other; after switching, a blank page means: restart the server.
 - Full tests: `npm test -- --watch=false` runs the architecture check, the specs against the normal stand-ins and
   against the full files (`ng test --configuration full`), then both production builds and the build check
   (`npm run check:build` alone).
