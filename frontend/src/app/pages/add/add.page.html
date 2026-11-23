@@ -103,7 +103,7 @@
         [genreSuggestions]="genreSuggestions()"
         [composerSuggestions]="composerSuggestions()"
         (labelSearch)="searchLabels($event)"
-        (saved)="create($event)"
+        (created)="create($event.request, $event.start)"
         (cancelled)="back()"
         (trailerPreview)="playTrailer($event)"
       />

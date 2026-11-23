@@ -1,34 +1,38 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EntryRequest } from '../../models/entry.model';
+import { EntryType } from '../../models/field.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
-import { EntryFormComponent, LabelSearch } from './entry-form.component';
-import { COMPOSER, TRAILER } from '../../testing/test-fields';
+import { CreatedEntry, EntryFormComponent, LabelSearch } from './entry-form.component';
+import { COMPOSER, RATING, TRAILER } from '../../testing/test-fields';
 
 @Component({
   imports: [EntryFormComponent],
   template: `<app-entry-form
-    type="MOVIE"
+    [type]="type()"
     [fields]="fields()"
     [creating]="creating()"
     [initial]="initial()"
     [source]="source()"
     [only]="only()"
     (saved)="saved.set($event)"
+    (created)="created.set($event)"
     (labelSearch)="searched.set($event)"
     (trailerPreview)="played.set($event)"
   />`,
 })
 class Host {
   readonly fields = signal<FieldDef[]>([]);
+  readonly type = signal<EntryType>('MOVIE');
   readonly creating = signal(false);
   readonly initial = signal<Record<string, FieldValue>>({});
   readonly source = signal<object | null>(null);
   readonly only = signal<string[] | null>(null);
   readonly saved = signal<EntryRequest | null>(null);
+  readonly created = signal<CreatedEntry | null>(null);
   readonly played = signal<string | null>(null);
   readonly searched = signal<LabelSearch | null>(null);
 }
@@ -69,9 +73,12 @@ describe('EntryFormComponent', () => {
     expect(form().submit()).toBe(false);
     await fixture.whenStable();
     const errors = [...el().querySelectorAll('[data-error-for]')].map((e) => e.getAttribute('data-error-for'));
-    expect(errors).toEqual(expect.arrayContaining(['title', 'originalTitle', 'releaseDate', 'runtimeMinutes', 'status']));
+    expect(errors).toEqual(expect.arrayContaining(['title', 'originalTitle', 'releaseDate', 'runtimeMinutes']));
+    // Watchlist and an Unknown rating are the start values; the poster never needs input
+    expect(errors).not.toContain('status');
+    expect(errors).not.toContain('rating');
     expect(errors).not.toContain('posterPath');
-    expect(host.saved()).toBeNull();
+    expect(host.created()).toBeNull();
 
     for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes']) {
       form().set(key, UNKNOWN);
@@ -80,14 +87,16 @@ describe('EntryFormComponent', () => {
     form().set('status', known('WATCHED'));
     form().set('tag', known(['crime']));
     expect(form().submit()).toBe(true);
-    expect(host.saved()).toEqual({
+    expect(host.created()?.request).toEqual({
       type: 'MOVIE',
       title: 'Heat',
       status: 'WATCHED',
       tags: ['crime'],
       unknownFields: ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes'],
     });
-    expect(host.saved()).not.toHaveProperty('hidden');
+    expect(host.created()?.start).toBeNull();
+    expect(host.saved()).toBeNull();
+    expect(host.created()?.request).not.toHaveProperty('hidden');
   });
 
   it('edit sends only changed fields and allows clearing', async () => {
@@ -131,7 +140,7 @@ describe('EntryFormComponent', () => {
     form().set('title', known('Heat'));
     form().set('status', known('WATCHED'));
     expect(form().submit()).toBe(true);
-    expect(host.saved()).toMatchObject({ hidden: false });
+    expect(host.created()?.request).toMatchObject({ hidden: false });
     host.only.set(['description']);
     await fixture.whenStable();
     expect(el().querySelector('.hide-toggle')).toBeNull();
@@ -270,6 +279,160 @@ describe('EntryFormComponent: the trailer (step 16)', () => {
       form().set(key, UNKNOWN);
     }
     expect(form().submit()).toBe(true);
-    expect(host.saved()?.trailer).toBeUndefined();
+    expect(host.created()?.request.trailer).toBeUndefined();
+  });
+});
+
+describe('EntryFormComponent: Add by hand (step 18.11)', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+
+  async function render(type: EntryType = 'MOVIE', creating = true) {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.fields.set([...NORMAL_FIELDS, RATING, TRAILER]);
+    host.type.set(type);
+    host.creating.set(creating);
+    host.initial.set({ title: known('Heat') });
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const form = () => fixture.debugElement.children[0].componentInstance as EntryFormComponent;
+  const row = (key: string) => el().querySelector(`[data-row=${key}]`) as HTMLElement;
+  const statusValues = () => [...row('status').querySelectorAll('.option')].map((o) => (o as HTMLElement).dataset['value']);
+  const type = async (selector: string, text: string) => {
+    const input = el().querySelector(selector) as HTMLInputElement;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const pick = async (value: string) => {
+    (row('status').querySelector(`[data-value=${value}]`) as HTMLButtonElement).click();
+    await fixture.whenStable();
+  };
+  const fillTheRest = () => {
+    for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'seriesStatus']) {
+      form().set(key, UNKNOWN);
+    }
+    form().set('tag', known(['crime']));
+  };
+
+  it('every field is a row: its label, the input and, where the field can be unknown, the Unknown tick', async () => {
+    await render();
+    const keys = ['title', 'originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'rating'];
+    for (const f of NORMAL_FIELDS.filter((x) => keys.includes(x.key))) {
+      expect(row(f.key).querySelector('.row-label')?.textContent).toBe(f.label);
+      const tick = row(f.key).querySelector('input[type=checkbox]');
+      expect(tick !== null, f.key).toBe(f.supportsUnknown);
+    }
+    // the trailer, too, and no switch column
+    expect(row('trailer').querySelector('input[type=checkbox]')).not.toBeNull();
+    expect(el().querySelector('app-toggle-switch')).toBeNull();
+  });
+
+  it('the description is the four-line text area', async () => {
+    await render();
+    expect(row('description').querySelector('textarea')?.getAttribute('rows')).toBe('4');
+  });
+
+  it('the rating starts as Unknown, an empty rating stays Unknown, a typed one is sent', async () => {
+    await render();
+    const tick = () => row('rating').querySelector('input[type=checkbox]') as HTMLInputElement;
+    expect(tick().checked).toBe(true);
+    fillTheRest();
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.unknownFields).toContain('rating');
+    expect(host.created()?.request.rating).toBeUndefined();
+
+    await type('[data-row=rating] input[type=number]', '8');
+    expect(tick().checked).toBe(false);
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.rating).toBe(8);
+    expect(host.created()?.request.unknownFields).not.toContain('rating');
+
+    await type('[data-row=rating] input[type=number]', '');
+    expect(tick().checked).toBe(true);
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.unknownFields).toContain('rating');
+  });
+
+  it('editing keeps an emptied rating missing (a task), not Unknown, and emits saved', async () => {
+    await render('MOVIE', false);
+    host.initial.set({ title: known('Heat'), rating: known(8) });
+    await fixture.whenStable();
+    form().set('rating', MISSING);
+    expect(form().submit()).toBe(true);
+    expect(host.saved()).toEqual({ rating: null });
+    expect(host.created()).toBeNull();
+  });
+
+  it('a movie has no Watching in the DOM, a series has Watchlist, Watching and Watched', async () => {
+    await render('MOVIE');
+    expect(statusValues()).toEqual(['WANT_TO_WATCH', 'WATCHED']);
+    host.type.set('SERIES');
+    await fixture.whenStable();
+    expect(statusValues()).toEqual(['WANT_TO_WATCH', 'WATCHING', 'WATCHED']);
+  });
+
+  it('Watching shows Season and Episode at 1 and 1, which Create sends as the start (the request says Watchlist)', async () => {
+    await render('SERIES');
+    expect(el().querySelector('app-start-progress')).toBeNull();
+    await pick('WATCHING');
+    const inputs = [...row('status').querySelectorAll('app-start-progress input')] as HTMLInputElement[];
+    expect(inputs.map((i) => i.value)).toEqual(['1', '1']);
+    fillTheRest();
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.status).toBe('WANT_TO_WATCH');
+    expect(host.created()?.start).toEqual({ currentSeason: 1, currentEpisode: 1 });
+
+    await type('[data-row=status] input[name=currentSeason]', '2');
+    await type('[data-row=status] input[name=currentEpisode]', '5');
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.start).toEqual({ currentSeason: 2, currentEpisode: 5 });
+  });
+
+  it('refuses a Season or Episode that is not a whole number from 1, under the row', async () => {
+    await render('SERIES');
+    await pick('WATCHING');
+    await type('[data-row=status] input[name=currentEpisode]', '0');
+    fillTheRest();
+    expect(form().submit()).toBe(false);
+    fixture.detectChanges();
+    expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('whole numbers from 1');
+    expect(host.created()).toBeNull();
+    await type('[data-row=status] input[name=currentEpisode]', '3');
+    expect(row('status').querySelector('[data-error-for=status]')).toBeNull();
+    expect(form().submit()).toBe(true);
+  });
+
+  it('Watched sends no start', async () => {
+    await render('SERIES');
+    fillTheRest();
+    await pick('WATCHED');
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.status).toBe('WATCHED');
+    expect(host.created()?.start).toBeNull();
+  });
+
+  it('changing the type to a movie while Watching is picked falls back to Watchlist, with no start', async () => {
+    await render('SERIES');
+    fillTheRest();
+    await pick('WATCHING');
+    host.type.set('MOVIE');
+    await fixture.whenStable();
+    expect(el().querySelector('app-start-progress')).toBeNull();
+    const checked = row('status').querySelector('[aria-checked=true]') as HTMLElement;
+    expect(checked.dataset['value']).toBe('WANT_TO_WATCH');
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.status).toBe('WANT_TO_WATCH');
+    expect(host.created()?.start).toBeNull();
+  });
+
+  it('the edit form keeps its select for the status', async () => {
+    await render('MOVIE', false);
+    expect(row('status').querySelector('app-segmented-control')).toBeNull();
+    expect(row('status').querySelector('select')).not.toBeNull();
   });
 });

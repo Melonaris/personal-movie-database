@@ -14,34 +14,16 @@ import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
-import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
+import { CheckStatus, LabelSearch, NEEDS_VALUE_OR_UNKNOWN, statusOptionsFor } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
-import { SegmentedControlComponent, SegmentedOption } from '../segmented-control/segmented-control.component';
+import { SegmentedControlComponent } from '../segmented-control/segmented-control.component';
 import { StartProgressComponent } from '../start-progress/start-progress.component';
 import { PillStatus } from '../status-pill/status-pill.component';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
-
-/** The Check step's status choice: Watching (series only, decision U7) is saved as Watchlist plus a watchthrough. */
-export type CheckStatus = 'WANT_TO_WATCH' | 'WATCHING' | 'WATCHED';
-
-/** Watchlist · Watching · Watched (the library's order). */
-export const STATUS_OPTIONS: SegmentedOption<CheckStatus>[] = [
-  { value: 'WANT_TO_WATCH', label: 'Watchlist' },
-  { value: 'WATCHING', label: 'Watching' },
-  { value: 'WATCHED', label: 'Watched' },
-];
-
-/**
- * The status options for a type (decision U7): Watching is present only for a series (the same `present` mechanism as
- * the library's quick filter, so it grows in and fades out); for a movie it is not shown at all.
- */
-export function statusOptionsFor(type: EntryType): SegmentedOption<CheckStatus>[] {
-  return STATUS_OPTIONS.map((o) => (o.value === 'WATCHING' ? { ...o, present: type === 'SERIES' } : o));
-}
 
 /** The Preview card's pill per status (Watched included there). */
 export const STATUS_PILL: Record<CheckStatus, PillStatus> = {

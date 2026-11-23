@@ -1,44 +1,87 @@
 <form class="entry-form" (submit)="$event.preventDefault(); submit()">
   @for (f of formFields(); track f.key) {
-    @if (f.widget === 'chips') {
-      <app-label-chips
-        [field]="f"
-        [value]="valueOf(f.key)"
-        (valueChange)="set(f.key, $event)"
-        [labels]="f.key === 'genre' ? genreLabels() : tagLabels()"
-        [suggestions]="f.key === 'genre' ? genreSuggestions() : tagSuggestions()"
-        (search)="labelSearch.emit({ kind: f.key === 'genre' ? 'genre' : 'tag', query: $event })"
-      />
-    } @else if (f.widget === 'reference') {
-      <app-reference-input
-        [field]="f"
-        [value]="valueOf(f.key)"
-        (valueChange)="set(f.key, $event)"
-        [suggestions]="composerSuggestions()"
-        (search)="labelSearch.emit({ kind: 'composer', query: $event })"
-      />
-    } @else if (f.widget === 'trailer') {
-      <app-trailer-input
-        [field]="f"
-        [value]="valueOf(f.key)"
-        (valueChange)="set(f.key, $event)"
-        (preview)="trailerPreview.emit($event)"
-      />
-    } @else {
-      <app-value-or-unknown [field]="f" [value]="valueOf(f.key)" (valueChange)="set(f.key, $event)" />
-    }
-    @if (errorFor(f.key); as message) {
-      <div class="form-error" role="alert" [attr.data-error-for]="f.key">{{ message }}</div>
-    }
+    <div class="row" [attr.data-row]="f.key" [class.tall]="f.widget === 'textarea'">
+      <span class="row-label">{{ f.label }}</span>
+      <div class="row-value">
+        @if (creating() && f.key === 'status') {
+          <div class="status-cell">
+            <app-segmented-control
+              class="status-control"
+              label="Status"
+              [options]="statusOptions()"
+              [value]="status()"
+              (changed)="setStatus($event)"
+            />
+            @if (watching()) {
+              <app-start-progress
+                class="start-progress"
+                [season]="startSeason()"
+                [episode]="startEpisode()"
+                [invalid]="!!errorFor('status')"
+                [describedBy]="errorFor('status') ? 'form-status-error' : null"
+                (seasonChange)="setStartSeason($event)"
+                (episodeChange)="setStartEpisode($event)"
+              />
+            }
+          </div>
+        } @else if (f.widget === 'chips') {
+          <app-label-chips
+            [field]="f"
+            [inline]="true"
+            [value]="valueOf(f.key)"
+            (valueChange)="set(f.key, $event)"
+            [labels]="f.key === 'genre' ? genreLabels() : tagLabels()"
+            [suggestions]="f.key === 'genre' ? genreSuggestions() : tagSuggestions()"
+            (search)="labelSearch.emit({ kind: f.key === 'genre' ? 'genre' : 'tag', query: $event })"
+          />
+        } @else if (f.widget === 'reference') {
+          <app-reference-input
+            [field]="f"
+            [inline]="true"
+            [value]="valueOf(f.key)"
+            (valueChange)="set(f.key, $event)"
+            [suggestions]="composerSuggestions()"
+            (search)="labelSearch.emit({ kind: 'composer', query: $event })"
+          />
+        } @else if (f.widget === 'trailer') {
+          <app-trailer-input
+            [field]="f"
+            [inline]="true"
+            [offerUnknown]="f.supportsUnknown"
+            [value]="valueOf(f.key)"
+            (valueChange)="set(f.key, $event)"
+            (preview)="trailerPreview.emit($event)"
+          />
+        } @else {
+          <app-value-or-unknown
+            [field]="f"
+            [inline]="true"
+            [emptyIsUnknown]="isUnknownWhenEmpty(f.key)"
+            [value]="valueOf(f.key)"
+            (valueChange)="set(f.key, $event)"
+          />
+        }
+      </div>
+      @if (errorFor(f.key); as message) {
+        <div
+          class="form-error"
+          role="alert"
+          [attr.id]="f.key === 'status' ? 'form-status-error' : null"
+          [attr.data-error-for]="f.key"
+        >
+          {{ message }}
+        </div>
+      }
+    </div>
   }
   @if (only() === null) {
     <app-entry-options [fields]="fields()" [source]="source()" [creating]="creating()" />
   }
   @if (generalError(); as message) {
-    <div class="form-error" role="alert">{{ message }}</div>
+    <div class="form-error general" role="alert">{{ message }}</div>
   }
   <div class="actions">
+    <button mat-button type="button" class="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
     <button mat-flat-button type="submit" [disabled]="busy()">{{ creating() ? 'Create' : 'Save' }}</button>
-    <button mat-button type="button" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
   </div>
 </form>

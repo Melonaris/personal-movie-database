@@ -1,13 +1,76 @@
+// The form's rows (plan.md → Feature 9 "Add dialog" 5), the Check step's style without the switch column: label
+// (96 px) · input, a hairline between rows. Below 600 px the label goes above the input.
 .entry-form {
+  display: flex;
+  flex-direction: column;
   max-width: 720px;
 }
+.row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-areas: 'label value';
+  column-gap: 12px;
+  align-items: center;
+  min-height: 30px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pmdb-hairline);
+}
+.row.tall {
+  align-items: start;
+}
+.row.tall .row-label {
+  padding-top: 5px;
+}
+.row-label {
+  grid-area: label;
+  color: var(--pmdb-text-secondary);
+  overflow-wrap: anywhere;
+}
+.row-value {
+  grid-area: value;
+  min-width: 0;
+}
 .form-error {
+  margin-top: 4px;
   color: var(--mat-sys-error);
   font: var(--mat-sys-body-small);
-  margin: -4px 0 8px;
+}
+.row .form-error {
+  grid-column: 2;
+}
+.form-error.general {
+  margin-top: 8px;
+}
+.status-control {
+  display: inline-flex;
+}
+// With Watching (a series only, decision U7) the Season and Episode inputs sit below the control.
+.status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 16px;
+}
+
+@media (max-width: 599px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'label'
+      'value';
+    row-gap: 6px;
+  }
+  .row .form-error {
+    grid-column: 1;
+  }
+  .row.tall .row-label {
+    padding-top: 0;
+  }
 }

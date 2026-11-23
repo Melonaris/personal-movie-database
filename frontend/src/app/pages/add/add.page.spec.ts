@@ -305,6 +305,140 @@ describe('AddPage', () => {
     });
   });
 
+  describe('Add by hand (step 18.11)', () => {
+    const ref = { close: vi.fn() };
+
+    beforeEach(() => {
+      ref.close.mockClear();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AddPage],
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: MatDialogRef, useValue: ref },
+        ],
+      });
+      http = TestBed.inject(HttpTestingController);
+    });
+
+    const form = () => component(EntryFormComponent);
+    const row = (key: string) => el().querySelector(`[data-row=${key}]`) as HTMLElement;
+    const manual = async (type: 'MOVIE' | 'SERIES', title = 'Heat') => {
+      await render([...NORMAL_FIELDS, RATING, TRAILER]);
+      page().setType(type);
+      page().setTitle(title);
+      page().skipTmdb();
+      await stable();
+    };
+    const fillTheRest = () => {
+      for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'seriesStatus']) {
+        form().set(key, UNKNOWN);
+      }
+      form().set('tag', known(['crime']));
+    };
+    const click = async (selector: string) => {
+      (el().querySelector(selector) as HTMLButtonElement).click();
+      await stable();
+    };
+
+    it('shows the Title step\u2019s title in a row, Cancel and Create, and no step bar', async () => {
+      await manual('MOVIE');
+      expect(el().querySelector('.steps')).toBeNull();
+      expect((row('title').querySelector('input') as HTMLInputElement).value).toBe('Heat');
+      expect([...el().querySelectorAll('app-entry-form .actions button')].map((b) => b.textContent?.trim())).toEqual([
+        'Cancel',
+        'Create',
+      ]);
+      expect(el().querySelector('app-entry-form app-toggle-switch')).toBeNull();
+    });
+
+    it('creates a movie with an Unknown rating and no watchthrough', async () => {
+      await manual('MOVIE');
+      fillTheRest();
+      await click('app-entry-form button[type=submit]');
+      const create = http.expectOne('/api/entries');
+      expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', status: 'WANT_TO_WATCH' });
+      expect(create.request.body.unknownFields).toContain('rating');
+      create.flush(normalEntry('e1', 'Heat'));
+      http.expectNone((r) => r.url.includes('/watchthroughs'));
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });
+    });
+
+    it('Watching is only there for a series, and the type switch takes it away again', async () => {
+      await manual('MOVIE');
+      expect(row('status').querySelector('[data-value=WATCHING]')).toBeNull();
+      page().setType('SERIES');
+      await stable();
+      await click('[data-row=status] [data-value=WATCHING]');
+      expect(row('status').querySelector('app-start-progress')).not.toBeNull();
+      page().setType('MOVIE');
+      await stable();
+      expect(row('status').querySelector('app-start-progress')).toBeNull();
+      expect(row('status').querySelector('[aria-checked=true]')?.getAttribute('data-value')).toBe('WANT_TO_WATCH');
+    });
+
+    it('with Watching it creates with Watchlist, then starts the watchthrough on the local day at S1E1', async () => {
+      await manual('SERIES', 'Breaking Bad');
+      fillTheRest();
+      await click('[data-row=status] [data-value=WATCHING]');
+      await click('app-entry-form button[type=submit]');
+      const create = http.expectOne('/api/entries');
+      expect(create.request.body).toMatchObject({ type: 'SERIES', title: 'Breaking Bad', status: 'WANT_TO_WATCH' });
+      create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      const start = http.expectOne('/api/entries/e7/watchthroughs');
+      expect(start.request.body).toEqual({ startedOn: localDate(), currentSeason: 1, currentEpisode: 1 });
+      start.flush({ id: 'w1', status: 'IN_PROGRESS', createdAt: '2026-11-23T08:00:00Z' });
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
+    });
+
+    it('sends a typed season and episode, and a failing start opens the entry with the note', async () => {
+      await manual('SERIES', 'Breaking Bad');
+      fillTheRest();
+      await click('[data-row=status] [data-value=WATCHING]');
+      for (const [name, text] of [
+        ['currentSeason', '2'],
+        ['currentEpisode', '5'],
+      ]) {
+        const input = row('status').querySelector(`input[name=${name}]`) as HTMLInputElement;
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+      }
+      await click('app-entry-form button[type=submit]');
+      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      const start = http.expectOne('/api/entries/e7/watchthroughs');
+      expect(start.request.body).toMatchObject({ currentSeason: 2, currentEpisode: 5 });
+      start.flush({ errors: { currentEpisode: 'Season 2 has 3 episodes.' } }, { status: 400, statusText: 'Bad Request' });
+      expect(ref.close).toHaveBeenCalledWith({
+        entryId: 'e7',
+        note: 'Added to your watchlist, but the watchthrough could not be started (Season 2 has 3 episodes). Start it below.',
+      });
+      http.expectNone(() => true);
+    });
+
+    it('a start that is not a whole number from 1 is refused before anything is sent', async () => {
+      await manual('SERIES', 'Breaking Bad');
+      fillTheRest();
+      await click('[data-row=status] [data-value=WATCHING]');
+      const input = row('status').querySelector('input[name=currentSeason]') as HTMLInputElement;
+      input.value = '0';
+      input.dispatchEvent(new Event('input'));
+      // (the browser's own check of min=1 would stop the submit button first)
+      expect(form().submit()).toBe(false);
+      await stable();
+      http.expectNone('/api/entries');
+      expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('whole numbers from 1');
+    });
+
+    it('Cancel closes the dialog without saving', async () => {
+      await manual('MOVIE');
+      await click('app-entry-form .actions button[type=button]');
+      expect(ref.close).toHaveBeenCalledWith();
+      http.expectNone('/api/entries');
+    });
+  });
+
   describe('as the content of a dialog (step 17)', () => {
     const ref = { close: vi.fn() };
 

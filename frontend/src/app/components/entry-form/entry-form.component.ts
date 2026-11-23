@@ -6,15 +6,42 @@ import { Label, LabelKind } from '../../models/label.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { validateFieldValue } from '../../utils/field-format';
-import { MISSING, appliesTo, toEntryRequest } from '../../utils/field-values';
+import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
+import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
+import { SegmentedControlComponent, SegmentedOption } from '../segmented-control/segmented-control.component';
+import { StartProgressComponent } from '../start-progress/start-progress.component';
 import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
 
 /** Shown for a field the create form still needs. */
 export const NEEDS_VALUE_OR_UNKNOWN = 'needs a value or must be marked unknown';
+
+/** The status choice of the add flow: Watching (series only, decision U7) is saved as Watchlist plus a watchthrough. */
+export type CheckStatus = 'WANT_TO_WATCH' | 'WATCHING' | 'WATCHED';
+
+/** Watchlist · Watching · Watched (the library's order). */
+export const STATUS_OPTIONS: SegmentedOption<CheckStatus>[] = [
+  { value: 'WANT_TO_WATCH', label: 'Watchlist' },
+  { value: 'WATCHING', label: 'Watching' },
+  { value: 'WATCHED', label: 'Watched' },
+];
+
+/**
+ * The status options for a type (decision U7): Watching is present only for a series (the same `present` mechanism as
+ * the library's quick filter, so it grows in and fades out); for a movie it is not shown at all.
+ */
+export function statusOptionsFor(type: EntryType): SegmentedOption<CheckStatus>[] {
+  return STATUS_OPTIONS.map((o) => (o.value === 'WATCHING' ? { ...o, present: type === 'SERIES' } : o));
+}
+
+/** What a create (Add by hand) emits: the request (status Watchlist for Watching) and where a watchthrough starts. */
+export interface CreatedEntry {
+  request: EntryRequest;
+  start: StartProgress | null;
+}
 
 /** A request for tag or genre suggestions; the page answers it through `tagSuggestions` / `genreSuggestions`. */
 export interface LabelSearch {
@@ -27,15 +54,23 @@ export interface LabelSearch {
  * editable field that applies to the type (chips for tags and genres, a name with suggestions for the composer). A new field in the backend shows up here
  * without a frontend change.
  *
- * - create: every applicable field that needs input must be filled or marked unknown before saving
+ * - create (Add by hand, step 18.11, plan.md → Feature 9 "Add dialog" 5): every applicable field that needs input must
+ *   be filled or marked unknown before saving; the rating starts as Unknown and an empty one stays Unknown (decision
+ *   U8); the status is the sliding Watchlist · Watching · Watched control (Watchlist by default, Watching only for a
+ *   series, with Season and Episode inputs, S1E1 by default, decision U7) and the result is emitted as `created`
+ *   (the request plus where the watchthrough starts), not as `saved`
  * - edit: only changed fields are sent; clearing a field is allowed (it becomes an open task)
  * - the entry options (`EntryOptionsComponent`) add their part to the request; not with `only` (the quick fill)
+ *
+ * Every field is a row in the Check step's style: label (96 px) · input, with the Unknown tick at the input's right end
+ * (no switch column); below 600 px the label goes above the input. The same rows serve the entry page's edit form and
+ * the quick fill (`only`).
  *
  * Inputs and outputs only: the page loads the fields and answers label searches.
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, MatButtonModule],
+  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, SegmentedControlComponent, StartProgressComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -60,7 +95,10 @@ export class EntryFormComponent {
   readonly only = input<string[] | null>(null);
   readonly cancelLabel = input('Cancel');
 
+  /** The edit form's changed fields, or the quick fill's values (not emitted when creating). */
   readonly saved = output<EntryRequest>();
+  /** Create: the new entry's request and the start of its watchthrough (Add by hand). */
+  readonly created = output<CreatedEntry>();
   readonly cancelled = output<void>();
   readonly labelSearch = output<LabelSearch>();
   /** The key of the trailer link as typed (step 16), to play without saving; the page opens the overlay. */
@@ -69,6 +107,20 @@ export class EntryFormComponent {
   protected readonly values = signal<Record<string, FieldValue>>({});
   protected readonly localErrors = signal<FieldErrors>({});
   private readonly options = viewChild(EntryOptionsComponent);
+  /** Create: Watching is picked (a series only); it is saved as Watchlist, the watchthrough starts after the create. */
+  protected readonly watching = signal(false);
+  /** Create: the Season and Episode inputs as typed (with Watching only). */
+  protected readonly startSeason = signal<string>(START_TEXT.season);
+  protected readonly startEpisode = signal<string>(START_TEXT.episode);
+  protected readonly statusOptions = computed(() => statusOptionsFor(this.type()));
+  /** Create: the status control's value. */
+  protected readonly status = computed<CheckStatus>(() => {
+    if (this.watching()) {
+      return 'WATCHING';
+    }
+    const v = this.valueOf('status');
+    return v.state === 'KNOWN' && v.value === 'WATCHED' ? 'WATCHED' : 'WANT_TO_WATCH';
+  });
 
   /** Editable fields of the type, except `type` (fixed) and the entry options; only `only` if given. */
   readonly formFields = computed<FieldDef[]>(() => {
@@ -95,14 +147,56 @@ export class EntryFormComponent {
       this.values.set({ ...this.initial() });
       this.localErrors.set({});
     });
+    // decision U7: Watching is there for a series only; when the type changes to a movie, Watchlist is picked
+    effect(() => {
+      if (this.type() !== 'SERIES' && this.watching()) {
+        this.watching.set(false);
+      }
+    });
   }
 
   protected valueOf(key: string): FieldValue {
-    return this.values()[key] ?? MISSING;
+    return this.values()[key] ?? this.startValue(key);
+  }
+
+  /** What a field holds before anything is typed: when creating, Watchlist and an Unknown rating (decision U8). */
+  private startValue(key: string): FieldValue {
+    if (this.creating()) {
+      if (key === 'status') {
+        return known('WANT_TO_WATCH');
+      }
+      if (unknownWhenEmpty(key)) {
+        return UNKNOWN;
+      }
+    }
+    return MISSING;
+  }
+
+  protected isUnknownWhenEmpty(key: string): boolean {
+    return this.creating() && unknownWhenEmpty(key);
+  }
+
+  protected setStatus(status: CheckStatus): void {
+    this.watching.set(status === 'WATCHING');
+    this.set('status', known(status === 'WATCHING' ? 'WANT_TO_WATCH' : status));
+  }
+
+  protected setStartSeason(text: string): void {
+    this.startSeason.set(text);
+    this.clearError('status');
+  }
+
+  protected setStartEpisode(text: string): void {
+    this.startEpisode.set(text);
+    this.clearError('status');
   }
 
   set(key: string, value: FieldValue): void {
     this.values.update((v) => ({ ...v, [key]: value }));
+    this.clearError(key);
+  }
+
+  private clearError(key: string): void {
     this.localErrors.update((e) => {
       const { [key]: _removed, ...rest } = e;
       return rest;
@@ -116,9 +210,17 @@ export class EntryFormComponent {
   /** Validates and emits the request; returns whether it was valid. */
   submit(): boolean {
     const errors: FieldErrors = {};
+    const start =
+      this.creating() && this.watching() ? startProgressOf([], this.startSeason(), this.startEpisode()) : null;
+    if (start && 'problem' in start) {
+      errors['status'] = start.problem;
+    }
     for (const f of this.formFields()) {
       const v = this.valueOf(f.key);
       const message = validateFieldValue(f, v);
+      if (errors[f.key]) {
+        continue;
+      }
       if (message) {
         errors[f.key] = message;
       } else if (this.creating() && f.needsInput && v.state === 'MISSING') {
@@ -141,7 +243,11 @@ export class EntryFormComponent {
       request.type = this.type();
     }
     this.options()?.addTo(request);
-    this.saved.emit(request);
+    if (this.creating()) {
+      this.created.emit({ request, start: start && 'progress' in start ? start.progress : null });
+    } else {
+      this.saved.emit(request);
+    }
     return true;
   }
 }
