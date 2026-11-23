@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** waiting for the user to pick the findings of [review-2026-11-23-restyle.md](review-2026-11-23-restyle.md) (R79–R101 in five waves; wave 5 = six decisions, R96–R101); then 18.16 is ticked and 18.17 applies the chosen waves. 18.15 (manual check on a throwaway run) is done. The design (18.1) is approved (2026-11-22; plan.md → Feature 9 "Decisions"). Still open: the user's backup of the real DB before the first start (runs V2–V7)
+- **Next:** 18.17 applies the review waves of [review-2026-11-23-restyle.md](review-2026-11-23-restyle.md) (the user chose all findings with the recommended options on 2026-11-23, R97 = defer the More menu); wave 1 (R79–R81) is in progress, then waves 2 to 5. The design (18.1) is approved (2026-11-22; plan.md → Feature 9 "Decisions"). Still open: the user's backup of the real DB before the first start (runs V2–V7)
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -31,8 +31,8 @@ Steps 1 to 17 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 18.13 Other pages (sonnet, medium)
 - [x] 18.14 Phone layout, reduced motion, contrast pass (sonnet, high)
 - [x] 18.15 Manual check on a throwaway run (opus, medium)
-- [~] 18.16 Review file, user picks the findings (opus, high): review written, waiting for the user's choice
-- [ ] 18.17 Approved review waves applied (per wave)
+- [x] 18.16 Review file, user picks the findings (opus, high): user chose: all findings, recommended options; R97 = defer the More menu with `@defer (on idle)`, Material animations provider kept, budget kept at 500 kB
+- [~] 18.17 Approved review waves applied (per wave): wave 1 (R79–R81) in progress
 - [ ] 18.18 Docs as built, full suites, archive (sonnet, medium)
 
 ## Review notes

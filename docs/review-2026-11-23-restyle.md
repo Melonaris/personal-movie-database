@@ -1,6 +1,6 @@
 # Code review 2026-11-23 (Cinema night restyle, step 18.16)
 
-**The user's choice:** pending (which findings and waves to apply; the answers to the decisions in wave 5).
+**The user's choice (2026-11-23):** all findings, decisions as recommended, except R97: defer the More menu with `@defer (on idle)` instead (Material animations provider kept, budget kept at 500 kB).
 
 Read-only review of step 18 (plan.md → Feature 9): `git diff 0c03ea8..cfbc4cb` (0c03ea8 = before step 18, cfbc4cb = `step 18.15`, 168 files), the backend change of 18.2 (`SimilarEntry` with `posterPath` / `status` / `watching`, `TmdbCastMemberDto.profilePath`) and the frontend (tokens, theme, motion, the new components, library, add dialog, Tasks page, the other pages), checked against `CLAUDE.md`, `docs/plan.md` (Feature 9, the parts of Features 4 and 8 it touches), `docs/architecture.md` (Frontend, "Restyle (step 18)", "Normal and full build", "Dialog content", the new-field checklist) and step 18 in `docs/build-steps.md`, plus the open items and closest readings of progress.md (Sessions 37–52). Nothing was changed by the review.
 
