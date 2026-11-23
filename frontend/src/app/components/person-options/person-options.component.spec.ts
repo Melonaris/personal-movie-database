@@ -35,4 +35,13 @@ describe('PersonOptionsComponent', () => {
     toggle.click();
     expect(emitted).toEqual([{ hidden: false }]);
   });
+
+  it.runIf(FULL_BUILD)("full build: the toggle is the app's own switch, named by its visible text (review R99)", async () => {
+    await render({ id: 'p1', name: 'Peter Sellers', hidden: false });
+    const toggle = el().querySelector('app-toggle-switch.hide-actor [role=switch]') as HTMLButtonElement;
+    expect(el().querySelector('mat-slide-toggle')).toBeNull();
+    expect(toggle.getAttribute('aria-label')).toBe('Hidden');
+    expect(toggle.textContent?.trim()).toBe('Hidden');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+  });
 });

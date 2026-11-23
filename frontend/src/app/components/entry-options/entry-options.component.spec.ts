@@ -57,6 +57,15 @@ describe('EntryOptionsComponent', () => {
     expect(request()).toEqual({ title: 'Heat' });
   });
 
+  it.runIf(FULL_BUILD)("full mode: the toggle is the app's own switch, named by its visible text (review R99)", async () => {
+    await render(FULL_FIELDS, fullEntry('e1', 'Heat', false));
+    expect(el().querySelector('mat-slide-toggle')).toBeNull();
+    expect(el().querySelector('app-toggle-switch.hide-toggle')).not.toBeNull();
+    expect(toggle()?.getAttribute('aria-label')).toBe('Hidden');
+    expect(toggle()?.textContent?.trim()).toBe('Hidden');
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+  });
+
   it.runIf(FULL_BUILD)('full mode: a new entry always says whether it is hidden', async () => {
     await render(FULL_FIELDS, null, true);
     expect(toggle()?.getAttribute('aria-checked')).toBe('false');

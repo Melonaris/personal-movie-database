@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { EntryRequest } from '../../models/entry.model';
 import { FieldDef } from '../../models/field.model';
 import { isEntryOption } from '../../utils/entry-options';
+import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 
 /** What the full build reads and writes: only full-mode responses and requests have it. */
 interface Hideable {
@@ -10,13 +10,13 @@ interface Hideable {
 }
 
 /**
- * Full build only: the hide toggle. Rendered only when the session's field list has the `hidden` field (only full
- * sessions get it). It starts from the source's `hidden` (the entry being edited, or the full-mode TMDB preview, which
+ * Full build only: the hide toggle (an `app-toggle-switch`, review R99). Rendered only when the session's field list
+ * has the `hidden` field (only full sessions get it). It starts from the source's `hidden` (the entry being edited, or the full-mode TMDB preview, which
  * says `hidden` when TMDB flags the title adult or softcore) and starts over whenever the source changes.
  */
 @Component({
   selector: 'app-entry-options',
-  imports: [MatSlideToggleModule],
+  imports: [ToggleSwitchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-options.component.full.html',
   styleUrl: './entry-options.component.full.scss',

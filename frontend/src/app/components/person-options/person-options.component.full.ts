@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 
 /** What the full build reads and writes: only full-mode responses have it. */
 interface Hideable {
@@ -7,12 +7,12 @@ interface Hideable {
 }
 
 /**
- * Full build only (step 13): the hide toggle of an actor. Rendered only when the actor carries `hidden` (only full
+ * Full build only (step 13): the hide toggle of an actor (an `app-toggle-switch`, review R99). Rendered only when the actor carries `hidden` (only full
  * sessions get it); hiding an actor hides it and its roles, never the entries.
  */
 @Component({
   selector: 'app-person-options',
-  imports: [MatSlideToggleModule],
+  imports: [ToggleSwitchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './person-options.component.full.html',
   styleUrl: './person-options.component.full.scss',

@@ -1,3 +1,5 @@
 @if (canHide()) {
-  <mat-slide-toggle class="hide-actor" [checked]="hidden()" (change)="toggle($event.checked)">Hidden</mat-slide-toggle>
+  <app-toggle-switch class="hide-actor" label="Hidden" [checked]="hidden()" (checkedChange)="toggle($event)"
+    >Hidden</app-toggle-switch
+  >
 }

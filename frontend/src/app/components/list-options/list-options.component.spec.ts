@@ -38,4 +38,16 @@ describe('ListOptionsComponent', () => {
     toggle.click();
     expect(changes).toEqual([[{ field: 'hidden', cmp: 'EQ', value: true }], []]);
   });
+
+  it.runIf(FULL_BUILD)("full mode: the filter is the app's own switch, named by its visible text (review R99)", async () => {
+    await render(FULL_FIELDS);
+    const toggle = el().querySelector('app-toggle-switch.hidden-filter [role=switch]') as HTMLButtonElement;
+    expect(el().querySelector('mat-slide-toggle')).toBeNull();
+    expect(toggle.getAttribute('aria-label')).toBe('Only hidden');
+    expect(toggle.textContent?.trim()).toBe('Only hidden');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
 });

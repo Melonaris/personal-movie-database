@@ -199,7 +199,7 @@ Each with the recommended option first. After the answers they are applied with 
 - **Options:** (a) use `app-toggle-switch` in the three `.full` files (visible text as its content, the name containing it), their specs in the full variant; (b) leave them.
 - **Recommendation:** (a), small and only in `.full` files.
 - **Severity:** decision · **Size:** S · **Model:** opus, medium (full files)
-- Status: open
+- Status: done (option (a), the user's choice: `app-toggle-switch` in the three `.full` files, specs in the full variant, normal build untouched)
 
 ### R100: The trailer's Unknown tick now also shows in the edit form and the quick fill
 - **Where:** `components/entry-form/entry-form.component.html` (`[offerUnknown]="f.supportsUnknown"` for every mode), session 48 closest reading 2.

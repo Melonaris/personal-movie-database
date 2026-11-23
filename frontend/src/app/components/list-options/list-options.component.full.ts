@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FieldDef } from '../../models/field.model';
 import { FilterCondition } from '../../models/search.model';
 import { isEntryOption } from '../../utils/entry-options';
+import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 
 /**
- * Full build only: the "Only hidden" filter of the library list, emitted as the search condition `hidden EQ true`.
- * Rendered only when the session's field list has the `hidden` field (only full sessions get it).
+ * Full build only: the "Only hidden" filter of the library list (an `app-toggle-switch`, review R99), emitted as the
+ * search condition `hidden EQ true`. Rendered only when the session's field list has the `hidden` field (only full
+ * sessions get it).
  */
 @Component({
   selector: 'app-list-options',
-  imports: [MatSlideToggleModule],
+  imports: [ToggleSwitchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './list-options.component.full.html',
 })
