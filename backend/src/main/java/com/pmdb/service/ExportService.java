@@ -83,6 +83,7 @@ public class ExportService {
 		Map<UUID, List<CastRole>> castByEntry = byEntry(roles.findAllVisible(ctx), r -> r.getEntry().getId());
 		List<ExportedEntry> exported = live.stream()
 			.map(e -> new ExportedEntry(e, e.getUnknownFields(), labels.visibleTags(ctx, e), labels.visibleGenres(ctx, e),
+					labels.visibleStudios(ctx, e), labels.visibleNetworks(ctx, e),
 					seasonInfos(seasonsByEntry.getOrDefault(e.getId(), List.of())),
 					eventsByEntry.getOrDefault(e.getId(), List.of()), throughsByEntry.getOrDefault(e.getId(), List.of()),
 					castByEntry.getOrDefault(e.getId(), List.of()), e.getComposer() == null ? null : e.getComposer().getId(),

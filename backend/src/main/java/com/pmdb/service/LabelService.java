@@ -427,6 +427,34 @@ public class LabelService {
 		}
 	}
 
+	/**
+	 * Step 21: links the studios and networks of an import file to a new entry like {@link #importedGenre}: one with a
+	 * TMDB id like a TMDB one ({@link #companyFor}: by id, else backfilled by name, never duplicated), unless a full
+	 * session's file marks it hidden; otherwise by name ignoring case (never a hidden one in normal mode), else created
+	 * (hidden only for a full session's hidden one).
+	 */
+	public void linkCompanies(SessionContext ctx, Entry entry, List<ImportedEntry.Company> studioList,
+			List<ImportedEntry.Company> networkList) {
+		for (ImportedEntry.Company c : studioList) {
+			entry.getStudios().add(importedCompany(ctx, studioKind, c));
+		}
+		for (ImportedEntry.Company c : networkList) {
+			entry.getNetworks().add(importedCompany(ctx, networkKind, c));
+		}
+	}
+
+	private <L extends CompanyLabel> L importedCompany(SessionContext ctx, CompanyKind<L> kind,
+			ImportedEntry.Company c) {
+		boolean hidden = ctx.fullAccess() && c.hidden();
+		String name = c.name().strip();
+		if (c.tmdbId() != null && !hidden) {
+			return companyFor(ctx, kind, new CompanyRef(c.tmdbId(), name));
+		}
+		Optional<L> existing = c.tmdbId() != null ? kind.forLinking().find(ctx, c.tmdbId())
+				: kind.named().find(ctx, name, hidden);
+		return existing.orElseGet(() -> kind.create().create(c.tmdbId(), name, hidden));
+	}
+
 	private Genre importedGenre(SessionContext ctx, ImportedEntry.Label l) {
 		boolean hidden = ctx.fullAccess() && l.hidden();
 		if (l.tmdbGenreId() != null && !hidden) {

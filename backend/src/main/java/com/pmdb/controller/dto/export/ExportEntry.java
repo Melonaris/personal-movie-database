@@ -13,7 +13,8 @@ import java.util.UUID;
 
 /**
  * An entry in the normal-mode export: no {@code hidden} property at all, and only the labels the session may see.
- * Empty fields are left out; {@code unknownFields} are the field keys that were marked deliberately unknown.
+ * {@code studios} / {@code networks} (step 21, file version 6) like {@code genres}, with their TMDB ids. Empty fields
+ * are left out; {@code unknownFields} are the field keys that were marked deliberately unknown.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
@@ -21,7 +22,8 @@ public record ExportEntry(EntryType type, EntryStatus status, String title, Stri
 		SeriesStatus seriesStatus, Integer rating, String trailer, UUID composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> creators, Instant createdAt, List<ExportLabel> tags,
-		List<ExportLabel> genres, Set<String> unknownFields, List<SeasonDto> seasons,
+		List<ExportLabel> genres, List<ExportCompany> studios, List<ExportCompany> networks,
+		Set<String> unknownFields, List<SeasonDto> seasons,
 		List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs, List<ExportRole> cast)
 		implements ExportEntryView {
 }

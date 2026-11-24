@@ -2,6 +2,7 @@ package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.export.ExportResponse;
+import com.pmdb.controller.dto.export.ImportCompany;
 import com.pmdb.controller.dto.export.ImportEntry;
 import com.pmdb.controller.dto.export.ImportLabel;
 import com.pmdb.controller.dto.export.ImportPerson;
@@ -128,6 +129,13 @@ public abstract class ImportMapper {
 		if (e.creators() != null && !e.creators().isEmpty()) {
 			present.add("creator");
 		}
+		// step 21: likewise, so a movie's networks are "does not apply"
+		if (e.studios() != null && !e.studios().isEmpty()) {
+			present.add("studio");
+		}
+		if (e.networks() != null && !e.networks().isEmpty()) {
+			present.add("network");
+		}
 		List<SeasonInfo> seasons = e.seasons() == null ? List.of() : e.seasons().stream().map(this::toSeason).toList();
 		if (!seasons.isEmpty()) {
 			present.add(EntryInput.SEASONS);
@@ -137,6 +145,8 @@ public abstract class ImportMapper {
 				null, null, null, null, null, null, null, null, null, null, null, seasons, null, null, e.unknownFields(), full ? hiddenAt(position, e.hidden(), errors) : null, present);
 		return new ImportedEntry(input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
 				labels(full, position + ".genres", e.genres(), errors),
+				companies(full, position + ".studios", e.studios(), errors),
+				companies(full, position + ".networks", e.networks(), errors),
 				e.watchEvents() == null ? List.of() : e.watchEvents().stream().map(this::toWatchEvent).toList(),
 				e.watchthroughs() == null ? List.of() : e.watchthroughs().stream().map(this::toWatchthrough).toList(),
 				e.cast() == null ? List.of()
@@ -161,6 +171,17 @@ public abstract class ImportMapper {
 			ImportLabel l = labels.get(i);
 			result.add(new ImportedEntry.Label(l.name(), l.tmdbGenreId(),
 					full && Boolean.TRUE.equals(hiddenAt(position + "[" + i + "]", l.hidden(), errors))));
+		}
+		return result;
+	}
+
+	private static List<ImportedEntry.Company> companies(boolean full, String position, List<ImportCompany> list,
+			Map<String, String> errors) {
+		List<ImportedEntry.Company> result = new ArrayList<>();
+		for (int i = 0; list != null && i < list.size(); i++) {
+			ImportCompany c = list.get(i);
+			result.add(new ImportedEntry.Company(c.name(), c.tmdbId(),
+					full && Boolean.TRUE.equals(hiddenAt(position + "[" + i + "]", c.hidden(), errors))));
 		}
 		return result;
 	}

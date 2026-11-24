@@ -3,6 +3,8 @@ package com.pmdb.model;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Network;
+import com.pmdb.model.entity.Studio;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
@@ -19,9 +21,11 @@ import java.util.TreeSet;
  * entry's visibility. {@code cast} (step 13) are the entry's roles the session may see (normal mode: never a hidden
  * actor's), with their actors loaded. {@code composer} (step 15) is the id of the entry's composer (a reference to the
  * file's {@code composers}), or null. {@code directors} / {@code creators} (step 20) are the ids of the entry's lists in
- * order (references to the file's {@code filmmakers}), read inside the transaction.
+ * order (references to the file's {@code filmmakers}), read inside the transaction. {@code studios} / {@code networks}
+ * (step 21) are the ones the session may see, like the genres.
  */
-public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres, List<SeasonInfo> seasons,
+public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres,
+		List<Studio> studios, List<Network> networks, List<SeasonInfo> seasons,
 		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast, UUID composer,
 		List<UUID> directors, List<UUID> creators) {
 
@@ -32,6 +36,8 @@ public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> ta
 		unknownFields = Collections.unmodifiableSet(new TreeSet<>(unknownFields));
 		tags = List.copyOf(tags);
 		genres = List.copyOf(genres);
+		studios = List.copyOf(studios);
+		networks = List.copyOf(networks);
 		seasons = List.copyOf(seasons);
 		watchEvents = List.copyOf(watchEvents);
 		watchthroughs = List.copyOf(watchthroughs);

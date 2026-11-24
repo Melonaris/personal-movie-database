@@ -15,6 +15,7 @@ import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Filmmaker;
+import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SeriesSeason;
@@ -333,6 +334,21 @@ public class ImportService {
 		else if (e.genres().stream().anyMatch(g -> g.tmdbGenreId() != null && g.tmdbGenreId() < 1)) {
 			errors.put("genres", "TMDB genre ids must be at least 1");
 		}
+		// step 21: studios and networks, the genres' rules plus the label length
+		Map<String, List<ImportedEntry.Company>> companies = new LinkedHashMap<>();
+		companies.put("studios", e.studios());
+		companies.put("networks", e.networks());
+		companies.forEach((key, list) -> {
+			if (list.stream().anyMatch(c -> c.name() == null || c.name().isBlank())) {
+				errors.put(key, "must be a list of names");
+			}
+			else if (list.stream().anyMatch(c -> c.name().strip().length() > CompanyLabel.MAX_NAME)) {
+				errors.put(key, "names must be at most " + CompanyLabel.MAX_NAME + " characters");
+			}
+			else if (list.stream().anyMatch(c -> c.tmdbId() != null && c.tmdbId() < 1)) {
+				errors.put(key, "TMDB ids must be at least 1");
+			}
+		});
 	}
 
 	/** The rules of {@code WatchEventService} (movies only, a date) and {@code WatchthroughService} (series only). */
@@ -393,6 +409,7 @@ public class ImportService {
 		entry.setHidden(ctx.fullAccess() && Boolean.TRUE.equals(input.hidden()));
 		entry.setCreatedAt(e.createdAt() != null ? e.createdAt() : fallbackCreatedAt);
 		labels.link(ctx, entry, e.tags(), e.genres());
+		labels.linkCompanies(ctx, entry, e.studios(), e.networks());
 		entry.setComposer(e.composer() == null ? null : fileComposers.get(e.composer()));
 		// step 20: the lists in the file's order, a filmmaker named twice (or two file ids of one row) once
 		entry.getDirectors().addAll(distinct(e.directors(), fileFilmmakers));

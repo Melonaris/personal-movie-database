@@ -12,10 +12,11 @@ import java.util.List;
  * genre id, which an {@link EntryInput} can't carry. {@code cast} (file version 2, step 13): the entry's roles, each
  * naming an actor of the file by its id there. {@code composer} (file version 3, step 15): the id of a composer of the
  * file, or null. {@code directors} / {@code creators} (file version 5, step 20): ids of the file's filmmakers, in order
- * (may contain nulls, which the import service reports).
+ * (may contain nulls, which the import service reports). {@code studios} / {@code networks} (file version 6, step 21):
+ * labels like the genres, kept apart for the same reason.
  */
 public record ImportedEntry(EntryInput input, Instant createdAt, List<Label> tags, List<Label> genres,
-		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<Role> cast, String composer,
+		List<Company> studios, List<Company> networks, List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<Role> cast, String composer,
 		List<String> directors, List<String> creators) {
 
 	public ImportedEntry {
@@ -24,12 +25,20 @@ public record ImportedEntry(EntryInput input, Instant createdAt, List<Label> tag
 		cast = cast == null ? List.of() : List.copyOf(cast);
 		tags = tags == null ? List.of() : List.copyOf(tags);
 		genres = genres == null ? List.of() : List.copyOf(genres);
+		studios = studios == null ? List.of() : List.copyOf(studios);
+		networks = networks == null ? List.of() : List.copyOf(networks);
 		watchEvents = watchEvents == null ? List.of() : List.copyOf(watchEvents);
 		watchthroughs = watchthroughs == null ? List.of() : List.copyOf(watchthroughs);
 	}
 
 	/** A tag or genre of the file. {@code hidden} is only ever true for a full session (the mapper sees to that). */
 	public record Label(String name, Integer tmdbGenreId, boolean hidden) {
+	}
+
+	/**
+	 * A studio or network of the file (step 21, file version 6). {@code hidden} is only ever true for a full session.
+	 */
+	public record Company(String name, Integer tmdbId, boolean hidden) {
 	}
 
 	public record WatchEvent(LocalDate watchedOn, String note) {

@@ -1,6 +1,7 @@
 package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
+import com.pmdb.controller.dto.export.ExportCompany;
 import com.pmdb.controller.dto.export.ExportComposer;
 import com.pmdb.controller.dto.export.ExportFilmmaker;
 import com.pmdb.controller.dto.export.ExportEntry;
@@ -12,6 +13,7 @@ import com.pmdb.controller.dto.export.ExportResponse;
 import com.pmdb.controller.dto.export.ExportRole;
 import com.pmdb.controller.dto.export.ExportWatchEvent;
 import com.pmdb.controller.dto.export.ExportWatchthrough;
+import com.pmdb.controller.dto.export.FullExportCompany;
 import com.pmdb.controller.dto.export.FullExportEntry;
 import com.pmdb.controller.dto.export.FullExportLabel;
 import com.pmdb.controller.dto.export.FullExportPerson;
@@ -20,6 +22,7 @@ import com.pmdb.model.ExportedEntry;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
@@ -36,7 +39,8 @@ import org.mapstruct.Mapping;
  * Exported entries → the export file. The shape is chosen by mode: {@link FullExportEntry} (with {@code hidden}, and
  * label flags) for full sessions, {@link ExportEntry} (no such property at all) for normal ones. The labels come
  * already filtered for the session ({@link ExportedEntry}); the entity's own tag and genre sets are never read here.
- * The explicit mappings of {@code tags}, {@code genres} and {@code unknownFields} matter: without them the spread of
+ * The explicit mappings of {@code tags}, {@code genres}, {@code studios}, {@code networks} and {@code unknownFields}
+ * matter: without them the spread of
  * the entry ({@code target = "."}) would read the entity's own, unfiltered sets (and outside the transaction).
  */
 @Mapper
@@ -78,6 +82,8 @@ public interface ExportMapper {
 	@Mapping(target = "unknownFields", source = "unknownFields")
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
+	@Mapping(target = "studios", source = "studios")
+	@Mapping(target = "networks", source = "networks")
 	@Mapping(target = "cast", source = "cast")
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
@@ -88,6 +94,8 @@ public interface ExportMapper {
 	@Mapping(target = "unknownFields", source = "unknownFields")
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
+	@Mapping(target = "studios", source = "studios")
+	@Mapping(target = "networks", source = "networks")
 	@Mapping(target = "cast", source = "cast")
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
@@ -100,6 +108,15 @@ public interface ExportMapper {
 
 	default FullExportLabel toFullLabel(Label label) {
 		return new FullExportLabel(label.getName(), tmdbGenreId(label), label.isHidden());
+	}
+
+	/** Step 21: a studio or network. */
+	default ExportCompany toCompany(CompanyLabel label) {
+		return new ExportCompany(label.getName(), label.getTmdbId());
+	}
+
+	default FullExportCompany toFullCompany(CompanyLabel label) {
+		return new FullExportCompany(label.getName(), label.getTmdbId(), label.isHidden());
 	}
 
 	private static Integer tmdbGenreId(Label label) {

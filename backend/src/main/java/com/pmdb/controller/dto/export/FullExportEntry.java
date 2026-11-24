@@ -18,7 +18,8 @@ public record FullExportEntry(EntryType type, EntryStatus status, String title, 
 		Integer runtimeMinutes, SeriesStatus seriesStatus, Integer rating, String trailer, UUID composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> creators, Instant createdAt,
-		List<FullExportLabel> tags, List<FullExportLabel> genres, Set<String> unknownFields,
+		List<FullExportLabel> tags, List<FullExportLabel> genres, List<FullExportCompany> studios,
+		List<FullExportCompany> networks, Set<String> unknownFields,
 		List<SeasonDto> seasons, List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs,
 		List<ExportRole> cast) implements ExportEntryView {
 }

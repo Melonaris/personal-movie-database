@@ -345,7 +345,8 @@ class HiddenModeLeakTest {
 			Map.entry("POST /api/import/preview",
 					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries"),
 			Map.entry("POST /api/import",
-					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries"),
+					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries,"
+							+ "com.pmdb.controller.ExportImportTest#studiosAndNetworksAreLinkedLikeGenresAndNeverToAHiddenOneInNormalMode"),
 			Map.entry("POST /api/entries/{id}/watch-events",
 					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
 			Map.entry("PUT /api/entries/{id}/watch-events/{eventId}",

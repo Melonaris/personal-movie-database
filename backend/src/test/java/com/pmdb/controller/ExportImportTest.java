@@ -147,6 +147,27 @@ class ExportImportTest {
 		list("entry_director", secretMovie, filmmaker(SECRET + " director", 77), mann);
 		list("entry_director", trashed, filmmaker(SECRET + " only-trashed director", null));
 		filmmaker(SECRET + " unused filmmaker", null);
+
+		// step 21: studios and networks. Visible: Heat's Warner Bros. (TMDB) and a typed one, Lost's network (TMDB).
+		// Not for normal mode: a hidden studio on Heat, a hidden network on Lost, one only the hidden movie carries, one
+		// only the trashed entry carries.
+		companyLabel("studio", "Warner Bros. Pictures", false, 174, heat);
+		companyLabel("studio", "Own Studio", false, null, heat, lost);
+		companyLabel("studio", SECRET + " studio", true, 99, heat);
+		companyLabel("network", "ABC", false, 2, lost);
+		companyLabel("network", SECRET + " network", true, null, lost);
+		companyLabel("studio", SECRET + " only-hidden studio", false, null, secretMovie);
+		companyLabel("studio", SECRET + " only-trashed studio", false, 77, trashed);
+	}
+
+	private void companyLabel(String table, String name, boolean hidden, Integer tmdbId, UUID... entries) {
+		UUID id = UUID.randomUUID();
+		String idColumn = table.equals("studio") ? "tmdb_company_id" : "tmdb_network_id";
+		jdbc.update("insert into " + table + " (id, name, hidden, " + idColumn + ") values (?, ?, ?, ?)", id, name,
+				hidden, tmdbId);
+		for (UUID e : entries) {
+			jdbc.update("insert into entry_" + table + " values (?, ?)", e, id);
+		}
 	}
 
 	private UUID filmmaker(String name, Integer tmdbPersonId) {
@@ -255,7 +276,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(5);
+		assertThat(export.get("version").asInt()).isEqualTo(6);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -319,6 +340,13 @@ class ExportImportTest {
 		assertThat(entryOf(export, "Ronin").has("directors")).as("empty: absent").isFalse();
 		assertThat(filmmakers.get(2).get("tmdbPersonId").asInt()).isEqualTo(638);
 		assertThat(filmmakers.get(1).has("tmdbPersonId")).isFalse();
+		// step 21: studios and networks like genres, with their TMDB ids and flags
+		assertThat(heat.get("studios").toString()).isEqualTo("[{\"name\":\"Own Studio\",\"hidden\":false},"
+				+ "{\"name\":\"Warner Bros. Pictures\",\"tmdbId\":174,\"hidden\":false},"
+				+ "{\"name\":\"" + SECRET + " studio\",\"tmdbId\":99,\"hidden\":true}]");
+		assertThat(lost.get("networks").toString()).isEqualTo("[{\"name\":\"ABC\",\"tmdbId\":2,\"hidden\":false},"
+				+ "{\"name\":\"" + SECRET + " network\",\"hidden\":true}]");
+		assertThat(entryOf(export, "Ronin").get("studios")).isEmpty();
 	}
 
 	private static JsonNode entryOf(JsonNode export, String title) {
@@ -357,6 +385,10 @@ class ExportImportTest {
 		// step 20: only the directors and creators of exported entries
 		assertThat(export.get("filmmakers").findValuesAsString("name")).containsExactly("Damon Lindelof", "J.J. Abrams",
 				"Michael Mann");
+		// step 21: no hidden studio or network, none only a hidden or trashed entry carries
+		assertThat(heat.get("studios").toString())
+			.isEqualTo("[{\"name\":\"Own Studio\"},{\"name\":\"Warner Bros. Pictures\",\"tmdbId\":174}]");
+		assertThat(entryOf(export, "Lost").get("networks").toString()).isEqualTo("[{\"name\":\"ABC\",\"tmdbId\":2}]");
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -406,6 +438,12 @@ class ExportImportTest {
 		assertThat(jdbc.queryForList("select f.name from entry e join entry_director d on d.entry_id = e.id"
 				+ " join filmmaker f on f.id = d.filmmaker_id where e.title = 'Heat' order by d.position", String.class))
 			.containsExactly("Michael Mann", "J.J. Abrams");
+		// step 21: the studios and networks of the exported entries, with their TMDB ids and flags, once each
+		assertThat(jdbc.queryForList("select name || ':' || coalesce(tmdb_company_id, 0) || ':' || hidden from studio"
+				+ " order by name", String.class)).containsExactlyInAnyOrder("Own Studio:0:false", "Warner Bros. Pictures:174:false",
+						SECRET + " only-hidden studio:0:false", SECRET + " studio:99:true");
+		assertThat(jdbc.queryForObject("select count(*) from network where hidden", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_studio", Integer.class)).isEqualTo(5);
 	}
 
 	@Test
@@ -418,6 +456,8 @@ class ExportImportTest {
 		jdbc.update("delete from filmmaker");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
+		jdbc.update("delete from studio");
+		jdbc.update("delete from network");
 
 		assertThat(post(normal, "/api/import", before).getStatus()).isEqualTo(200);
 		assertThat(comparable(export(normal))).isEqualTo(comparable(before));
@@ -617,7 +657,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":6,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":7,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -1034,6 +1074,84 @@ class ExportImportTest {
 		assertThat(listOf("entry_director", "By name")).containsExactly(SECRET + " director");
 		assertThat(listOf("entry_creator", "By TMDB id")).containsExactly(SECRET + " director");
 		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).as("nothing new").isEqualTo(6);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Studios and networks (file version 6, step 21)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private static JsonNode fileV6(String... entries) {
+		return JSON.readTree("{\"version\":6,\"entries\":[" + String.join(",", entries) + "]}");
+	}
+
+	private List<String> linked(String table, String title) {
+		return jdbc.queryForList("select l.name from entry e join entry_" + table + " el on el.entry_id = e.id join "
+				+ table + " l on l.id = el." + table + "_id where e.title = ? order by l.name", String.class, title);
+	}
+
+	@Test
+	void aVersion5FileStillImportsWithoutStudiosOrNetworks() throws Exception {
+		JsonNode file = fileV5("", "{\"type\":\"SERIES\",\"title\":\"Old\"}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode entry = read(api.get(normal, "/api/entries")).get("items").get(0);
+		assertThat(entry.get("fieldStates").get("studio").asString()).isEqualTo("MISSING");
+		assertThat(entry.get("fieldStates").get("network").asString()).isEqualTo("MISSING");
+	}
+
+	@Test
+	void studiosAndNetworksAreLinkedLikeGenresAndNeverToAHiddenOneInNormalMode() throws Exception {
+		api.create(normal, movie("Existing").known("studio", List.of("a24")));
+		jdbc.update("insert into studio (id, name, tmdb_company_id) values (?, 'Warner Bros. Pictures', 174)",
+				UUID.randomUUID());
+		jdbc.update("insert into network (id, name, hidden) values (?, ?, true)", UUID.randomUUID(), "Secret TV");
+		JsonNode file = fileV6("{\"type\":\"MOVIE\",\"title\":\"Moonlight\",\"studios\":[{\"name\":\"A24\","
+				+ "\"tmdbId\":41077},{\"name\":\"Other spelling\",\"tmdbId\":174},{\"name\":\" Plan B \","
+				+ "\"hidden\":true}]}",
+				"{\"type\":\"SERIES\",\"title\":\"Show\",\"networks\":[{\"name\":\"secret tv\"}],"
+						+ "\"studios\":[{\"name\":\"PLAN B\"}]}",
+				"{\"type\":\"MOVIE\",\"title\":\"Skipped\",\"studios\":[{\"name\":\"Only skipped\"}]}");
+		assertThat(post(normal, "/api/import", ((ObjectNode) file).set("skip", JSON.readTree("[2]"))).getStatus())
+			.isEqualTo(200);
+		// by TMDB id, else backfilled by name, a typed name ignoring case; hidden in the file is ignored in normal mode
+		assertThat(linked("studio", "Moonlight")).containsExactlyInAnyOrder("Plan B", "Warner Bros. Pictures", "a24");
+		assertThat(jdbc.queryForObject("select tmdb_company_id from studio where name = 'a24'", Integer.class))
+			.isEqualTo(41077);
+		assertThat(linked("studio", "Show")).containsExactly("Plan B");
+		assertThat(jdbc.queryForObject("select count(*) from studio where hidden", Integer.class)).isZero();
+		// a name like a hidden network's: a separate visible one, no error
+		assertThat(linked("network", "Show")).containsExactly("secret tv");
+		assertThat(jdbc.queryForObject("select count(*) from network", Integer.class)).isEqualTo(2);
+		assertThat(jdbc.queryForObject("select count(*) from studio where name = 'Only skipped'", Integer.class))
+			.as("only skipped entries name it").isZero();
+
+		// full mode: the file's hidden flag counts for a label that has to be created, and links a hidden one by name
+		JsonNode fullFile = fileV6("{\"type\":\"SERIES\",\"title\":\"Full\",\"networks\":[{\"name\":"
+				+ "\"SECRET TV\",\"hidden\":true},{\"name\":\"New hidden\",\"tmdbId\":5,\"hidden\":true}]}");
+		assertThat(post(full, "/api/import", fullFile).getStatus()).isEqualTo(200);
+		assertThat(linked("network", "Full")).containsExactlyInAnyOrder("New hidden", "Secret TV");
+		assertThat(jdbc.queryForObject("select count(*) from network where hidden", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
+	void badStudiosOrNetworksAreA400KeyedByPosition() throws Exception {
+		JsonNode bad = fileV6("{\"type\":\"MOVIE\",\"title\":\"x\",\"networks\":[{\"name\":\"HBO\"}]}",
+				"{\"type\":\"MOVIE\",\"title\":\"y\",\"studios\":[{\"name\":\" \"}]}",
+				"{\"type\":\"SERIES\",\"title\":\"z\",\"networks\":[{\"name\":\"" + "x".repeat(301) + "\"}]}",
+				"{\"type\":\"MOVIE\",\"title\":\"w\",\"studios\":[{\"name\":\"A\",\"tmdbId\":0}]}");
+		MockHttpServletResponse r = post(normal, "/api/import", bad);
+		assertThat(r.getStatus()).isEqualTo(400);
+		JsonNode errors = read(r).get("errors");
+		assertThat(errors.get("entries[0].network").asString()).isEqualTo("Network does not apply to MOVIE");
+		assertThat(errors.toString()).contains("studios");
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+		JsonNode valid = fileV6("{\"type\":\"MOVIE\",\"title\":\"y\",\"studios\":[{\"name\":\" \"}]}",
+				"{\"type\":\"SERIES\",\"title\":\"z\",\"networks\":[{\"name\":\"" + "x".repeat(301) + "\"}]}",
+				"{\"type\":\"MOVIE\",\"title\":\"w\",\"studios\":[{\"name\":\"A\",\"tmdbId\":0}]}");
+		errors = read(post(normal, "/api/import/preview", valid)).get("errors");
+		assertThat(errors.get("entries[0].studios").asString()).isEqualTo("must be a list of names");
+		assertThat(errors.get("entries[1].networks").asString()).isEqualTo("names must be at most 300 characters");
+		assertThat(errors.get("entries[2].studios").asString()).isEqualTo("TMDB ids must be at least 1");
+		assertThat(jdbc.queryForObject("select count(*) from studio", Integer.class)).isZero();
 	}
 
 }
