@@ -25,7 +25,7 @@ Steps 1 to 19 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 20.6 Export and import, file version 5
 - [x] 20.7 Demo seed version 5
 - [x] 20.8 Frontend (widget, detail, query, Check row with at most two ticked, comparison row)
-- [ ] 20.9 Docs and full runs
+- [x] 20.9 Docs and full runs
 - [ ] 20.10 Self-review; the user picks the fixes
 - [ ] 20.11 Manual check on the demo
 - [ ] 20.12 Archive
