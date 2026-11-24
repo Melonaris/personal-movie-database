@@ -49,3 +49,11 @@ Show a link to the trailer on an entry.
 One director per entry, taken from the same TMDB credits as the composer (crew member with job `Director`). Could follow Feature 6 (composer) almost 1:1: own table or a shared crew-person table, candidates on the TMDB preview, a difference on the comparison screen, filterable.
 - **Open question, series:** TMDB rarely has one director for a show (it changes per episode); it has `created_by`. Store the creator for series, or leave the field empty?
 - Widens the step 15 decision "only the composer, no other crew"; needs the user's agreement and a plan.md feature when picked.
+
+## 5. Studio / network — built in step 21
+**Built as plan.md → Feature 12 (step 21, 2026-11-24), which replaces this sketch where they differ:** two label kinds like genres, `studio` (movies and series) and `network` (series), lists with only TMDB's first pre-ticked, hideable in full mode, names on the detail page link to the library filter. Kept here for the history.
+
+TMDB `production_companies` (movies and series) and `networks` (series only). A list per entry, more like genres than like the composer.
+- **Noisy data:** TMDB lists every co-producer and financier; show only the first one or two, or let the user pick which to keep.
+- For series, the network (HBO, Netflix, ...) is often the more useful value.
+- Worth it mainly for browsing and filtering ("all A24 films"); hidden mode applies like for actors and genres.

@@ -10,15 +10,6 @@ Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (onl
 
 ---
 
-## 5. Studio / network
-
-**Planned as step 21** (plan.md Feature 12, 2026-11-24).
-
-TMDB `production_companies` (movies and series) and `networks` (series only). A list per entry, more like genres than like the composer.
-- **Noisy data:** TMDB lists every co-producer and financier; show only the first one or two, or let the user pick which to keep.
-- For series, the network (HBO, Netflix, ...) is often the more useful value.
-- Worth it mainly for browsing and filtering ("all A24 films"); hidden mode applies like for actors and genres.
-
 ## 6. Actors page (browse all actors)
 
 A `/people` page in the nav: browse and search all actors by name, each row linking to the existing person page (`/people/:id`, Feature 5 D1, which already lists the actor's entries and sets the picture). Today an actor can only be reached through one of their entries. Mostly frontend; `GET /api/people?q=&limit=` (D2) already searches actors the session can see. Best built after step 18 so it gets the new style from the start.
