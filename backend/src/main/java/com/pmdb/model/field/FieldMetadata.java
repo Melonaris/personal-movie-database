@@ -80,7 +80,7 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 	 *
 	 * @throws IllegalStateException for a field that is not a JOIN (label) or REFERENCE_LIST field
 	 */
-	public String labelCollection() {
+	public String collection() {
 		if (kind != FieldKind.JOIN && kind != FieldKind.REFERENCE_LIST) {
 			throw new IllegalStateException("field " + key + " is not a label or reference-list field");
 		}

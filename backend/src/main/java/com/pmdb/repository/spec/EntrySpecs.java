@@ -145,9 +145,9 @@ public final class EntrySpecs {
 	public static Specification<Entry> fieldIsMissing(SessionContext ctx, FieldMetadata field) {
 		Specification<Entry> missing = switch (field.kind()) {
 			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
-			case JOIN -> Specification.not(hasLabel(ctx, field.labelCollection(), null));
+			case JOIN -> Specification.not(hasLabel(ctx, field.collection(), null));
 			case REFERENCE -> Specification.not(hasComposer(null));
-			case REFERENCE_LIST -> Specification.not(namesFilmmaker(field.labelCollection(), null));
+			case REFERENCE_LIST -> Specification.not(namesFilmmaker(field.collection(), null));
 			case COMPUTED, SEARCH -> throw new IllegalArgumentException("field " + field.key() + " has no tasks");
 		};
 		return Specification.where(appliesTo(field.appliesTo())).and(missing);
@@ -169,19 +169,6 @@ public final class EntrySpecs {
 							.in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList())));
 			return cb.exists(sq);
 		};
-	}
-
-	/**
-	 * The movie names a director (step 20) whose name is one of {@code names} ignoring case; {@code names} null = any
-	 * director. See {@link #namesFilmmaker}.
-	 */
-	public static Specification<Entry> hasDirector(Collection<String> names) {
-		return namesFilmmaker("directors", names);
-	}
-
-	/** The series names a creator (step 20) whose name is one of {@code names} ignoring case; null = any creator. */
-	public static Specification<Entry> hasCreator(Collection<String> names) {
-		return namesFilmmaker("creators", names);
 	}
 
 	/**
