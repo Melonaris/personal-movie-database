@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 20 (director and creator, plan.md Feature 11): 20.1 to 20.9 done; 20.10 `[~]`: the self-review's findings are listed in the Session 68 note, **waiting for the user's pick** (apply the picked ones, all suites green), then 20.11 (manual check on the demo) and 20.12 (archive). Step 19 (demo mode) is done: 19.0 to 19.8 ticked, the manual check passed and the real services were untouched (Session 66). Still open: the user's backup of the real DB before the first start (runs V2–V8); one observation of 19.8 (the demo builds' bundle is 534 kB; the login-button wrap is fixed, Session 67), see the Session 66 note
+- **Next:** step 20 (director and creator, plan.md Feature 11): 20.1 to 20.10 done (all nine self-review findings applied, Session 69); next **20.11** (manual check on the demo), then 20.12 (archive). Step 19 (demo mode) is done: 19.0 to 19.8 ticked, the manual check passed and the real services were untouched (Session 66). Still open: the user's backup of the real DB before the first start (runs V2–V8); one observation of 19.8 (the demo builds' bundle is 534 kB; the login-button wrap is fixed, Session 67), see the Session 66 note
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -26,12 +26,15 @@ Steps 1 to 19 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 20.7 Demo seed version 5
 - [x] 20.8 Frontend (widget, detail, query, Check row with at most two ticked, comparison row)
 - [x] 20.9 Docs and full runs
-- [~] 20.10 Self-review; the user picks the fixes (findings listed, waiting for the user's pick)
+- [x] 20.10 Self-review; the user picks the fixes (all nine applied, 2026-11-24)
 - [ ] 20.11 Manual check on the demo
 - [ ] 20.12 Archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
+
+- **Step 20 (self-review 20.10):**
+  1. `ComposerService.link` has the same behaviour as finding 1 of 20.10: linking a TMDB composer by name to a hand-typed composer that only hidden or trashed entries name fills in its `tmdb_person_id` from normal mode. Kept for the same reason as the filmmakers' (skipping it would be visible in normal mode, plan.md Feature 3, residual risk 6); left unchanged by the user's decision (2026-11-24).
 
 - **Step 13 (self-review 13.16):**
   1. `CastRoleRepository` queries join the actor more than once: `castVisibleTo` joins `person` for the hidden flag, `withPerson()` fetches it, and `ROLE_ORDER` sorts by `person.name` (Spring adds a join). Correct, but a role list is a three-way join on `person`; a fetch join reused by the spec and the sort would do. Fine at a personal library's size.
@@ -71,6 +74,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 69 (step 20.10 fixes, opus, high):** the user picked all nine findings of the Session 68 list (2026-11-24). (1) The TMDB-id fill-in stays: skipping it would leave the row without a TMDB id, which normal mode would see in `GET /api/filmmakers` and the export where a filmmaker the link created has one; documented under residual risk 6 in plan.md, test `FilmmakerTest.residualRisk6ATmdbPersonFillsTheTmdbIdOfANameOnlyAHiddenEntryUsesLikeANewOne`; `ComposerService` unchanged (review note above). (2) `@Size(max = 200)` on `directors`, `creators`, `tmdbDirectorIds`, `tmdbCreatorIds`; `ApiExceptionHandler.fieldKey` maps `directors` / `creators` to `director` / `creator`. (3) `hasDirector` / `hasCreator` removed (using them would need a key switch in `SpecificationBuilder`; the field's `collection()` names the list already); architecture.md fixed. (4) `service/FilmmakerList`, the one key → list mapping, used by `FilmmakerService` and `FieldStateService` (`TmdbService.diff` keeps its type-based choice of the two `TmdbValues` components, which is no key mapping). (5) `FieldMetadata.labelCollection()` → `collection()`. (6) the import's list errors in a fixed order. (7) `utils/filmmaker-ticks.ts` with specs, used by `tmdb-check` and `tmdb-diff`. (8) `label-chips` input `placeholder`: TMDB's names in the Check row while its switch is off. (9) `model/NullableLists` (`copy`, `copyOrEmpty`) and plain imports. Full runs: `./mvnw test` 617 tests, 0 failures (6 skipped); `./mvnw test -Pdemo` 657, 0 failures (10 skipped); `npm test -- --watch=false` green (three variants, both builds, the build check, the demo builds). Next: 20.11.
 - **Session 68 (step 20.2 to 20.10, opus, high):** 20.2 to 20.9 built and committed one commit each (`step 20.x: ...`); one interruption (rate limit) after 20.2's code, resumed from the working tree, nothing lost. Full runs at 20.9: ./mvnw test 616 tests, 0 failures (6 skipped); ./mvnw test -Pdemo 656 tests, 0 failures (10 skipped); npm test -- --watch=false green (normal, full and demo spec variants; both builds and the build check; the demo builds and check:build:demo; initial bundle 450.01 kB). The real services were never started; no fixture re-recorded (every TV fixture already has `created_by`); the TMDB token is in no tracked file.
   - **Closest readings** (all in plan.md Feature 11 → "As built (step 20)"): a new `FieldKind.REFERENCE_LIST`; error keys are field keys (`director`, also for "unknown" and "send either", where the plan wrote `unknownFields` / `directors`); TMDB ids keep the order sent; a changed list is cleared and flushed before the new rows (`@OrderColumn` vs. the primary key); the suggestions are a fourth `LabelKind` (`filmmaker`); the `reference-list` widget is `label-chips` with `reorderable`; the tests the build step named in `FieldControllerTest` / `SearchControllerTest` / `SearchServiceTest` / `TmdbApiTest` / `TmdbAdultTest` are in `FilmmakerTest` (fields shape, writes, search, preview in both modes, TMDB ids), `TmdbDiffTest` (diff), `TmdbMapperTest` (603 / 1399 as hand-built records), `HiddenModeLeakTest` and `ExportImportTest`.
   - **20.10 self-review (read-only, nothing applied; the user picks):**
