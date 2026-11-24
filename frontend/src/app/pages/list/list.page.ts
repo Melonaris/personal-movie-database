@@ -163,6 +163,9 @@ export class ListPage implements OnInit {
   readonly suggestions = computed<Record<string, Suggestion[]>>(() => ({
     tag: this.labels.tags(),
     genre: this.labels.genres(),
+    // step 21
+    studio: this.labels.studios(),
+    network: this.labels.networks(),
     composer: this.labels.composers(),
     // step 20: one list of filmmakers for both fields
     director: this.labels.filmmakers(),
@@ -421,7 +424,11 @@ export class ListPage implements OnInit {
       return;
     }
     const kind =
-      event.field === 'tag' || event.field === 'genre' || event.field === 'composer'
+      event.field === 'tag' ||
+      event.field === 'genre' ||
+      event.field === 'studio' ||
+      event.field === 'network' ||
+      event.field === 'composer'
         ? event.field
         : event.field === 'director' || event.field === 'creator'
           ? 'filmmaker'

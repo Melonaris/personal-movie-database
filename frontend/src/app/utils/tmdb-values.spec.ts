@@ -78,3 +78,21 @@ describe('tmdbValueOf: directors and creators (step 20)', () => {
     expect(tmdbValueOf(values, 'creator')).toBeUndefined();
   });
 });
+
+describe('tmdbValueOf: studios and networks (step 21)', () => {
+  it("is every candidate's name in TMDB's order", () => {
+    const values = {
+      type: 'SERIES' as const,
+      tmdbId: 1396,
+      studios: [
+        { tmdbId: 11073, name: 'Sony Pictures Television' },
+        { tmdbId: 2605, name: 'Gran Via Productions' },
+      ],
+      networks: [{ tmdbId: 174, name: 'AMC' }],
+    };
+    expect(tmdbValueOf(values, 'studio')).toEqual(known(['Sony Pictures Television', 'Gran Via Productions']));
+    expect(tmdbValueOf(values, 'network')).toEqual(known(['AMC']));
+    expect(tmdbValueOf({ ...values, studios: [] }, 'studio')).toBeUndefined();
+    expect(tmdbValueOf({ type: 'MOVIE', tmdbId: 1 }, 'network')).toBeUndefined();
+  });
+});

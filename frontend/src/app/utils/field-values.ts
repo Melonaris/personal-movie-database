@@ -1,5 +1,6 @@
 import { Entry, EntryRequest, FieldErrors } from '../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../models/field.model';
+import { Label } from '../models/label.model';
 import { failureMessage, fieldErrorsOf } from './api-error';
 
 /**
@@ -19,7 +20,8 @@ export function appliesTo(field: FieldDef, type: EntryType): boolean {
 }
 
 /**
- * Field keys are the property names, except `tag` / `genre`, whose properties are `tags` / `genres`, and (step 20)
+ * Field keys are the property names, except `tag` / `genre` / (step 21) `studio` / `network`, whose properties are
+ * `tags` / `genres` / `studios` / `networks`, and (step 20)
  * `director` / `creator`, whose properties are `directors` / `creators`.
  */
 export function requestProperty(key: string): string {
@@ -29,9 +31,32 @@ export function requestProperty(key: string): string {
 const LIST_PROPERTY: Record<string, string> = {
   tag: 'tags',
   genre: 'genres',
+  studio: 'studios',
+  network: 'networks',
   director: 'directors',
   creator: 'creators',
 };
+
+/** The label fields (step 21: studios and networks are labels like tags and genres). */
+export type LabelKey = 'tag' | 'genre' | 'studio' | 'network';
+
+export function isLabelKey(key: string): key is LabelKey {
+  return key === 'tag' || key === 'genre' || key === 'studio' || key === 'network';
+}
+
+/** An entry's labels of a label field (an older response without studios or networks gives none). */
+export function labelsOf(entry: Entry, key: LabelKey): Label[] {
+  switch (key) {
+    case 'tag':
+      return entry.tags;
+    case 'genre':
+      return entry.genres;
+    case 'studio':
+      return entry.studios ?? [];
+    case 'network':
+      return entry.networks ?? [];
+  }
+}
 
 /** One field of an entry as {state, value}, or undefined if the field doesn't apply to it. */
 export function fieldValueOf(entry: Entry, key: string): FieldValue | undefined {
@@ -42,8 +67,8 @@ export function fieldValueOf(entry: Entry, key: string): FieldValue | undefined 
   if (state !== 'KNOWN') {
     return state === 'UNKNOWN' ? UNKNOWN : MISSING;
   }
-  if (key === 'tag' || key === 'genre') {
-    return known((key === 'tag' ? entry.tags : entry.genres).map((l) => l.name));
+  if (isLabelKey(key)) {
+    return known(labelsOf(entry, key).map((l) => l.name));
   }
   if (key === 'director' || key === 'creator') {
     return known([...((key === 'director' ? entry.directors : entry.creators) ?? [])]);

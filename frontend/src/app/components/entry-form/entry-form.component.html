@@ -30,9 +30,9 @@
             [inline]="true"
             [value]="valueOf(f.key)"
             (valueChange)="set(f.key, $event)"
-            [labels]="f.key === 'genre' ? genreLabels() : tagLabels()"
-            [suggestions]="f.key === 'genre' ? genreSuggestions() : tagSuggestions()"
-            (search)="labelSearch.emit({ kind: f.key === 'genre' ? 'genre' : 'tag', query: $event })"
+            [labels]="labelsFor(f.key)"
+            [suggestions]="suggestionsFor(f.key)"
+            (search)="labelSearch.emit({ kind: kindFor(f.key), query: $event })"
           />
         } @else if (f.widget === 'reference') {
           <app-reference-input

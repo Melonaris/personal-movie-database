@@ -17,8 +17,12 @@
       [source]="e"
       [tagLabels]="e.tags"
       [genreLabels]="e.genres"
+      [studioLabels]="e.studios"
+      [networkLabels]="e.networks"
       [tagSuggestions]="tagSuggestions()"
       [genreSuggestions]="genreSuggestions()"
+      [studioSuggestions]="studioSuggestions()"
+      [networkSuggestions]="networkSuggestions()"
       [composerSuggestions]="composerSuggestions()"
       [filmmakerSuggestions]="filmmakerSuggestions()"
       (labelSearch)="searchLabels($event)"
@@ -42,7 +46,15 @@
             <span class="label-title">{{ group.title }}</span>
             <mat-chip-set>
               @for (l of group.labels; track l.id) {
-                <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
+                @if (group.browse) {
+                  <!-- step 21: a studio or network opens the library filtered by it -->
+                  <mat-chip [attr.data-label]="l.name">
+                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
+                    <app-item-badge [item]="l" />
+                  </mat-chip>
+                } @else {
+                  <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
+                }
               }
             </mat-chip-set>
           </div>

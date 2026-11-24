@@ -34,6 +34,7 @@ import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
 import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
+import { DEFAULT_STATE, toLibraryParams } from '../../utils/library-query';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
 /**
@@ -98,6 +99,8 @@ export class DetailPage implements OnInit {
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;
+  readonly studioSuggestions = this.labels.studios;
+  readonly networkSuggestions = this.labels.networks;
   readonly composerSuggestions = this.labels.composers;
   readonly filmmakerSuggestions = this.labels.filmmakers;
   readonly watchEvents = signal<WatchEvent[]>([]);
@@ -145,15 +148,26 @@ export class DetailPage implements OnInit {
     this.trailers.open(key, this.entry()?.title);
   }
 
-  protected readonly labelGroups = computed<{ title: string; labels: Label[] }[]>(() => {
+  /**
+   * The label rows. Studios and (series) networks (step 21, plan.md → Feature 12 "Screens") link each name to the
+   * library with the advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
+   */
+  protected readonly labelGroups = computed<{ title: string; labels: Label[]; browse?: 'studio' | 'network' }[]>(() => {
     const e = this.entry();
     return e
       ? [
           { title: 'Genres', labels: e.genres },
+          { title: 'Studio', labels: e.studios ?? [], browse: 'studio' },
+          ...(e.type === 'SERIES' ? [{ title: 'Network', labels: e.networks ?? [], browse: 'network' as const }] : []),
           { title: 'Tags', labels: e.tags },
         ]
       : [];
   });
+
+  /** The library's query parameters for "entries with this studio / network" (the `adv` filter, Feature 8). */
+  protected browseParams(field: 'studio' | 'network', name: string): Record<string, string> {
+    return toLibraryParams({ ...DEFAULT_STATE, adv: { field, cmp: 'IN', value: [name] } });
+  }
 
   ngOnInit(): void {
     this.fieldService.load().subscribe({ error: () => undefined });

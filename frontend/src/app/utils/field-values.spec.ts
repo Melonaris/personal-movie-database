@@ -45,3 +45,20 @@ describe('directors and creators (step 20)', () => {
     expect(requestProperty('constructor')).toBe('constructor');
   });
 });
+
+describe('studios and networks (step 21)', () => {
+  it('read the label names and are sent as studios / networks', () => {
+    const series = {
+      ...normalEntry('s', 'Breaking Bad'),
+      type: 'SERIES' as const,
+      studios: [{ id: 's1', name: 'Sony Pictures Television' }],
+      networks: [{ id: 'n1', name: 'AMC' }],
+      fieldStates: { studio: 'KNOWN' as const, network: 'KNOWN' as const },
+    };
+    expect(fieldValueOf(series, 'studio')).toEqual(known(['Sony Pictures Television']));
+    expect(fieldValueOf(series, 'network')).toEqual(known(['AMC']));
+    expect(toEntryRequest({ studio: known(['A24']), network: MISSING })).toEqual({ studios: ['A24'], networks: null });
+    expect(requestProperty('studio')).toBe('studios');
+    expect(requestProperty('network')).toBe('networks');
+  });
+});

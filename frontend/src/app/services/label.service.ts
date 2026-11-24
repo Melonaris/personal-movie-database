@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Label, LabelKind } from '../models/label.model';
 
-/** Tags, genres, (step 15) composers and (step 20) directors and creators: suggestions for autocomplete. */
+/** Tags, genres, (step 21) studios and networks, (step 15) composers and (step 20) directors and creators: suggestions. */
 @Injectable({ providedIn: 'root' })
 export class LabelService {
   private readonly http = inject(HttpClient);
@@ -20,6 +20,10 @@ function url(kind: LabelKind): string {
       return '/api/tags';
     case 'genre':
       return '/api/genres';
+    case 'studio':
+      return '/api/studios';
+    case 'network':
+      return '/api/networks';
     case 'composer':
       return '/api/composers';
     case 'filmmaker':

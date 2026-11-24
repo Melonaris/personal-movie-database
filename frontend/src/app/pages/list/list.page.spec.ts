@@ -924,6 +924,13 @@ describe('ListPage', () => {
       people.flush([{ id: 'p1', name: 'Peter Sellers' }]);
       expect(component().suggestions()['actor']).toEqual([{ id: 'p1', name: 'Peter Sellers' }]);
       component().onLabelSearch({ field: 'title', q: 'x' });
+      // step 21: studio and network values come from their own endpoints
+      component().onLabelSearch({ field: 'studio', q: 'a2' });
+      http.expectOne((r) => r.url === '/api/studios' && r.params.get('q') === 'a2').flush([{ id: 's1', name: 'A24' }]);
+      expect(component().suggestions()['studio']).toEqual([{ id: 's1', name: 'A24' }]);
+      component().onLabelSearch({ field: 'network', q: 'am' });
+      http.expectOne((r) => r.url === '/api/networks').flush([{ id: 'n1', name: 'AMC' }]);
+      expect(component().suggestions()['network']).toEqual([{ id: 'n1', name: 'AMC' }]);
     });
 
     it('keeps the tag suggestions of the last query when an earlier response arrives later', async () => {

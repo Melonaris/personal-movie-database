@@ -3,11 +3,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { CastChoice } from '../../models/cast.model';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef, FieldValue } from '../../models/field.model';
-import { TmdbDiff, TmdbFilmmaker } from '../../models/tmdb.model';
+import { TmdbCompany, TmdbDiff, TmdbFilmmaker } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
 import { fieldValueOf, known, MISSING, toEntryRequest } from '../../utils/field-values';
 import { seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { alreadyNamed, candidatesOf, checkedOf, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
+import {
+  alreadyCarried,
+  companiesOf,
+  companyToggled,
+  isCompanyKey,
+  isCompanyTicked,
+  sendCompanies,
+  tickedCompanies,
+} from '../../utils/company-ticks';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 
@@ -33,7 +42,8 @@ const NO_CAST_CHANGE: CastChoice = { addCast: [], removeCast: [] };
  * composer row offers them as a choice; the chosen one is sent by TMDB person id (`tmdbComposerId`). The director or
  * creator row (step 20) shows TMDB's candidates as checkboxes, the ones the entry already has ticked (by TMDB person
  * id, else by name ignoring case), else the first two; taking it over replaces the list with the ticked ones
- * (`tmdbDirectorIds` / `tmdbCreatorIds`). Inputs and outputs only.
+ * (`tmdbDirectorIds` / `tmdbCreatorIds`). The studio and (series) network rows (step 21) work the same way, the ones
+ * the entry already has ticked, else only the first (`tmdbStudioIds` / `tmdbNetworkIds`). Inputs and outputs only.
  */
 @Component({
   selector: 'app-tmdb-diff',
@@ -61,6 +71,8 @@ export class TmdbDiffComponent {
   protected readonly composerChoice = signal(0);
   /** The ticked TMDB person ids of the director / creator row (step 20), by field key. */
   protected readonly ticked = signal<Record<string, number[]>>({});
+  /** The ticked TMDB ids of the studio / network row (step 21), by field key. */
+  protected readonly companyTicks = signal<Record<string, number[]>>({});
   protected readonly cast = computed(() => this.diff().cast ?? []);
   protected readonly nothingChosen = computed(
     () => this.selected().size === 0 && !this.castChoice().addCast.length && !this.castChoice().removeCast.length,
@@ -81,13 +93,17 @@ export class TmdbDiffComponent {
       }
       const field = byKey.get(key);
       const chosen = this.composers()[this.composerChoice()];
-      const names = this.listKey(key) ? this.tickedOf(key).map((c) => c.name) : [];
+      const names = this.listKey(key)
+        ? this.tickedOf(key).map((c) => c.name)
+        : this.companyKey(key)
+          ? this.tickedCompaniesOf(key).map((c) => c.name)
+          : [];
       const value =
         key === 'composer'
           ? chosen
             ? known(chosen.name)
             : undefined
-          : this.listKey(key)
+          : this.listKey(key) || this.companyKey(key)
             ? names.length
               ? known(names)
               : undefined
@@ -114,6 +130,10 @@ export class TmdbDiffComponent {
           director: alreadyNamed(this.diff().tmdb.directors, this.diff().current.directors),
           creator: alreadyNamed(this.diff().tmdb.creators, this.diff().current.creators),
         });
+        this.companyTicks.set({
+          studio: alreadyCarried(this.diff().tmdb.studios, this.diff().current.studios),
+          network: alreadyCarried(this.diff().tmdb.networks, this.diff().current.networks),
+        });
       });
     });
   }
@@ -139,6 +159,26 @@ export class TmdbDiffComponent {
   }
 
   protected readonly checkedOf = checkedOf;
+
+  /** A studio or network row (step 21). */
+  protected readonly companyKey = isCompanyKey;
+
+  /** TMDB's studios or networks of the row, in TMDB's order. */
+  protected companiesOf(key: string): TmdbCompany[] {
+    return companiesOf(this.diff().tmdb, key);
+  }
+
+  private tickedCompaniesOf(key: string): TmdbCompany[] {
+    return tickedCompanies(this.companiesOf(key), this.companyTicks()[key] ?? []);
+  }
+
+  protected isCompanyTicked(key: string, candidate: TmdbCompany): boolean {
+    return isCompanyTicked(candidate, this.companyTicks()[key] ?? []);
+  }
+
+  setCompanyTicked(key: string, candidate: TmdbCompany, checked: boolean): void {
+    this.companyTicks.update((t) => ({ ...t, [key]: companyToggled(t[key] ?? [], candidate, checked) }));
+  }
 
   protected chooseComposer(event: Event): void {
     this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
@@ -181,6 +221,12 @@ export class TmdbDiffComponent {
     for (const key of ['director', 'creator'] as const) {
       if (values[key]) {
         sendTicked(request, key, this.tickedOf(key));
+      }
+    }
+    // TMDB's studios or networks (step 21): the ticked ones by TMDB id, replacing the visible list
+    for (const key of ['studio', 'network'] as const) {
+      if (values[key]) {
+        sendCompanies(request, key, this.tickedCompaniesOf(key));
       }
     }
     if (this.isSelected('seasons')) {

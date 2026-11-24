@@ -38,9 +38,37 @@
               [inline]="true"
               [value]="valueFor(row)"
               (valueChange)="setOwn(f.key, $event)"
-              [suggestions]="f.key === 'genre' ? genreOffer() : tagSuggestions()"
+              [suggestions]="chipSuggestions(f.key)"
               (search)="searchLabels(f, $event)"
             />
+          }
+          @case ('label-list') {
+            @if (row.applied) {
+              <ul class="candidates" [attr.aria-label]="f.label + ' from TMDB'">
+                @for (c of companiesOf(f.key); track c.tmdbId) {
+                  <li class="candidate" [attr.data-candidate]="c.tmdbId">
+                    <label>
+                      <input
+                        type="checkbox"
+                        [checked]="isCompanyTicked(f.key, c)"
+                        (change)="setCompanyTicked(f.key, c, checkedOf($event))"
+                      />
+                      {{ c.name }}
+                    </label>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-label-chips
+                [field]="f"
+                [inline]="true"
+                [placeholder]="row.placeholder"
+                [value]="valueFor(row)"
+                (valueChange)="setOwn(f.key, $event)"
+                [suggestions]="chipSuggestions(f.key)"
+                (search)="searchLabels(f, $event)"
+              />
+            }
           }
           @case ('reference') {
             @if (row.applied && composers().length > 1) {

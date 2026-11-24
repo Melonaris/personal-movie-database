@@ -102,6 +102,34 @@ describe('DetailPage', () => {
     expect(el().querySelector('[data-field=director]')?.textContent).toBe('–');
   });
 
+  it('step 21: each studio and network links to the library filtered by it; a movie has no Network row', async () => {
+    await render(NORMAL_FIELDS, {
+      ...normalEntry('e1', 'Breaking Bad'),
+      type: 'SERIES',
+      studios: [
+        { id: 's1', name: 'Sony Pictures Television' },
+        { id: 's2', name: 'A & B Films' },
+      ],
+      networks: [{ id: 'n1', name: 'AMC' }],
+    });
+    const link = (name: string) => el().querySelector(`[data-label="${name}"] a.browse`) as HTMLAnchorElement;
+    const adv = (a: HTMLAnchorElement) => JSON.parse(new URL(a.href).searchParams.get('adv') ?? 'null');
+    expect(new URL(link('Sony Pictures Television').href).pathname).toBe('/');
+    expect(adv(link('Sony Pictures Television'))).toEqual({ field: 'studio', cmp: 'IN', value: ['Sony Pictures Television'] });
+    expect(adv(link('A & B Films'))).toEqual({ field: 'studio', cmp: 'IN', value: ['A & B Films'] });
+    expect(adv(link('AMC'))).toEqual({ field: 'network', cmp: 'IN', value: ['AMC'] });
+    const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
+    expect(titles).toEqual(['Studio', 'Network', 'Tags']);
+    // tags and genres stay plain chips
+    expect(el().querySelector('[data-label=crime] a')).toBeNull();
+  });
+
+  it('step 21: a movie has no Network group, and an empty studio list shows no group', async () => {
+    await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), networks: [{ id: 'n1', name: 'Odd' }] });
+    const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
+    expect(titles).toEqual(['Tags']);
+  });
+
   it('step 16: no Trailer button without a trailer', async () => {
     await render([...NORMAL_FIELDS, TRAILER], normalEntry('e1', 'Heat'));
     expect(el().querySelector('button.trailer')).toBeNull();
@@ -148,6 +176,19 @@ describe('DetailPage', () => {
     req.flush(fullEntry('e1', 'Secret', false));
     await fixture.whenStable();
     expect(el().querySelector('h2 .hidden-icon')).toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('step 21: full mode marks a hidden studio or network with the icon, like a hidden genre', async () => {
+    const secret = { id: 's9', name: 'Velvet Room', hidden: true } as { id: string; name: string };
+    await render(FULL_FIELDS, {
+      ...fullEntry('e1', 'Secret', false),
+      type: 'SERIES',
+      studios: [secret, { id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
+      networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
+    });
+    expect(el().querySelector('[data-label="Velvet Room"] .hidden-icon')).not.toBeNull();
+    expect(el().querySelector('[data-label="Midnight"] .hidden-icon')).not.toBeNull();
+    expect(el().querySelector('[data-label=Sony] .hidden-icon')).toBeNull();
   });
 
   it.runIf(FULL_BUILD)('a failing hide toggle shows an error and springs back to the old value', async () => {

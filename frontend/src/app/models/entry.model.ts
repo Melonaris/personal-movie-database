@@ -10,7 +10,8 @@ export type WatchthroughStatus = 'IN_PROGRESS' | 'FINISHED' | 'ABANDONED';
 
 /**
  * An entry as the API returns it. Typed values are absent when empty; `fieldStates` says KNOWN / UNKNOWN / MISSING for
- * every field that applies to the type (keys are field keys: `tag` / `genre` for `tags` / `genres`). Only the
+ * every field that applies to the type (keys are field keys: `tag` / `genre` / `studio` / `network` for `tags` /
+ * `genres` / `studios` / `networks`). Only the
  * designated full-build files read anything beyond these properties (docs/architecture.md → "Normal and full build").
  */
 export interface Entry {
@@ -37,6 +38,10 @@ export interface Entry {
   creators?: string[];
   tags: Label[];
   genres: Label[];
+  /** Studios (step 21), sorted by name; empty when none. */
+  studios: Label[];
+  /** A series' networks (step 21), sorted by name; empty for a movie or none. */
+  networks: Label[];
   lastWatched?: string;
   seasonCount?: number;
   totalEpisodes?: number;
@@ -82,6 +87,14 @@ export interface EntryRequest {
   tags?: string[] | null;
   genres?: string[] | null;
   tmdbGenreIds?: number[];
+  /** Step 21: studios as names, like `genres`. */
+  studios?: string[] | null;
+  /** Step 21: TMDB company ids of studios of the entry's TMDB title (with `studios`, the entry gets both). */
+  tmdbStudioIds?: number[];
+  /** Step 21: a series' networks as names, like `genres`. */
+  networks?: string[] | null;
+  /** Step 21: TMDB network ids of networks of the entry's TMDB title. */
+  tmdbNetworkIds?: number[];
   seasons?: Season[] | null;
   /** Roles picked from the TMDB cast (step 13); only ever added, never a field. */
   addCast?: CastPick[];

@@ -7,7 +7,7 @@ import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { CreatedEntry, EntryFormComponent, LabelSearch } from './entry-form.component';
-import { COMPOSER, CREATOR, DIRECTOR, RATING, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, CREATOR, DIRECTOR, NETWORK, RATING, STUDIO, TRAILER } from '../../testing/test-fields';
 
 @Component({
   imports: [EntryFormComponent],
@@ -539,5 +539,48 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     await render('MOVIE', false);
     expect(row('status').querySelector('app-segmented-control')).toBeNull();
     expect(row('status').querySelector('select')).not.toBeNull();
+  });
+});
+
+describe('EntryFormComponent: studios and networks (step 21)', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const form = () => fixture.debugElement.children[0].componentInstance as EntryFormComponent;
+
+  async function render(type: EntryType) {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.fields.set([...NORMAL_FIELDS, STUDIO, NETWORK]);
+    host.type.set(type);
+    host.initial.set({ title: known('Euphoria'), studio: known(['A24']) });
+    await fixture.whenStable();
+  }
+
+  it('studios are chips for every type, networks for a series only; sent as names', async () => {
+    await render('MOVIE');
+    expect(el().querySelector('[data-field=studio] input.chip-input')).not.toBeNull();
+    expect(el().querySelector('[data-field=network]')).toBeNull();
+    await render('SERIES');
+    expect(el().querySelector('[data-field=network] input.chip-input')).not.toBeNull();
+    form().set('network', known(['AMC']));
+    form().submit();
+    expect(host.saved()).toEqual({ networks: ['AMC'] });
+  });
+
+  it('asks for studio and network suggestions as a labelSearch of their own kind', async () => {
+    await render('SERIES');
+    vi.useFakeTimers();
+    try {
+      for (const key of ['studio', 'network']) {
+        const input = el().querySelector(`[data-field=${key}] input.chip-input`) as HTMLInputElement;
+        input.value = 'a2';
+        input.dispatchEvent(new Event('input'));
+        vi.advanceTimersByTime(200);
+        expect(host.searched()).toEqual({ kind: key, query: 'a2' });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

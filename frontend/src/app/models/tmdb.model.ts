@@ -37,6 +37,15 @@ export interface TmdbFilmmaker {
   name: string;
 }
 
+/**
+ * A studio or network in TMDB values (step 21): to take it over, send its `tmdbId` in `EntryRequest.tmdbStudioIds` /
+ * `tmdbNetworkIds`. The id is absent only for a label of yours typed by hand (the comparison screen's `current`).
+ */
+export interface TmdbCompany {
+  tmdbId?: number;
+  name: string;
+}
+
 /** One result of GET /api/tmdb/search. `posterPath` is a path on TMDB's image CDN. */
 export interface TmdbSearchResult {
   tmdbId: number;
@@ -70,6 +79,10 @@ export interface TmdbValues {
   directors?: TmdbFilmmaker[];
   /** A series' creators in TMDB's order (step 20); on the comparison screen's `current`, the entry's list. */
   creators?: TmdbFilmmaker[];
+  /** TMDB's studios (production companies) in TMDB's order (step 21); on the comparison screen's `current`, the entry's. */
+  studios?: TmdbCompany[];
+  /** A series' networks in TMDB's order (step 21); on the comparison screen's `current`, the entry's. */
+  networks?: TmdbCompany[];
   /** The YouTube key of TMDB's trailer (step 16); on the comparison screen's `current`, the entry's trailer. */
   trailer?: string;
   seasons?: Season[];

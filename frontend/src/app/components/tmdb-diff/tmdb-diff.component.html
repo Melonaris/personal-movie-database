@@ -53,6 +53,21 @@
                     </li>
                   }
                 </ul>
+              } @else if (companyKey(row.key)) {
+                <ul class="candidates" [attr.aria-label]="row.label + ' from TMDB'">
+                  @for (c of companiesOf(row.key); track c.tmdbId) {
+                    <li class="candidate" [attr.data-candidate]="c.tmdbId">
+                      <label>
+                        <input
+                          type="checkbox"
+                          [checked]="isCompanyTicked(row.key, c)"
+                          (change)="setCompanyTicked(row.key, c, checkedOf($event))"
+                        />
+                        {{ c.name }}
+                      </label>
+                    </li>
+                  }
+                </ul>
               } @else {
                 {{ row.tmdb }}
               }

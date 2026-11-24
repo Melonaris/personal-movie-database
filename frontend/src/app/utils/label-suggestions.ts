@@ -3,10 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, Observable, Subject, switchMap } from 'rxjs';
 import { Label, LabelKind } from '../models/label.model';
 
-/** Tag, genre, (step 15) composer and (step 20) filmmaker suggestions for autocomplete: the latest answer per kind. */
+/** Tag, genre, (step 21) studio and network, (step 15) composer and (step 20) filmmaker suggestions for autocomplete: the latest answer per kind. */
 export interface LabelSuggestions {
   readonly tags: Signal<Label[]>;
   readonly genres: Signal<Label[]>;
+  /** Studios and networks (step 21). */
+  readonly studios: Signal<Label[]>;
+  readonly networks: Signal<Label[]>;
   readonly composers: Signal<Label[]>;
   /** Directors and creators (step 20): one list for both fields. */
   readonly filmmakers: Signal<Label[]>;
@@ -27,16 +30,20 @@ export function labelSuggestions(
   const lists = {
     tag: signal<Label[]>([]),
     genre: signal<Label[]>([]),
+    studio: signal<Label[]>([]),
+    network: signal<Label[]>([]),
     composer: signal<Label[]>([]),
     filmmaker: signal<Label[]>([]),
   };
   const queries = {
     tag: new Subject<string>(),
     genre: new Subject<string>(),
+    studio: new Subject<string>(),
+    network: new Subject<string>(),
     composer: new Subject<string>(),
     filmmaker: new Subject<string>(),
   };
-  for (const kind of ['tag', 'genre', 'composer', 'filmmaker'] as const) {
+  for (const kind of ['tag', 'genre', 'studio', 'network', 'composer', 'filmmaker'] as const) {
     queries[kind]
       .pipe(
         switchMap((q) => search(kind, q).pipe(catchError(() => EMPTY))),
@@ -47,6 +54,8 @@ export function labelSuggestions(
   return {
     tags: lists.tag.asReadonly(),
     genres: lists.genre.asReadonly(),
+    studios: lists.studio.asReadonly(),
+    networks: lists.network.asReadonly(),
     composers: lists.composer.asReadonly(),
     filmmakers: lists.filmmaker.asReadonly(),
     search: (kind, q) => queries[kind].next(q),

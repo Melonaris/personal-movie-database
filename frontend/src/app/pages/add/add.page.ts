@@ -150,6 +150,8 @@ export class AddPage implements OnInit {
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;
+  readonly studioSuggestions = this.labels.studios;
+  readonly networkSuggestions = this.labels.networks;
   readonly composerSuggestions = this.labels.composers;
   readonly filmmakerSuggestions = this.labels.filmmakers;
   /** The result whose data failed to load, so "Try again" loads it again; null after a failed search. */

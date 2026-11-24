@@ -4,7 +4,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
 import { TEST_CAST_ATTACHED, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
-import { COMPOSER, DIRECTOR, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, DIRECTOR, NETWORK, STUDIO, TRAILER } from '../../testing/test-fields';
 
 describe('TmdbDiffComponent', () => {
   let fixture: ComponentFixture<TmdbDiffComponent>;
@@ -243,6 +243,82 @@ describe('TmdbDiffComponent: directors and creators (step 20)', () => {
     boxes()[1].click();
     fixture.detectChanges();
     cmp().toggle('director', true);
+    expect(cmp().submit()).toBe(false);
+  });
+});
+
+describe('TmdbDiffComponent: studios and networks (step 21)', () => {
+  let fixture: ComponentFixture<TmdbDiffComponent>;
+  let emitted: EntryRequest[];
+  const entry = (studios: string[]): Entry => ({
+    ...normalEntry('e1', 'Breaking Bad'),
+    type: 'SERIES',
+    studios: studios.map((name, i) => ({ id: `s${i}`, name })),
+    fieldStates: { ...normalEntry('e1', 'x').fieldStates, studio: studios.length ? 'KNOWN' : 'MISSING', network: 'MISSING' },
+  });
+  const diff = (current: { tmdbId?: number; name: string }[]): TmdbDiff => ({
+    entryId: 'e1',
+    tmdbId: 1396,
+    differing: ['studio', 'network'],
+    current: { type: 'SERIES', tmdbId: 1396, studios: current, networks: [] },
+    tmdb: {
+      type: 'SERIES',
+      tmdbId: 1396,
+      studios: [
+        { tmdbId: 11073, name: 'Sony Pictures Television' },
+        { tmdbId: 33742, name: 'High Bridge Productions' },
+        { tmdbId: 2605, name: 'Gran Via Productions' },
+      ],
+      networks: [{ tmdbId: 174, name: 'AMC' }],
+    },
+  });
+
+  async function render(e: Entry, d: TmdbDiff) {
+    fixture = TestBed.createComponent(TmdbDiffComponent);
+    fixture.componentRef.setInput('fields', [...TMDB_FIELDS, STUDIO, NETWORK]);
+    fixture.componentRef.setInput('entry', e);
+    fixture.componentRef.setInput('diff', d);
+    emitted = [];
+    fixture.componentInstance.take.subscribe((r) => emitted.push(r));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+  const boxes = (key: string) => [...el().querySelectorAll<HTMLInputElement>(`[data-row=${key}] .candidate input`)];
+
+  it('an empty list: all candidates, only the first ticked, nothing taken by default; taking sends the TMDB ids', async () => {
+    await render(entry([]), diff([]));
+    expect(el().querySelector('[data-row=studio] .current')?.textContent?.trim()).toBe('–');
+    expect(boxes('studio').map((b) => b.checked)).toEqual([true, false, false]);
+    expect(boxes('network').map((b) => b.checked)).toEqual([true]);
+    expect(cmp().submit()).toBe(false);
+    cmp().toggle('studio', true);
+    cmp().toggle('network', true);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0]).toEqual({ tmdbStudioIds: [11073], tmdbNetworkIds: [174] });
+  });
+
+  it('the ones the entry already has start ticked (by TMDB id, else by name); ticking changes the list', async () => {
+    await render(entry(['gran via productions', 'Mine']), diff([{ name: 'gran via productions' }, { name: 'Mine' }]));
+    expect(el().querySelector('[data-row=studio] .current')?.textContent).toContain('gran via productions, Mine');
+    expect(boxes('studio').map((b) => b.checked)).toEqual([false, false, true]);
+    boxes('studio')[1].click();
+    fixture.detectChanges();
+    cmp().toggle('studio', true);
+    cmp().submit();
+    expect(emitted[0]).toEqual({ tmdbStudioIds: [33742, 2605] });
+
+    await render(entry(['Sony']), diff([{ tmdbId: 33742, name: 'Sony' }]));
+    expect(boxes('studio').map((b) => b.checked)).toEqual([false, true, false]);
+  });
+
+  it('nothing ticked takes nothing over', async () => {
+    await render(entry([]), diff([]));
+    boxes('studio')[0].click();
+    fixture.detectChanges();
+    cmp().toggle('studio', true);
     expect(cmp().submit()).toBe(false);
   });
 });

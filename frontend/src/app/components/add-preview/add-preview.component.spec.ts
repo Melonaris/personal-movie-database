@@ -43,12 +43,21 @@ describe('AddPreviewComponent', () => {
     await render(HEAT);
     expect(el().querySelector('app-entry-card .title')?.textContent).toBe('Heat');
     expect(el().querySelector('app-entry-card app-status-pill')?.textContent?.trim()).toBe('Watched');
-    expect(labels()).toEqual(['Title', 'Release date', 'Runtime', 'Rating', 'Trailer', 'Cast']);
+    expect(labels()).toEqual(['Title', 'Release date', 'Runtime', 'Rating', 'Trailer', 'Studio', 'Cast']);
     expect(line('title').textContent?.trim()).toBe('Heat');
     expect(line('releaseDate').textContent?.trim()).toBe('15 December 1995');
     expect(line('runtime').textContent?.trim()).toBe('2 h 50 min');
     expect(line('rating').textContent?.trim()).toBe('8');
     expect(line('cast').textContent?.trim()).toBe('3 roles');
+  });
+
+  it('step 21: the studios, and the networks of a series, by name; "None" without', async () => {
+    await render({ ...HEAT, studios: ['Warner Bros. Pictures', 'Regency Enterprises'] });
+    expect(line('studio').textContent?.trim()).toBe('Warner Bros. Pictures, Regency Enterprises');
+    expect(line('network')).toBeNull();
+    await render({ ...HEAT, type: 'SERIES', seasons: '1 season · 7 episodes', studios: [], networks: ['AMC'] });
+    expect(line('studio').textContent?.trim()).toBe('None');
+    expect(line('network').textContent?.trim()).toBe('AMC');
   });
 
   it('"Watch trailer" opens the overlay with the trailer', async () => {
@@ -70,7 +79,7 @@ describe('AddPreviewComponent', () => {
 
   it('a series shows its seasons instead of the runtime; one role is "1 role"', async () => {
     await render({ type: 'SERIES', title: 'Breaking Bad', seasons: '2 seasons · 20 episodes', castCount: 1, genres: [] });
-    expect(labels()).toEqual(['Title', 'Release date', 'Seasons', 'Rating', 'Trailer', 'Cast']);
+    expect(labels()).toEqual(['Title', 'Release date', 'Seasons', 'Rating', 'Trailer', 'Studio', 'Network', 'Cast']);
     expect(line('seasons').textContent?.trim()).toBe('2 seasons · 20 episodes');
     expect(line('cast').textContent?.trim()).toBe('1 role');
   });

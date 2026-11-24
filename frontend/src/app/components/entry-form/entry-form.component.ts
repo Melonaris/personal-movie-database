@@ -40,7 +40,10 @@ export interface CreatedEntry {
   start: StartProgress | null;
 }
 
-/** A request for tag or genre suggestions; the page answers it through `tagSuggestions` / `genreSuggestions`. */
+/**
+ * A request for tag, genre, studio or network suggestions (or composer and filmmaker ones); the page answers it through
+ * `tagSuggestions` / `genreSuggestions` / `studioSuggestions` / ....
+ */
 export interface LabelSearch {
   kind: LabelKind;
   query: string;
@@ -48,7 +51,7 @@ export interface LabelSearch {
 
 /**
  * The edit form, generated from the field list (/api/fields, passed in by the page): one "value or unknown" input per
- * editable field that applies to the type (chips for tags and genres, a name with suggestions for the composer,
+ * editable field that applies to the type (chips for tags, genres and (step 21) studios and networks, a name with suggestions for the composer,
  * chips that can be moved for a movie's directors or a series' creators, step 20). A new field in the backend shows up here
  * without a frontend change.
  *
@@ -85,6 +88,11 @@ export class EntryFormComponent {
   readonly genreLabels = input<Label[]>([]);
   readonly tagSuggestions = input<Label[]>([]);
   readonly genreSuggestions = input<Label[]>([]);
+  /** The entry's studios and networks (step 21, for their badges) and their suggestions. */
+  readonly studioLabels = input<Label[]>([]);
+  readonly networkLabels = input<Label[]>([]);
+  readonly studioSuggestions = input<Label[]>([]);
+  readonly networkSuggestions = input<Label[]>([]);
   /** Composer suggestions (step 15) for the last `labelSearch` of kind `composer`. */
   readonly composerSuggestions = input<Label[]>([]);
   /** Director and creator suggestions (step 20) for the last `labelSearch` of kind `filmmaker`. */
@@ -105,6 +113,27 @@ export class EntryFormComponent {
   readonly trailerPreview = output<string>();
 
   protected readonly values = signal<Record<string, FieldValue>>({});
+
+  /** The entry's labels of a chips field (their badges). */
+  protected labelsFor(key: string): Label[] {
+    return key === 'genre' ? this.genreLabels() : key === 'studio' ? this.studioLabels() : key === 'network' ? this.networkLabels() : this.tagLabels();
+  }
+
+  /** The suggestions of a chips field. */
+  protected suggestionsFor(key: string): Label[] {
+    return key === 'genre'
+      ? this.genreSuggestions()
+      : key === 'studio'
+        ? this.studioSuggestions()
+        : key === 'network'
+          ? this.networkSuggestions()
+          : this.tagSuggestions();
+  }
+
+  /** The suggestion kind of a chips field. */
+  protected kindFor(key: string): LabelKind {
+    return key === 'genre' || key === 'studio' || key === 'network' ? key : 'tag';
+  }
   protected readonly localErrors = signal<FieldErrors>({});
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);

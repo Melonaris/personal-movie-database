@@ -17,8 +17,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { CastPick } from '../../models/cast.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
-import { Label } from '../../models/label.model';
-import { TmdbFilmmaker, TmdbValues } from '../../models/tmdb.model';
+import { Label, LabelKind } from '../../models/label.model';
+import { TmdbCompany, TmdbFilmmaker, TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { CheckStatus, STATUS_PILL, statusOptionsFor } from '../../utils/add-status';
@@ -28,6 +28,15 @@ import { focusFirstError } from '../../utils/first-error-focus';
 import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { candidatesOf, checkedOf, firstTwo, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
+import {
+  companiesOf,
+  companyToggled,
+  firstOnly,
+  isCompanyKey,
+  isCompanyTicked,
+  sendCompanies,
+  tickedCompanies,
+} from '../../utils/company-ticks';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
@@ -52,7 +61,7 @@ export interface CheckResult {
 }
 
 /** How a row's value cell is drawn. */
-type RowKind = 'status' | 'chips' | 'reference' | 'reference-list' | 'trailer' | 'poster' | 'value';
+type RowKind = 'status' | 'chips' | 'label-list' | 'reference' | 'reference-list' | 'trailer' | 'poster' | 'value';
 
 /** One row of the Check step. */
 export interface CheckRow {
@@ -86,7 +95,9 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  * there are several and is sent by TMDB person id (`tmdbComposerId`). The Director (movies) or Creator (series) row
  * (step 20) lists all of TMDB's candidates as checkboxes, at most the first two ticked, and sends the ticked ones by
  * TMDB person id (`tmdbDirectorIds` / `tmdbCreatorIds`; none ticked leaves the field empty); switched off, it is the
- * movable chips of one's own names. The Cast (step 13) offers TMDB's first 20 actors
+ * movable chips of one's own names. The Studio row and (series) the Network row (step 21) do the same with TMDB's
+ * studios and networks, only the first ticked, sent by TMDB id (`tmdbStudioIds` / `tmdbNetworkIds`); switched off, or
+ * without a candidate, they are chips of names like the genres. The Cast (step 13) offers TMDB's first 20 actors
  * in two columns with their photos on request (decision U9); the ticked roles go into the same create as `addCast`,
  * nothing is ticked by default. The entry options start from the preview and over again for each new title.
  *
@@ -121,6 +132,9 @@ export class TmdbCheckComponent {
   readonly tmdb = input.required<TmdbValues>();
   readonly tagSuggestions = input<Label[]>([]);
   readonly genreSuggestions = input<Label[]>([]);
+  /** Studio and network suggestions (step 21) for the last `labelSearch` of kind `studio` / `network`. */
+  readonly studioSuggestions = input<Label[]>([]);
+  readonly networkSuggestions = input<Label[]>([]);
   /** Composer suggestions (step 15) for the last `labelSearch` of kind `composer`. */
   readonly composerSuggestions = input<Label[]>([]);
   /** Director and creator suggestions (step 20) for the last `labelSearch` of kind `filmmaker`. */
@@ -155,6 +169,8 @@ export class TmdbCheckComponent {
   protected readonly composerChoice = signal(0);
   /** The ticked TMDB person ids of the director / creator row (step 20), by field key. */
   protected readonly ticked = signal<Record<string, number[]>>({});
+  /** The ticked TMDB ids of the studio / network row (step 21), by field key. */
+  protected readonly companyTicks = signal<Record<string, number[]>>({});
   private readonly options = viewChild(EntryOptionsComponent);
 
   protected readonly type = computed(() => this.tmdb().type);
@@ -175,6 +191,7 @@ export class TmdbCheckComponent {
       const tmdb = field.key === 'composer' ? (chosen ? known(chosen.name) : undefined) : tmdbValueOf(this.tmdb(), field.key);
       const kind = kindOf(field);
       const switchable = !!tmdb && kind !== 'chips' && kind !== 'status';
+      // step 21: a studio or network row without TMDB candidates is the chips input (no switch)
       return {
         field,
         kind,
@@ -236,6 +253,8 @@ export class TmdbCheckComponent {
       trailer: raw('trailer'),
       castCount: this.picks().length,
       genres: names('genre'),
+      studios: names('studio'),
+      networks: this.type() === 'SERIES' ? names('network') : undefined,
       posterPath: raw('posterPath'),
     };
   });
@@ -270,6 +289,8 @@ export class TmdbCheckComponent {
           director: firstTwo(tmdb.directors),
           creator: firstTwo(tmdb.creators),
         });
+        // step 21: only the first of TMDB's studios and networks is ticked (the user's choice, 2026-11-24)
+        this.companyTicks.set({ studio: firstOnly(tmdb.studios), network: firstOnly(tmdb.networks) });
         this.genreQuery.set('');
         this.localErrors.set({});
       });
@@ -291,6 +312,10 @@ export class TmdbCheckComponent {
     }
     if (row.applied && row.kind === 'reference-list') {
       const names = this.tickedOf(row.field.key).map((c) => c.name);
+      return names.length ? known(names) : MISSING;
+    }
+    if (row.applied && row.kind === 'label-list') {
+      const names = this.tickedCompaniesOf(row.field.key).map((c) => c.name);
       return names.length ? known(names) : MISSING;
     }
     if (row.applied) {
@@ -377,6 +402,38 @@ export class TmdbCheckComponent {
 
   protected readonly checkedOf = checkedOf;
 
+  /** TMDB's studios or networks of the row (step 21), in TMDB's order. */
+  protected companiesOf(key: string): TmdbCompany[] {
+    return companiesOf(this.tmdb(), key);
+  }
+
+  private tickedCompaniesOf(key: string): TmdbCompany[] {
+    return tickedCompanies(this.companiesOf(key), this.companyTicks()[key] ?? []);
+  }
+
+  protected isCompanyTicked(key: string, candidate: TmdbCompany): boolean {
+    return isCompanyTicked(candidate, this.companyTicks()[key] ?? []);
+  }
+
+  setCompanyTicked(key: string, candidate: TmdbCompany, checked: boolean): void {
+    this.companyTicks.update((t) => ({ ...t, [key]: companyToggled(t[key] ?? [], candidate, checked) }));
+    this.clearError(key);
+  }
+
+  /** The suggestions of a chips row: the genres' offer, the session's studios or networks (step 21), or tags. */
+  protected chipSuggestions(key: string): Label[] {
+    switch (key) {
+      case 'genre':
+        return this.genreOffer();
+      case 'studio':
+        return this.studioSuggestions();
+      case 'network':
+        return this.networkSuggestions();
+      default:
+        return this.tagSuggestions();
+    }
+  }
+
   protected chooseComposer(event: Event): void {
     this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
   }
@@ -385,7 +442,8 @@ export class TmdbCheckComponent {
     if (field.key === 'genre') {
       this.genreQuery.set(query);
     }
-    this.labelSearch.emit({ kind: field.key === 'genre' ? 'genre' : 'tag', query });
+    const kind: LabelKind = isCompanyKey(field.key) ? field.key : field.key === 'genre' ? 'genre' : 'tag';
+    this.labelSearch.emit({ kind, query });
   }
 
   /** Next: validates and emits the create request with the Preview card; returns whether it was valid. */
@@ -432,6 +490,13 @@ export class TmdbCheckComponent {
         sendTicked(request, key, this.tickedOf(key));
       }
     }
+    // TMDB's studios and networks (step 21) by their TMDB ids, the ticked ones in TMDB's order
+    for (const row of this.rows().filter((r) => r.kind === 'label-list' && r.applied)) {
+      const key = row.field.key;
+      if (isCompanyKey(key)) {
+        sendCompanies(request, key, this.tickedCompaniesOf(key));
+      }
+    }
     if (this.picks().length) {
       request.addCast = this.picks();
     }
@@ -454,7 +519,7 @@ function kindOf(field: FieldDef): RowKind {
   }
   switch (field.widget) {
     case 'chips':
-      return 'chips';
+      return isCompanyKey(field.key) ? 'label-list' : 'chips';
     case 'reference':
       return 'reference';
     case 'reference-list':

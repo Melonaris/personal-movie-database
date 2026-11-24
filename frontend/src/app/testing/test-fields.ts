@@ -134,6 +134,27 @@ export const DIRECTOR = def({
   supportsUnknown: false,
   operators: ['IN', 'HAS_VALUE', 'IS_MISSING'],
 });
+/** Studios (step 21): a label field like the genres; not in ALL_FIELDS (specs add it). */
+export const STUDIO = def({
+  key: 'studio',
+  label: 'Studio',
+  type: 'MULTI',
+  widget: 'chips',
+  needsInput: false,
+  supportsUnknown: false,
+  operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
+});
+/** A series' networks (step 21), like {@link STUDIO}. */
+export const NETWORK = def({
+  key: 'network',
+  label: 'Network',
+  type: 'MULTI',
+  widget: 'chips',
+  appliesTo: 'SERIES',
+  needsInput: false,
+  supportsUnknown: false,
+  operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
+});
 /** A series' creators (step 20), like {@link DIRECTOR}. */
 export const CREATOR = def({
   key: 'creator',

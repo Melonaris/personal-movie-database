@@ -36,6 +36,8 @@ export function normalEntry(id: string, title: string): Entry {
     runtimeMinutes: 170,
     tags: [{ id: 't1', name: 'crime' }],
     genres: [],
+    studios: [],
+    networks: [],
     fieldStates: {
       title: 'KNOWN',
       originalTitle: 'UNKNOWN',

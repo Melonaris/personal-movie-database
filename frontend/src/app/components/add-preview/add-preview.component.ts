@@ -15,7 +15,8 @@ interface SummaryLine {
  * The add flow's Preview step (step 18.10, plan.md → Feature 9 "Add dialog" 4): nothing to edit. The larger
  * `app-entry-card` and a summary list of what will be saved: title, release date in full, runtime (seasons for a
  * series), rating, trailer ("Watch trailer" opens the overlay, else "Unknown"), cast (the number of picked roles,
- * "None" without); any other empty value reads "Unknown". A failed create's errors show as lines. "Create" (primary)
+ * "None" without), studios and (series) networks (step 21, the names, "None" without); any other empty value reads
+ * "Unknown". A failed create's errors show as lines. "Create" (primary)
  * and "Back". Inputs and outputs only: the page creates and plays the trailer.
  */
 @Component({
@@ -42,6 +43,7 @@ export class AddPreviewComponent {
     const c = this.card();
     const or = (text: string | undefined): string => (text ? text : UNKNOWN_TEXT);
     const cast = c.castCount === 0 ? 'None' : c.castCount === 1 ? '1 role' : `${c.castCount} roles`;
+    const list = (names: string[] | undefined): string => (names?.length ? names.join(', ') : 'None');
     return [
       { key: 'title', label: 'Title', text: or(c.title) },
       { key: 'releaseDate', label: 'Release date', text: or(c.releaseDate) },
@@ -50,6 +52,9 @@ export class AddPreviewComponent {
         : { key: 'runtime', label: 'Runtime', text: or(c.runtime) },
       { key: 'rating', label: 'Rating', text: or(c.rating) },
       { key: 'trailer', label: 'Trailer', text: or(c.trailer) },
+      // step 21: the studios, and a series' networks ("None" without, like the cast)
+      { key: 'studio', label: 'Studio', text: list(c.studios) },
+      ...(c.type === 'SERIES' ? [{ key: 'network', label: 'Network', text: list(c.networks) }] : []),
       { key: 'cast', label: 'Cast', text: cast },
     ];
   });

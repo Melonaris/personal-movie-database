@@ -4,7 +4,7 @@ import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { HIDDEN_FIELD } from '../../testing/test-entries';
-import { COMPOSER, CREATOR, DIRECTOR, RATING, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, CREATOR, DIRECTOR, NETWORK, RATING, STUDIO, TRAILER } from '../../testing/test-fields';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { CheckResult, TmdbCheckComponent } from './tmdb-check.component';
@@ -241,6 +241,8 @@ describe('TmdbCheckComponent', () => {
       trailer: '14oNcFxiVaQ',
       castCount: 0,
       genres: ['Action', 'Crime'],
+      studios: [],
+      networks: undefined,
       posterPath: '/heat.jpg',
     });
     expect(t.ctx.results[0].start).toBeNull();
@@ -574,6 +576,103 @@ describe('TmdbCheckComponent: directors and creators (step 20)', () => {
     expect(boxes('creator').map((b) => b.checked)).toEqual([true, true]);
     cmp().submit();
     expect(t.ctx.emitted[0].tmdbCreatorIds).toEqual([1295692, 35796]);
+  });
+});
+
+describe('TmdbCheckComponent: studios and networks (step 21)', () => {
+  const t = setup();
+  const { cmp, row, rowEl, toggle, stable } = t;
+  const render = (tmdb: TmdbValues) => t.render(tmdb, [...TMDB_FIELDS, STUDIO, NETWORK]);
+  const three = {
+    ...HEAT_PREVIEW,
+    studios: [
+      { tmdbId: 174, name: 'Warner Bros. Pictures' },
+      { tmdbId: 508, name: 'Regency Enterprises' },
+      { tmdbId: 675, name: 'Forward Pass' },
+    ],
+  };
+  const boxes = (key: string) => [...rowEl(key).querySelectorAll<HTMLInputElement>('.candidate input[type=checkbox]')];
+  const names = (key: string) => [...rowEl(key).querySelectorAll('.candidate')].map((c) => c.textContent?.trim());
+
+  it('three candidates: all listed in TMDB order, only the first ticked and sent by TMDB id', async () => {
+    await render(three);
+    expect(rowEl('network')).toBeNull();
+    expect(row('studio').applied).toBe(true);
+    expect(toggle('studio')?.getAttribute('aria-label')).toBe('Take Studio from TMDB');
+    expect(names('studio')).toEqual(['Warner Bros. Pictures', 'Regency Enterprises', 'Forward Pass']);
+    expect(boxes('studio').map((b) => b.checked)).toEqual([true, false, false]);
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].tmdbStudioIds).toEqual([174]);
+    expect(t.ctx.emitted[0].studios).toBeUndefined();
+    expect(t.ctx.results[0].card.studios).toEqual(['Warner Bros. Pictures']);
+  });
+
+  it('others can be ticked as well or instead, sent in TMDB order; none ticked leaves the field empty', async () => {
+    await render(three);
+    boxes('studio')[2].click();
+    boxes('studio')[1].click();
+    await stable();
+    cmp().submit();
+    expect(t.ctx.emitted[0].tmdbStudioIds).toEqual([174, 508, 675]);
+    boxes('studio')[0].click();
+    boxes('studio')[1].click();
+    await stable();
+    cmp().submit();
+    expect(t.ctx.emitted[1].tmdbStudioIds).toEqual([675]);
+    boxes('studio')[2].click();
+    await stable();
+    expect(cmp().effective()['studio']).toEqual({ state: 'MISSING' });
+    cmp().submit();
+    expect(t.ctx.emitted[2].tmdbStudioIds).toBeUndefined();
+    expect(t.ctx.emitted[2].studios).toBeUndefined();
+  });
+
+  it('no candidate: the empty chips input, no switch, nothing sent', async () => {
+    await render({ ...HEAT_PREVIEW, studios: [] });
+    expect(toggle('studio')).toBeNull();
+    expect(boxes('studio')).toEqual([]);
+    expect(rowEl('studio').querySelector('app-label-chips')).not.toBeNull();
+    expect(rowEl('studio').querySelector('.chip')).toBeNull();
+    cmp().submit();
+    expect(t.ctx.emitted[0].studios).toBeUndefined();
+    expect(t.ctx.emitted[0].tmdbStudioIds).toBeUndefined();
+  });
+
+  it("switched off, the row is one's own names (sent as names), with studio suggestions", async () => {
+    await render(three);
+    const searches: string[] = [];
+    cmp().labelSearch.subscribe((s) => searches.push(s.kind));
+    toggle('studio')!.click();
+    await stable();
+    expect(boxes('studio')).toEqual([]);
+    expect((rowEl('studio').querySelector('.chip-input') as HTMLInputElement).placeholder).toBe(
+      'Warner Bros. Pictures, Regency Enterprises, Forward Pass',
+    );
+    cmp().setOwn('studio', known(['A24']));
+    const input = rowEl('studio').querySelector('.chip-input') as HTMLInputElement;
+    input.value = 'A';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(searches).toContain('studio');
+    cmp().submit();
+    expect(t.ctx.emitted[0].studios).toEqual(['A24']);
+    expect(t.ctx.emitted[0].tmdbStudioIds).toBeUndefined();
+  });
+
+  it("a series' networks work the same way, and the card names both", async () => {
+    await render({
+      ...BREAKING_BAD_PREVIEW,
+      studios: [{ tmdbId: 11073, name: 'Sony Pictures Television' }],
+      networks: [
+        { tmdbId: 174, name: 'AMC' },
+        { tmdbId: 49, name: 'HBO' },
+      ],
+    });
+    expect(boxes('network').map((b) => b.checked)).toEqual([true, false]);
+    cmp().submit();
+    expect(t.ctx.emitted[0].tmdbNetworkIds).toEqual([174]);
+    expect(t.ctx.emitted[0].tmdbStudioIds).toEqual([11073]);
+    expect(t.ctx.results[0].card).toMatchObject({ studios: ['Sony Pictures Television'], networks: ['AMC'] });
   });
 });
 

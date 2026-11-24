@@ -66,6 +66,19 @@ describe('labelSuggestions', () => {
     expect(s.genres()).toEqual([{ id: 'g', name: 'Crime' }]);
   });
 
+  it('step 21: keeps studios and networks apart from the genres', () => {
+    const fake = fakeSearch();
+    const s = create(fake.search);
+    s.search('studio', 'a');
+    s.search('network', 'a');
+    expect(fake.pending.map((p) => p.kind)).toEqual(['studio', 'network']);
+    fake.pending[0].response.next([{ id: 's', name: 'A24' }]);
+    fake.pending[1].response.next([{ id: 'n', name: 'AMC' }]);
+    expect(s.studios()).toEqual([{ id: 's', name: 'A24' }]);
+    expect(s.networks()).toEqual([{ id: 'n', name: 'AMC' }]);
+    expect(s.genres()).toEqual([]);
+  });
+
   it('a failed search leaves the suggestions as they were and later searches still work', () => {
     let fail = true;
     const s = create((_kind, q) => (fail ? throwError(() => new Error('down')) : new Observable<Label[]>((o) => o.next([{ id: '1', name: q }]))));

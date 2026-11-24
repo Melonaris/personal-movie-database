@@ -28,6 +28,10 @@ export interface EntryCard {
   /** The number of picked cast roles. */
   castCount: number;
   genres: string[];
+  /** The studios' names (step 21; the summary list), absent or empty when none. */
+  studios?: string[];
+  /** A series' networks' names (step 21), absent for a movie. */
+  networks?: string[];
   posterPath?: string;
 }
 
