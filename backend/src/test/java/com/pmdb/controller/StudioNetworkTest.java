@@ -115,6 +115,15 @@ class StudioNetworkTest {
 		assertThat(r.getStatus()).isEqualTo(400);
 		assertThat(read(r).get("errors").get("studio").asString()).isEqualTo("Studio must be a list of names");
 
+		// not a list at all (Jackson's error path): keyed by the field key, like genres (review R105)
+		r = api.create(normal, movie("Heat").known("studio", "A24"));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("studio").asString()).isEqualTo("Studio must be a list");
+		assertThat(read(r).get("errors").has("studios")).isFalse();
+		r = api.create(normal, series("Lost").known("network", "ABC"));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("network").asString()).isEqualTo("Network must be a list");
+
 		r = api.create(normal, movie("Heat").known("studio", List.of("x".repeat(301))));
 		assertThat(r.getStatus()).isEqualTo(400);
 		assertThat(read(r).get("errors").get("studio").asString())

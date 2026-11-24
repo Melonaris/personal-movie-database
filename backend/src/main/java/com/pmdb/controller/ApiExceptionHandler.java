@@ -207,12 +207,14 @@ public class ApiExceptionHandler {
 		return ResponseEntity.badRequest().body(new ErrorResponse(errors));
 	}
 
-	/** {@code tags[0]} → {@code tag}, {@code genres} → {@code genre}, anything else as it is. */
+	/** {@code tags[0]} → {@code tag}, {@code genres} → {@code genre} (every list property to its field key), anything else as it is. */
 	static String fieldKey(String property) {
 		String p = property.replaceAll("\\[.*$", "").replaceAll("\\..*$", "");
 		return switch (p) {
 			case "tags" -> "tag";
 			case "genres" -> "genre";
+			case "studios" -> "studio";
+			case "networks" -> "network";
 			case "directors" -> "director";
 			case "creators" -> "creator";
 			default -> p;
