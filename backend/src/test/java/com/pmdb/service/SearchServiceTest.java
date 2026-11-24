@@ -245,6 +245,46 @@ class SearchServiceTest {
 		assertThat(titles(cond("tag", Operator.IS_MISSING, null))).containsExactly("arrival", "Breaking Bad", "Lost");
 	}
 
+	/**
+	 * Step 21: studios and networks have the genres' operators; a hidden one, or one only hidden or trashed entries
+	 * carry, matches nothing in normal mode, and a network condition only ever matches series.
+	 */
+	@Test
+	void studiosAndNetworksMatchLikeGenres() {
+		UUID a24 = companyLabel("studio", "A24", false, heat, breakingBad);
+		companyLabel("studio", SECRET + " studio", true, heat);
+		companyLabel("network", "AMC", false, breakingBad);
+		UUID hiddenEntry = jdbc.queryForObject("select id from entry where title = ?", UUID.class, SECRET + " Heat");
+		companyLabel("studio", "Only hidden", false, hiddenEntry);
+		assertThat(a24).isNotNull();
+
+		assertThat(titles(cond("studio", Operator.EQ, "a24"))).containsExactly("Breaking Bad", "Heat");
+		assertThat(titles(cond("studio", Operator.IN, List.of("A24", SECRET + " studio"))))
+			.as("listed once").containsExactly("Breaking Bad", "Heat");
+		assertThat(titles(cond("studio", Operator.NEQ, "A24"))).containsExactly("arrival", "Lost", "Ronin");
+		assertThat(titles(cond("studio", Operator.HAS_VALUE, null))).containsExactly("Breaking Bad", "Heat");
+		assertThat(titles(cond("studio", Operator.IS_MISSING, null))).containsExactly("arrival", "Lost", "Ronin");
+		assertThat(titles(cond("network", Operator.EQ, "amc"))).containsExactly("Breaking Bad");
+		assertThat(titles(cond("network", Operator.IS_MISSING, null))).as("series only").containsExactly("Lost");
+		// hidden, only on a hidden entry, or unknown: nothing, exactly alike
+		for (String name : List.of(SECRET + " studio", "Only hidden", "nonexistent")) {
+			assertThat(titles(cond("studio", Operator.EQ, name))).as(name).isEmpty();
+		}
+		assertThat(titles(cond("studio", Operator.NEQ, SECRET + " studio")))
+			.containsExactly("arrival", "Breaking Bad", "Heat", "Lost", "Ronin");
+		assertThat(titles(FULL, cond("studio", Operator.EQ, SECRET + " STUDIO"))).containsExactly("Heat");
+		assertThat(titles(FULL, cond("studio", Operator.EQ, "only hidden"))).containsExactly(SECRET + " Heat");
+	}
+
+	private UUID companyLabel(String table, String name, boolean isHidden, UUID... entries) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into " + table + " (id, name, hidden) values (?, ?, ?)", id, name, isHidden);
+		for (UUID e : entries) {
+			jdbc.update("insert into entry_" + table + " values (?, ?)", e, id);
+		}
+		return id;
+	}
+
 	@Test
 	void computedFields() {
 		assertThat(titles(cond("lastWatched", Operator.GTE, "2024-01-01"))).as("the latest viewing counts")

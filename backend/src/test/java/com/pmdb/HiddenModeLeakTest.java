@@ -944,6 +944,33 @@ class HiddenModeLeakTest {
 				+ "}";
 	}
 
+	/**
+	 * Step 21: a hidden studio or network, or one only hidden or trashed entries carry, matches nothing in normal mode,
+	 * exactly like a name no studio has (plan.md Feature 12 → "Search").
+	 */
+	@Test
+	void aSearchForAStudioOrNetworkNormalModeCannotSeeMatchesNothing() throws Exception {
+		for (String[] field : new String[][] { { "studio", SECRET + " studio" }, { "studio", SECRET + " only-hidden-studio" },
+				{ "studio", SECRET + " only-trashed-studio" }, { "network", SECRET + " network" },
+				{ "network", SECRET + " only-hidden-network" } }) {
+			String value = "\"" + field[1] + "\"";
+			for (String cmp : List.of("EQ", "NEQ", "IN")) {
+				String v = cmp.equals("IN") ? "[" + value + "]" : value;
+				String none = cmp.equals("IN") ? "[\"nonexistent\"]" : "\"nonexistent\"";
+				MockHttpServletResponse r = search(normal, cond(field[0], cmp, v));
+				assertThat(r.getStatus()).isEqualTo(200);
+				assertNoTrace(field[0] + " " + cmp + " " + field[1], r);
+				assertThat(r.getContentAsString()).as(field[0] + " " + cmp + " " + field[1])
+					.isEqualTo(search(normal, cond(field[0], cmp, none)).getContentAsString());
+			}
+		}
+		assertThat(EntryControllerTestAccess.titles(read(search(normal, cond("studio", "HAS_VALUE", null)))))
+			.containsExactly("Heat");
+		assertNoTrace("studio IS_MISSING", search(normal, cond("studio", "IS_MISSING", null)));
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("studio", "EQ", "\"" + SECRET
+				+ " STUDIO\""))))).containsExactly("Heat");
+	}
+
 	@Test
 	void theSearchInNormalModeReturnsNoTraceOfHiddenData() throws Exception {
 		String secretTag = "\"" + SECRET + " tag\"";
