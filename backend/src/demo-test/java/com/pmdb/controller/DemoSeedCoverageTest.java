@@ -226,6 +226,10 @@ class DemoSeedCoverageTest {
 				+ " and not exists (select 1 from entry_director d where d.entry_id = e.id)");
 		empty.put("creator", "select count(*) " + live + " and e.type = 'SERIES'"
 				+ " and not exists (select 1 from entry_creator c where c.entry_id = e.id)");
+		// step 21: studios, networks of series
+		empty.put("studio", "select count(*) " + live + " and not exists (select 1 from entry_studio s where s.entry_id = e.id)");
+		empty.put("network", "select count(*) " + live + " and e.type = 'SERIES'"
+				+ " and not exists (select 1 from entry_network n where n.entry_id = e.id)");
 		int all = visibleLive().size();
 		empty.forEach((key, sql) -> assertThat(count(sql)).as(key + " empty").isBetween(1, all - 1));
 	}
@@ -425,6 +429,47 @@ class DemoSeedCoverageTest {
 			.isGreaterThanOrEqualTo(1);
 		assertThat(count("select count(*) from (" + perEntry + ") x where c >= 3")).as("entries with many tags")
 			.isGreaterThanOrEqualTo(1);
+	}
+
+	/**
+	 * Step 21 (plan.md → Feature 12 "Export and import"): studios and networks on entries with none, one and several,
+	 * with and without a TMDB id; a hidden studio and network on visible and on hidden entries, a studio only hidden
+	 * entries carry, one only a trashed entry carries; networks on series only.
+	 */
+	@Test
+	void studiosAndNetworks() throws Exception {
+		for (String kind : List.of("studio", "network")) {
+			String per = "select (select count(*) from entry_" + kind + " j join " + kind + " l on l.id = j." + kind
+					+ "_id where j.entry_id = e.id and not l.hidden) c from entry e where " + VISIBLE_LIVE
+					+ (kind.equals("network") ? " and e.type = 'SERIES'" : "");
+			assertThat(count("select count(*) from (" + per + ") x where c = 0")).as(kind + ": none").isPositive();
+			assertThat(count("select count(*) from (" + per + ") x where c = 1")).as(kind + ": one").isPositive();
+			assertThat(count("select count(*) from (" + per + ") x where c >= 2")).as(kind + ": several").isPositive();
+			String idColumn = kind.equals("studio") ? "tmdb_company_id" : "tmdb_network_id";
+			assertThat(count("select count(*) from " + kind + " where " + idColumn + " is null")).as(kind + ": typed")
+				.isPositive();
+			assertThat(count("select count(*) from " + kind + " where " + idColumn + " is not null")).as(kind + ": TMDB")
+				.isPositive();
+			String on = "exists (select 1 from entry_" + kind + " j join entry e on e.id = j.entry_id where j." + kind
+					+ "_id = l.id and ";
+			assertThat(count("select count(*) from " + kind + " l where l.hidden and " + on + VISIBLE_LIVE + ") and " + on
+					+ HIDDEN_LIVE + ")")).as("a hidden " + kind + " on visible and on hidden entries").isEqualTo(1);
+		}
+		assertThat(count("select count(*) from entry_network n join entry e on e.id = n.entry_id where e.type <> 'SERIES'"))
+			.as("networks on series only").isZero();
+		String uses = "select 1 from entry_studio j join entry e on e.id = j.entry_id where j.studio_id = s.id and ";
+		String onlyHidden = "from studio s where not s.hidden and exists (" + uses + "e.hidden) and not exists (" + uses
+				+ "not e.hidden)";
+		String onlyTrashed = "from studio s where not s.hidden and exists (" + uses + "e.deleted_at is not null)"
+				+ " and not exists (" + uses + "e.deleted_at is null)";
+		assertThat(count("select count(*) " + onlyHidden)).as("a studio only hidden entries carry").isPositive();
+		assertThat(count("select count(*) " + onlyTrashed)).as("a studio only a trashed entry carries").isPositive();
+		assertThat(names(normal, "/api/studios?limit=500")).doesNotContain(
+				jdbc.queryForObject("select s.name " + onlyHidden + " limit 1", String.class),
+				jdbc.queryForObject("select s.name " + onlyTrashed + " limit 1", String.class),
+				jdbc.queryForObject("select name from studio where hidden limit 1", String.class));
+		assertThat(names(normal, "/api/networks?limit=500"))
+			.doesNotContain(jdbc.queryForObject("select name from network where hidden limit 1", String.class));
 	}
 
 	@Test
