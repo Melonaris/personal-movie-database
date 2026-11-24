@@ -10,6 +10,9 @@ public interface CompanyLabel extends Label {
 	/** The longest name the database takes ({@code studio_name_check} / {@code network_name_check}). */
 	int MAX_NAME = 300;
 
+	/** The field keys of the two kinds. */
+	java.util.Set<String> KEYS = java.util.Set.of("studio", "network");
+
 	/** TMDB's id of the company or network, or null for one typed by hand. */
 	Integer getTmdbId();
 

@@ -59,7 +59,17 @@ class FieldControllerTest {
 			.andExpect(jsonPath("$[?(@.key == 'releaseDate')].sortable").value(contains(true)))
 			.andExpect(jsonPath("$[?(@.key == 'description')].sortable").value(contains(false)))
 			.andExpect(jsonPath("$[?(@.key == 'tag')].sortable").value(contains(false)))
-			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].sortable").value(contains(false)));
+			.andExpect(jsonPath("$[?(@.key == 'lastWatched')].sortable").value(contains(false)))
+			// step 21: studios and networks, label fields like genres
+			.andExpect(jsonPath("$[?(@.key == 'studio')].type").value(contains("MULTI")))
+			.andExpect(jsonPath("$[?(@.key == 'studio')].label").value(contains("Studio")))
+			.andExpect(jsonPath("$[?(@.key == 'studio')].appliesTo").value(contains("ALL")))
+			.andExpect(jsonPath("$[?(@.key == 'studio')].needsInput").value(contains(false)))
+			.andExpect(jsonPath("$[?(@.key == 'studio')].supportsUnknown").value(contains(false)))
+			.andExpect(jsonPath("$[?(@.key == 'studio')].sortable").value(contains(false)))
+			.andExpect(jsonPath("$[?(@.key == 'network')].label").value(contains("Network")))
+			.andExpect(jsonPath("$[?(@.key == 'network')].appliesTo").value(contains("SERIES")))
+			.andExpect(jsonPath("$[?(@.key == 'network')].operators[*]").value(hasItem("IS_MISSING")));
 	}
 
 	@Test

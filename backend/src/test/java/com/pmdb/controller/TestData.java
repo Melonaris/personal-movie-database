@@ -15,6 +15,8 @@ public final class TestData {
 		jdbc.update("delete from filmmaker"); // after the entries: their director and creator lists cascade
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
+		jdbc.update("delete from studio"); // step 21, after the entries (their links cascade)
+		jdbc.update("delete from network");
 		jdbc.update("delete from saved_search");
 		jdbc.update("delete from auth_session");
 	}

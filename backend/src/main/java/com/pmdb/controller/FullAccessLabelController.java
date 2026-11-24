@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
- * Full mode only: {@code PATCH /api/tags/{id}} / {@code PATCH /api/genres/{id}} with {@code {"hidden": true|false}}
- * hides or shows a tag or genre. For a normal session (and without one) these paths don't exist
+ * Full mode only: {@code PATCH /api/tags|genres|studios|networks/{id}} with {@code {"hidden": true|false}} hides or
+ * shows a tag, genre, studio or network. For a normal session (and without one) these paths don't exist
  * ({@link FullAccessOnly}); the service still ignores {@code hidden} for anything but a full session.
  */
 @FullAccessOnly
@@ -39,6 +39,20 @@ public class FullAccessLabelController {
 	public LabelView updateGenre(SessionContext ctx, @PathVariable UUID id,
 			@RequestBody(required = false) LabelUpdateRequest request) {
 		return mapper.toView(ctx, labels.update(ctx, LabelKind.GENRE, id, mapper.hiddenOf(ctx, request)));
+	}
+
+	/** Step 21: hides or shows a studio, like a genre. */
+	@PatchMapping("/api/studios/{id}")
+	public LabelView updateStudio(SessionContext ctx, @PathVariable UUID id,
+			@RequestBody(required = false) LabelUpdateRequest request) {
+		return mapper.toView(ctx, labels.update(ctx, LabelKind.STUDIO, id, mapper.hiddenOf(ctx, request)));
+	}
+
+	/** Step 21: hides or shows a network, like a genre. */
+	@PatchMapping("/api/networks/{id}")
+	public LabelView updateNetwork(SessionContext ctx, @PathVariable UUID id,
+			@RequestBody(required = false) LabelUpdateRequest request) {
+		return mapper.toView(ctx, labels.update(ctx, LabelKind.NETWORK, id, mapper.hiddenOf(ctx, request)));
 	}
 
 }

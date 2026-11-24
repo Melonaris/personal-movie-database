@@ -94,6 +94,11 @@ class HiddenModeLeakTest {
 
 	UUID visibleTrashed;
 
+	/** Step 21: a hidden studio and a hidden network on the visible movie. */
+	UUID hiddenStudio;
+
+	UUID hiddenNetwork;
+
 	/** Step 13: a hidden actor (TMDB's Al Pacino, Heat's first-billed) with a role on the visible movie. */
 	UUID hiddenActor;
 
@@ -169,6 +174,30 @@ class HiddenModeLeakTest {
 		filmmaker(SECRET + " creator", null, "entry_creator", hiddenSeries);
 		filmmaker("Trash-only director", null, "entry_director", visibleTrashed);
 		filmmaker("Michael Mann", 638, "entry_director", visibleMovie);
+
+		// step 21: a hidden studio and a hidden network on the visible movie, ones only the hidden entries carry, one
+		// only a hidden entry in the trash carries, and visible ones of the visible movie (networks belong to series,
+		// but the database doesn't check the type and a movie's networks are shown like a series', so the visible
+		// movie carries them here and the seed keeps its counts)
+		hiddenStudio = companyLabel("studio", SECRET + " studio", true, 4242, visibleMovie);
+		hiddenNetwork = companyLabel("network", SECRET + " network", true, 4243, visibleMovie);
+		companyLabel("studio", SECRET + " only-hidden-studio", false, null, hiddenMovie, hiddenSeries);
+		companyLabel("network", SECRET + " only-hidden-network", false, 4244, hiddenSeries);
+		companyLabel("studio", SECRET + " only-trashed-studio", false, null, hiddenTrashed);
+		companyLabel("studio", "Regency Enterprises", false, 508, visibleMovie);
+		companyLabel("network", "HBO", false, 49, visibleMovie);
+	}
+
+	/** Step 21: a studio or network ({@code table}) linked to the given entries. */
+	private UUID companyLabel(String table, String name, boolean isHidden, Integer tmdbId, UUID... entries) {
+		UUID id = UUID.randomUUID();
+		String idColumn = table.equals("studio") ? "tmdb_company_id" : "tmdb_network_id";
+		jdbc.update("insert into " + table + " (id, name, hidden, " + idColumn + ") values (?, ?, ?, ?)", id, name,
+				isHidden, tmdbId);
+		for (UUID e : entries) {
+			jdbc.update("insert into entry_" + table + " values (?, ?)", e, id);
+		}
+		return id;
 	}
 
 	private UUID filmmaker(String name, Integer tmdbPersonId, String list, UUID entry) {
@@ -295,11 +324,13 @@ class HiddenModeLeakTest {
 	static final Map<String, String> WRITE_ENDPOINT_TESTS = TestSupplement.merged(Map.ofEntries(
 			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
-					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling"),
+					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
+					+ "residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
-					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling"),
+					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
+					+ "hiddenStudiosAndNetworksNeverAppearAndNormalModeEditsKeepTheirLinks"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
@@ -376,7 +407,7 @@ class HiddenModeLeakTest {
 
 	/** "METHOD pattern" of every endpoint only a full session can use. */
 	static final Set<String> FULL_ONLY_ENDPOINTS = Set.of("PATCH /api/tags/{id}", "PATCH /api/genres/{id}",
-			"PATCH /api/people/{id}");
+			"PATCH /api/people/{id}", "PATCH /api/studios/{id}", "PATCH /api/networks/{id}");
 
 	@Autowired
 	FullAccessHandlerMapping fullOnlyMappings;
@@ -396,7 +427,8 @@ class HiddenModeLeakTest {
 				HttpMethod.PATCH, HttpMethod.DELETE, HttpMethod.OPTIONS);
 		for (String endpoint : found) {
 			String pattern = endpoint.substring(endpoint.indexOf(' ') + 1);
-			for (UUID id : List.of(crime, hiddenTag, hiddenGenre, hiddenActor, onlyOnHiddenActor, UUID.randomUUID())) {
+			for (UUID id : List.of(crime, hiddenTag, hiddenGenre, hiddenActor, onlyOnHiddenActor, hiddenStudio,
+					hiddenNetwork, UUID.randomUUID())) {
 				String url = pattern.replace("{id}", id.toString());
 				String unknown = "/api/zz-unknown/" + id;
 				for (HttpMethod method : methods) {
@@ -638,6 +670,63 @@ class HiddenModeLeakTest {
 		assertThat(read(api.get(normal, "/api/tags")).toString()).contains("crime").doesNotContain(SECRET);
 		assertThat(read(api.get(normal, "/api/genres")).toString()).contains("Drama").doesNotContain(SECRET);
 		assertThat(read(api.get(normal, "/api/tags?q=" + SECRET))).isEmpty();
+		// step 21: studios and networks like genres
+		assertThat(read(api.get(normal, "/api/studios")).findValuesAsString("name")).containsExactly("Regency Enterprises");
+		assertThat(read(api.get(normal, "/api/networks")).findValuesAsString("name")).containsExactly("HBO");
+		assertThat(read(api.get(normal, "/api/studios?q=" + SECRET))).isEmpty();
+		assertThat(read(api.get(full, "/api/studios?q=" + SECRET))).hasSize(3);
+	}
+
+	/**
+	 * Step 21 (plan.md Feature 12 → "Hidden mode"): hidden studios and networks never appear in an entry, a normal-mode
+	 * edit keeps their links, and a name like a hidden one creates a separate visible label (like genres).
+	 */
+	@Test
+	void hiddenStudiosAndNetworksNeverAppearAndNormalModeEditsKeepTheirLinks() throws Exception {
+		JsonNode movie = read(api.entry(normal, visibleMovie));
+		assertNoTrace("movie", api.entry(normal, visibleMovie));
+		assertThat(movie.get("studios").findValuesAsString("name")).containsExactly("Regency Enterprises");
+		assertThat(movie.get("networks").findValuesAsString("name")).containsExactly("HBO");
+		UUID visibleSeries = api.createId(normal, series("The Wire"));
+		jdbc.update("update entry_network set entry_id = ? where entry_id = ?", visibleSeries, visibleMovie);
+		assertNoTrace("series", api.entry(normal, visibleSeries));
+		assertThat(read(api.entry(normal, visibleSeries)).get("networks").findValuesAsString("name")).containsExactly("HBO");
+		// an entry whose only studio is hidden has no studio in normal mode
+		jdbc.update("delete from entry_studio where entry_id = ? and studio_id <> ?", visibleMovie, hiddenStudio);
+		assertThat(read(api.entry(normal, visibleMovie)).get("fieldStates").get("studio").asString()).isEqualTo("MISSING");
+		assertThat(read(api.entry(full, visibleMovie)).get("fieldStates").get("studio").asString()).isEqualTo("KNOWN");
+
+		MockHttpServletResponse r = api.update(normal, visibleMovie, body().known("studio", List.of("Warner Bros.")));
+		assertThat(r.getStatus()).isEqualTo(200);
+		assertNoTrace("update", r);
+		assertThat(read(r).get("studios").findValuesAsString("name")).containsExactly("Warner Bros.");
+		r = api.update(normal, visibleSeries, body().known("network", List.of()));
+		assertThat(read(r).get("networks")).isEmpty();
+		assertThat(jdbc.queryForObject("select count(*) from entry_studio where entry_id = ? and studio_id = ?",
+				Integer.class, visibleMovie, hiddenStudio)).as("the hidden link stays").isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_network where entry_id = ? and network_id = ?",
+				Integer.class, visibleSeries, hiddenNetwork)).isEqualTo(1);
+
+		// a name like the hidden studio's: a separate visible studio, no error
+		r = api.create(normal, movie("Typed studio").known("studio", List.of(SECRET.toUpperCase() + " STUDIO")));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("select count(*) from studio where lower(name) = ?", Integer.class,
+				SECRET + " studio")).isEqualTo(2);
+		// full mode sees both of the movie's studios, the hidden one with its flag
+		assertThat(read(api.entry(full, visibleMovie)).get("studios").findValuesAsString("hidden")).contains("true");
+	}
+
+	/** Step 21: residual risk 6 for studios and networks, exactly like genres. */
+	@Test
+	void residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling() throws Exception {
+		MockHttpServletResponse r = api.create(normal, series("Typed labels")
+			.known("studio", List.of((SECRET + " only-trashed-studio").toUpperCase()))
+			.known("network", List.of((SECRET + " only-hidden-network").toUpperCase())));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(read(r).get("studios").findValuesAsString("name")).containsExactly(SECRET + " only-trashed-studio");
+		assertThat(read(r).get("networks").findValuesAsString("name")).containsExactly(SECRET + " only-hidden-network");
+		assertThat(jdbc.queryForObject("select count(*) from studio where lower(name) = ?", Integer.class,
+				SECRET + " only-trashed-studio")).isEqualTo(1);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import com.pmdb.exception.FieldMappingException;
 import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.VisibleLabels;
+import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryStatus;
@@ -243,9 +244,20 @@ public class FieldStateService {
 			errors.put(f.key(), f.label() + " can't be unknown; leave them empty instead");
 			return;
 		}
-		List<String> names = f.key().equals("tag") ? input.tags() : input.genres();
+		List<String> names = switch (f.key()) {
+			case "tag" -> input.tags();
+			case "genre" -> input.genres();
+			case "studio" -> input.studios();
+			case "network" -> input.networks();
+			default -> throw new IllegalStateException("not a label field: " + f.key());
+		};
 		if (names != null && names.stream().anyMatch(n -> n == null || n.isBlank())) {
 			errors.put(f.key(), f.label() + " must be a list of names");
+		}
+		else if (names != null && CompanyLabel.KEYS.contains(f.key())
+				&& names.stream().anyMatch(n -> n.strip().length() > CompanyLabel.MAX_NAME)) {
+			// step 21: studios and networks have the database's name length (V9)
+			errors.put(f.key(), f.label() + " names must be at most " + CompanyLabel.MAX_NAME + " characters");
 		}
 	}
 

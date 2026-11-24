@@ -34,6 +34,8 @@ import java.util.UUID;
  * <li>{@code tmdbGenreIds}: TMDB genre ids (of the entry's TMDB title) to apply, resolved by the server to the genre
  * with that {@code tmdb_genre_id} (created with it if there is none). Like {@code genres} it sets field
  * {@code genre}; when both are present, the entry gets the union. Needs the entry's {@code tmdbId}.</li>
+ * <li>{@code studios} / {@code networks} (step 21): lists of names like {@code genres} (field keys {@code studio} /
+ * {@code network}; networks are for series only)</li>
  * <li>{@code directors} / {@code creators} (step 20): a movie's directors, a series' creators, as names in order (at
  * most 20, each 1 to 300 characters after trimming; the same name twice ignoring case counts once); a present list
  * replaces the whole list, null or empty clears it. {@code tmdbDirectorIds} / {@code tmdbCreatorIds}: TMDB person ids
@@ -119,6 +121,12 @@ public class EntryRequest {
 	private List<String> genres;
 
 	private List<@NotNull(message = "must only contain TMDB genre ids") @Min(value = 1, message = "must only contain TMDB genre ids") Integer> tmdbGenreIds;
+
+	/** step 21: studios, names like {@code genres} */
+	private List<String> studios;
+
+	/** step 21: a series' networks, names like {@code genres} */
+	private List<String> networks;
 
 	private List<@Valid SeasonDto> seasons;
 
@@ -333,6 +341,26 @@ public class EntryRequest {
 	public void setTmdbGenreIds(List<Integer> tmdbGenreIds) {
 		this.tmdbGenreIds = tmdbGenreIds == null ? List.of() : tmdbGenreIds;
 		present("genre");
+	}
+
+	public List<String> getStudios() {
+		return studios;
+	}
+
+	/** Step 21: the studios' names, like {@code genres}; puts the field key {@code studio} into the present fields. */
+	public void setStudios(List<String> studios) {
+		this.studios = studios;
+		present("studio");
+	}
+
+	public List<String> getNetworks() {
+		return networks;
+	}
+
+	/** Step 21: the networks' names, like {@code genres}; puts the field key {@code network} into the present fields. */
+	public void setNetworks(List<String> networks) {
+		this.networks = networks;
+		present("network");
 	}
 
 	public List<SeasonDto> getSeasons() {

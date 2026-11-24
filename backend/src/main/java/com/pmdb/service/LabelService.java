@@ -7,6 +7,7 @@ import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.TmdbValues.GenreRef;
+import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
@@ -27,11 +28,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tags and genres: lists for autocomplete, the {@code hidden} flag (full mode only), and the hidden-link rules for an
+ * Tags, genres and (step 21) studios and networks: lists for autocomplete, the {@code hidden} flag (full mode only), and the hidden-link rules for an
  * entry's labels. Hiding a label hides only the label, never the entries carrying it.
  * <p>
  * Names are linked <b>ignoring case</b>, like search, the TMDB diff and the genre backfill compare them (review R12):
@@ -51,6 +53,8 @@ import org.springframework.transaction.annotation.Transactional;
  * considers visible ones); otherwise a new visible genre is created with the id. In normal mode the TMDB title's genres
  * whose genre is hidden are linked too (the preview left them out, so the client could not choose them). Hidden
  * genres are then left out of everything a normal session is shown, so it sees no difference.</li>
+ * <li><b>Studios and networks</b> (step 21, plan.md → Feature 12) follow the genres' rules ({@link CompanyKind}); TMDB
+ * ones by their TMDB id ({@code tmdbStudioIds} / {@code tmdbNetworkIds}).</li>
  * </ul>
  */
 @Service
@@ -70,6 +74,10 @@ public class LabelService {
 
 	private final TmdbTitles tmdbTitles;
 
+	private final CompanyKind<Studio> studioKind;
+
+	private final CompanyKind<Network> networkKind;
+
 	public LabelService(TagRepository tags, GenreRepository genres, StudioRepository studios,
 			NetworkRepository networks, TmdbTitles tmdbTitles) {
 		this.tags = tags;
@@ -77,6 +85,33 @@ public class LabelService {
 		this.studios = studios;
 		this.networks = networks;
 		this.tmdbTitles = tmdbTitles;
+		// lambdas, so the repository calls stay in this class (ArchitectureTest: link-only methods, SessionContext)
+		this.studioKind = new CompanyKind<>("studio", Entry::getStudios, (ctx, n, h) -> studios.findNamed(ctx, n, h),
+				(id, n, h) -> studios.save(new Studio(id, n, h)));
+		this.networkKind = new CompanyKind<>("network", Entry::getNetworks,
+				(ctx, n, h) -> networks.findNamed(ctx, n, h), (id, n, h) -> networks.save(new Network(id, n, h)));
+	}
+
+	/**
+	 * What linking a studio or a network needs (step 21), per kind: the field key, the entry's links, the label of a
+	 * name and a new label.
+	 */
+	private record CompanyKind<L extends CompanyLabel>(String field, Function<Entry, Set<L>> links, Named<L> named,
+			Creator<L> create) {
+	}
+
+	@FunctionalInterface
+	private interface Named<L> {
+
+		Optional<L> find(SessionContext ctx, String name, boolean hidden);
+
+	}
+
+	@FunctionalInterface
+	private interface Creator<L> {
+
+		L create(Integer tmdbId, String name, boolean hidden);
+
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -110,6 +145,10 @@ public class LabelService {
 		if (label instanceof Genre g) {
 			g.setHidden(hidden);
 			return g;
+		}
+		if (label instanceof CompanyLabel c) {
+			c.setHidden(hidden); // step 21: like a genre (no merge: names are not unique, V9)
+			return c;
 		}
 		Tag tag = (Tag) label;
 		Tag twin = tags.findNamed(ctx, tag.getName(), hidden).orElse(null);
@@ -176,6 +215,34 @@ public class LabelService {
 		if (input.present().contains("genre")) {
 			setGenres(ctx, entry, names(input.genres()), input.tmdbGenreIds());
 		}
+		if (input.present().contains("studio")) {
+			setCompanies(ctx, studioKind, entry, names(input.studios()));
+		}
+		if (input.present().contains("network")) {
+			setCompanies(ctx, networkKind, entry, names(input.networks()));
+		}
+	}
+
+	/**
+	 * Studios and networks (step 21): the genres' rules. A present list replaces the labels the session may see; in
+	 * normal mode hidden links stay untouched. A name keeps the label the entry has with that name, else takes the
+	 * visible label of that name (TMDB ones first), in full mode then the hidden one, else a new visible one is created.
+	 */
+	private <L extends CompanyLabel> void setCompanies(SessionContext ctx, CompanyKind<L> kind, Entry entry,
+			Set<String> names) {
+		Set<L> current = kind.links().apply(entry);
+		Set<L> result = new LinkedHashSet<>();
+		if (!ctx.fullAccess()) {
+			current.stream().filter(L::isHidden).forEach(result::add); // hidden links stay untouched
+		}
+		for (String name : names) {
+			result.add(current(ctx, current, name)
+				.or(() -> kind.named().find(ctx, name, false))
+				.or(() -> kind.named().find(ctx, name, true))
+				.orElseGet(() -> kind.create().create(null, name, false)));
+		}
+		current.retainAll(result);
+		current.addAll(result);
 	}
 
 	/** The stripped names, without case duplicates (the first spelling stays). */

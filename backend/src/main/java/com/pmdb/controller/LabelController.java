@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Tags and genres: {@code GET /api/tags?q=&limit=} and {@code GET /api/genres?q=&limit=} for autocomplete and filters
+ * Tags, genres, studios and networks: {@code GET /api/tags|genres|studios|networks?q=&limit=} for autocomplete and filters
  * (hiding one is {@link FullAccessLabelController}, full mode only).
  */
 @RestController
@@ -36,6 +36,20 @@ public class LabelController {
 	public List<LabelView> genres(SessionContext ctx, @RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "50") int limit) {
 		return mapper.toViews(ctx, labels.search(ctx, LabelKind.GENRE, q, limit));
+	}
+
+	/** Step 21: studios, like {@code /api/genres}. */
+	@GetMapping("/api/studios")
+	public List<LabelView> studios(SessionContext ctx, @RequestParam(required = false) String q,
+			@RequestParam(defaultValue = "50") int limit) {
+		return mapper.toViews(ctx, labels.search(ctx, LabelKind.STUDIO, q, limit));
+	}
+
+	/** Step 21: networks, like {@code /api/genres}. */
+	@GetMapping("/api/networks")
+	public List<LabelView> networks(SessionContext ctx, @RequestParam(required = false) String q,
+			@RequestParam(defaultValue = "50") int limit) {
+		return mapper.toViews(ctx, labels.search(ctx, LabelKind.NETWORK, q, limit));
 	}
 
 }
