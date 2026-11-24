@@ -90,6 +90,12 @@ class VisibilitySpecsTest {
 	@Autowired
 	FilmmakerRepository filmmakers;
 
+	@Autowired
+	StudioRepository studios;
+
+	@Autowired
+	NetworkRepository networks;
+
 	@AfterEach
 	void wipe() {
 		jdbc.update("delete from entry");
@@ -98,6 +104,70 @@ class VisibilitySpecsTest {
 		jdbc.update("delete from filmmaker");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
+		jdbc.update("delete from studio");
+		jdbc.update("delete from network");
+	}
+
+	// step 21: studios and networks follow the genres' rule
+
+	@Test
+	void studiosExistInNormalModeOnlyIfVisibleAndCarriedByAVisibleLiveEntry() {
+		UUID shown = companyLabel("studio", "A24", false, 41077, visible, hidden);
+		UUID secret = companyLabel("studio", "Secret Pictures", true, 2, visible);
+		UUID onlyHidden = companyLabel("studio", "Only hidden", false, 3, hidden);
+		UUID onlyTrashed = companyLabel("studio", "Only trashed", false, null, visibleTrashed, hiddenTrashed);
+		UUID unused = companyLabel("studio", "Unused", false, null);
+
+		assertThat(studios.search(NORMAL, null, 50)).extracting(l -> l.getId()).containsExactly(shown);
+		assertThat(studios.search(NORMAL, "pictures", 50)).isEmpty();
+		for (UUID id : List.of(secret, onlyHidden, onlyTrashed, unused)) {
+			assertThat(studios.find(NORMAL, id)).as("normal mode doesn't find %s", id).isEmpty();
+			assertThat(studios.find(FULL, id)).isPresent();
+		}
+		assertThat(studios.search(FULL, null, 50)).hasSize(5);
+		assertThat(studios.findNamed(NORMAL, "secret pictures", true)).isEmpty();
+		assertThat(studios.findNamed(FULL, "secret pictures", true)).isPresent();
+		assertThat(studios.findNamed(NORMAL, "only HIDDEN", false)).as("residual risk 6, like genres").isPresent();
+		// link-only: hidden or not, by TMDB id
+		assertThat(studios.findForLinking(NORMAL, 2)).map(l -> l.getId()).contains(secret);
+		// the backfill candidates: normal mode only the visible ones
+		assertThat(studios.findWithoutTmdbId(NORMAL, "only trashed")).isEmpty();
+		assertThat(studios.findWithoutTmdbId(FULL, "ONLY TRASHED")).extracting(l -> l.getId())
+			.containsExactly(onlyTrashed);
+		assertThat(studios.tmdbIdsHiddenFrom(NORMAL, List.of(41077, 2, 3, 99))).containsExactly(2);
+		assertThat(studios.tmdbIdsHiddenFrom(FULL, List.of(41077, 2))).isEmpty();
+	}
+
+	@Test
+	void networksExistInNormalModeOnlyIfVisibleAndCarriedByAVisibleLiveEntry() {
+		UUID shown = companyLabel("network", "HBO", false, 49, visible);
+		UUID secret = companyLabel("network", "Secret TV", true, 2, visible);
+		UUID onlyHidden = companyLabel("network", "Only hidden", false, 3, hidden);
+		UUID onlyTrashed = companyLabel("network", "Only trashed", false, null, visibleTrashed);
+		UUID unused = companyLabel("network", "Unused", false, 5);
+
+		assertThat(networks.search(NORMAL, "", 50)).extracting(l -> l.getId()).containsExactly(shown);
+		for (UUID id : List.of(secret, onlyHidden, onlyTrashed, unused)) {
+			assertThat(networks.find(NORMAL, id)).isEmpty();
+			assertThat(networks.find(FULL, id)).isPresent();
+		}
+		assertThat(networks.search(FULL, "", 50)).hasSize(5);
+		assertThat(networks.findNamed(NORMAL, "SECRET tv", true)).isEmpty();
+		assertThat(networks.findForLinking(NORMAL, 2)).map(l -> l.getId()).contains(secret);
+		assertThat(networks.findWithoutTmdbId(NORMAL, "only trashed")).isEmpty();
+		assertThat(networks.tmdbIdsHiddenFrom(NORMAL, List.of(49, 2))).containsExactly(2);
+		assertThat(networks.tmdbIdsHiddenFrom(FULL, List.of(49, 2))).isEmpty();
+	}
+
+	private UUID companyLabel(String table, String name, boolean isHidden, Integer tmdbId, UUID... entryIds) {
+		UUID id = UUID.randomUUID();
+		String idColumn = table.equals("studio") ? "tmdb_company_id" : "tmdb_network_id";
+		jdbc.update("insert into " + table + " (id, name, hidden, " + idColumn + ") values (?, ?, ?, ?)", id, name,
+				isHidden, tmdbId);
+		for (UUID e : entryIds) {
+			jdbc.update("insert into entry_" + table + " values (?, ?)", e, id);
+		}
+		return id;
 	}
 
 	@Test

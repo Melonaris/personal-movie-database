@@ -11,12 +11,11 @@ import com.pmdb.model.FilmmakerPick;
 import com.pmdb.model.ResolvedRole;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
-import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
-import com.pmdb.model.entity.Tag;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
@@ -170,8 +169,8 @@ public class EntryService {
 			labels.apply(ctx, entry, input);
 			composer.ifPresent(pick -> composers.apply(ctx, entry, pick));
 			filmmakers.apply(ctx, entry, lists);
-			Map<String, FieldState> states = fieldStates.states(entry, labels.visibleTags(ctx, entry),
-					labels.visibleGenres(ctx, entry), ComputedValues.NONE, full);
+			Map<String, FieldState> states = fieldStates.states(entry, labels.visible(ctx, entry),
+					ComputedValues.NONE, full);
 			for (FieldMetadata f : fieldStates.missingInput(entry.getType(), states, full)) {
 				errors.put(f.key(), f.label() + " needs a value or must be marked unknown");
 			}
@@ -279,12 +278,11 @@ public class EntryService {
 	List<EntryWithStates> withStates(SessionContext ctx, List<Entry> list) {
 		Map<UUID, ComputedValues> computed = computedValues.load(ctx, list.stream().map(Entry::getId).toList());
 		return list.stream().map(e -> {
-			List<Tag> tags = labels.visibleTags(ctx, e);
-			List<Genre> genres = labels.visibleGenres(ctx, e);
+			VisibleLabels visible = labels.visible(ctx, e);
 			ComputedValues values = computed.getOrDefault(e.getId(), ComputedValues.NONE);
-			return new EntryWithStates(e, tags, genres, e.getComposer() == null ? null : e.getComposer().getName(),
-					names(e.getDirectors()), names(e.getCreators()), values,
-					fieldStates.states(e, tags, genres, values, ctx.fullAccess()));
+			return new EntryWithStates(e, visible.tags(), visible.genres(), visible.studios(), visible.networks(),
+					e.getComposer() == null ? null : e.getComposer().getName(), names(e.getDirectors()),
+					names(e.getCreators()), values, fieldStates.states(e, visible, values, ctx.fullAccess()));
 		}).toList();
 	}
 

@@ -41,6 +41,8 @@ class FieldPlumbingTest {
 		return switch (key) {
 			case "tag" -> "tags";
 			case "genre" -> "genres";
+			case "studio" -> "studios";
+			case "network" -> "networks";
 			case "director" -> "directors";
 			case "creator" -> "creators";
 			default -> key;
@@ -76,11 +78,11 @@ class FieldPlumbingTest {
 	}
 
 	@Test
-	void joinFieldsAreTagsAndGenresInBothEntryResponses() {
+	void joinFieldsAreTheLabelListsInBothEntryResponses() {
 		List<FieldMetadata> joins = fields().stream().filter(f -> f.kind() == FieldKind.JOIN).toList();
-		assertThat(joins).extracting(FieldMetadata::key).containsExactlyInAnyOrder("tag", "genre");
-		assertThat(components(EntryResponse.class)).contains("tags", "genres");
-		assertThat(components(FullEntryResponse.class)).contains("tags", "genres");
+		assertThat(joins).extracting(FieldMetadata::key).containsExactlyInAnyOrder("tag", "genre", "studio", "network");
+		assertThat(components(EntryResponse.class)).contains("tags", "genres", "studios", "networks");
+		assertThat(components(FullEntryResponse.class)).contains("tags", "genres", "studios", "networks");
 	}
 
 	@Test

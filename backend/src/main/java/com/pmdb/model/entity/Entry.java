@@ -155,6 +155,21 @@ public class Entry {
 			inverseJoinColumns = @JoinColumn(name = "genre_id"))
 	private Set<Genre> genres = new HashSet<>();
 
+	/**
+	 * The studios (step 21, plan.md → Feature 12): TMDB's production companies or typed names, labels like genres with
+	 * their own hidden flag. Changed only through {@code LabelService}.
+	 */
+	@ManyToMany
+	@JoinTable(name = "entry_studio", joinColumns = @JoinColumn(name = "entry_id"),
+			inverseJoinColumns = @JoinColumn(name = "studio_id"))
+	private Set<Studio> studios = new HashSet<>();
+
+	/** The networks of a series (step 21), like {@link #studios}. Always empty for a movie. */
+	@ManyToMany
+	@JoinTable(name = "entry_network", joinColumns = @JoinColumn(name = "entry_id"),
+			inverseJoinColumns = @JoinColumn(name = "network_id"))
+	private Set<Network> networks = new HashSet<>();
+
 	@ManyToMany
 	@JoinTable(name = "entry_tag", joinColumns = @JoinColumn(name = "entry_id"),
 			inverseJoinColumns = @JoinColumn(name = "tag_id"))
@@ -347,6 +362,16 @@ public class Entry {
 
 	public Set<Tag> getTags() {
 		return tags;
+	}
+
+	/** The studios (step 21), hidden ones included; only LabelService changes them. */
+	public Set<Studio> getStudios() {
+		return studios;
+	}
+
+	/** The series' networks (step 21), hidden ones included; only LabelService changes them. */
+	public Set<Network> getNetworks() {
+		return networks;
 	}
 
 	/** Read-only view; change markers through FieldStateService only. */

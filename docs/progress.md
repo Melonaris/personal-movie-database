@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 21 (studio and network, plan.md Feature 12), sub-task 21.2. 21.1 (design) done by the coordinator with the user's answers of 2026-11-24. Still open from before: the user's backup of the real DB before the first start (runs V2–V9); one observation of 19.8 (the demo builds' bundle is 534 kB, accepted).
+- **Next:** step 21 (studio and network, plan.md Feature 12), sub-task 21.3 (fields and API). 21.2 done (V9, entities, repositories, visibility specs; the two fields are registered in `FieldMetadataService` already, because V9's `field_definition` rows need them for the startup check). Still open from before: the user's backup of the real DB before the first start (runs V2–V9); one observation of 19.8 (the demo builds' bundle is 534 kB, accepted).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -18,7 +18,7 @@ Steps 1 to 20 (incl. 3R and R) are done; their checklists are in [progress-archi
 
 ### Step 21: Studio and network
 - [x] 21.1 Design (plan.md Feature 12, build-steps, checklist)
-- [ ] 21.2 Database and model
+- [x] 21.2 Database and model
 - [ ] 21.3 Fields and API
 - [ ] 21.4 Search
 - [ ] 21.5 TMDB
@@ -74,6 +74,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 73 (step 21.2 to 21.9, subagent):** 21.2: `V9__studio_network.sql`, `Studio` / `Network` (interface `CompanyLabel`: a `Label` with a `tmdbId`, Java attribute `tmdbId` on the columns `tmdb_company_id` / `tmdb_network_id`), `Entry.studios` / `networks`, `LabelKind.STUDIO` / `NETWORK`, `StudioRepository` / `NetworkRepository` (copies of `GenreRepository`), `VisibilitySpecs.studioVisibleTo` / `networkVisibleTo` / `studioHiddenFrom` / `networkHiddenFrom`, `LabelSpecs.tmdbIdIsNull` / `tmdbIdIn`, model record `VisibleLabels` (`FieldStateService.states` takes it). Closest readings (plan.md Feature 12 → "As built"): no unique name index (like genres, not like tags), names 1 to 300 characters. The field registration moved from 21.3 into 21.2 (V9's rows need it at startup).
 - **Session 72 (step 21.1, coordinator):** Feature 12 designed from the user's answers (two fields `studio` ALL / `network` SERIES; lists with only TMDB's first pre-ticked; hideable like genres; detail-page names link to the library filter). Built as two more label kinds next to tags and genres.
 - **Session 71 (step 20.12, coordinator):** step 20 archived (description, checklist, notes 66 to 70, future feature 4).
 

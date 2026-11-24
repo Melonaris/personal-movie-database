@@ -21,9 +21,11 @@ import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.FieldDefinitionRepository;
 import com.pmdb.repository.GenreRepository;
+import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SavedSearchRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
+import com.pmdb.repository.StudioRepository;
 import com.pmdb.repository.TagRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
@@ -212,7 +214,7 @@ class ArchitectureTest {
 			.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
 					WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class,
 					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class,
-					FilmmakerRepository.class)
+					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class)
 			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
@@ -344,7 +346,9 @@ class ArchitectureTest {
 			"PersonRepository.findForLinking", Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService"),
 			"CastRoleRepository.rolePairsOf", Set.of("com.pmdb.service.CastService"),
 			"ComposerRepository.findForLinking", Set.of("com.pmdb.service.ComposerService"),
-			"FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService"));
+			"FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService"),
+			"StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
+			"NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService"));
 
 	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = classes().should(
 			new ArchCondition<JavaClass>("call the link-only repository methods only from the services that link") {

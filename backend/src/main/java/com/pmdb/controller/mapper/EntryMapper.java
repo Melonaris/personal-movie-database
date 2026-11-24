@@ -28,7 +28,7 @@ import org.springframework.data.domain.Page;
  * The response type is chosen by mode: {@link FullEntryResponse} (with {@code hidden}) for full sessions,
  * {@link EntryResponse} (no such property at all) for normal ones. They are separate types, not one type with a
  * nullable property. The labels come already filtered for the session ({@link EntryWithStates}); the entity's own
- * tag and genre sets are never read here.
+ * label sets are never read here.
  */
 @Mapper(uses = LabelMapper.class)
 public interface EntryMapper {
@@ -46,6 +46,8 @@ public interface EntryMapper {
 	@Mapping(target = ".", source = "computed")
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
+	@Mapping(target = "studios", source = "studios")
+	@Mapping(target = "networks", source = "networks")
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
 	@Mapping(target = "creators", source = "creators")
@@ -55,6 +57,8 @@ public interface EntryMapper {
 	@Mapping(target = ".", source = "computed")
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
+	@Mapping(target = "studios", source = "studios")
+	@Mapping(target = "networks", source = "networks")
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
 	@Mapping(target = "creators", source = "creators")

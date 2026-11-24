@@ -768,6 +768,10 @@ File **version 6**: entries carry `studios` / `networks` like `genres` (with the
 ### Hidden mode
 Exactly the genres' rules (Feature 3): hidden labels and labels only hidden or trashed entries carry don't exist in normal mode (entries, suggestions, search, preview, diff, export); residual risks 1, 4 and 6 widen to studios and networks the same way as for genres (one test each; write endpoints listed in `WRITE_ENDPOINT_TESTS`).
 
+### As built (step 21): closest readings
+- **No unique name index** (21.2): "unique index on (`lower(name)`, `hidden`) like tags and genres since V2" doesn't hold for genres: V2 gave only tags that index and left genres without one on purpose (a TMDB genre may share its name with one normal mode can't give a TMDB id, R10). Studios and networks follow the genres: the TMDB id is unique, names are not (TMDB has different companies of the same name, and a unique name would turn the genres' "else a new one with the TMDB id" into a conflict error normal mode could learn from). Names are linked ignoring case by the app, like genre names. `SchemaTest.aTmdbStudioOrNetworkIsStoredOnceButNamesMayRepeatLikeGenres`.
+- **Name length** (21.2): genres have none; studios and networks take the composer's and filmmaker's 1 to 300 characters (`CHECK`, `CompanyLabel.MAX_NAME`), so "names cut to the label length" has a length.
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").

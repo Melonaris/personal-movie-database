@@ -5,13 +5,18 @@ import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
+import com.pmdb.model.entity.Network;
+import com.pmdb.model.entity.Studio;
 import com.pmdb.model.entity.Tag;
 import com.pmdb.model.enums.LabelKind;
 import com.pmdb.repository.GenreRepository;
+import com.pmdb.repository.NetworkRepository;
+import com.pmdb.repository.StudioRepository;
 import com.pmdb.repository.TagRepository;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -59,11 +64,18 @@ public class LabelService {
 
 	private final GenreRepository genres;
 
+	private final StudioRepository studios;
+
+	private final NetworkRepository networks;
+
 	private final TmdbTitles tmdbTitles;
 
-	public LabelService(TagRepository tags, GenreRepository genres, TmdbTitles tmdbTitles) {
+	public LabelService(TagRepository tags, GenreRepository genres, StudioRepository studios,
+			NetworkRepository networks, TmdbTitles tmdbTitles) {
 		this.tags = tags;
 		this.genres = genres;
+		this.studios = studios;
+		this.networks = networks;
 		this.tmdbTitles = tmdbTitles;
 	}
 
@@ -74,7 +86,12 @@ public class LabelService {
 	/** Labels for autocomplete and filters: in normal mode only visible ones used by visible entries. */
 	@Transactional(readOnly = true)
 	public List<? extends Label> search(SessionContext ctx, LabelKind kind, String q, int limit) {
-		return kind == LabelKind.TAG ? tags.search(ctx, q, limit) : genres.search(ctx, q, limit);
+		return switch (kind) {
+			case TAG -> tags.search(ctx, q, limit);
+			case GENRE -> genres.search(ctx, q, limit);
+			case STUDIO -> studios.search(ctx, q, limit);
+			case NETWORK -> networks.search(ctx, q, limit);
+		};
 	}
 
 	/**
@@ -105,8 +122,13 @@ public class LabelService {
 	}
 
 	private Label find(SessionContext ctx, LabelKind kind, UUID id) {
-		return (kind == LabelKind.TAG ? tags.find(ctx, id).map(Label.class::cast) : genres.find(ctx, id))
-			.orElseThrow(NotFoundException::new);
+		Optional<? extends Label> label = switch (kind) {
+			case TAG -> tags.find(ctx, id);
+			case GENRE -> genres.find(ctx, id);
+			case STUDIO -> studios.find(ctx, id);
+			case NETWORK -> networks.find(ctx, id);
+		};
+		return label.orElseThrow(NotFoundException::new);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -120,7 +142,27 @@ public class LabelService {
 
 	/** The entry's genres the session may see, sorted by name. */
 	public List<Genre> visibleGenres(SessionContext ctx, Entry entry) {
-		return entry.getGenres().stream().filter(g -> ctx.fullAccess() || !g.isHidden()).sorted(BY_NAME).toList();
+		return visible(ctx, entry.getGenres());
+	}
+
+	/** The entry's studios the session may see, sorted by name (step 21). */
+	public List<Studio> visibleStudios(SessionContext ctx, Entry entry) {
+		return visible(ctx, entry.getStudios());
+	}
+
+	/** The series' networks the session may see, sorted by name (step 21). */
+	public List<Network> visibleNetworks(SessionContext ctx, Entry entry) {
+		return visible(ctx, entry.getNetworks());
+	}
+
+	/** All of the entry's labels the session may see. */
+	public VisibleLabels visible(SessionContext ctx, Entry entry) {
+		return new VisibleLabels(visibleTags(ctx, entry), visibleGenres(ctx, entry), visibleStudios(ctx, entry),
+				visibleNetworks(ctx, entry));
+	}
+
+	private static <L extends Label> List<L> visible(SessionContext ctx, Set<L> labels) {
+		return labels.stream().filter(l -> ctx.fullAccess() || !l.isHidden()).sorted(BY_NAME).toList();
 	}
 
 	/**

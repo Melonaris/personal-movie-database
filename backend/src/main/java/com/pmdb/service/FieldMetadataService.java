@@ -87,7 +87,10 @@ public class FieldMetadataService {
 	 * ({@code composer} is a foreign key, step 15; {@code director} / {@code creator} are ordered link tables, step 20).
 	 */
 	static List<FieldMetadata> handRegistered() {
-		return List.of(join("genre", "Genres", "genres.name"), join("tag", "Tags", "tags.name"),
+		return List.of(join("genre", "Genres", AppliesTo.ALL, "genres.name"), join("tag", "Tags", AppliesTo.ALL, "tags.name"),
+				// step 21: studios (TMDB's production companies) and a series' networks, labels like genres
+				join("studio", "Studio", AppliesTo.ALL, "studios.name"),
+				join("network", "Network", AppliesTo.SERIES, "networks.name"),
 				// step 15: one composer per entry, named by its name
 				new FieldMetadata("composer", "Composer", FieldType.REFERENCE, FieldType.REFERENCE, FieldKind.REFERENCE,
 						AppliesTo.ALL, true, false, false, null, null, List.of(), false, "composer.name"),
@@ -109,8 +112,8 @@ public class FieldMetadataService {
 				FieldKind.REFERENCE_LIST, appliesTo, true, false, false, null, null, List.of(), false, path);
 	}
 
-	private static FieldMetadata join(String key, String label, String path) {
-		return new FieldMetadata(key, label, FieldType.MULTI, FieldType.MULTI, FieldKind.JOIN, AppliesTo.ALL, true,
+	private static FieldMetadata join(String key, String label, AppliesTo appliesTo, String path) {
+		return new FieldMetadata(key, label, FieldType.MULTI, FieldType.MULTI, FieldKind.JOIN, appliesTo, true,
 				false, false, null, null, List.of(), false, path);
 	}
 

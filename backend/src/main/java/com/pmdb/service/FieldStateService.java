@@ -3,9 +3,9 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldMappingException;
 import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.model.entity.Label;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.FieldKind;
@@ -124,12 +124,12 @@ public class FieldStateService {
 	// ---------------------------------------------------------------------------------------------------------------
 
 	/**
-	 * The state of every field of the session's mode that applies to the entry's type, in metadata order. Tags and
-	 * genres are KNOWN when the entry has at least one label the session may see ({@code tags} / {@code genres} are
-	 * already filtered), so an entry whose only tags are hidden looks exactly like one without tags.
+	 * The state of every field of the session's mode that applies to the entry's type, in metadata order. Label fields
+	 * (tags, genres, studios, networks) are KNOWN when the entry has at least one label the session may see
+	 * ({@code labels} are already filtered), so an entry whose only tags are hidden looks exactly like one without tags.
 	 */
-	public Map<String, FieldState> states(Entry entry, List<? extends Label> tags, List<? extends Label> genres,
-			ComputedValues computed, boolean fullAccess) {
+	public Map<String, FieldState> states(Entry entry, VisibleLabels labels, ComputedValues computed,
+			boolean fullAccess) {
 		Map<String, FieldState> result = new LinkedHashMap<>();
 		for (FieldMetadata f : metadata.fieldsFor(entry.getType(), fullAccess)) {
 			if (!f.hasState()) {
@@ -137,7 +137,7 @@ public class FieldStateService {
 			}
 			result.put(f.key(), switch (f.kind()) {
 				case COLUMN -> columnState(entry, f.key());
-				case JOIN -> (f.key().equals("tag") ? tags : genres).isEmpty() ? FieldState.MISSING : FieldState.KNOWN;
+				case JOIN -> labels.of(f.key()).isEmpty() ? FieldState.MISSING : FieldState.KNOWN;
 				// the composer (step 15) has no hidden flag: an entry the session sees shows its composer
 				case REFERENCE -> entry.getComposer() == null ? FieldState.MISSING : FieldState.KNOWN;
 				// directors and creators (step 20) have no hidden flag either

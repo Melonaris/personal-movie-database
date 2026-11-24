@@ -1,6 +1,6 @@
 package com.pmdb.model.enums;
 
-/** The two kinds of labels: your own tags and TMDB genres. */
+/** The kinds of labels: your own tags, TMDB genres, and (step 21) studios and networks. */
 public enum LabelKind {
-	TAG, GENRE
+	TAG, GENRE, STUDIO, NETWORK
 }

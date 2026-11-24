@@ -20,7 +20,8 @@ public record FullEntryResponse(UUID id, EntryType type, EntryStatus status, Str
 		Integer runtimeMinutes, SeriesStatus seriesStatus, Integer rating, String trailer, String composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> creators, List<FullLabelResponse> tags,
-		List<FullLabelResponse> genres, LocalDate lastWatched, Integer seasonCount, Integer totalEpisodes,
+		List<FullLabelResponse> genres, List<FullLabelResponse> studios, List<FullLabelResponse> networks,
+		LocalDate lastWatched, Integer seasonCount, Integer totalEpisodes,
 		WatchthroughStatus watchthroughStatus, Map<String, FieldState> fieldStates, Instant createdAt,
 		Instant updatedAt, Instant deletedAt) implements EntryView {
 }

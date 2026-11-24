@@ -6,8 +6,10 @@ import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
+import com.pmdb.model.entity.Network;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SavedSearch;
+import com.pmdb.model.entity.Studio;
 import com.pmdb.model.entity.Tag;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -38,6 +40,8 @@ import org.springframework.data.jpa.domain.Specification;
  * it ({@link #composerVisibleTo}).</li>
  * <li>Directors and creators (step 20): no hidden flag either; normal mode sees a filmmaker only if a visible, live
  * entry names it as director or creator ({@link #filmmakerVisibleTo}).</li>
+ * <li>Studios and networks (step 21): exactly like genres ({@link #studioVisibleTo}, {@link #networkVisibleTo},
+ * {@link #studioHiddenFrom}, {@link #networkHiddenFrom}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */
@@ -81,6 +85,24 @@ public final class VisibilitySpecs {
 	 * {@code GenreRepository.tmdbGenreIdsHiddenFrom}): in normal mode the hidden ones, in full mode none.
 	 */
 	public static Specification<Genre> genreHiddenFrom(SessionContext ctx) {
+		return labelHiddenFrom(ctx);
+	}
+
+	/**
+	 * Studios the session must not be shown although it may link them (step 21: TMDB studios whose studio is hidden, see
+	 * {@code StudioRepository.tmdbIdsHiddenFrom}): in normal mode the hidden ones, in full mode none. Like
+	 * {@link #genreHiddenFrom}.
+	 */
+	public static Specification<Studio> studioHiddenFrom(SessionContext ctx) {
+		return labelHiddenFrom(ctx);
+	}
+
+	/** Networks the session must not be shown although it may link them (step 21), like {@link #studioHiddenFrom}. */
+	public static Specification<Network> networkHiddenFrom(SessionContext ctx) {
+		return labelHiddenFrom(ctx);
+	}
+
+	private static <L> Specification<L> labelHiddenFrom(SessionContext ctx) {
 		if (requireContext(ctx).fullAccess()) {
 			return (root, query, cb) -> cb.disjunction();
 		}
@@ -95,6 +117,16 @@ public final class VisibilitySpecs {
 	/** Genres the session may see. */
 	public static Specification<Genre> genreVisibleTo(SessionContext ctx) {
 		return labelVisibleTo(ctx, "genres");
+	}
+
+	/** Studios the session may see (step 21): the genres' rule (not hidden, and carried by a visible live entry). */
+	public static Specification<Studio> studioVisibleTo(SessionContext ctx) {
+		return labelVisibleTo(ctx, "studios");
+	}
+
+	/** Networks the session may see (step 21): the genres' rule, like {@link #studioVisibleTo}. */
+	public static Specification<Network> networkVisibleTo(SessionContext ctx) {
+		return labelVisibleTo(ctx, "networks");
 	}
 
 	/**
@@ -223,7 +255,10 @@ public final class VisibilitySpecs {
 		return cb.exists(used);
 	}
 
-	/** {@code collection} is the attribute of {@link Entry} that holds the label ("tags" or "genres"). */
+	/**
+	 * {@code collection} is the attribute of {@link Entry} that holds the label ("tags", "genres", "studios" or
+	 * "networks").
+	 */
 	private static <L> Specification<L> labelVisibleTo(SessionContext ctx, String collection) {
 		if (requireContext(ctx).fullAccess()) {
 			return Specification.unrestricted();

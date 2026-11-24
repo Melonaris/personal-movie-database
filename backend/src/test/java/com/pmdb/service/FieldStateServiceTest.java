@@ -9,6 +9,7 @@ import com.pmdb.exception.FieldMappingException;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.ComputedValues;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Tag;
@@ -73,22 +74,25 @@ class FieldStateServiceTest {
 		Entry movie = persistedMovie();
 		assertThat(states(movie, false).keySet()).containsExactly("type", "status", "title", "originalTitle",
 				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "rating", "trailer", "genre",
-				"tag", "composer", "director", "lastWatched");
+				"tag", "studio", "composer", "director", "lastWatched");
 		assertThat(states(movie, true)).containsEntry("hidden", FieldState.KNOWN);
 		Entry series = new Entry(EntryType.SERIES, "Lost");
 		em.persist(series);
-		assertThat(states(series, false).keySet()).contains("seriesStatus", "seasonCount", "creator")
+		assertThat(states(series, false).keySet()).contains("seriesStatus", "seasonCount", "creator", "studio", "network")
 			.doesNotContain("runtimeMinutes", "lastWatched", "hidden", "director");
 		// step 20: an empty list is MISSING
 		assertThat(states(movie, false)).containsEntry("director", FieldState.MISSING);
 		assertThat(states(series, false)).containsEntry("creator", FieldState.MISSING);
+		// step 21: studios and networks are label fields, MISSING without one
+		assertThat(states(movie, false)).containsEntry("studio", FieldState.MISSING).doesNotContainKey("network");
+		assertThat(states(series, false)).containsEntry("network", FieldState.MISSING);
 	}
 
 	@Test
 	void computedFieldsAreKnownOnlyWithAValue() {
 		Entry series = new Entry(EntryType.SERIES, "Lost");
 		em.persist(series);
-		Map<String, FieldState> states = service.states(series, List.of(), List.of(),
+		Map<String, FieldState> states = service.states(series, VisibleLabels.NONE,
 				new ComputedValues(null, 2, 47, null), false);
 		assertThat(states).containsEntry("seasonCount", FieldState.KNOWN)
 			.containsEntry("totalEpisodes", FieldState.KNOWN)
@@ -310,8 +314,7 @@ class FieldStateServiceTest {
 
 	private Map<String, FieldState> states(Entry entry, boolean fullAccess) {
 		SessionContext ctx = new SessionContext(fullAccess);
-		return service.states(entry, labels.visibleTags(ctx, entry), labels.visibleGenres(ctx, entry),
-				ComputedValues.NONE, fullAccess);
+		return service.states(entry, labels.visible(ctx, entry), ComputedValues.NONE, fullAccess);
 	}
 
 	private List<String> missing(Entry entry) {

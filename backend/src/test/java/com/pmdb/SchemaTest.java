@@ -272,6 +272,79 @@ class SchemaTest {
 			.containsExactly("creator:SERIES:false:8", "director:MOVIE:false:8");
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// V9: studio and network (step 21)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void studioAndNetworkChecksKeepTheDatabaseNoLooserThanTheApi() {
+		for (String table : List.of("studio", "network")) {
+			assertRefused(table + ": empty name", () -> companyLabel(table, "", false, null));
+			assertRefused(table + ": name too long", () -> companyLabel(table, "x".repeat(301), false, null));
+			assertRefused(table + ": TMDB id 0", () -> companyLabel(table, "Zero", false, 0));
+			assertRefused(table + ": no name", () -> companyLabel(table, null, false, null));
+			companyLabel(table, "x".repeat(300), false, null);
+		}
+	}
+
+	@Test
+	void aTmdbStudioOrNetworkIsStoredOnceButNamesMayRepeatLikeGenres() {
+		for (String table : List.of("studio", "network")) {
+			companyLabel(table, "A24", false, 41077);
+			assertRefused(table + ": the same TMDB id twice", () -> companyLabel(table, "Other", false, 41077));
+			// closest reading (plan.md Feature 12, "As built"): no unique name, like genres (V2)
+			companyLabel(table, "a24", false, null);
+			companyLabel(table, "A24", false, 7);
+			companyLabel(table, "A24", true, null);
+			assertThat(jdbc.queryForObject("select count(*) from " + table + " where lower(name) = 'a24'", Integer.class))
+				.isEqualTo(4);
+		}
+		// separate id spaces: the same number may be a company and a network
+		assertThat(jdbc.queryForObject("select count(*) from network where tmdb_network_id = 41077", Integer.class))
+			.isEqualTo(1);
+	}
+
+	@Test
+	void studioAndNetworkLinksAreKeptOnlyByTheirEntryAndTheLabelsCannotBeDeleted() {
+		UUID movie = movie("Moonlight");
+		UUID show = series("Euphoria");
+		UUID a24 = companyLabel("studio", "A24", false, 41077);
+		UUID hbo = companyLabel("network", "HBO", false, 49);
+		jdbc.update("insert into entry_studio values (?, ?)", movie, a24);
+		jdbc.update("insert into entry_studio values (?, ?)", show, a24);
+		jdbc.update("insert into entry_network values (?, ?)", show, hbo);
+		assertRefused("the same studio twice", () -> jdbc.update("insert into entry_studio values (?, ?)", movie, a24));
+		assertRefused("an unknown network",
+				() -> jdbc.update("insert into entry_network values (?, ?)", show, UUID.randomUUID()));
+		assertRefused("delete a used studio", () -> jdbc.update("delete from studio where id = ?", a24));
+		assertRefused("delete a used network", () -> jdbc.update("delete from network where id = ?", hbo));
+
+		jdbc.update("delete from entry where id in (?, ?)", movie, show);
+		assertThat(jdbc.queryForObject("select count(*) from entry_studio", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry_network", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from studio where id = ?", Integer.class, a24)).as("kept")
+			.isEqualTo(1);
+		jdbc.update("delete from studio where id = ?", a24);
+		jdbc.update("delete from network where id = ?", hbo);
+	}
+
+	@Test
+	void studioAndNetworkNeverCreateATask() {
+		assertThat(jdbc.queryForList(
+				"select field_key || ':' || applies_to || ':' || needs_input || ':' || added_in_version"
+						+ " from field_definition where added_in_version = 9 order by field_key",
+				String.class))
+			.containsExactly("network:SERIES:false:9", "studio:ALL:false:9");
+	}
+
+	private UUID companyLabel(String table, String name, boolean hidden, Integer tmdbId) {
+		UUID id = UUID.randomUUID();
+		String idColumn = table.equals("studio") ? "tmdb_company_id" : "tmdb_network_id";
+		jdbc.update("insert into " + table + " (id, name, hidden, " + idColumn + ") values (?, ?, ?, ?)", id, name,
+				hidden, tmdbId);
+		return id;
+	}
+
 	private UUID filmmaker(String name, Integer tmdbPersonId) {
 		UUID id = UUID.randomUUID();
 		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);

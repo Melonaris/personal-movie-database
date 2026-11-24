@@ -1,5 +1,6 @@
 package com.pmdb.repository.spec;
 
+import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Genre;
 import java.util.Collection;
 import java.util.Locale;
@@ -7,7 +8,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Building blocks for tag and genre queries (both have a {@code name}). */
+/** Building blocks for tag, genre, studio and network queries (all have a {@code name}). */
 public final class LabelSpecs {
 
 	/** By name, case-insensitive; the id makes the order stable. */
@@ -42,6 +43,16 @@ public final class LabelSpecs {
 	/** A genre whose TMDB genre id is one of {@code tmdbGenreIds}. */
 	public static Specification<Genre> tmdbGenreIdIn(Collection<Integer> tmdbGenreIds) {
 		return (root, query, cb) -> root.get("tmdbGenreId").in(tmdbGenreIds);
+	}
+
+	/** A studio or network (step 21) without a TMDB id. */
+	public static <L extends CompanyLabel> Specification<L> tmdbIdIsNull() {
+		return (root, query, cb) -> cb.isNull(root.get("tmdbId"));
+	}
+
+	/** A studio or network (step 21) whose TMDB id is one of {@code tmdbIds}. */
+	public static <L extends CompanyLabel> Specification<L> tmdbIdIn(Collection<Integer> tmdbIds) {
+		return (root, query, cb) -> root.get("tmdbId").in(tmdbIds);
 	}
 
 	private static String escapeLike(String s) {
