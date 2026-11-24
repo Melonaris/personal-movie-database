@@ -11,6 +11,8 @@ Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (onl
 ---
 
 ## 6. Actors page (browse all actors)
+**Picked (2026-11-25):** designed as plan.md Feature 13, built in step 22; this sketch moves to the archive when the step is done.
+
 
 A `/people` page in the nav: browse and search all actors by name, each row linking to the existing person page (`/people/:id`, Feature 5 D1, which already lists the actor's entries and sets the picture). Today an actor can only be reached through one of their entries. Mostly frontend; `GET /api/people?q=&limit=` (D2) already searches actors the session can see. Best built after step 18 so it gets the new style from the start.
 - **Sorting:** by name only, or also by number of entries ("who do I watch most")? The count is a new aggregate: in normal mode it counts only visible, live entries and hidden actors are never listed (Criteria query with `VisibilitySpecs`; leak test with hidden data seeded).

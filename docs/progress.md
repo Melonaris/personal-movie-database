@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** no step planned. Step 21 (studio and network, plan.md Feature 12) is done: 21.1 to 21.12 ticked, the manual check on the demo passed (Session 75). The real DB needs no backup before its first start (the user, 2026-11-24: the app isn't in use yet, so V2–V9 can run on it as they are). Still open: one observation of 19.8 (the demo builds' bundle is 534 kB, accepted). Next features are in future-features.md (only when the user picks one).
+- **Next:** step 22 (Actors page, plan.md Feature 13), sub-task 22.2. 22.1 is done: the user approved the design with a clickable prototype (2026-11-25, "Looks good, finalize"). Still open: one observation of 19.8 (the demo builds' bundle is 534 kB, accepted).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -15,6 +15,16 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Checklist
 
 Steps 1 to 21 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 22: Actors page (opus, high)
+- [x] 22.1 Design (plan.md Feature 13, build-steps, checklist)
+- [ ] 22.2 Backend: `GET /api/people/browse`
+- [ ] 22.3 Frontend page
+- [ ] 22.4 Context menu and picture dialog
+- [ ] 22.5 Docs and full runs
+- [ ] 22.6 Review and approved fixes
+- [ ] 22.7 Manual check on the demo
+- [ ] 22.8 Archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
@@ -60,6 +70,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 77 (step 22.1, coordinator):** future feature 6 (Actors page) planned with the user: sort by name and by entry count, pages like the library, lazy-loaded pictures, a No picture yet filter, and the picture set from the list through a context menu (the user's wording; the full-mode list of actors without entries was not picked). A clickable prototype (a claude.ai artifact with sample data) was approved as it is ("Looks good, finalize"), which also settles the top-bar link Actors, the "Latest: <title> (<year>)" line, the count badge on cards, the row sliding out of the filtered list, and name sort by the name as written (first name). Design in plan.md Feature 13, step 22 in build-steps.md. Closest readings in the design: a new `GET /api/people/browse` instead of widening the suggestion endpoint (its answer is a plain list); full mode lists only actors with a role on a live entry; the picture editor of `person-picture` is moved into its own component so the dialog reuses the rules; the menu's Hidden item is a new full-build slot.
 - **Session 76 (step 21.12, coordinator):** step 21 archived (description, checklist, notes 71 to 75, the step's review notes, the review file, future feature 5).
 
 All notes (sessions 1 to 75) are in [progress-archive.md](archive/progress-archive.md).

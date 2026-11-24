@@ -436,7 +436,7 @@ Nothing new: the trailer is a column of the entry, so it is only in responses fo
 Browsing, searching and adding happen on one page; rarely used pages move into a menu. No feature is lost. Before step 17 the library, Search, Continue watching and Add were separate pages, each a link in the top bar. Step 18 restyles all of it and changes the quick filters, the rows and the add dialog (Feature 9); this section keeps the structure and the behaviour.
 
 ### Top bar
-`Library` · `Tasks` · `More` · spacer · `Logout` (decision U1).
+`Library` · `Tasks` · `More` · spacer · `Logout` (decision U1; step 22 adds `Actors` after `Library`, Feature 13).
 - **Tasks** has a badge (an amber pill since step 18) with the number of entries with open tasks (`GET /api/tasks?size=1` → `total`, the same session-filtered data as the Tasks page, so normal mode never counts a hidden entry); no badge at 0. The count is loaded after login and again after every navigation to another page (so a quick fill, an add or an import shows up when you leave the page).
 - **More** is an Angular Material menu (`mat-menu`) with Trash, Export and Import, each with an icon. It opens on click / tap and on hover (pointer devices; leaving the trigger and the menu closes it), and with the keyboard as Material's menu does: Enter / Space opens it, the arrow keys move, Escape closes it and returns focus to More. More is highlighted while Trash, Export or Import is the active route.
 - At 375 px the bar keeps all four items (short words; the brand shrinks to an icon-sized "PMDB" if needed).
@@ -776,6 +776,59 @@ Exactly the genres' rules (Feature 3): hidden labels and labels only hidden or t
 - **Hiding in the UI** (21.8, review R113): 21.8 followed the genres (only the eye-off icon, hiding only through the API); the decision says "like genres and actors", and actors have a full-build toggle, so the user chose (2026-11-24) a toggle like the actors': in the full build each studio and network chip on the detail page has a "Hidden" switch beside it (`components/label-options`, named "Hidden: <name>"), which saves `PATCH /api/studios|networks/{id}` `{hidden}` (`services/label-options.service.full.ts`) and loads the entry again (also after a failure, so the switch shows what is saved). The normal build's stand-ins render nothing and save nothing. Tags and genres still have no toggle (the slot could serve them later).
 - **Detail page** (21.8): "Studio" and (series) "Network" are label groups next to Genres and Tags (chips), each name a link to `/?adv=...` with `studio` / `network` IN [name]; a group without labels is not shown, like the genres'. The Preview summary shows "None" for an empty list, like the cast.
 
+## Feature 13: Actors page (step 22)
+From future-features.md feature 6 and the user's answers (2026-11-25): sort by name and by entry count, pages like the library, pictures lazy-loaded, a "No picture yet" filter, and setting the picture from the list **through a context menu** (the user's words). The user tried a clickable prototype (a claude.ai artifact with sample data, not the app) and approved it as it is: "Looks good, finalize" (2026-11-25). That approval also settles the points the prototype showed without a separate answer (see "Decisions").
+
+Today an actor can only be reached through one of their entries. The page lists every actor the session can see, links each one to the existing person page (`/people/:id`, Feature 5 D1, unchanged) and lets you work through missing pictures.
+
+### Decisions (the user, 2026-11-25)
+- **Sort:** **Name** (default; A–Z ignoring case by the stored name as written, so by first name; then id) and **Most entries** (the entry count descending, then name, then id).
+- **Paging:** pages like the library (25 / 50 / 100 per page, default 25), page and size in the URL.
+- **Pictures:** each actor's picture loads lazily (`loading="lazy"`, `referrerpolicy="no-referrer"`, the stand-in when there is none or it fails to load), with the rendering rules of `components/person-picture`.
+- **Extras in this step:** the **No picture yet** filter and **setting the picture from the list through a context menu**. Not in this step: the full-mode list of actors without entries (not picked; it stays an idea in future-features.md).
+- **Approved with the prototype:** the top-bar link **Actors**; each row shows the actor's newest entry ("Latest: Dune: Part Two (2024)"); cards show the entry count as a badge in the top corner; after a picture is set while No picture yet is on, the row slides out of the list.
+
+### Top bar and route
+- Top bar: `Library` · `Actors` · `Tasks` · `More` · spacer · `Logout` (Feature 8's bar with one more link, styled like the others). At 375 px all five items stay (the brand already shrinks; the link padding may tighten).
+- Route `/people` (`pages/people/`, lazy-loaded, `authGuard`), tab title "Actors". The existing `/people/:id` stays as it is; going back is the browser's Back.
+
+### Page (top to bottom)
+1. **Heading** "Actors" with the result count beside it ("214 actors", "12 actors without a picture" while the filter is on), a polite live region like the library's.
+2. **Search:** one input "Search by name" (filters as you type, debounced 300 ms, a clear button); the matching part of each name is highlighted (`<mark>`; the name stays one readable text).
+3. **Controls row:** the sort as a sliding `segmented-control` (**Name** · **Most entries**, group "Sort"), the **No picture yet** toggle chip (`aria-pressed`, icon `hide_image`), and at the row's end the library's icon-only list / card switch (group "View").
+4. **Results:**
+   - **List rows:** the picture (48 px round, or the stand-in), the name (one line, ellipsis; full build: the `item-badge` eye-off mark for a hidden actor), below it "Latest: <title> (<year>)" (the entry the person page lists first; no year when unknown; left out at 375 px), the entry count right-aligned ("12 entries", "1 entry", the number in amber), and a ⋮ button "Actions for <name>". The row's link opens `/people/:id`. Rows slide 4 px on hover like the library's.
+   - **Cards:** `repeat(auto-fill, minmax(140px, 1fr))`, the picture 2:3 (the stand-in large), the count badge top left (the card rating badge's style), the ⋮ button top right on the same translucent background, then the name and "12 entries". The whole card is the link (accessible name "<name>, 12 entries").
+   - Changing sort, filter, view or page fades the results like the library.
+5. **Paginator:** Material's, like the library (items per page 25 / 50 / 100, "1 – 25 of 214", previous / next). Back to the first page when the search, sort or filter changes.
+- **Empty states:** a search without matches: `No actor matches "<text>".`; the filter with nothing left: "Every actor has a picture."; no actors at all: "No actors yet. Add them to an entry from TMDB or by hand on the entry page."
+- **URL state** (like `utils/library-query.ts`): `/people?q=&sort=entries&nopicture=1&page=2&size=50&view=cards`; defaults (`sort=name`, no filter, first page, size 25, list view) are not written. The view is remembered per browser (`localStorage` key `pmdb.actors-view`, every access in try/catch); a `view` in the URL wins and is stored, like the library.
+
+### Context menu (setting the picture from the list)
+- **Opens** on right-click of a row or card, a touch long-press (about 500 ms), the ⋮ button, and the menu key or Shift+F10 on a focused row (Material's `mat-menu`, at the pointer for right-click and long-press, under the button otherwise; arrow keys, Home / End; Escape closes it and returns focus).
+- **Items:** the actor's name as a header (decorative), **Open actor** (→ `/people/:id`), **Set picture…** (no picture) or **Change picture…** (has one), **Remove picture** (only with a picture). Full build only: a **Hidden** checkbox item (see "Hidden mode").
+- **Set / Change picture…** opens a small Material dialog with D3's picture editor: TMDB's photo in greyscale with **Use TMDB photo** when the actor has a `tmdbProfilePath`, **Your own image URL** with the URL rule (`utils/picture-url.ts`, same error text "must be an http or https URL of at most 2000 characters"), **Keep empty** (no picture) or **Cancel** (has one), and **Save**. Closest reading: the editor part of `components/person-picture` (preview, URL input, the choices) moves into its own component that both the person-picture's inline editor and the new dialog use, so the rules exist once. Saving uses the existing `PUT /api/people/{id}/picture`, Remove the existing `DELETE /api/people/{id}/picture`; nothing changes on the server's side of pictures.
+- **After a change:** a short message (a Material snack bar, polite): "Picture of <name> saved" / "Picture of <name> removed", with **Undo** (puts the previous URL back, or removes the new one, through the same two endpoints). The current page reloads; with **No picture yet** on, a row that now has a picture slides out first (about 300 ms) and the message adds "It left the No picture yet list." Focus returns to the ⋮ button or the row, or to the search when the row is gone.
+- An error of the save (400 from the URL rule, 404 for an actor that no longer exists) shows in the dialog like the person page's error; the list doesn't change.
+
+### Backend: one new endpoint
+`GET /api/people/browse?q=&sort=name|entries&noPicture=true|false&page=&size=` → `PageResponse<{person, entryCount, latest?}>`:
+- `person` is the session's shape (`PersonView`: `PersonResponse` / `FullPersonResponse` with `hidden`), so the frontend reuses `models/cast.model.ts`.
+- `entryCount`: the number of **live entries the session can see** that carry a role of this actor visible to the session (normal mode: `castVisibleTo`: the entry neither deleted nor hidden, the actor not hidden; full mode: every live entry). Several roles on one entry count once.
+- `latest`: `{id, title, releaseDate?}` of the newest of those entries (release date newest first, none last, then title, then id: the person page's order).
+- **Which actors:** normal mode exactly those `personVisibleTo(ctx)` admits (not hidden, and a visible live entry has a role of them); full mode every actor with at least one role on a live entry (closest reading: actors without entries stay out, that extra was not picked). `q`: the name contains the text ignoring case (trimmed; blank = no filter), the rule of `GET /api/people`. `noPicture=true`: `picture_url IS NULL` (a URL that fails to load in the browser still counts as a picture; the server never fetches it).
+- **Sort:** as in "Decisions"; an unknown `sort` → 400 `sort`. `page` at least 0, `size` clamped to 1 … `EntryListQuery.MAX_SIZE` like the other pages, default 25.
+- **Where:** `PersonController.browse` (thin) → `PersonService.browse(ctx, query)` → a repository fragment `PersonAggregates` / `PersonAggregatesImpl` (like `WatchEventAggregates`): one Criteria query for the page (person, count, grouped) with the visibility from `VisibilitySpecs`, its count query for the total, then one query for the page's person ids that returns their visible live entries (person id, entry id, title, release date), from which the service picks `latest`. No native SQL, no `boolean fullAccess`. The existing `GET /api/people?q=&limit=` (the suggestions) is unchanged.
+- **Path:** `/api/people/browse` is a GET-only literal path; the full-only `PATCH /api/people/{id}` takes a UUID, so its bare-404 rule for normal sessions is unaffected (the leak test's `FULL_ONLY_ENDPOINTS` check stays green).
+
+### Hidden mode
+- Normal mode never lists a hidden actor or an actor only hidden or trashed entries use, and never counts a hidden or trashed entry or names one as `latest`. `total` counts only listed actors. Nothing says something was left out.
+- **Leak test:** `GET /api/people/browse` is discovered by `HiddenModeLeakTest` (no required parameters; `SAMPLE_QUERY` adds `sort=entries`, `noPicture=true` and a `q` that matches the seed's hidden actor); the seed's hidden actor, only-on-hidden actor and only-in-trash actor never appear, and a visible actor with roles on hidden entries shows the count and `latest` of its visible entries only.
+- **Full build:** the hidden mark on rows and cards comes from `item-badge` (renders from the data, no change). The **Hidden** menu item is a new full-build slot (`components/person-menu-options/`: a `.full` file with a `mat-menu` checkbox item; the normal stand-in renders nothing) that saves through the existing `services/person-options.service` (`PATCH /api/people/{id}` `{hidden}`); the page then reloads. Texts use "Hidden", so the build check's markers cover them.
+
+### Not in this step
+The full-mode list of actors without entries, directors, composers or studios on the same page, sorting by last name, and bulk picture actions.
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").
@@ -813,6 +866,8 @@ Exactly the genres' rules (Feature 3): hidden labels and labels only hidden or t
 18. **UI restyle ("Cinema night"):** Feature 9 (dark amber theme, sliding controls, list / card switch with posters, the add dialog with Check and Preview steps, Tasks page without the filter bar). Design approved 2026-11-22 (decisions U6–U9, Q1).
 19. **Demo mode:** Feature 10 (the `demo` compose profile with `db-demo` / `app-demo`, the demo image with the demo frontend configurations and the backend `demo` Maven profile, the login shortcuts, the Demo menu, the seed export file).
 20. **Director and creator:** Feature 11 (migration V8, the `filmmaker` table and the REFERENCE_LIST fields `director` for movies and `creator` for series, TMDB directors and creators on the preview and the comparison screen with at most two pre-ticked, form and search, export file version 5, the demo seed).
+21. **Studio and network:** Feature 12 (migration V9, the `studio` and `network` label fields, TMDB companies and networks with only the first pre-ticked, hiding in the full build, export file version 6).
+22. **Actors page:** Feature 13 (`/people` with search, sort by name or entry count, No picture yet, list / card views, paging, the picture set through a context menu; `GET /api/people/browse`).
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.
