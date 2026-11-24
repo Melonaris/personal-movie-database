@@ -52,7 +52,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** clients and the frontend place errors by field key (`readableErrors`, the form's rows); this one would land nowhere. The next label kind would repeat the gap, because the checklist doesn't name the place.
 - **Fix:** `case "studios" -> "studio"; case "networks" -> "network";` in `fieldKey`; a case in `StudioNetworkTest.malformedUnknownOrMisplacedValuesAre400` (`"studios": "A24"` → key `studio`, "Studio must be a list"); add `ApiExceptionHandler.fieldKey` to the "Another label kind" checklist line.
 - **Severity:** rule · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (6058892)
 
 ### R106: An empty (or null) `tmdbStudioIds` / `tmdbNetworkIds` asks TMDB and refuses an entry without TMDB id
 - **Where:** `backend/src/main/java/com/pmdb/controller/dto/entry/EntryRequest.java` 370–373 / 380–383 (null becomes `List.of()`), `service/LabelService.java` 255 (`tmdbIds == null ? Set.of() : tmdbCompanies(...)`), 280–283 (`tmdbCompanies` throws without `entry.getTmdbId()`, else `tmdbTitles.fetchForEntry`).
