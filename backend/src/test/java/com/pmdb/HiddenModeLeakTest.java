@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The hidden-mode leak checklist from plan.md (Feature 3), end to end through the API: hidden entries, tags and genres
@@ -756,9 +757,9 @@ class HiddenModeLeakTest {
 		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, 35796)", UUID.randomUUID(),
 				SECRET + " mazin");
 		jdbc.update("insert into entry_creator select ?, id, 1 from filmmaker where tmdb_person_id = 35796", hiddenSeries);
-		tools.jackson.databind.JsonNode strangelove = api.createFromPreview(normal, "MOVIE", 935, Map.of());
+		JsonNode strangelove = api.createFromPreview(normal, "MOVIE", 935, Map.of());
 		assertThat(strangelove.get("directors").toString()).isEqualTo("[\"" + SECRET + " kubrick\"]");
-		tools.jackson.databind.JsonNode lastOfUs = api.createFromPreview(normal, "SERIES", 100088, Map.of());
+		JsonNode lastOfUs = api.createFromPreview(normal, "SERIES", 100088, Map.of());
 		assertThat(lastOfUs.get("creators").toString()).isEqualTo("[\"Neil Druckmann\",\"" + SECRET + " mazin\"]");
 		UUID show = UUID.fromString(lastOfUs.get("id").asString());
 		r = api.update(normal, show, EntryApi.body().with("tmdbCreatorIds", List.of(35796)));
@@ -1316,7 +1317,7 @@ class HiddenModeLeakTest {
 	/** Small bridge to the helper in another package. */
 	static final class EntryControllerTestAccess {
 
-		static List<String> titles(tools.jackson.databind.JsonNode page) {
+		static List<String> titles(JsonNode page) {
 			List<String> result = new ArrayList<>();
 			page.get("items").forEach(i -> result.add(i.get("title").asString()));
 			return result;

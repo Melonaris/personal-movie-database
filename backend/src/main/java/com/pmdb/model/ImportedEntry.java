@@ -19,8 +19,8 @@ public record ImportedEntry(EntryInput input, Instant createdAt, List<Label> tag
 		List<String> directors, List<String> creators) {
 
 	public ImportedEntry {
-		directors = directors == null ? List.of() : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(directors));
-		creators = creators == null ? List.of() : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(creators));
+		directors = NullableLists.copyOrEmpty(directors);
+		creators = NullableLists.copyOrEmpty(creators);
 		cast = cast == null ? List.of() : List.copyOf(cast);
 		tags = tags == null ? List.of() : List.copyOf(tags);
 		genres = genres == null ? List.of() : List.copyOf(genres);

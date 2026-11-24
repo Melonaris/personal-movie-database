@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,51 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class FilmmakerService {
-
-	/** The two REFERENCE_LIST fields: field key, request properties, the entry's list and TMDB's candidates. */
-	enum ListField {
-
-		DIRECTOR("director", "directors", "tmdbDirectorIds", "director", Entry::getDirectors, EntryInput::directors,
-				EntryInput::tmdbDirectorIds, TmdbValues::directors),
-		CREATOR("creator", "creators", "tmdbCreatorIds", "creator", Entry::getCreators, EntryInput::creators,
-				EntryInput::tmdbCreatorIds, TmdbValues::creators);
-
-		final String key;
-
-		final String namesProperty;
-
-		final String idsProperty;
-
-		/** How TMDB's candidates are named in messages ("is not a director of this title on TMDB"). */
-		final String noun;
-
-		final Function<Entry, List<Filmmaker>> list;
-
-		final Function<EntryInput, List<String>> names;
-
-		final Function<EntryInput, List<Integer>> ids;
-
-		final Function<TmdbValues, List<TmdbValues.FilmmakerRef>> candidates;
-
-		ListField(String key, String namesProperty, String idsProperty, String noun,
-				Function<Entry, List<Filmmaker>> list, Function<EntryInput, List<String>> names,
-				Function<EntryInput, List<Integer>> ids,
-				Function<TmdbValues, List<TmdbValues.FilmmakerRef>> candidates) {
-			this.key = key;
-			this.namesProperty = namesProperty;
-			this.idsProperty = idsProperty;
-			this.noun = noun;
-			this.list = list;
-			this.names = names;
-			this.ids = ids;
-			this.candidates = candidates;
-		}
-
-		static ListField of(String key) {
-			return key.equals(DIRECTOR.key) ? DIRECTOR : CREATOR;
-		}
-
-	}
 
 	/** At most this many names per list (after counting a name repeated ignoring case once). */
 	public static final int MAX_NAMES = 20;
@@ -106,7 +60,7 @@ public class FilmmakerService {
 	 * trimming; at most {@link #MAX_NAMES} names (or ids), a name repeated ignoring case counted once.
 	 */
 	static void validate(String key, String label, EntryInput input, boolean unknown, Map<String, String> errors) {
-		ListField field = ListField.of(key);
+		FilmmakerList field = FilmmakerList.of(key);
 		List<String> names = field.names.apply(input);
 		List<Integer> ids = field.ids.apply(input);
 		if (unknown) {
@@ -151,7 +105,7 @@ public class FilmmakerService {
 	public Map<String, List<FilmmakerPick>> resolve(SessionContext ctx, EntryType type, Integer tmdbId,
 			EntryInput input, Map<String, String> errors) {
 		Map<String, List<FilmmakerPick>> result = new LinkedHashMap<>();
-		for (ListField field : ListField.values()) {
+		for (FilmmakerList field : FilmmakerList.values()) {
 			if (!input.present().contains(field.key) || errors.containsKey(field.key)
 					|| errors.containsKey(field.idsProperty)) {
 				continue;
@@ -173,7 +127,7 @@ public class FilmmakerService {
 	}
 
 	private Optional<List<FilmmakerPick>> resolveTmdb(SessionContext ctx, EntryType type, Integer tmdbId,
-			ListField field, List<Integer> ids, Map<String, String> errors) {
+			FilmmakerList field, List<Integer> ids, Map<String, String> errors) {
 		if (tmdbId == null || type == null) {
 			errors.put(field.idsProperty, "needs the entry's TMDB id");
 			return Optional.empty();
@@ -212,7 +166,7 @@ public class FilmmakerService {
 				Filmmaker f = link(ctx, pick.name(), pick.tmdbPersonId());
 				linked.putIfAbsent(f.getId(), f);
 			}
-			List<Filmmaker> current = ListField.of(key).list.apply(entry);
+			List<Filmmaker> current = FilmmakerList.of(key).list.apply(entry);
 			List<Filmmaker> wanted = List.copyOf(linked.values());
 			if (current.stream().map(Filmmaker::getId).toList().equals(List.copyOf(linked.keySet()))) {
 				return;

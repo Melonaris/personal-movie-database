@@ -180,6 +180,12 @@ class FilmmakerTest {
 				"Director does not apply to SERIES");
 		assertError(api.create(normal, movie("Both").known("director", List.of("A")).with("tmdbDirectorIds", List.of(9339))
 			.known("tmdbId", 603)), "director", "send either directors or tmdbDirectorIds");
+		// review 20.10 finding 2: the lists are bounded before anything is read from them
+		List<String> huge = IntStream.rangeClosed(1, 201).mapToObj(i -> "N" + i).toList();
+		assertError(api.create(normal, movie("Huge").known("director", huge)), "director",
+				"Director must have at most 200 items");
+		assertError(api.create(normal, series("Huge").with("tmdbCreatorIds", IntStream.rangeClosed(1, 201).boxed().toList())),
+				"tmdbCreatorIds", "must have at most 200 items");
 		assertThat(filmmakers()).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
 
@@ -314,6 +320,21 @@ class FilmmakerTest {
 		assertThat(names(show, "creators")).as("the existing spelling").containsExactly("Neil Druckmann", "craig mazin");
 		assertThat(jdbc.queryForObject("select tmdb_person_id from filmmaker where name = 'craig mazin'", Integer.class))
 			.isEqualTo(35796);
+		assertThat(filmmakers()).isEqualTo(2);
+	}
+
+	/**
+	 * Review 20.10 finding 1 (residual risk 6, plan.md → Feature 3): a TMDB person linked by name to a hand-typed
+	 * filmmaker only a hidden entry names fills in its TMDB id, so normal mode then sees it exactly like a filmmaker the
+	 * link created (skipping the fill-in would leave it without one, a difference normal mode could see).
+	 */
+	@Test
+	void residualRisk6ATmdbPersonFillsTheTmdbIdOfANameOnlyAHiddenEntryUsesLikeANewOne() throws Exception {
+		api.create(full, series("zzsecret show").with("hidden", true).known("creator", List.of("Craig Mazin")));
+		JsonNode show = api.createFromPreview(normal, "SERIES", 100088, java.util.Map.of());
+		assertThat(names(show, "creators")).containsExactly("Neil Druckmann", "Craig Mazin");
+		JsonNode suggested = read(api.get(normal, "/api/filmmakers?q=mazin"));
+		assertThat(suggested.get(0).get("tmdbPersonId").asInt()).as("like a new one").isEqualTo(35796);
 		assertThat(filmmakers()).isEqualTo(2);
 	}
 

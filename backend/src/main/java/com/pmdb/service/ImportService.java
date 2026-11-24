@@ -282,8 +282,11 @@ public class ImportService {
 	 */
 	private static Map<String, String> validateLists(ImportedEntry e, Set<String> filmmakerIds) {
 		Map<String, String> errors = new LinkedHashMap<>();
-		for (Map.Entry<String, List<String>> list : Map.of("directors", e.directors(), "creators", e.creators())
-			.entrySet()) {
+		// a fixed order, so the errors of a 400 come in the same order every time
+		Map<String, List<String>> lists = new LinkedHashMap<>();
+		lists.put("directors", e.directors());
+		lists.put("creators", e.creators());
+		for (Map.Entry<String, List<String>> list : lists.entrySet()) {
 			List<String> refs = list.getValue();
 			for (int j = 0; j < refs.size(); j++) {
 				if (refs.get(j) == null || !filmmakerIds.contains(refs.get(j))) {

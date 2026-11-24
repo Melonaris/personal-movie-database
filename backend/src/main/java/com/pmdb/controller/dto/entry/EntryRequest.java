@@ -99,15 +99,19 @@ public class EntryRequest {
 	private Integer tmdbComposerId;
 
 	/** step 20: a movie's directors, names in order (linked ignoring case or created; null or empty clears them) */
+	@Size(max = 200, message = "must have at most 200 items")
 	private List<String> directors;
 
 	/** step 20: TMDB person ids of directors of the entry's TMDB title, in order */
+	@Size(max = 200, message = "must have at most 200 items")
 	private List<@NotNull(message = "must only contain TMDB person ids") @Min(value = 1, message = "must only contain TMDB person ids") Integer> tmdbDirectorIds;
 
 	/** step 20: a series' creators, names in order, like {@code directors} */
+	@Size(max = 200, message = "must have at most 200 items")
 	private List<String> creators;
 
 	/** step 20: TMDB person ids of creators of the entry's TMDB title, in order */
+	@Size(max = 200, message = "must have at most 200 items")
 	private List<@NotNull(message = "must only contain TMDB person ids") @Min(value = 1, message = "must only contain TMDB person ids") Integer> tmdbCreatorIds;
 
 	private List<String> tags;

@@ -213,6 +213,8 @@ public class ApiExceptionHandler {
 		return switch (p) {
 			case "tags" -> "tag";
 			case "genres" -> "genre";
+			case "directors" -> "director";
+			case "creators" -> "creator";
 			default -> p;
 		};
 	}

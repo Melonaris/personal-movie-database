@@ -45,12 +45,10 @@ public record EntryInput(EntryType type, EntryStatus status, String title, Strin
 		unknownFields = unknownFields == null ? Set.of() : Set.copyOf(unknownFields);
 		present = present == null ? Set.of() : Set.copyOf(present);
 		tmdbGenreIds = tmdbGenreIds == null ? null : List.copyOf(tmdbGenreIds);
-		directors = directors == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(directors));
-		creators = creators == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(creators));
-		tmdbDirectorIds = tmdbDirectorIds == null ? null
-				: java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tmdbDirectorIds));
-		tmdbCreatorIds = tmdbCreatorIds == null ? null
-				: java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tmdbCreatorIds));
+		directors = NullableLists.copy(directors);
+		creators = NullableLists.copy(creators);
+		tmdbDirectorIds = NullableLists.copy(tmdbDirectorIds);
+		tmdbCreatorIds = NullableLists.copy(tmdbCreatorIds);
 		addCast = addCast == null ? List.of() : List.copyOf(addCast);
 		removeCast = removeCast == null ? List.of() : List.copyOf(removeCast);
 	}

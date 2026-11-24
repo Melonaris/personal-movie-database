@@ -5,7 +5,6 @@ import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Label;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
@@ -142,17 +141,13 @@ public class FieldStateService {
 				// the composer (step 15) has no hidden flag: an entry the session sees shows its composer
 				case REFERENCE -> entry.getComposer() == null ? FieldState.MISSING : FieldState.KNOWN;
 				// directors and creators (step 20) have no hidden flag either
-				case REFERENCE_LIST -> filmmakers(entry, f.key()).isEmpty() ? FieldState.MISSING : FieldState.KNOWN;
+				case REFERENCE_LIST -> FilmmakerList.of(f.key()).list.apply(entry).isEmpty() ? FieldState.MISSING
+						: FieldState.KNOWN;
 				case COMPUTED -> COMPUTED.get(f.key()).apply(computed) == null ? FieldState.MISSING : FieldState.KNOWN;
 				case SEARCH -> throw new IllegalStateException("search-only field " + f.key() + " has no state");
 			});
 		}
 		return result;
-	}
-
-	/** The list a REFERENCE_LIST field (step 20) reads: a movie's directors, a series' creators. */
-	private static List<Filmmaker> filmmakers(Entry entry, String key) {
-		return key.equals("director") ? entry.getDirectors() : entry.getCreators();
 	}
 
 	/**
