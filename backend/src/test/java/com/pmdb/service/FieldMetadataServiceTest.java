@@ -30,7 +30,8 @@ class FieldMetadataServiceTest {
 				row("runtimeMinutes", AppliesTo.MOVIE, true), row("seriesStatus", AppliesTo.SERIES, true),
 				row("rating", AppliesTo.ALL, true), row("trailer", AppliesTo.ALL, false),
 				row("hidden", AppliesTo.ALL, false), row("genre", AppliesTo.ALL, false),
-				row("tag", AppliesTo.ALL, false), row("composer", AppliesTo.ALL, false)));
+				row("tag", AppliesTo.ALL, false), row("composer", AppliesTo.ALL, false),
+				row("director", AppliesTo.MOVIE, false), row("creator", AppliesTo.SERIES, false)));
 	}
 
 	static FieldDefinition row(String key, AppliesTo appliesTo, boolean needsInput) {
@@ -43,8 +44,8 @@ class FieldMetadataServiceTest {
 	void registersColumnJoinAndComputedFields() {
 		assertThat(registry.fields(true)).extracting(FieldMetadata::key).containsExactly("type", "status", "title",
 				"originalTitle", "releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes",
-				"seriesStatus", "rating", "trailer", "hidden", "genre", "tag", "composer", "actor", "lastWatched", "seasonCount",
-				"totalEpisodes", "watchthroughStatus");
+				"seriesStatus", "rating", "trailer", "hidden", "genre", "tag", "composer", "director", "creator", "actor",
+				"lastWatched", "seasonCount", "totalEpisodes", "watchthroughStatus");
 		// step 13, D2: the search-only actor field: searchable, no value, no state, no task, not sortable
 		FieldMetadata actor = registry.find("actor", false).orElseThrow();
 		assertThat(actor.searchOnly()).isTrue();
@@ -71,6 +72,26 @@ class FieldMetadataServiceTest {
 		assertThat(composer.widget()).isEqualTo("reference");
 		assertThat(composer.operators()).containsExactly(Operator.EQ, Operator.NEQ, Operator.IN, Operator.HAS_VALUE,
 				Operator.IS_MISSING);
+		// step 20: director (movies) and creator (series), stored REFERENCE_LIST fields: no unknown, no task, not
+		// sortable, IN / HAS_VALUE / IS_MISSING
+		for (String key : List.of("director", "creator")) {
+			FieldMetadata f = registry.find(key, false).orElseThrow();
+			assertThat(f.type()).isEqualTo(FieldType.REFERENCE_LIST);
+			assertThat(f.kind()).isEqualTo(FieldKind.REFERENCE_LIST);
+			assertThat(f.stored()).isTrue();
+			assertThat(f.readOnly()).isFalse();
+			assertThat(f.hasState()).isTrue();
+			assertThat(f.supportsUnknown()).isFalse();
+			assertThat(f.needsInput()).isFalse();
+			assertThat(f.createsTask()).isFalse();
+			assertThat(f.sortable()).isFalse();
+			assertThat(f.widget()).isEqualTo("reference-list");
+			assertThat(f.operators()).containsExactly(Operator.IN, Operator.HAS_VALUE, Operator.IS_MISSING);
+		}
+		assertThat(registry.find("director", false).orElseThrow().path()).isEqualTo("directors.name");
+		assertThat(registry.find("director", false).orElseThrow().appliesTo()).isEqualTo(AppliesTo.MOVIE);
+		assertThat(registry.find("creator", false).orElseThrow().labelCollection()).isEqualTo("creators");
+		assertThat(registry.find("creator", false).orElseThrow().appliesTo()).isEqualTo(AppliesTo.SERIES);
 		FieldMetadata releaseDate = registry.find("releaseDate", false).orElseThrow();
 		assertThat(releaseDate.type()).isEqualTo(FieldType.DATE);
 		assertThat(releaseDate.kind()).isEqualTo(FieldKind.COLUMN);

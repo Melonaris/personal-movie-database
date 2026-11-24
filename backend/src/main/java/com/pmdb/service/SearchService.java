@@ -328,7 +328,7 @@ public class SearchService {
 		String label = field.label();
 		return switch (field.valueType()) {
 			// TRAILER (step 16) is never searchable; it would compare as text
-			case TEXT, LONG_TEXT, MULTI, REFERENCE, TRAILER -> {
+			case TEXT, LONG_TEXT, MULTI, REFERENCE, REFERENCE_LIST, TRAILER -> {
 				if (!(raw instanceof String s) || s.isBlank()) {
 					throw new BadValue(label + " must be a non-empty text");
 				}

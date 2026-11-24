@@ -33,7 +33,8 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 
 	/** Whether the field is stored, i.e. has a {@code field_definition} row and a state of its own. */
 	public boolean stored() {
-		return kind == FieldKind.COLUMN || kind == FieldKind.JOIN || kind == FieldKind.REFERENCE;
+		return kind == FieldKind.COLUMN || kind == FieldKind.JOIN || kind == FieldKind.REFERENCE
+				|| kind == FieldKind.REFERENCE_LIST;
 	}
 
 	public boolean readOnly() {
@@ -74,14 +75,14 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 	}
 
 	/**
-	 * The collection of {@code Entry} a label field lives in: the part of the path before the dot ({@code "tags.name"}
-	 * → {@code "tags"}).
+	 * The collection of {@code Entry} a label or reference-list field lives in: the part of the path before the dot
+	 * ({@code "tags.name"} → {@code "tags"}, {@code "directors.name"} → {@code "directors"}).
 	 *
-	 * @throws IllegalStateException for a field that is not a JOIN (label) field
+	 * @throws IllegalStateException for a field that is not a JOIN (label) or REFERENCE_LIST field
 	 */
 	public String labelCollection() {
-		if (kind != FieldKind.JOIN) {
-			throw new IllegalStateException("field " + key + " is not a label field");
+		if (kind != FieldKind.JOIN && kind != FieldKind.REFERENCE_LIST) {
+			throw new IllegalStateException("field " + key + " is not a label or reference-list field");
 		}
 		return path.substring(0, path.indexOf('.'));
 	}
@@ -95,7 +96,8 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		if (kind == FieldKind.COMPUTED) {
 			ops.add(Operator.HAS_VALUE);
 		}
-		else if (kind == FieldKind.JOIN || kind == FieldKind.SEARCH || kind == FieldKind.REFERENCE) {
+		else if (kind == FieldKind.JOIN || kind == FieldKind.SEARCH || kind == FieldKind.REFERENCE
+				|| kind == FieldKind.REFERENCE_LIST) {
 			ops.add(Operator.HAS_VALUE);
 			ops.add(Operator.IS_MISSING);
 		}
@@ -109,7 +111,8 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 
 	/**
 	 * Whether a search can sort by this field: searchable columns with a single, orderable value (not LONG_TEXT), and
-	 * references (by the name they point to). Tags, genres and computed fields can't be sorted by.
+	 * references (by the name they point to). Tags, genres, reference lists (step 20) and computed fields can't be sorted
+	 * by.
 	 */
 	public boolean sortable() {
 		return searchable && (kind == FieldKind.COLUMN && type != FieldType.LONG_TEXT || kind == FieldKind.REFERENCE);

@@ -73,12 +73,15 @@ class FieldStateServiceTest {
 		Entry movie = persistedMovie();
 		assertThat(states(movie, false).keySet()).containsExactly("type", "status", "title", "originalTitle",
 				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "rating", "trailer", "genre",
-				"tag", "composer", "lastWatched");
+				"tag", "composer", "director", "lastWatched");
 		assertThat(states(movie, true)).containsEntry("hidden", FieldState.KNOWN);
 		Entry series = new Entry(EntryType.SERIES, "Lost");
 		em.persist(series);
-		assertThat(states(series, false).keySet()).contains("seriesStatus", "seasonCount")
-			.doesNotContain("runtimeMinutes", "lastWatched", "hidden");
+		assertThat(states(series, false).keySet()).contains("seriesStatus", "seasonCount", "creator")
+			.doesNotContain("runtimeMinutes", "lastWatched", "hidden", "director");
+		// step 20: an empty list is MISSING
+		assertThat(states(movie, false)).containsEntry("director", FieldState.MISSING);
+		assertThat(states(series, false)).containsEntry("creator", FieldState.MISSING);
 	}
 
 	@Test

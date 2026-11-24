@@ -4,6 +4,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryListFilter;
@@ -146,6 +147,7 @@ public final class EntrySpecs {
 			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
 			case JOIN -> Specification.not(hasLabel(ctx, field.labelCollection(), null));
 			case REFERENCE -> Specification.not(hasComposer(null));
+			case REFERENCE_LIST -> Specification.not(namesFilmmaker(field.labelCollection(), null));
 			case COMPUTED, SEARCH -> throw new IllegalArgumentException("field " + field.key() + " has no tasks");
 		};
 		return Specification.where(appliesTo(field.appliesTo())).and(missing);
@@ -165,6 +167,39 @@ public final class EntrySpecs {
 				.where(names == null ? same
 						: cb.and(same, cb.lower(c.get("name"))
 							.in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList())));
+			return cb.exists(sq);
+		};
+	}
+
+	/**
+	 * The movie names a director (step 20) whose name is one of {@code names} ignoring case; {@code names} null = any
+	 * director. See {@link #namesFilmmaker}.
+	 */
+	public static Specification<Entry> hasDirector(Collection<String> names) {
+		return namesFilmmaker("directors", names);
+	}
+
+	/** The series names a creator (step 20) whose name is one of {@code names} ignoring case; null = any creator. */
+	public static Specification<Entry> hasCreator(Collection<String> names) {
+		return namesFilmmaker("creators", names);
+	}
+
+	/**
+	 * The entry's list {@code list} ("directors" or "creators") names a filmmaker whose name is one of {@code names},
+	 * ignoring case (lowered by the database on both sides, like the unique index); {@code names} null = anyone. A
+	 * correlated {@code EXISTS}, so there are no duplicate rows. Filmmakers have no hidden flag, and the entry itself is
+	 * filtered by the caller, so nothing hidden is reached.
+	 */
+	public static Specification<Entry> namesFilmmaker(String list, Collection<String> names) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<Entry> entry = sq.correlate(root);
+			Join<Entry, Filmmaker> f = entry.join(list);
+			Predicate match = names == null ? cb.conjunction()
+					: cb.or(names.stream()
+						.map(n -> cb.equal(cb.lower(f.get("name")), cb.lower(cb.literal(n))))
+						.toArray(Predicate[]::new));
+			sq.select(cb.literal(1)).where(match);
 			return cb.exists(sq);
 		};
 	}

@@ -11,6 +11,12 @@ public enum FieldKind {
 	 * registered by hand; stored (field_definition row), KNOWN or MISSING, never unknown
 	 */
 	REFERENCE,
+	/**
+	 * an ordered list of rows of another table, named by their names (step 20: {@code director} of movies,
+	 * {@code creator} of series; link tables with a position), registered by hand; stored (field_definition row), KNOWN
+	 * when the list has a name, else MISSING, never unknown, not sortable
+	 */
+	REFERENCE_LIST,
 	/** read-only, computed from other tables, registered by hand; has no field_definition row */
 	COMPUTED,
 	/**

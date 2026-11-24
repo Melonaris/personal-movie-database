@@ -84,13 +84,16 @@ public class FieldMetadataService {
 
 	/**
 	 * Join, reference and computed fields. They have no basic column on {@code entry}, so there is no annotation to read
-	 * ({@code composer} is a foreign key, step 15).
+	 * ({@code composer} is a foreign key, step 15; {@code director} / {@code creator} are ordered link tables, step 20).
 	 */
 	static List<FieldMetadata> handRegistered() {
 		return List.of(join("genre", "Genres", "genres.name"), join("tag", "Tags", "tags.name"),
 				// step 15: one composer per entry, named by its name
 				new FieldMetadata("composer", "Composer", FieldType.REFERENCE, FieldType.REFERENCE, FieldKind.REFERENCE,
 						AppliesTo.ALL, true, false, false, null, null, List.of(), false, "composer.name"),
+				// step 20: a movie's directors and a series' creators, ordered lists of names (one filmmaker table)
+				referenceList("director", "Director", AppliesTo.MOVIE, "directors.name"),
+				referenceList("creator", "Creator", AppliesTo.SERIES, "creators.name"),
 				// step 13, decision D2: "actor is ..." in the search only
 				new FieldMetadata("actor", "Actor", FieldType.MULTI, FieldType.MULTI, FieldKind.SEARCH, AppliesTo.ALL,
 						true, false, false, null, null, List.of(), false, null),
@@ -99,6 +102,11 @@ public class FieldMetadataService {
 				computed("totalEpisodes", "Total episodes", FieldType.NUMBER, AppliesTo.SERIES, List.of()),
 				computed("watchthroughStatus", "Watchthrough status", FieldType.ENUM, AppliesTo.SERIES,
 						enumNames(WatchthroughStatus.class)));
+	}
+
+	private static FieldMetadata referenceList(String key, String label, AppliesTo appliesTo, String path) {
+		return new FieldMetadata(key, label, FieldType.REFERENCE_LIST, FieldType.REFERENCE_LIST,
+				FieldKind.REFERENCE_LIST, appliesTo, true, false, false, null, null, List.of(), false, path);
 	}
 
 	private static FieldMetadata join(String key, String label, String path) {

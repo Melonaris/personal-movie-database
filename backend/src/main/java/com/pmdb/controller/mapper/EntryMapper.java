@@ -47,6 +47,8 @@ public interface EntryMapper {
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
 	@Mapping(target = "composer", source = "composer")
+	@Mapping(target = "directors", source = "directors")
+	@Mapping(target = "creators", source = "creators")
 	EntryResponse toNormal(EntryWithStates entry);
 
 	@Mapping(target = ".", source = "entry")
@@ -54,6 +56,8 @@ public interface EntryMapper {
 	@Mapping(target = "tags", source = "tags")
 	@Mapping(target = "genres", source = "genres")
 	@Mapping(target = "composer", source = "composer")
+	@Mapping(target = "directors", source = "directors")
+	@Mapping(target = "creators", source = "creators")
 	FullEntryResponse toFull(EntryWithStates entry);
 
 	/**

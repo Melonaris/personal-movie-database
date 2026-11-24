@@ -12,6 +12,7 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.Tag;
@@ -249,6 +250,11 @@ public class EntryService {
 	// Preparing results
 	// -----------------------------------------------------------------------------------------------------------------
 
+	/** The names of a director or creator list (step 20), in order. */
+	private static List<String> names(List<Filmmaker> list) {
+		return list.stream().map(Filmmaker::getName).toList();
+	}
+
 	EntryWithStates withStates(SessionContext ctx, Entry entry) {
 		return withStates(ctx, List.of(entry)).getFirst();
 	}
@@ -267,7 +273,8 @@ public class EntryService {
 			List<Tag> tags = labels.visibleTags(ctx, e);
 			List<Genre> genres = labels.visibleGenres(ctx, e);
 			ComputedValues values = computed.getOrDefault(e.getId(), ComputedValues.NONE);
-			return new EntryWithStates(e, tags, genres, e.getComposer() == null ? null : e.getComposer().getName(), values,
+			return new EntryWithStates(e, tags, genres, e.getComposer() == null ? null : e.getComposer().getName(),
+					names(e.getDirectors()), names(e.getCreators()), values,
 					fieldStates.states(e, tags, genres, values, ctx.fullAccess()));
 		}).toList();
 	}

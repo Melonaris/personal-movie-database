@@ -20,12 +20,15 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
@@ -126,6 +129,26 @@ public class Entry {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "composer_id")
 	private Composer composer;
+
+	/**
+	 * The directors of a movie (step 20, plan.md → Feature 11), in order ({@code entry_director.position}, 0 = first):
+	 * a REFERENCE_LIST field registered by hand, changed only through {@code FilmmakerService}. Always empty for a series.
+	 */
+	@ManyToMany
+	@JoinTable(name = "entry_director", joinColumns = @JoinColumn(name = "entry_id"),
+			inverseJoinColumns = @JoinColumn(name = "filmmaker_id"))
+	@OrderColumn(name = "position")
+	private List<Filmmaker> directors = new ArrayList<>();
+
+	/**
+	 * The creators of a series (step 20), in order ({@code entry_creator.position}), like {@link #directors}. Always
+	 * empty for a movie.
+	 */
+	@ManyToMany
+	@JoinTable(name = "entry_creator", joinColumns = @JoinColumn(name = "entry_id"),
+			inverseJoinColumns = @JoinColumn(name = "filmmaker_id"))
+	@OrderColumn(name = "position")
+	private List<Filmmaker> creators = new ArrayList<>();
 
 	@ManyToMany
 	@JoinTable(name = "entry_genre", joinColumns = @JoinColumn(name = "entry_id"),
@@ -306,6 +329,16 @@ public class Entry {
 	/** The composer or null (none); only for ComposerService, which links or creates it. */
 	public void setComposer(Composer composer) {
 		this.composer = composer;
+	}
+
+	/** The movie's directors in order; only FilmmakerService changes the list. */
+	public List<Filmmaker> getDirectors() {
+		return directors;
+	}
+
+	/** The series' creators in order; only FilmmakerService changes the list. */
+	public List<Filmmaker> getCreators() {
+		return creators;
 	}
 
 	public Set<Genre> getGenres() {

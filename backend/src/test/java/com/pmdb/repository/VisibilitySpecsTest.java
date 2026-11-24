@@ -87,11 +87,15 @@ class VisibilitySpecsTest {
 	@Autowired
 	ComposerRepository composers;
 
+	@Autowired
+	FilmmakerRepository filmmakers;
+
 	@AfterEach
 	void wipe() {
 		jdbc.update("delete from entry");
 		jdbc.update("delete from person");
 		jdbc.update("delete from composer");
+		jdbc.update("delete from filmmaker");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
 	}
@@ -117,6 +121,46 @@ class VisibilitySpecsTest {
 		assertThat(composers.findForLinking(NORMAL, "nobody")).isEmpty();
 		assertThatThrownBy(() -> composers.search(null, "", 5)).isInstanceOf(NullPointerException.class);
 		assertThatThrownBy(() -> composers.findForLinking(null, 2)).isInstanceOf(NullPointerException.class);
+	}
+
+	@Test
+	void filmmakersExistInNormalModeOnlyIfAVisibleLiveEntryNamesThem() {
+		UUID show = jdbc.queryForObject("insert into entry (id, type, title) values (gen_random_uuid(), 'SERIES', 'Show')"
+				+ " returning id", UUID.class);
+		UUID director = filmmaker("Shown director", 1, "entry_director", visible, hidden);
+		UUID creator = filmmaker("Shown creator", 2, "entry_creator", show);
+		UUID onlyHidden = filmmaker("Only hidden", 3, "entry_director", hidden);
+		UUID onlyTrashed = filmmaker("Only trashed", 4, "entry_director", visibleTrashed, hiddenTrashed);
+		UUID unused = filmmaker("Unused filmmaker", null, "entry_director");
+		// in both lists: once, by its visible list
+		UUID both = filmmaker("Both lists", 5, "entry_creator", show);
+		jdbc.update("insert into entry_director values (?, ?, 1)", hidden, both);
+
+		assertThat(filmmakers.search(NORMAL, "", 50)).extracting(f -> f.getId())
+			.containsExactly(both, creator, director);
+		assertThat(filmmakers.search(NORMAL, "only", 50)).isEmpty();
+		assertThat(filmmakers.search(NORMAL, "SHOWN", 1)).extracting(f -> f.getId()).containsExactly(creator);
+		assertThat(filmmakers.findAllVisible(NORMAL)).extracting(f -> f.getId()).containsExactly(both, creator, director);
+		assertThat(filmmakers.search(FULL, "", 50)).extracting(f -> f.getId())
+			.containsExactly(both, onlyHidden, onlyTrashed, creator, director, unused);
+		assertThat(filmmakers.findAllVisible(FULL)).hasSize(6);
+
+		// link-only: every filmmaker, whether the session may see it or not
+		assertThat(filmmakers.findForLinking(NORMAL, 3)).map(f -> f.getId()).contains(onlyHidden);
+		assertThat(filmmakers.findForLinking(NORMAL, "ONLY TRASHED")).map(f -> f.getId()).contains(onlyTrashed);
+		assertThat(filmmakers.findForLinking(NORMAL, "nobody")).isEmpty();
+		assertThatThrownBy(() -> filmmakers.search(null, "", 5)).isInstanceOf(NullPointerException.class);
+		assertThatThrownBy(() -> filmmakers.findForLinking(null, 3)).isInstanceOf(NullPointerException.class);
+		assertThatThrownBy(() -> VisibilitySpecs.filmmakerVisibleTo(null)).isInstanceOf(NullPointerException.class);
+	}
+
+	private UUID filmmaker(String name, Integer tmdbPersonId, String list, UUID... entryIds) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		for (UUID e : entryIds) {
+			jdbc.update("insert into " + list + " values (?, ?, 0)", e, id);
+		}
+		return id;
 	}
 
 	private UUID composer(String name, Integer tmdbPersonId, UUID... entryIds) {

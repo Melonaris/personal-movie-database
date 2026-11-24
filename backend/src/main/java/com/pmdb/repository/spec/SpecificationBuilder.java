@@ -94,6 +94,7 @@ public final class SpecificationBuilder {
 			case COLUMN -> column(c);
 			case JOIN -> label(ctx, c);
 			case REFERENCE -> composer(c);
+			case REFERENCE_LIST -> filmmakers(c);
 			case COMPUTED -> computed(c);
 			case SEARCH -> actor(ctx, c);
 		};
@@ -131,6 +132,24 @@ public final class SpecificationBuilder {
 			case NEQ -> Specification.not(EntrySpecs.hasComposer(names));
 			case HAS_VALUE -> EntrySpecs.hasComposer(null);
 			case IS_MISSING -> Specification.not(EntrySpecs.hasComposer(null));
+			default -> throw unsupported(c);
+		};
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Directors and creators (step 20, REFERENCE_LIST fields)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * "Director / creator is any of ...": the entry's list names someone whose name equals one of the values ignoring
+	 * case; HAS_VALUE = the list names anyone, IS_MISSING = it is empty.
+	 */
+	private static Specification<Entry> filmmakers(CheckedFilter.Condition c) {
+		String list = c.field().labelCollection();
+		return switch (c.op()) {
+			case IN -> EntrySpecs.namesFilmmaker(list, c.values().stream().map(String.class::cast).toList());
+			case HAS_VALUE -> EntrySpecs.namesFilmmaker(list, null);
+			case IS_MISSING -> Specification.not(EntrySpecs.namesFilmmaker(list, null));
 			default -> throw unsupported(c);
 		};
 	}

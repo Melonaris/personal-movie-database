@@ -4,11 +4,13 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SavedSearch;
 import com.pmdb.model.entity.Tag;
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Path;
@@ -34,6 +36,8 @@ import org.springframework.data.jpa.domain.Specification;
  * ({@link #castVisibleTo}).</li>
  * <li>Composers (step 15): no hidden flag of their own; normal mode sees a composer only if a visible, live entry names
  * it ({@link #composerVisibleTo}).</li>
+ * <li>Directors and creators (step 20): no hidden flag either; normal mode sees a filmmaker only if a visible, live
+ * entry names it as director or creator ({@link #filmmakerVisibleTo}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */
@@ -191,6 +195,32 @@ public final class VisibilitySpecs {
 						ownerVisibleTo(ctx, entry, cb));
 			return cb.exists(used);
 		};
+	}
+
+	/**
+	 * Directors and creators the session may see (step 20, plan.md → Feature 11). Like {@link #composerVisibleTo}:
+	 * filmmakers have no hidden flag, but in normal mode one exists only if a live entry the session may see names it as
+	 * director or creator (an {@code EXISTS} subquery per list), so one that only hidden or trashed entries name doesn't
+	 * exist there. Full mode: every filmmaker, also an unused one.
+	 */
+	public static Specification<Filmmaker> filmmakerVisibleTo(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return Specification.unrestricted();
+		}
+		return (root, query, cb) -> cb.or(namedIn(ctx, "directors", root, query, cb),
+				namedIn(ctx, "creators", root, query, cb));
+	}
+
+	/** {@code EXISTS} a live entry the session may see whose list {@code list} names the filmmaker {@code root}. */
+	private static Predicate namedIn(SessionContext ctx, String list, Root<Filmmaker> root,
+			CriteriaQuery<?> query, CriteriaBuilder cb) {
+		Subquery<Integer> used = query.subquery(Integer.class);
+		Root<Entry> entry = used.from(Entry.class);
+		Join<Entry, Filmmaker> named = entry.join(list);
+		used.select(cb.literal(1))
+			.where(cb.equal(named.get("id"), root.get("id")), cb.isNull(entry.get("deletedAt")),
+					ownerVisibleTo(ctx, entry, cb));
+		return cb.exists(used);
 	}
 
 	/** {@code collection} is the attribute of {@link Entry} that holds the label ("tags" or "genres"). */

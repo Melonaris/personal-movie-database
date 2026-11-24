@@ -216,6 +216,68 @@ class SchemaTest {
 			.isFalse();
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// V8: director and creator (step 20)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void filmmakerNamesAreUniqueIgnoringCaseAndTmdbPersonsOnce() {
+		filmmaker("Lana Wachowski", 9339);
+		assertRefused("the same name in other case", () -> filmmaker("LANA WACHOWSKI", null));
+		assertRefused("the same TMDB person twice", () -> filmmaker("Someone else", 9339));
+		filmmaker("Hand-made one", null);
+		filmmaker("Hand-made two", null);
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).isEqualTo(3);
+	}
+
+	@Test
+	void filmmakerChecksKeepTheDatabaseNoLooserThanTheApi() {
+		assertRefused("empty name", () -> filmmaker("", null));
+		assertRefused("name too long", () -> filmmaker("x".repeat(301), null));
+		assertRefused("TMDB person id 0", () -> filmmaker("Zero", 0));
+		filmmaker("x".repeat(300), null);
+	}
+
+	@Test
+	void directorAndCreatorListsHoldAPersonOnceInOrderAndAreKeptOnlyByTheirEntry() {
+		UUID movie = movie("The Matrix");
+		UUID show = series("Game of Thrones");
+		UUID lana = filmmaker("Lana Wachowski", 9339);
+		UUID lilly = filmmaker("Lilly Wachowski", 9340);
+		jdbc.update("insert into entry_director values (?, ?, 0)", movie, lana);
+		jdbc.update("insert into entry_director values (?, ?, 1)", movie, lilly);
+		assertRefused("the same director twice", () -> jdbc.update("insert into entry_director values (?, ?, 2)", movie, lana));
+		assertRefused("a negative position", () -> jdbc.update("insert into entry_creator values (?, ?, -1)", show, lana));
+		// one filmmaker in both lists (a creator who also directed a film)
+		jdbc.update("insert into entry_creator values (?, ?, 0)", show, lana);
+		assertRefused("an unknown filmmaker",
+				() -> jdbc.update("insert into entry_creator values (?, ?, 1)", show, UUID.randomUUID()));
+		assertRefused("delete a director", () -> jdbc.update("delete from filmmaker where id = ?", lilly));
+		assertRefused("delete a creator", () -> jdbc.update("delete from filmmaker where id = ?", lana));
+
+		jdbc.update("delete from entry where id in (?, ?)", movie, show);
+		assertThat(jdbc.queryForObject("select count(*) from entry_director", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry_creator", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).as("filmmakers are kept")
+			.isEqualTo(2);
+		jdbc.update("delete from filmmaker where id = ?", lilly);
+	}
+
+	@Test
+	void directorAndCreatorNeverCreateATask() {
+		assertThat(jdbc.queryForList(
+				"select field_key || ':' || applies_to || ':' || needs_input || ':' || added_in_version"
+						+ " from field_definition where added_in_version = 8 order by field_key",
+				String.class))
+			.containsExactly("creator:SERIES:false:8", "director:MOVIE:false:8");
+	}
+
+	private UUID filmmaker(String name, Integer tmdbPersonId) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		return id;
+	}
+
 	private UUID composer(String name, Integer tmdbPersonId) {
 		UUID id = UUID.randomUUID();
 		jdbc.update("insert into composer (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);

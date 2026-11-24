@@ -38,6 +38,11 @@ public enum FieldType {
 	 */
 	REFERENCE("reference", "unknown", List.of(EQ, NEQ, IN), Set.of()),
 	/**
+	 * An ordered list of rows of another table, each named by its name (step 20: a movie's directors, a series'
+	 * creators): IN = names any of them, ignoring case. Not sortable (a list, like tags).
+	 */
+	REFERENCE_LIST("reference-list", "unknown", List.of(IN), Set.of()),
+	/**
 	 * A YouTube video key (step 16: the trailer). Written as a YouTube link or a bare key, stored as the key
 	 * ({@code TrailerLinks}); not searchable by value.
 	 */
@@ -82,9 +87,9 @@ public enum FieldType {
 		return javaTypes.contains(javaType);
 	}
 
-	/** Types that can sit on an entity column; MULTI, REFERENCE and COMPUTED are registered by hand. */
+	/** Types that can sit on an entity column; MULTI, REFERENCE, REFERENCE_LIST and COMPUTED are registered by hand. */
 	public boolean isColumnType() {
-		return this != MULTI && this != REFERENCE && this != COMPUTED;
+		return this != MULTI && this != REFERENCE && this != REFERENCE_LIST && this != COMPUTED;
 	}
 
 	public boolean isNumeric() {
