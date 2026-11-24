@@ -251,8 +251,9 @@ public class LabelService {
 	 */
 	private <L extends CompanyLabel> void setCompanies(SessionContext ctx, CompanyKind<L> kind, Entry entry,
 			Set<String> names, List<Integer> tmdbIds) {
-		// resolve TMDB's first: it may fail (validation, TMDB unavailable) before anything changed
-		Set<L> fromTmdb = tmdbIds == null ? Set.of() : tmdbCompanies(ctx, kind, entry, tmdbIds);
+		// resolve TMDB's first: it may fail (validation, TMDB unavailable) before anything changed; an empty list resolves
+		// nothing, so it neither asks TMDB nor needs a TMDB id (unlike genres, nothing is added on its own; review R106)
+		Set<L> fromTmdb = tmdbIds == null || tmdbIds.isEmpty() ? Set.of() : tmdbCompanies(ctx, kind, entry, tmdbIds);
 		Set<L> current = kind.links().apply(entry);
 		Set<L> result = new LinkedHashSet<>();
 		if (!ctx.fullAccess()) {

@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.TmdbWireMockConfiguration;
+import com.github.tomakehurst.wiremock.WireMockServer;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -44,6 +46,12 @@ class TmdbStudioNetworkTest {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	WireMockServer tmdb;
+
+	@Autowired
+	CacheManager caches;
 
 	EntryApi api;
 
@@ -178,6 +186,31 @@ class TmdbStudioNetworkTest {
 		assertThat(r.getContentAsString()).contains("must only contain TMDB company ids");
 		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from studio", Integer.class)).isZero();
+	}
+
+	/**
+	 * An empty TMDB id list resolves nothing, so it never asks TMDB and needs no TMDB id (review R106, the directors'
+	 * rule): {@code []} with no names clears like {@code "studios": []}, with names it sets them.
+	 */
+	@Test
+	void anEmptyTmdbIdListNeverAsksTmdb() throws Exception {
+		UUID own = api.createId(normal, movie("Own"));
+		JsonNode r = ok(api.update(normal, own, body().with("tmdbStudioIds", List.of())));
+		assertThat(r.get("studios")).isEmpty();
+		assertThat(jdbc.queryForObject("select count(*) from studio", Integer.class)).isZero();
+		UUID ownSeries = api.createId(normal, series("Own series").known("network", List.of("Mine")));
+		r = ok(api.update(normal, ownSeries, body().with("tmdbNetworkIds", List.of())));
+		assertThat(r.get("networks")).as("cleared like an empty name list").isEmpty();
+
+		caches.getCacheNames().forEach(name -> caches.getCache(name).clear());
+		tmdb.resetRequests();
+		UUID heat = api.createId(normal, heat());
+		r = ok(api.update(normal, heat, body().with("tmdbStudioIds", List.of()).known("studio", List.of("A24"))));
+		assertThat(r.get("studios").findValuesAsString("name")).containsExactly("A24");
+		JsonNode bb = created(normal, breakingBad().with("tmdbStudioIds", List.of()).with("tmdbNetworkIds", List.of())
+			.known("network", List.of("AMC")));
+		assertThat(bb.get("networks").findValuesAsString("name")).containsExactly("AMC");
+		assertThat(tmdb.getAllServeEvents()).as("no TMDB request").isEmpty();
 	}
 
 	/**
