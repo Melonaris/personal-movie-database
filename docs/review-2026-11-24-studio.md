@@ -60,7 +60,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** the frontend never sends an empty list today (`sendCompanies` leaves it out), so it hits API clients and any later caller; a request that adds nothing should not depend on TMDB.
 - **Fix:** `tmdbIds == null || tmdbIds.isEmpty() ? Set.of() : ...` in `setCompanies`; tests in `TmdbStudioNetworkTest`: `{"tmdbStudioIds": []}` on an entry without TMDB id is 200 and changes nothing, `{"tmdbStudioIds": [], "studios": ["A24"]}` sets A24 (no TMDB request: WireMock count). Note it in plan.md Feature 12 "As built" → Errors.
 - **Severity:** bug · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (447a43a)
 
 ### R107: The import and TMDB-id variants of residual risks 4 and 6 have no studio / network test
 - **Where:** `service/LabelService.java` 446–456 (`importedCompany`: a TMDB id goes to `companyFor` → `findForLinking`, hidden or not; a name to `findNamed`), 298–307 (`companyFor`); tests: `ExportImportTest.studiosAndNetworksAreLinkedLikeGenresAndNeverToAHiddenOneInNormalMode` (its hidden network has no TMDB id; nothing only hidden entries carry), `TmdbStudioNetworkTest` (risk 4 by create only), `HiddenModeLeakTest.residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling` (typed names only).
