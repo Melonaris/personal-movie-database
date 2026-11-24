@@ -162,6 +162,7 @@ class DemoControllerTest {
 			assertThat(count("entry where title like 'Mine, made%'")).isZero();
 			assertThat(count("person")).isEqualTo(DemoSeedTest.ACTORS);
 			assertThat(count("composer")).isEqualTo(DemoSeedTest.COMPOSERS);
+			assertThat(count("filmmaker")).isEqualTo(DemoSeedTest.FILMMAKERS);
 			assertThat(count("saved_search")).isZero();
 			// the schema's own tables stay, and the session that asked still works (its row was not touched)
 			assertThat(count("field_definition")).isEqualTo(fieldDefinitions);

@@ -67,6 +67,11 @@ class DemoSeedTest {
 
 	static final int COMPOSERS_HIDDEN_ONLY = 2;
 
+	/** Step 20: the seed's directors and creators; one only hidden entries name, one only trashed ones. */
+	static final int FILMMAKERS = 14;
+
+	static final int FILMMAKERS_HIDDEN_ONLY = 2;
+
 	@Autowired
 	MockMvc mvc;
 
@@ -138,11 +143,15 @@ class DemoSeedTest {
 		assertThat(size(full, "/api/genres?limit=500")).isEqualTo(GENRES);
 		assertThat(size(full, "/api/people?limit=500")).isEqualTo(ACTORS);
 		assertThat(size(full, "/api/composers?limit=500")).isEqualTo(COMPOSERS);
+		assertThat(size(full, "/api/filmmakers?limit=500")).isEqualTo(FILMMAKERS);
 		// the rows behind the lists
 		assertThat(jdbc.queryForObject("select count(*) from tag", Integer.class)).isEqualTo(TAGS);
 		assertThat(jdbc.queryForObject("select count(*) from genre", Integer.class)).isEqualTo(GENRES);
 		assertThat(jdbc.queryForObject("select count(*) from person", Integer.class)).isEqualTo(ACTORS);
 		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).isEqualTo(COMPOSERS);
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).isEqualTo(FILMMAKERS);
+		assertThat(jdbc.queryForObject("select count(*) from entry_director", Integer.class)).isPositive();
+		assertThat(jdbc.queryForObject("select count(*) from entry_creator", Integer.class)).isPositive();
 		// the import is the normal one: every entry got its role, season, watch and unknown-marker rows
 		assertThat(jdbc.queryForObject("select count(*) from entry_cast", Integer.class)).isPositive();
 		assertThat(jdbc.queryForObject("select count(*) from series_season", Integer.class)).isPositive();
@@ -164,6 +173,7 @@ class DemoSeedTest {
 		assertThat(size(normal, "/api/genres?limit=500")).isEqualTo(GENRES - GENRES_HIDDEN_ONLY);
 		assertThat(size(normal, "/api/people?limit=500")).isEqualTo(ACTORS - ACTORS_HIDDEN_ONLY);
 		assertThat(size(normal, "/api/composers?limit=500")).isEqualTo(COMPOSERS - COMPOSERS_HIDDEN_ONLY);
+		assertThat(size(normal, "/api/filmmakers?limit=500")).isEqualTo(FILMMAKERS - FILMMAKERS_HIDDEN_ONLY);
 
 		// the same numbers from the rows: not hidden, not deleted
 		assertThat(jdbc.queryForObject("select count(*) from entry where not hidden and deleted_at is null",
@@ -181,7 +191,7 @@ class DemoSeedTest {
 		assertThat(hiddenNames).isNotEmpty();
 		StringBuilder everything = new StringBuilder();
 		for (String url : List.of("/api/entries?size=200", "/api/trash?size=200", "/api/tasks?size=100",
-				"/api/people?limit=500", "/api/composers?limit=500", "/api/export")) {
+				"/api/people?limit=500", "/api/composers?limit=500", "/api/filmmakers?limit=500", "/api/export")) {
 			everything.append(api.get(normal, url).getContentAsString());
 		}
 		// the labels as listed: a hidden tag is only in the list if a visible name equals it, which the same-name rule allows

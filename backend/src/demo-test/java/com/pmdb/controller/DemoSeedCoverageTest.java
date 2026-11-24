@@ -221,6 +221,11 @@ class DemoSeedCoverageTest {
 		empty.put("tags", "select count(*) " + live + " and not exists (select 1 from entry_tag t where t.entry_id = e.id)");
 		empty.put("genres", "select count(*) " + live + " and not exists (select 1 from entry_genre g where g.entry_id = e.id)");
 		empty.put("cast", "select count(*) " + live + " and not exists (select 1 from entry_cast c where c.entry_id = e.id)");
+		// step 20: directors of movies, creators of series
+		empty.put("director", "select count(*) " + live + " and e.type = 'MOVIE'"
+				+ " and not exists (select 1 from entry_director d where d.entry_id = e.id)");
+		empty.put("creator", "select count(*) " + live + " and e.type = 'SERIES'"
+				+ " and not exists (select 1 from entry_creator c where c.entry_id = e.id)");
 		int all = visibleLive().size();
 		empty.forEach((key, sql) -> assertThat(count(sql)).as(key + " empty").isBetween(1, all - 1));
 	}
@@ -436,6 +441,43 @@ class DemoSeedCoverageTest {
 				jdbc.queryForObject("select c.name " + only + " limit 1", String.class));
 	}
 
+	/**
+	 * Step 20 (plan.md → Feature 11): directors on movies and creators on series, some lists of two, some empty, some
+	 * filmmakers on several entries and in both lists, one only hidden entries name, one only trashed ones.
+	 */
+	@Test
+	void directorsAndCreators() throws Exception {
+		for (String list : List.of("entry_director", "entry_creator")) {
+			assertThat(count("select count(distinct l.filmmaker_id) from " + list + " l join entry e on e.id = l.entry_id"
+					+ " where " + VISIBLE_LIVE)).as(list + ": people in use").isGreaterThanOrEqualTo(6);
+			assertThat(count("select count(*) from (select l.entry_id from " + list + " l join entry e on e.id = l.entry_id"
+					+ " where " + VISIBLE_LIVE + " group by l.entry_id having count(*) >= 2) x")).as(list + ": lists of two")
+				.isGreaterThanOrEqualTo(1);
+		}
+		assertThat(count("select count(*) from entry_director d join entry e on e.id = d.entry_id where e.type <> 'MOVIE'"))
+			.as("directors on movies only").isZero();
+		assertThat(count("select count(*) from entry_creator c join entry e on e.id = c.entry_id where e.type <> 'SERIES'"))
+			.as("creators on series only").isZero();
+		String uses = "(select l.filmmaker_id, l.entry_id from entry_director l union all"
+				+ " select l.filmmaker_id, l.entry_id from entry_creator l) u join entry e on e.id = u.entry_id";
+		assertThat(count("select count(*) from (select u.filmmaker_id from " + uses + " where " + VISIBLE_LIVE
+				+ " group by u.filmmaker_id having count(*) >= 3) x")).as("on several entries").isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from filmmaker f where exists (select 1 from entry_director d where"
+				+ " d.filmmaker_id = f.id) and exists (select 1 from entry_creator c where c.filmmaker_id = f.id)"))
+			.as("a director who is also a creator").isGreaterThanOrEqualTo(1);
+		String onlyHidden = "from filmmaker f where exists (select 1 from " + uses + " where u.filmmaker_id = f.id)"
+				+ " and not exists (select 1 from " + uses + " where u.filmmaker_id = f.id and not e.hidden)";
+		assertThat(count("select count(*) " + onlyHidden)).as("a filmmaker only hidden entries name")
+			.isGreaterThanOrEqualTo(1);
+		String onlyTrashed = "from filmmaker f where exists (select 1 from " + uses + " where u.filmmaker_id = f.id)"
+				+ " and not exists (select 1 from " + uses + " where u.filmmaker_id = f.id and e.deleted_at is null)";
+		assertThat(count("select count(*) " + onlyTrashed)).as("a filmmaker only trashed entries name")
+			.isGreaterThanOrEqualTo(1);
+		List<String> offered = names(normal, "/api/filmmakers?limit=500");
+		assertThat(offered).doesNotContain(jdbc.queryForObject("select f.name " + onlyHidden + " limit 1", String.class),
+				jdbc.queryForObject("select f.name " + onlyTrashed + " limit 1", String.class));
+	}
+
 	@Test
 	void actorsAndRoles() {
 		String onVisible = "exists (select 1 from entry_cast r join entry e on e.id = r.entry_id where r.person_id = p.id and "
@@ -503,6 +545,9 @@ class DemoSeedCoverageTest {
 			.as("hidden with cast")
 			.isPositive();
 		assertThat(count("select count(*) " + hidden + " and e.composer_id is not null")).as("hidden with a composer")
+			.isPositive();
+		assertThat(count("select count(*) " + hidden
+				+ " and exists (select 1 from entry_director d where d.entry_id = e.id)")).as("hidden with a director")
 			.isPositive();
 		assertThat(count("select count(*) " + hidden + " and e.trailer_key is not null")).as("hidden with a trailer")
 			.isPositive();
