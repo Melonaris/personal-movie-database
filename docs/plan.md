@@ -39,7 +39,7 @@ personal-movie-database/
 - Only **BCrypt hashes** are stored, never the passwords themselves. A small command creates them: `java -jar backend.jar hash-password` asks for the normal-mode and the full-mode password, each twice to confirm, refuses if they are the same, and prints both hashes as the two `backend/.env` lines `APP_PASSWORD_HASH_NORMAL=...` and `APP_PASSWORD_HASH_FULL=...` (to the operator's terminal only, never logged). On a console a mismatched or empty entry is asked again (three tries); when stdin is not a terminal it reads four lines in the order of the prompts (normal, normal again, full, full again) and stops with exit code 1 on any problem.
 - Startup checks refuse to start if a hash is missing, isn't valid BCrypt, or both hashes are **identical strings**. They can't see two hashes of the same password: BCrypt salts every hash, so those are different strings (review R38). That case is caught at login instead: a password that matches **both** hashes is refused with exactly the same response as a wrong password (same 401, body, headers and timing, and it counts toward the rate limit), so the client learns nothing; the server log gets one error, never with the password or the hashes: "Login refused: the password matches both configured hashes (APP_PASSWORD_HASH_NORMAL and APP_PASSWORD_HASH_FULL). Create new hashes with hash-password using two different passwords." No custom error code.
 
-## Data model (Flyway `V1__init.sql`, plus `V3` rating, `V4` saved_search, `V5` cast, `V6` composer, `V7` trailer and `V8` director / creator)
+## Data model (Flyway `V1__init.sql`, plus `V3` rating, `V4` saved_search, `V5` cast, `V6` composer, `V7` trailer, `V8` director / creator and `V9` studio / network)
 - **entry**: `id UUID` (UUIDs so gaps in sequential IDs can't hint at hidden rows), `type` (MOVIE|SERIES), `status` (WANT_TO_WATCH|WATCHED, nullable; a regular ENUM field, see Watch status), `title`, `original_title`, `release_date`, `description` (prefilled from TMDB's overview, editable), `poster_path`, `tmdb_id`, `runtime_minutes` (movies), `series_status` (series: RETURNING|ENDED|CANCELED|IN_PRODUCTION, i.e. still airing or not), `rating` (V3; 1 to 10, all types, `needs_input`; `CHECK (rating BETWEEN 1 AND 10)`), `composer_id` (V6; nullable FK → `composer`, `ON DELETE RESTRICT`, indexed; Feature 6), `trailer_key` (V7; nullable, the YouTube video key of the trailer, `CHECK (trailer_key ~ '^[A-Za-z0-9_-]{11}$')`, `needs_input = false`; Feature 7), `hidden BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMP NULL` (trash), `created_at`, `updated_at`.
   - There is deliberately **no** unique constraint on `tmdb_id`: a constraint error when re-adding a hidden movie in normal mode would leak that it exists. Duplicates are caught by a soft check instead (see Feature 4).
   - Indexes: on `tmdb_id`, plus `pg_trgm` GIN indexes on `title` and `original_title` (`CREATE EXTENSION pg_trgm` in V1).
@@ -64,6 +64,7 @@ personal-movie-database/
 
 - **composer** (V6, Feature 6; its own table, not shared with `person`): `id UUID`, `name TEXT NOT NULL` (`CHECK (char_length(name) BETWEEN 1 AND 300)`; unique ignoring case: a unique index on `lower(name)`), `tmdb_person_id INTEGER UNIQUE` (nullable: composers typed by hand have none), `created_at`. No `hidden` flag. One composer per entry (`entry.composer_id`); a composer no entry uses any more is kept (no clean-up; suggestions and a later entry still know it). `field_definition` row `('composer', 'ALL', false, 6)`: an entry without a composer never creates a task.
 - **filmmaker**, **entry_director**, **entry_creator** (V8, Feature 11, step 20): directors of movies and creators of series, ordered lists on one shared person table; see Feature 11 → "Data model".
+- **studio**, **network**, **entry_studio**, **entry_network** (V9, Feature 12, step 21): TMDB production companies (movies and series) and networks (series), labels with their own `hidden` flag like genres; see Feature 12 → "Data model".
 
 ### Watch status
 - `status` is a **regular field** of type ENUM, with `applies_to = ALL` and `needs_input = true`, so it follows the same field-state rules as every other field:
@@ -193,6 +194,7 @@ private Integer rating;
   - actors (Feature 5, step 13): a hidden actor, and an actor that only hidden or trashed entries have a role of, don't exist: they are not in any entry's cast, not in the TMDB preview's or comparison screen's cast (left out *before* the first 20 are taken, so the list doesn't get shorter), not in the export, not on person pages (D1), in actor suggestions or search results (D2; a search condition on them matches nothing, like an actor that doesn't exist); every endpoint that takes a person id answers their id exactly like an unknown id: the bare 404 in a path, D4's 400 `person.id` in a body
   - composers (Feature 6, step 15): a composer that only hidden or trashed entries use doesn't exist: not in the composer suggestions (`GET /api/composers`), not in the export, and a search condition on it matches nothing (a composer is reached only through entries the session sees); linking a typed or imported name of such a composer gives its existing spelling (residual risk 6)
   - directors and creators (Feature 11, step 20): the same as composers for a filmmaker that only hidden or trashed entries name (`GET /api/filmmakers`, the export, search; residual risk 6)
+  - studios and networks (Feature 12, step 21): the same rules as genres (a hidden studio or network, and one only hidden or trashed entries carry, never appear in entries, suggestions, search, the TMDB preview, the comparison screen or the export; hiding them is full-only)
   - a role of a hidden actor, or of an entry the session can't see, answers 404 like a nonexistent role; normal-mode edits never list, change or remove a hidden actor's role (like hidden label links)
   - person DTOs have no `hidden` property (separate `PersonResponse` / `FullPersonResponse`); hiding an actor (`PATCH /api/people/{id}`) is full-only and answers exactly like an unknown path; its UI is only in the full build's `.full` files
   - attaching a TMDB role whose actor is hidden links it silently and never shows it (no error, no "already exists"; residual risk 4); a visible-flagged actor that only hidden or trashed entries use is linked with its existing name and picture (residual risk 7)
@@ -722,6 +724,50 @@ File **version 5**: `filmmakers: [{id, name, tmdbPersonId?}]` next to `composers
 - **Frontend:** the suggestions are a fourth kind of `LabelService.search` / `labelSuggestions` (`filmmaker` → `/api/filmmakers`), like the composer; the `reference-list` widget is `components/label-chips` with the new input `reorderable` ("Move earlier" / "Move later" buttons on each chip), not a component of its own. The comparison row starts with the candidates the entry already names ticked, matched like the backend (TMDB person id, else name ignoring case), else the first two; ticking none takes nothing over. The Check row with no candidate has no switch and shows the empty chips (one's own names).
 - **Fixtures:** every recorded TV fixture already had `created_by`; nothing was re-recorded. The Matrix (603) and Game of Thrones (1399) are tested with hand-built TMDB records in `TmdbMapperTest`; the end-to-end tests use Heat (949, Michael Mann) and The Last of Us (100088, two creators).
 
+## Feature 12: Studio and network (step 21)
+From future-features.md feature 5 and the user's answers (2026-11-24; the user asked to plan, build and review in one go, so these answers are the design approval). **Studios** are TMDB's `production_companies` (movies and series), **networks** TMDB's `networks` (series only: HBO, Netflix, ...). Both are lists per entry, built like **genres** (labels with their own `hidden` flag), not like the composer. Mainly for browsing ("all A24 films").
+
+### Decisions (the user, 2026-11-24)
+- Two fields: `studio` (label "Studio", ALL) and `network` (label "Network", SERIES).
+- A list per entry. When TMDB lists several, **only the first is ticked**; the user can tick others as well or instead.
+- A studio or network can be **hidden on its own**, like genres and actors (full mode only).
+- Browsing: the names on the detail page link to the library filtered by them, plus the search builder conditions.
+
+### Data model (migration V9)
+- **studio**: `id UUID`, `tmdb_company_id INTEGER UNIQUE` (nullable, `CHECK (tmdb_company_id >= 1)`; studios typed by hand have none), `name TEXT NOT NULL` (the genre name rules and length), `hidden BOOLEAN NOT NULL DEFAULT false`, `created_at`; unique index on (`lower(name)`, `hidden`) like tags and genres since V2.
+- **network**: the same with `tmdb_network_id` (TMDB's company and network ids are separate id spaces, so two tables).
+- **entry_studio** / **entry_network** (m:n like `entry_genre`): `entry_id` (FK, `ON DELETE CASCADE`), `studio_id` / `network_id` (FK, `ON DELETE RESTRICT`), PK on both, index on the label id. No order: shown by name like genres.
+- `field_definition` rows `('studio', 'ALL', false, 9)` and `('network', 'SERIES', false, 9)`: an entry without one never creates a task.
+- Never deleted: a studio no entry uses any more is kept (like genres).
+
+### The fields: two more label kinds
+Closest reading: `LabelKind` gets `STUDIO` and `NETWORK` next to `TAG` / `GENRE`, and the label code (`LabelService`, `LabelSpecs`, `VisibilitySpecs.studioVisibleTo` / `networkVisibleTo` / `...HiddenFrom`, the `MULTI` field type, the label DTOs and mappers) handles them the way it handles genres. Where a genre rule doesn't fit, the build picks the closest reading and notes it under "As built".
+- **Field metadata:** registered by hand like `genre`; type `MULTI`, the genre's operators and widget; `needs_input = false`. KNOWN when the entry has at least one label visible to the session, else MISSING; can't be marked unknown (like genres). `network` sent for a movie answers like any field that doesn't apply.
+- **API:** `EntryResponse` / `FullEntryResponse` carry `studios` and `networks` as `{id, name}` labels (full: `FullLabelResponse` with `hidden`), session-filtered like `genres`. `EntryRequest` gets `studios` / `networks` (names, like `genres`) and `tmdbStudioIds` / `tmdbNetworkIds` (TMDB ids of the title's candidates, read from the cached details request of the entry's TMDB id, like `tmdbGenreIds`, with the same errors). Field keys `studio` / `network` map to the properties `studios` / `networks` (like `genre` / `genres`).
+- **Linking:** TMDB studios and networks by their TMDB id whether hidden or not (link-only `StudioRepository.findForLinking` / `NetworkRepository.findForLinking`, like `GenreRepository.findForLinking`; never returned), else the genres' name rule; names typed by hand like genre names (a hidden label is never linked by name in normal mode). Normal-mode edits only replace the visible links; hidden links stay.
+- **Suggestions:** `GET /api/studios?q=&limit=` and `GET /api/networks?q=&limit=` → labels, like `GET /api/genres` (normal mode: not hidden and carried by a visible, live entry).
+- **Hiding:** `PATCH /api/studios/{id}` and `PATCH /api/networks/{id}` `{"hidden": true|false}` in `FullAccessLabelController` (full only; unknown path otherwise, listed in `HiddenModeLeakTest.FULL_ONLY_ENDPOINTS`). Hiding hides only the label, never its entries. The full-mode UI is wherever the genre's hide toggle and eye-off icon are, in the same `.full` files.
+
+### Source: TMDB (no extra request)
+- **Studios:** `production_companies [{id, name}]` of the base `GET /movie/{id}` and `GET /tv/{id}` responses (already fetched). **Networks:** `networks [{id, name}]` of `GET /tv/{id}`. TMDB's order, one per id, items without an id or a name dropped, names cut to the label length.
+- `TmdbValues.studios` / `networks: [{tmdbId, name}]`; the preview and the diff carry them (`networks` series only). In normal mode the hidden ones are left out (residual risk 1, like genres).
+
+### Screens
+- **Form** (create and edit; not the quick fill): `label-chips` inputs like genres, with suggestions from `GET /api/studios` / `GET /api/networks`; Network only for series.
+- **Check step** (add flow): a "Studio" row and (series) a "Network" row like the director row: **all** TMDB candidates as checkboxes in TMDB's order, **only the first ticked**; the ticked ones are sent as `tmdbStudioIds` / `tmdbNetworkIds`; ticking none leaves the field MISSING (no task). Switched off, the row is the chips input (names). No candidate: the empty chips input.
+- **Comparison screen:** `studio` / `network` is in `differing` when TMDB has candidates and the entry's visible list is empty or has a label that is none of them (by TMDB id, else name ignoring case). Not ticked by default; the candidates the entry already has are ticked, else the first; taking it over replaces the visible list with the ticked ones.
+- **Detail page:** "Studio" / "Network" rows, each name a link to the library (`/`) with the advanced filter `studio` (or `network`) IN [that name] (`adv`, Feature 8 → "State in the URL").
+- **Preview** (last add step): studio and network in the summary list.
+
+### Search
+`studio` and `network` in the query builder with the genre's operators (value suggestions from the endpoints above). A hidden or unknown name matches nothing in normal mode, like a hidden genre. Not sortable.
+
+### Export and import
+File **version 6**: entries carry `studios` / `networks` like `genres` (with the TMDB id; full mode with `hidden`). The import reads versions 1 to 6 and links like genres; `networks` on a movie → 400 like a field that doesn't apply. The demo seed (Feature 10) moves to version 6 with studios and networks, including a hidden studio and network on visible and hidden entries, one studio only a trashed entry carries, and entries with none, one and several.
+
+### Hidden mode
+Exactly the genres' rules (Feature 3): hidden labels and labels only hidden or trashed entries carry don't exist in normal mode (entries, suggestions, search, preview, diff, export); residual risks 1, 4 and 6 widen to studios and networks the same way as for genres (one test each; write endpoints listed in `WRITE_ENDPOINT_TESTS`).
+
 ## Trash
 - Deleting an entry sets `deleted_at` (soft delete). Deleted entries disappear from lists, search, tasks, duplicate checks and counts.
 - The trash view lists deleted entries with **Restore** and **Delete permanently**. Permanent deletion asks for confirmation and removes the entry with all its watch events, watchthroughs, seasons, tags, markers and roles (step 13) via `ON DELETE CASCADE`; the actors stay. **Empty trash** does this for everything in the trash. A trashed entry keeps its roles until then (Feature 5 → "Trash").
@@ -730,7 +776,7 @@ File **version 5**: `filmmakers: [{id, name, tmdbPersonId?}]` next to `composers
 ## Backup & export
 - **Database backup:** `scripts/backup.sh` runs `pg_dump` against the Docker container into a timestamped file. `scripts/restore.sh` restores one.
 - **In-app JSON export:** `GET /api/export` downloads all entries with their watch events, watchthroughs, seasons, tags, genres, unknown markers and (step 13, file version 2) roles, plus the actors with their picture URL (Feature 5 → "Export and import"). Normal mode exports only visible entries without a `hidden` property. Full mode exports everything, including `hidden`.
-  - Since step 15 the file is version 3 and carries the composers (Feature 6 → "Export and import"); since step 16 version 4 with the trailer (Feature 7); since step 20 version 5 with the directors and creators (Feature 11 → "Export and import").
+  - Since step 15 the file is version 3 and carries the composers (Feature 6 → "Export and import"); since step 16 version 4 with the trailer (Feature 7); since step 20 version 5 with the directors and creators (Feature 11 → "Export and import"); since step 21 version 6 with the studios and networks (Feature 12).
 - **In-app JSON import:** `POST /api/import` previews first (how many entries, which look like duplicates), then imports on confirmation. In normal mode, `hidden` in the file is ignored, as with every other write.
   - As built (step 8): `POST /api/import/preview` and `POST /api/import` take the same body (the export file, plus `skip` positions for the import). Entries are always created as new ones; a field the file leaves empty stays MISSING (a task). Duplicates are reported with the add flow's check (same TMDB id or similar title) and only against what the session may see, so normal mode never learns of a hidden entry; they are a warning and the user can skip them. The export leaves out the trash. Details: [architecture.md](architecture.md) → "Export and import".
   - The backup scripts take the container and output directory as options (`--container`, `--out-dir`); `restore.sh` asks before it overwrites unless `--yes`.

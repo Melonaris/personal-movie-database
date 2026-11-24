@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** no step planned. Step 20 (director and creator, plan.md Feature 11) is done: 20.1 to 20.12 ticked, the manual check on the demo passed (Session 70). Still open: the user's backup of the real DB before the first start (runs V2–V8); one observation of 19.8 (the demo builds' bundle is 534 kB, accepted). Next features are in future-features.md (only when the user picks one).
+- **Next:** step 21 (studio and network, plan.md Feature 12), sub-task 21.2. 21.1 (design) done by the coordinator with the user's answers of 2026-11-24. Still open from before: the user's backup of the real DB before the first start (runs V2–V9); one observation of 19.8 (the demo builds' bundle is 534 kB, accepted).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -15,6 +15,20 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Checklist
 
 Steps 1 to 20 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 21: Studio and network
+- [x] 21.1 Design (plan.md Feature 12, build-steps, checklist)
+- [ ] 21.2 Database and model
+- [ ] 21.3 Fields and API
+- [ ] 21.4 Search
+- [ ] 21.5 TMDB
+- [ ] 21.6 Export and import (v6)
+- [ ] 21.7 Demo seed
+- [ ] 21.8 Frontend
+- [ ] 21.9 Docs and full runs
+- [ ] 21.10 Review and approved fixes
+- [ ] 21.11 Manual check on the demo
+- [ ] 21.12 Archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
@@ -60,6 +74,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
 ## Notes
 Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 
+- **Session 72 (step 21.1, coordinator):** Feature 12 designed from the user's answers (two fields `studio` ALL / `network` SERIES; lists with only TMDB's first pre-ticked; hideable like genres; detail-page names link to the library filter). Built as two more label kinds next to tags and genres.
 - **Session 71 (step 20.12, coordinator):** step 20 archived (description, checklist, notes 66 to 70, future feature 4).
 
 All notes (sessions 1 to 70) are in [progress-archive.md](archive/progress-archive.md).

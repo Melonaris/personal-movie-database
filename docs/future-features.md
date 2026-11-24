@@ -12,6 +12,8 @@ Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (onl
 
 ## 5. Studio / network
 
+**Planned as step 21** (plan.md Feature 12, 2026-11-24).
+
 TMDB `production_companies` (movies and series) and `networks` (series only). A list per entry, more like genres than like the composer.
 - **Noisy data:** TMDB lists every co-producer and financier; show only the first one or two, or let the user pick which to keep.
 - For series, the network (HBO, Netflix, ...) is often the more useful value.
