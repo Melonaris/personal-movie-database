@@ -134,7 +134,7 @@ Each with the recommended option first.
 - **Options:** (a) a full-build slot like `person-options`: `components/label-options` (stand-in renders nothing, the `.full` file a small "Hidden" toggle) beside each studio / network chip on the detail page, saving through a `.full` service (`PATCH /api/studios|networks/{id}`), then a reload of the entry; the same slot could later serve genres and tags; build check, both spec variants, `fileReplacements`. (b) Keep it API-only and say so in plan.md (21.11 hides by `curl`).
 - **Recommendation:** ask the user; (a) if hiding a studio is something to do from the app, since that was the point of "on its own". (a) must keep the normal build free of the slot's text and endpoint (`check-build.mjs`).
 - **Severity:** decision · **Size:** M (a) · **Model:** opus, high (normal / full separation)
-- Status: open; approved by the user (2026-11-24): option (a), a full-mode toggle in a `.full` slot like `person-options`
+- Status: done (55c26b2); approved by the user (2026-11-24): option (a), a full-mode toggle in a `.full` slot like `person-options`
 
 ---
 
