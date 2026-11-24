@@ -42,3 +42,10 @@ Show a link to the trailer on an entry.
 - **Frontend:** a "Watch trailer" link that opens YouTube in a new tab. No embedded player, so no third-party content loads on its own.
 - **No trailer:** many smaller or older titles have no videos on TMDB at all (checked: Heat has 17 videos, the small titles 615002 and 949983 have none). Some only have videos in other languages, only a teaser, or a YouTube video that was removed later. So the trailer is optional: no link shown when there is none (it's a `needs_input = false` field, so it never creates a task), a fallback to other languages, and the refresh screen can pick up a trailer added to TMDB later.
 - **Open decision:** store the key or load live (suggestion: store).
+
+## 4. Director — built in step 20
+**Built as plan.md → Feature 11 (step 20, 2026-11-24), which replaces this sketch where they differ:** a list of directors per movie and a list of creators per series (TMDB `created_by`), one shared `filmmaker` table, at most the first two TMDB candidates pre-ticked. Kept here for the history.
+
+One director per entry, taken from the same TMDB credits as the composer (crew member with job `Director`). Could follow Feature 6 (composer) almost 1:1: own table or a shared crew-person table, candidates on the TMDB preview, a difference on the comparison screen, filterable.
+- **Open question, series:** TMDB rarely has one director for a show (it changes per episode); it has `created_by`. Store the creator for series, or leave the field empty?
+- Widens the step 15 decision "only the composer, no other crew"; needs the user's agreement and a plan.md feature when picked.

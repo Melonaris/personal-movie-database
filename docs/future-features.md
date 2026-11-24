@@ -6,11 +6,7 @@ All of them follow the usual rules: [architecture.md](architecture.md), hidden m
 
 ---
 
-Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6; 3. the trailer, now plan.md Feature 7 (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
-
----
-
-Planned: 4. Director and creator, now plan.md Feature 11 and build-steps.md step 20 (moves to the archive when built).
+Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6; 3. the trailer, now plan.md Feature 7; 4. director and creator, now plan.md Feature 11 (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
 
 ---
 
