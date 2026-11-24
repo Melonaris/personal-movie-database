@@ -260,6 +260,30 @@ class TmdbStudioNetworkTest {
 	}
 
 	/**
+	 * Review R107: plan.md Feature 3, residual risk 6, through {@code tmdbStudioIds} / {@code tmdbNetworkIds}: the TMDB
+	 * id of a visible-flagged studio that only a hidden entry carries (or a network only a trashed entry carries) links
+	 * that row with its existing spelling, not TMDB's; no second row is created.
+	 */
+	@Test
+	void residualRisk6ATmdbStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryKeepsItsSpelling() throws Exception {
+		label("studio", SECRET + " warner", false, 174);
+		label("network", SECRET + " amc", false, 174);
+		created(full, movie(SECRET + " film").known("tmdbId", 949).with("hidden", true)
+			.with("tmdbStudioIds", List.of(174)));
+		UUID trashed = api.createId(full, breakingBad().with("tmdbNetworkIds", List.of(174)));
+		assertThat(api.delete(full, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+		assertThat(read(api.get(normal, "/api/studios"))).as("normal mode doesn't know them").isEmpty();
+		assertThat(read(api.get(normal, "/api/networks"))).isEmpty();
+
+		JsonNode heat = created(normal, heat().with("tmdbStudioIds", List.of(174)));
+		assertThat(heat.get("studios").findValuesAsString("name")).containsExactly(SECRET + " warner");
+		JsonNode bb = created(normal, breakingBad().with("tmdbNetworkIds", List.of(174)));
+		assertThat(bb.get("networks").findValuesAsString("name")).containsExactly(SECRET + " amc");
+		assertThat(jdbc.queryForObject("select count(*) from studio", Integer.class)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from network", Integer.class)).isEqualTo(1);
+	}
+
+	/**
 	 * The comparison screen (Feature 12 → "Screens"): {@code studio} / {@code network} differ when TMDB has candidates
 	 * and the entry's visible list is empty or has one that is none of them (by TMDB id, else by name ignoring case).
 	 */

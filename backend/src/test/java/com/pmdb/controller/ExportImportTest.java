@@ -1132,6 +1132,56 @@ class ExportImportTest {
 		assertThat(jdbc.queryForObject("select count(*) from network where hidden", Integer.class)).isEqualTo(2);
 	}
 
+	/**
+	 * Review R107: plan.md Feature 3, residual risks 4 and 6, through the import of studios and networks. A file studio
+	 * carrying the TMDB id of a hidden studio links that row silently (risk 4): the entry comes back without it. A file
+	 * name of a visible-flagged studio or network that only a hidden or trashed entry carries links that row and gives
+	 * its spelling (risk 6). Nothing beyond that is revealed: the answer and the entries never name the hidden one, and
+	 * no second row is created.
+	 */
+	@Test
+	void residualRisks4And6AnImportedStudioOrNetworkLinksAHiddenOneByIdAndGivesTheSpellingOfOneOnlyHiddenEntriesCarry()
+			throws Exception {
+		UUID hiddenStudio = UUID.randomUUID();
+		jdbc.update("insert into studio (id, name, hidden, tmdb_company_id) values (?, ?, true, 900)", hiddenStudio,
+				SECRET + " hidden studio");
+		String onlyHidden = SECRET + " only-hidden studio";
+		String onlyTrashed = SECRET + " only-trashed network";
+		api.createId(full, movie(SECRET + " movie").with("hidden", true).known("studio", List.of(onlyHidden)));
+		UUID trashed = api.createId(full, series("Trashed").known("network", List.of(onlyTrashed)));
+		assertThat(api.delete(full, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+
+		JsonNode file = fileV6(
+				"{\"type\":\"MOVIE\",\"title\":\"By id\",\"studios\":[{\"name\":\"Other spelling\",\"tmdbId\":900}]}",
+				"{\"type\":\"SERIES\",\"title\":\"By name\",\"studios\":[{\"name\":\"" + onlyHidden.toUpperCase()
+						+ "\"}],\"networks\":[{\"name\":\"" + onlyTrashed.toUpperCase() + "\"}]}");
+		MockHttpServletResponse r = post(normal, "/api/import", file);
+		assertThat(r.getStatus()).isEqualTo(200);
+		assertThat(r.getContentAsString()).doesNotContainIgnoringCase(SECRET);
+
+		// risk 4: the hidden row is linked, the entry shows no studio
+		assertThat(linked("studio", "By id")).containsExactly(SECRET + " hidden studio");
+		UUID byId = jdbc.queryForObject("select id from entry where title = 'By id'", UUID.class);
+		JsonNode byIdEntry = read(api.entry(normal, byId));
+		assertThat(byIdEntry.get("studios")).isEmpty();
+		assertThat(byIdEntry.toString()).doesNotContain(SECRET);
+		assertThat(jdbc.queryForObject("select count(*) from studio where tmdb_company_id = 900", Integer.class))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from studio where name = 'Other spelling'", Integer.class))
+			.as("no visible duplicate").isZero();
+
+		// risk 6: the existing spelling, the one row
+		UUID byName = jdbc.queryForObject("select id from entry where title = 'By name'", UUID.class);
+		JsonNode byNameEntry = read(api.entry(normal, byName));
+		assertThat(byNameEntry.get("studios").findValuesAsString("name")).containsExactly(onlyHidden);
+		assertThat(byNameEntry.get("networks").findValuesAsString("name")).containsExactly(onlyTrashed);
+		assertThat(jdbc.queryForObject("select count(*) from studio where lower(name) = ?", Integer.class, onlyHidden))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from network where lower(name) = ?", Integer.class, onlyTrashed))
+			.isEqualTo(1);
+		assertThat(export(normal).toString()).doesNotContain(SECRET + " hidden studio");
+	}
+
 	@Test
 	void badStudiosOrNetworksAreA400KeyedByPosition() throws Exception {
 		JsonNode bad = fileV6("{\"type\":\"MOVIE\",\"title\":\"x\",\"networks\":[{\"name\":\"HBO\"}]}",

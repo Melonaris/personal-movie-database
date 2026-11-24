@@ -326,7 +326,8 @@ class HiddenModeLeakTest {
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
 					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
 					+ "residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling,"
-					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId"),
+					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId,"
+					+ "com.pmdb.controller.TmdbStudioNetworkTest#residualRisk6ATmdbStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryKeepsItsSpelling"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
@@ -346,7 +347,8 @@ class HiddenModeLeakTest {
 					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries"),
 			Map.entry("POST /api/import",
 					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries,"
-							+ "com.pmdb.controller.ExportImportTest#studiosAndNetworksAreLinkedLikeGenresAndNeverToAHiddenOneInNormalMode"),
+							+ "com.pmdb.controller.ExportImportTest#studiosAndNetworksAreLinkedLikeGenresAndNeverToAHiddenOneInNormalMode,"
+							+ "com.pmdb.controller.ExportImportTest#residualRisks4And6AnImportedStudioOrNetworkLinksAHiddenOneByIdAndGivesTheSpellingOfOneOnlyHiddenEntriesCarry"),
 			Map.entry("POST /api/entries/{id}/watch-events",
 					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
 			Map.entry("PUT /api/entries/{id}/watch-events/{eventId}",
