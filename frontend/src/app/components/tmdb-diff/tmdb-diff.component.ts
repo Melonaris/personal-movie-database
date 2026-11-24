@@ -7,6 +7,7 @@ import { TmdbDiff, TmdbFilmmaker } from '../../models/tmdb.model';
 import { formatFieldValue } from '../../utils/field-format';
 import { fieldValueOf, known, MISSING, toEntryRequest } from '../../utils/field-values';
 import { seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
+import { alreadyNamed, candidatesOf, checkedOf, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 
@@ -110,46 +111,34 @@ export class TmdbDiffComponent {
         this.castChoice.set(NO_CAST_CHANGE);
         this.composerChoice.set(0);
         this.ticked.set({
-          director: startTicked(this.diff().tmdb.directors, this.diff().current.directors),
-          creator: startTicked(this.diff().tmdb.creators, this.diff().current.creators),
+          director: alreadyNamed(this.diff().tmdb.directors, this.diff().current.directors),
+          creator: alreadyNamed(this.diff().tmdb.creators, this.diff().current.creators),
         });
       });
     });
   }
 
   /** A director or creator row (step 20). */
-  protected listKey(key: string): boolean {
-    return key === 'director' || key === 'creator';
-  }
+  protected readonly listKey = isFilmmakerKey;
 
   /** TMDB's directors or creators of the row, in TMDB's order. */
   protected candidatesOf(key: string): TmdbFilmmaker[] {
-    return (key === 'director' ? this.diff().tmdb.directors : this.diff().tmdb.creators) ?? [];
+    return candidatesOf(this.diff().tmdb, key);
   }
 
   private tickedOf(key: string): TmdbFilmmaker[] {
-    const ticked = this.ticked()[key] ?? [];
-    return this.candidatesOf(key).filter((c) => c.tmdbPersonId !== undefined && ticked.includes(c.tmdbPersonId));
+    return tickedOf(this.candidatesOf(key), this.ticked()[key] ?? []);
   }
 
   protected isTicked(key: string, candidate: TmdbFilmmaker): boolean {
-    return candidate.tmdbPersonId !== undefined && (this.ticked()[key] ?? []).includes(candidate.tmdbPersonId);
+    return isTicked(candidate, this.ticked()[key] ?? []);
   }
 
   setTicked(key: string, candidate: TmdbFilmmaker, checked: boolean): void {
-    const id = candidate.tmdbPersonId;
-    if (id === undefined) {
-      return;
-    }
-    this.ticked.update((t) => {
-      const rest = (t[key] ?? []).filter((x) => x !== id);
-      return { ...t, [key]: checked ? [...rest, id] : rest };
-    });
+    this.ticked.update((t) => ({ ...t, [key]: toggled(t[key] ?? [], candidate, checked) }));
   }
 
-  protected checkboxEvent(event: Event): boolean {
-    return (event.target as HTMLInputElement).checked;
-  }
+  protected readonly checkedOf = checkedOf;
 
   protected chooseComposer(event: Event): void {
     this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
@@ -191,10 +180,7 @@ export class TmdbDiffComponent {
     // TMDB's directors or creators (step 20): the ticked ones by TMDB person id, replacing the list
     for (const key of ['director', 'creator'] as const) {
       if (values[key]) {
-        delete (request as Record<string, unknown>)[key === 'director' ? 'directors' : 'creators'];
-        request[key === 'director' ? 'tmdbDirectorIds' : 'tmdbCreatorIds'] = this.tickedOf(key).map(
-          (c) => c.tmdbPersonId!,
-        );
+        sendTicked(request, key, this.tickedOf(key));
       }
     }
     if (this.isSelected('seasons')) {
@@ -215,16 +201,3 @@ export class TmdbDiffComponent {
   }
 }
 
-/**
- * The candidates the comparison row starts with ticked (step 20): those the entry already names (by TMDB person id,
- * else by name ignoring case, like the backend's comparison), else the first two.
- */
-function startTicked(candidates: TmdbFilmmaker[] | undefined, mine: TmdbFilmmaker[] | undefined): number[] {
-  const list = (candidates ?? []).filter((c) => c.tmdbPersonId !== undefined);
-  const already = list.filter((c) =>
-    (mine ?? []).some((m) =>
-      m.tmdbPersonId !== undefined ? m.tmdbPersonId === c.tmdbPersonId : m.name.toLowerCase() === c.name.toLowerCase(),
-    ),
-  );
-  return (already.length ? already : list.slice(0, 2)).map((c) => c.tmdbPersonId!);
-}

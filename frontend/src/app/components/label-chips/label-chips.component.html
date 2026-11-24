@@ -48,6 +48,7 @@
       [attr.aria-controls]="expanded() ? id + '-list' : null"
       [attr.aria-activedescendant]="expanded() && active() >= 0 ? optionId(active()) : null"
       [value]="query()"
+      [placeholder]="names().length ? '' : placeholder()"
       (input)="onType($event)"
       (keydown)="onKeydown($event)"
       (blur)="close()"

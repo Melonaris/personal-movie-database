@@ -227,3 +227,24 @@ describe('LabelChipsComponent: reorderable (step 20, directors and creators)', (
     expect(el().querySelector('.chip-move')).toBeNull();
   });
 });
+
+describe('LabelChipsComponent: placeholder (step 20)', () => {
+  @Component({
+    imports: [LabelChipsComponent],
+    template: `<app-label-chips [field]="field" [(value)]="value" placeholder="Lana Wachowski, Lilly Wachowski" />`,
+  })
+  class PlaceholderHost {
+    readonly field = TAGS;
+    readonly value = signal<FieldValue>(MISSING);
+  }
+
+  it('shows the placeholder only while no name is chosen', async () => {
+    const fixture = TestBed.createComponent(PlaceholderHost);
+    await fixture.whenStable();
+    const input = () => (fixture.nativeElement as HTMLElement).querySelector('.chip-input') as HTMLInputElement;
+    expect(input().placeholder).toBe('Lana Wachowski, Lilly Wachowski');
+    fixture.componentInstance.value.set(known(['Someone']));
+    await fixture.whenStable();
+    expect(input().placeholder).toBe('');
+  });
+});

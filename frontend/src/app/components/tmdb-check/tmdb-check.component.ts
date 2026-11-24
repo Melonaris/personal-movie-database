@@ -27,6 +27,7 @@ import { formatFieldValue, inputText, validateFieldValue } from '../../utils/fie
 import { focusFirstError } from '../../utils/first-error-focus';
 import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
+import { candidatesOf, checkedOf, firstTwo, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
@@ -357,34 +358,24 @@ export class TmdbCheckComponent {
 
   /** TMDB's directors (movies) or creators (series) of the row (step 20), in TMDB's order. */
   protected candidatesOf(key: string): TmdbFilmmaker[] {
-    return (key === 'director' ? this.tmdb().directors : this.tmdb().creators) ?? [];
+    return candidatesOf(this.tmdb(), key);
   }
 
   /** The ticked candidates of the row, in TMDB's order. */
   private tickedOf(key: string): TmdbFilmmaker[] {
-    const ticked = this.ticked()[key] ?? [];
-    return this.candidatesOf(key).filter((c) => c.tmdbPersonId !== undefined && ticked.includes(c.tmdbPersonId));
+    return tickedOf(this.candidatesOf(key), this.ticked()[key] ?? []);
   }
 
   protected isTicked(key: string, candidate: TmdbFilmmaker): boolean {
-    return candidate.tmdbPersonId !== undefined && (this.ticked()[key] ?? []).includes(candidate.tmdbPersonId);
+    return isTicked(candidate, this.ticked()[key] ?? []);
   }
 
   setTicked(key: string, candidate: TmdbFilmmaker, checked: boolean): void {
-    const id = candidate.tmdbPersonId;
-    if (id === undefined) {
-      return;
-    }
-    this.ticked.update((t) => {
-      const rest = (t[key] ?? []).filter((x) => x !== id);
-      return { ...t, [key]: checked ? [...rest, id] : rest };
-    });
+    this.ticked.update((t) => ({ ...t, [key]: toggled(t[key] ?? [], candidate, checked) }));
     this.clearError(key);
   }
 
-  protected checkboxEvent(event: Event): boolean {
-    return (event.target as HTMLInputElement).checked;
-  }
+  protected readonly checkedOf = checkedOf;
 
   protected chooseComposer(event: Event): void {
     this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
@@ -436,11 +427,9 @@ export class TmdbCheckComponent {
     }
     // TMDB's directors or creators (step 20) by their TMDB person ids, the ticked ones in TMDB's order
     for (const row of this.rows().filter((r) => r.kind === 'reference-list' && r.applied)) {
-      const ids = this.tickedOf(row.field.key).map((c) => c.tmdbPersonId!);
-      const names = row.field.key === 'director' ? 'directors' : 'creators';
-      delete (request as Record<string, unknown>)[names];
-      if (ids.length) {
-        request[row.field.key === 'director' ? 'tmdbDirectorIds' : 'tmdbCreatorIds'] = ids;
+      const key = row.field.key;
+      if (isFilmmakerKey(key)) {
+        sendTicked(request, key, this.tickedOf(key));
       }
     }
     if (this.picks().length) {
@@ -454,14 +443,6 @@ export class TmdbCheckComponent {
     });
     return true;
   }
-}
-
-/** The TMDB person ids of the first two candidates (step 20: at most two are ticked by default). */
-function firstTwo(candidates: TmdbFilmmaker[] | undefined): number[] {
-  return (candidates ?? [])
-    .map((c) => c.tmdbPersonId)
-    .filter((id): id is number => id !== undefined)
-    .slice(0, 2);
 }
 
 function kindOf(field: FieldDef): RowKind {

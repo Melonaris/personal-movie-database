@@ -46,7 +46,7 @@
                         <input
                           type="checkbox"
                           [checked]="isTicked(row.key, c)"
-                          (change)="setTicked(row.key, c, checkboxEvent($event))"
+                          (change)="setTicked(row.key, c, checkedOf($event))"
                         />
                         {{ c.name }}
                       </label>

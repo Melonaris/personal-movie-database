@@ -71,7 +71,7 @@
                       <input
                         type="checkbox"
                         [checked]="isTicked(f.key, c)"
-                        (change)="setTicked(f.key, c, checkboxEvent($event))"
+                        (change)="setTicked(f.key, c, checkedOf($event))"
                       />
                       {{ c.name }}
                     </label>
@@ -83,6 +83,7 @@
                 [field]="f"
                 [inline]="true"
                 [reorderable]="true"
+                [placeholder]="row.placeholder"
                 [value]="valueFor(row)"
                 (valueChange)="setOwn(f.key, $event)"
                 [suggestions]="filmmakerSuggestions()"

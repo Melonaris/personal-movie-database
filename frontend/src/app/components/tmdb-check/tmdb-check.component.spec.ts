@@ -543,6 +543,10 @@ describe('TmdbCheckComponent: directors and creators (step 20)', () => {
     toggle('director')!.click();
     await stable();
     expect(boxes('director')).toEqual([]);
+    // review 20.10 finding 8: TMDB's names as the placeholder, like the other rows
+    expect((rowEl('director').querySelector('.chip-input') as HTMLInputElement).placeholder).toBe(
+      'Lana Wachowski, Lilly Wachowski, Third Person',
+    );
     cmp().setOwn('director', known(['Someone', 'Else']));
     await stable();
     expect(rowEl('director').querySelectorAll('.chip').length).toBe(2);

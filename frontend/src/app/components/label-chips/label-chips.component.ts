@@ -55,6 +55,8 @@ export class LabelChipsComponent {
   readonly inline = input(false);
   /** The order of the names matters (step 20, the `reference-list` widget): chips can be moved. */
   readonly reorderable = input(false);
+  /** Shown in the input while no name is chosen (the Check step: TMDB's names while its switch is off). */
+  readonly placeholder = input('');
   /** The typed text, debounced. */
   readonly search = output<string>();
 
