@@ -161,6 +161,20 @@ class HiddenModeLeakTest {
 		composer(SECRET + " composer", 2949, hiddenMovie);
 		composer("Trash-only composer", null, visibleTrashed);
 		composer("Elliot Goldenthal", 5581, visibleMovie);
+
+		// step 20: a director only the hidden movie names, a creator only the hidden series names, a director only a
+		// visible entry in the trash names (not secret, like the trash-only composer), and the visible movie's director
+		filmmaker(SECRET + " director", 2638, "entry_director", hiddenMovie);
+		filmmaker(SECRET + " creator", null, "entry_creator", hiddenSeries);
+		filmmaker("Trash-only director", null, "entry_director", visibleTrashed);
+		filmmaker("Michael Mann", 638, "entry_director", visibleMovie);
+	}
+
+	private UUID filmmaker(String name, Integer tmdbPersonId, String list, UUID entry) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		jdbc.update("insert into " + list + " values (?, ?, 0)", entry, id);
+		return id;
 	}
 
 	private UUID composer(String name, Integer tmdbPersonId, UUID entry) {
@@ -247,7 +261,7 @@ class HiddenModeLeakTest {
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
-				"/api/people/{id}/entries", "/api/people", "/api/composers");
+				"/api/people/{id}/entries", "/api/people", "/api/composers", "/api/filmmakers");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -279,10 +293,12 @@ class HiddenModeLeakTest {
 	 */
 	static final Map<String, String> WRITE_ENDPOINT_TESTS = TestSupplement.merged(Map.ofEntries(
 			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty," + ME
-					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling"),
+					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
+					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
-					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling"),
+					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
+					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
@@ -703,6 +719,51 @@ class HiddenModeLeakTest {
 		// control: a new name keeps the typed spelling
 		r = api.update(normal, other, EntryApi.body().known("composer", "Brand-New COMPOSER"));
 		assertThat(read(r).get("composer").asString()).isEqualTo("Brand-New COMPOSER");
+	}
+
+	/**
+	 * Step 20: residual risk 6 for directors and creators (plan.md → Feature 3, Feature 11). Names are unique ignoring
+	 * case and filmmakers have no hidden flag, so a typed name of a filmmaker only a hidden entry names links that row,
+	 * and the entry shows its existing spelling; never a second row, never an error.
+	 */
+	@Test
+	void residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling() throws Exception {
+		String director = SECRET + " director";
+		String creator = SECRET + " creator";
+		assertThat(read(api.get(normal, "/api/filmmakers?q=" + SECRET))).as("not offered").isEmpty();
+		MockHttpServletResponse r = api.create(normal,
+				movie("Typed director").known("director", List.of(director.toUpperCase(), "Someone New")));
+		assertThat(r.getStatus()).isEqualTo(201);
+		assertThat(read(r).get("directors").toString()).as("the existing spelling, not the typed one")
+			.isEqualTo("[\"" + director + "\",\"Someone New\"]");
+		// a creator only the hidden series names is the same row for a movie's director, and the update links it too
+		UUID other = api.createId(normal, series("Other"));
+		r = api.update(normal, other, EntryApi.body().known("creator", List.of("  " + creator.toUpperCase() + " ")));
+		assertThat(r.getStatus()).isEqualTo(200);
+		assertThat(read(r).get("creators").toString()).isEqualTo("[\"" + creator + "\"]");
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker where lower(name) in (?, ?)", Integer.class,
+				director, creator))
+			.isEqualTo(2);
+		// control: a new name keeps the typed spelling
+		r = api.update(normal, other, EntryApi.body().known("creator", List.of("Brand-New CREATOR")));
+		assertThat(read(r).get("creators").toString()).isEqualTo("[\"Brand-New CREATOR\"]");
+	}
+
+	/**
+	 * Step 20: a director or creator only hidden or trashed entries name doesn't exist in normal mode: not in the
+	 * suggestions (search: see the step 20 search test below).
+	 */
+	@Test
+	void filmmakersOnlyHiddenOrTrashedEntriesNameNeverShowInNormalMode() throws Exception {
+		assertThat(read(api.get(normal, "/api/filmmakers")).findValuesAsString("name")).containsExactly("Michael Mann");
+		assertThat(read(api.get(normal, "/api/filmmakers?q=director"))).isEmpty();
+		assertThat(read(api.get(normal, "/api/filmmakers?q=creator"))).isEmpty();
+		assertThat(read(api.get(full, "/api/filmmakers")).findValuesAsString("name")).containsExactly("Michael Mann",
+				"Trash-only director", SECRET + " creator", SECRET + " director");
+		// the visible movie shows its director; the hidden ones are only in full mode
+		assertThat(read(api.entry(normal, visibleMovie)).get("directors").toString()).isEqualTo("[\"Michael Mann\"]");
+		assertThat(read(api.entry(full, hiddenSeries)).get("creators").toString()).isEqualTo("[\"" + SECRET
+				+ " creator\"]");
 	}
 
 	/**

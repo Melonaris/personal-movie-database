@@ -40,7 +40,7 @@ import org.springframework.stereotype.Service;
  * field without an accessor (or the other way round) stops the app.
  * <p>
  * Tags and genres are validated here, but written by {@link LabelService}, which keeps hidden links; the composer
- * (step 15) likewise by {@link ComposerService}. Computed fields
+ * (step 15) likewise by {@link ComposerService}, directors and creators (step 20) by {@link FilmmakerService}. Computed fields
  * are read from {@link ComputedValues} and are never written. {@code fullAccess=false} means normal mode:
  * full-access-only fields (the {@code hidden} flag) behave as if they didn't exist.
  */
@@ -271,13 +271,12 @@ public class FieldStateService {
 	}
 
 	/**
-	 * Directors and creators (step 20): never unknown. Written by {@link FilmmakerService}.
+	 * Directors and creators (step 20): the name rules of {@link FilmmakerService#validate} (never unknown, names or
+	 * TMDB ids, lengths, at most 20). Written by {@link FilmmakerService}.
 	 */
 	private static void validateFilmmakers(FieldMetadata f, EntryInput input, boolean unknown,
 			Map<String, String> errors) {
-		if (unknown) {
-			errors.put(f.key(), f.label() + " can't be unknown; leave it empty instead");
-		}
+		FilmmakerService.validate(f.key(), f.label(), input, unknown, errors);
 	}
 
 	private <T> Runnable prepareColumn(Entry e, FieldMetadata f, Column<T> c, EntryInput input, boolean unknown,

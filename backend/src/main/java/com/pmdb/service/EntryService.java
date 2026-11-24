@@ -7,6 +7,7 @@ import com.pmdb.model.ComputedValues;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.FilmmakerPick;
 import com.pmdb.model.ResolvedRole;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
@@ -43,7 +44,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Entry create, read, update and list. Every write goes through {@link FieldStateService} (column fields) and
- * {@link LabelService} (tags and genres) and {@link ComposerService} (the composer), so field states stay consistent. In normal mode {@code hidden} is never
+ * {@link LabelService} (tags and genres), {@link ComposerService} (the composer) and {@link FilmmakerService}
+ * (directors and creators, step 20), so field states stay consistent. In normal mode {@code hidden} is never
  * read, written or mentioned; hidden entries are reported as not found.
  */
 @Service
@@ -67,12 +69,15 @@ public class EntryService {
 
 	private final ComposerService composers;
 
+	private final FilmmakerService filmmakers;
+
 	private final WatchthroughRepository watchthroughs;
 
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
 			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
-			ComposerService composers, WatchthroughRepository watchthroughs) {
+			ComposerService composers, FilmmakerService filmmakers, WatchthroughRepository watchthroughs) {
 		this.composers = composers;
+		this.filmmakers = filmmakers;
 		this.watchthroughs = watchthroughs;
 		this.entries = entries;
 		this.fieldStates = fieldStates;
@@ -159,10 +164,12 @@ public class EntryService {
 		// the picked roles, resolved against the TMDB title of the request (writes nothing)
 		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
 		Optional<ComposerPick> composer = composers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
+		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
 			composer.ifPresent(pick -> composers.apply(ctx, entry, pick));
+			filmmakers.apply(ctx, entry, lists);
 			Map<String, FieldState> states = fieldStates.states(entry, labels.visibleTags(ctx, entry),
 					labels.visibleGenres(ctx, entry), ComputedValues.NONE, full);
 			for (FieldMetadata f : fieldStates.missingInput(entry.getType(), states, full)) {
@@ -193,12 +200,14 @@ public class EntryService {
 		Integer tmdbId = input.mentions("tmdbId") ? input.tmdbId() : entry.getTmdbId();
 		List<ResolvedRole> roles = cast.resolve(ctx, entry.getType(), tmdbId, input.addCast(), errors);
 		Optional<ComposerPick> composer = composers.resolve(ctx, entry.getType(), tmdbId, input, errors);
+		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, entry.getType(), tmdbId, input, errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
 		columns.run();
 		labels.apply(ctx, entry, input);
 		composer.ifPresent(pick -> composers.apply(ctx, entry, pick));
+		filmmakers.apply(ctx, entry, lists);
 		applySeasons(ctx, entry, input);
 		// the comparison screen's unticked attached roles go first, so the same save can tick another one
 		cast.detach(ctx, entry, input.removeCast());

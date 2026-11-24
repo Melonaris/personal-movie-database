@@ -76,6 +76,8 @@ public class EntryApi {
 			return switch (key) {
 				case "tag" -> "tags";
 				case "genre" -> "genres";
+				case "director" -> "directors";
+				case "creator" -> "creators";
 				default -> key;
 			};
 		}

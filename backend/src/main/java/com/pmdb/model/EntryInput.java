@@ -19,7 +19,10 @@ import java.util.UUID;
  * (null when absent) are TMDB genre ids of the entry's TMDB title, resolved to genres by {@code tmdb_genre_id}; either
  * of them present puts {@code genre} into {@code present}. {@code composer} (step 15) is a composer name to link or create
  * (blank or null clears it) and {@code tmdbComposerId} a TMDB composer of the entry's TMDB title; either of them present
- * puts {@code composer} into {@code present}. {@code trailer} (step 16) is a YouTube link or key as sent (the field
+ * puts {@code composer} into {@code present}. {@code directors} / {@code creators} (step 20) are lists of names to link
+ * or create, in order (null or empty clears the list), {@code tmdbDirectorIds} / {@code tmdbCreatorIds} (null when
+ * absent) TMDB person ids of the entry's TMDB title's directors / creators; either of a pair present puts
+ * {@code director} / {@code creator} into {@code present}. {@code trailer} (step 16) is a YouTube link or key as sent (the field
  * state service turns it into the key). {@code seasons} (series
  * only) replace the series' seasons when {@code present} contains {@code seasons}. {@code addCast} (step 13; null or
  * empty when absent; no field key, not in {@code present}) are roles picked from the TMDB cast of the entry's TMDB
@@ -30,7 +33,9 @@ import java.util.UUID;
  */
 public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
 		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		Integer rating, String trailer, String composer, Integer tmdbComposerId, List<String> tags, List<String> genres, List<Integer> tmdbGenreIds, List<SeasonInfo> seasons,
+		Integer rating, String trailer, String composer, Integer tmdbComposerId, List<String> directors,
+		List<Integer> tmdbDirectorIds, List<String> creators, List<Integer> tmdbCreatorIds, List<String> tags,
+		List<String> genres, List<Integer> tmdbGenreIds, List<SeasonInfo> seasons,
 		List<CastPick> addCast, List<UUID> removeCast, Set<String> unknownFields, Boolean hidden, Set<String> present) {
 
 	/** The key {@code present} carries when the request contained {@code seasons} (no field key). */
@@ -40,6 +45,12 @@ public record EntryInput(EntryType type, EntryStatus status, String title, Strin
 		unknownFields = unknownFields == null ? Set.of() : Set.copyOf(unknownFields);
 		present = present == null ? Set.of() : Set.copyOf(present);
 		tmdbGenreIds = tmdbGenreIds == null ? null : List.copyOf(tmdbGenreIds);
+		directors = directors == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(directors));
+		creators = creators == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(creators));
+		tmdbDirectorIds = tmdbDirectorIds == null ? null
+				: java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tmdbDirectorIds));
+		tmdbCreatorIds = tmdbCreatorIds == null ? null
+				: java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tmdbCreatorIds));
 		addCast = addCast == null ? List.of() : List.copyOf(addCast);
 		removeCast = removeCast == null ? List.of() : List.copyOf(removeCast);
 	}

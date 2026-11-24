@@ -81,6 +81,8 @@ final class Inputs {
 				(String) values.get("posterPath"), (Integer) values.get("tmdbId"),
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
 				(Integer) values.get("rating"), (String) values.get("trailer"), (String) values.get("composer"), (Integer) values.get("tmdbComposerId"),
+				(List<String>) values.get("director"), (List<Integer>) values.get("tmdbDirectorIds"),
+				(List<String>) values.get("creator"), (List<Integer>) values.get("tmdbCreatorIds"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
 				(List<Integer>) values.get("tmdbGenreIds"), null, addCast, removeCast, unknown, hidden,
 				present);

@@ -34,6 +34,11 @@ import java.util.UUID;
  * <li>{@code tmdbGenreIds}: TMDB genre ids (of the entry's TMDB title) to apply, resolved by the server to the genre
  * with that {@code tmdb_genre_id} (created with it if there is none). Like {@code genres} it sets field
  * {@code genre}; when both are present, the entry gets the union. Needs the entry's {@code tmdbId}.</li>
+ * <li>{@code directors} / {@code creators} (step 20): a movie's directors, a series' creators, as names in order (at
+ * most 20, each 1 to 300 characters after trimming; the same name twice ignoring case counts once); a present list
+ * replaces the whole list, null or empty clears it. {@code tmdbDirectorIds} / {@code tmdbCreatorIds}: TMDB person ids
+ * of the entry's TMDB title's candidates instead (not both for one field). Field keys {@code director} /
+ * {@code creator}.</li>
  * <li>{@code seasons}: series only; replaces all seasons of the series (null or empty removes them). Not a field:
  * {@code seasonCount} and {@code totalEpisodes} are computed from them.</li>
  * <li>{@code addCast} (step 13): roles picked from the TMDB cast of the entry's TMDB title
@@ -92,6 +97,18 @@ public class EntryRequest {
 	/** step 15: TMDB's person id of one of the entry's TMDB title's composers */
 	@Min(value = 1, message = "must be at least 1")
 	private Integer tmdbComposerId;
+
+	/** step 20: a movie's directors, names in order (linked ignoring case or created; null or empty clears them) */
+	private List<String> directors;
+
+	/** step 20: TMDB person ids of directors of the entry's TMDB title, in order */
+	private List<@NotNull(message = "must only contain TMDB person ids") @Min(value = 1, message = "must only contain TMDB person ids") Integer> tmdbDirectorIds;
+
+	/** step 20: a series' creators, names in order, like {@code directors} */
+	private List<String> creators;
+
+	/** step 20: TMDB person ids of creators of the entry's TMDB title, in order */
+	private List<@NotNull(message = "must only contain TMDB person ids") @Min(value = 1, message = "must only contain TMDB person ids") Integer> tmdbCreatorIds;
 
 	private List<String> tags;
 
@@ -246,6 +263,44 @@ public class EntryRequest {
 	public void setTmdbComposerId(Integer tmdbComposerId) {
 		this.tmdbComposerId = tmdbComposerId;
 		present("composer");
+	}
+
+	public List<String> getDirectors() {
+		return directors;
+	}
+
+	public void setDirectors(List<String> directors) {
+		this.directors = directors;
+		present("director");
+	}
+
+	public List<Integer> getTmdbDirectorIds() {
+		return tmdbDirectorIds;
+	}
+
+	/** Like {@code directors}, it puts the field key {@code director} into the present fields; null counts as empty. */
+	public void setTmdbDirectorIds(List<Integer> tmdbDirectorIds) {
+		this.tmdbDirectorIds = tmdbDirectorIds == null ? List.of() : tmdbDirectorIds;
+		present("director");
+	}
+
+	public List<String> getCreators() {
+		return creators;
+	}
+
+	public void setCreators(List<String> creators) {
+		this.creators = creators;
+		present("creator");
+	}
+
+	public List<Integer> getTmdbCreatorIds() {
+		return tmdbCreatorIds;
+	}
+
+	/** Like {@code creators}, it puts the field key {@code creator} into the present fields; null counts as empty. */
+	public void setTmdbCreatorIds(List<Integer> tmdbCreatorIds) {
+		this.tmdbCreatorIds = tmdbCreatorIds == null ? List.of() : tmdbCreatorIds;
+		present("creator");
 	}
 
 	public List<String> getTags() {
