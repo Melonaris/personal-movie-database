@@ -67,7 +67,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** three normal-mode paths are untested: (a) an import file whose studio carries the TMDB id of a hidden studio (links it, the entry shows none: risk 4); (b) an import file or `tmdbStudioIds` naming the TMDB id of a visible-flagged studio only hidden or trashed entries carry (linked with its existing spelling: risk 6); (c) an imported name of such a studio (risk 6). The genres have all three (`ExportImportTest.residualRisk6AnImportedNameOnlyAHiddenEntryUsesGetsItsExistingSpelling`, `TmdbGenreLinkingTest.residualRisk6ATmdbGenreOnlyAHiddenEntryUsesKeepsItsSpelling`). The code is right today; the risks are accepted on the condition that nothing beyond them is revealed, which only a test keeps true.
 - **Fix:** one test in `ExportImportTest` for (a) and (c) (no `SECRET` in the import answer or the entry, the hidden row linked, `count(*)` of the name stays 1), one in `TmdbStudioNetworkTest` for (b); list the import one under `POST /api/import` in `HiddenModeLeakTest.WRITE_ENDPOINT_TESTS`; name them in R103's risk texts.
 - **Severity:** test · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (641b933)
 
 ---
 
