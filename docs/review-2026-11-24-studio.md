@@ -80,7 +80,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** every rule of the two kinds exists twice in the layer that guards hidden data; a fix to one (e.g. the ordering of `findNamed`) can miss the other, and a third kind would copy it again.
 - **Fix:** `@MappedSuperclass` `CompanyLabelEntity` (id, `tmdbId`, name, hidden, createdAt, the accessors) with `@AttributeOverride(name = "tmdbId", column = @Column(name = "tmdb_company_id"))` / `"tmdb_network_id"` on the two entities; `@NoRepositoryBean interface CompanyLabelRepository<L extends CompanyLabelEntity>` with today's default methods, the derived `findByTmdbId` / `findFirstByNameIgnoreCaseAndHiddenOrderByTmdbIdAscIdAsc`, and two abstract hooks `visibleTo(ctx)` / `hiddenFrom(ctx)` that the two interfaces implement with `studioVisibleTo` / `studioHiddenFrom` (one line each). ArchUnit: callers that use the `StudioRepository` / `NetworkRepository` type keep their target owner, so today's keys still match; add `CompanyLabelRepository` to `GUARDED_REPOSITORIES` and `CompanyLabelRepository.findForLinking` to `LINK_ONLY_CALLERS` (only `LabelService`), so a call through the base type is caught as well, and plant one such call in a throwaway check to see the rule fail. `CompanyKind` can then hold the repository instead of three lambdas. Genres stay as they are unless R112 is taken (their attribute is `tmdbGenreId`).
 - **Severity:** cleanup · **Size:** M · **Decision:** no
-- Status: open
+- Status: won't fix (the user chose waves 1 and 2 only, 2026-11-24)
 
 ---
 
@@ -93,14 +93,14 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** the same six functions twice; they differ only in the id accessor (`tmdbId` / `tmdbPersonId`), the default count (1 / 2) and the request property names.
 - **Fix:** one `utils/candidate-ticks.ts` with a small descriptor per field key (`{ idOf, defaultCount, names, ids }`) for `director`, `creator`, `studio`, `network`, and functions taking it (`defaultTicks`, `alreadyHad`, `tickedIn`, `toggled`, `send`); the two components keep one ticked map and one set of wrappers for both kinds. The two spec files merge into one with the cases of both (three candidates → only the first studio, the first two directors; none → nothing).
 - **Severity:** cleanup · **Size:** M · **Decision:** no
-- Status: open
+- Status: won't fix (the user chose waves 1 and 2 only, 2026-11-24)
 
 ### R110: Every label kind is another input pair and another ternary in the form, the Check step and the pages
 - **Where:** `components/entry-form/entry-form.component.ts` 87–95 (four `*Labels` and four `*Suggestions` inputs), 117–136 (`labelsFor`, `suggestionsFor`, `kindFor` as chained ternaries, line 119 one 150-character line); `components/tmdb-check/tmdb-check.component.ts` 136–137, 424–446 (`chipSuggestions`, the kind in `searchLabels`); `pages/detail/detail.page.html` 20–25; `pages/add/add.page.html` 104–107 and 147–150; `pages/list/list.page.ts` 424–433; `utils/field-values.ts` 41–59 already has `LabelKey`, `isLabelKey` and `labelsOf`.
 - **What's wrong:** step 21 added the fourth pair of inputs to `entry-form` and `tmdb-check` and a branch to each lookup; `kindFor` re-implements `isLabelKey`, `labelsFor` re-implements `labelsOf` for the form's inputs.
 - **Fix:** `entry-form` takes `labels: Partial<Record<LabelKey, Label[]>>` (the detail page passes them from the entry with `labelsOf`) and both components take `suggestions: Partial<Record<LabelKind, Label[]>>` (the pages build it once from `labelSuggestions`); `kindFor` becomes `isLabelKey(key) ? key : 'tag'`; `list.page.onLabelSearch` maps the field key with one lookup table. Specs of the form, the Check step and the three pages follow.
 - **Severity:** cleanup · **Size:** M · **Decision:** no
-- Status: open
+- Status: won't fix (the user chose waves 1 and 2 only, 2026-11-24)
 
 ---
 
@@ -112,7 +112,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Where:** `backend/src/test/java/com/pmdb/HiddenModeLeakTest.java` 192, `controller/ExportImportTest.java` 163, `controller/TmdbStudioNetworkTest.java` 67, `repository/VisibilitySpecsTest.java` 162, `SchemaTest.java` 340, `service/SearchServiceTest.java` 279 (`companyLabel` / `label`, the same `insert into <table> (id, name, hidden, <id column>)` plus `insert into entry_<table>`).
 - **Fix:** one public static `companyLabel(JdbcTemplate, table, name, hidden, tmdbId, UUID... entries)` in `controller/TestData` (already shared by these tests for `wipe`); the six callers use it.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: won't fix (the user chose waves 1 and 2 only, 2026-11-24)
 
 ---
 
@@ -126,7 +126,7 @@ Each with the recommended option first.
 - **Options:** (a) `Genre` implements a `TmdbLabel` interface (`getTmdbId` / `setTmdbId` delegating to `tmdbGenreId`; `CompanyLabel` extends it), `CompanyKind` gets a flag `addsHiddenTitleOnes` (true for genres) and a genre kind; `setGenres`, `tmdbGenres`, `genreFor` and `importedGenre` go; residual-risk Javadoc moves to the kind. Covered by `TmdbGenreLinkingTest`, `HiddenModeLeakTest`, `ExportImportTest` (all must stay green unchanged). (b) Leave it: genres are the step 3 / 10 hidden-mode reference and the copy is about 60 lines.
 - **Recommendation:** (a) after R108 (the repository base makes the kinds plain data), else (b).
 - **Severity:** decision · **Size:** M · **Model:** opus, high
-- Status: open
+- Status: won't fix (the user chose waves 1 and 2 only, 2026-11-24)
 
 ### R113: Studios and networks can only be hidden through the API
 - **Where:** plan.md Feature 12 → Decisions ("A studio or network can be **hidden on its own**, like genres and actors (full mode only)"), "As built" → "Hiding in the UI"; build-steps 21.8 ("the full-mode hide toggle and icon in the `.full` files where the genres' are"), 21.11 ("hide one in full mode"); actors have their toggle in `components/person-options/*.full.*` (entry page cast, person page).
@@ -134,7 +134,7 @@ Each with the recommended option first.
 - **Options:** (a) a full-build slot like `person-options`: `components/label-options` (stand-in renders nothing, the `.full` file a small "Hidden" toggle) beside each studio / network chip on the detail page, saving through a `.full` service (`PATCH /api/studios|networks/{id}`), then a reload of the entry; the same slot could later serve genres and tags; build check, both spec variants, `fileReplacements`. (b) Keep it API-only and say so in plan.md (21.11 hides by `curl`).
 - **Recommendation:** ask the user; (a) if hiding a studio is something to do from the app, since that was the point of "on its own". (a) must keep the normal build free of the slot's text and endpoint (`check-build.mjs`).
 - **Severity:** decision · **Size:** M (a) · **Model:** opus, high (normal / full separation)
-- Status: open
+- Status: open; approved by the user (2026-11-24): option (a), a full-mode toggle in a `.full` slot like `person-options`
 
 ---
 
