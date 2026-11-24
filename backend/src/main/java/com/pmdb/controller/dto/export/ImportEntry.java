@@ -18,11 +18,13 @@ import java.util.Set;
  * and the title is optional; the value rules are checked by the import service with the field rules of a create.
  * {@code hidden} (of the entry, and of a label) is kept as the raw JSON value and only interpreted for a full session,
  * like in the entry request: in normal mode any value, even a malformed one, is ignored like an unknown property.
+ * {@code directors} / {@code creators} (step 20, file version 5) are ids of the file's {@code filmmakers}, in order.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ImportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, String trailer, String composer, Instant createdAt, Object hidden,
+		SeriesStatus seriesStatus, Integer rating, String trailer, String composer, List<String> directors,
+		List<String> creators, Instant createdAt, Object hidden,
 		List<@NotNull(message = "must not be null") @Valid ImportLabel> tags, List<@NotNull(message = "must not be null") @Valid ImportLabel> genres, Set<@NotBlank(message = "must only contain field keys") String> unknownFields,
 		List<@NotNull(message = "must not be null") @Valid SeasonDto> seasons, List<@NotNull(message = "must not be null") @Valid ImportWatchEvent> watchEvents,
 		List<@NotNull(message = "must not be null") @Valid ImportWatchthrough> watchthroughs,

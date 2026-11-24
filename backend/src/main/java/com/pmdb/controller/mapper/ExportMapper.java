@@ -2,6 +2,7 @@ package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.export.ExportComposer;
+import com.pmdb.controller.dto.export.ExportFilmmaker;
 import com.pmdb.controller.dto.export.ExportEntry;
 import com.pmdb.controller.dto.export.ExportEntryView;
 import com.pmdb.controller.dto.export.ExportLabel;
@@ -20,6 +21,7 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Composer;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
 import com.pmdb.model.entity.Person;
@@ -43,6 +45,7 @@ public interface ExportMapper {
 	default ExportResponse toResponse(SessionContext ctx, ExportedData data, Instant exportedAt) {
 		return new ExportResponse(ExportResponse.VERSION, exportedAt,
 				data.people().stream().map(p -> toPersonView(ctx, p)).toList(), toComposers(data.composers()),
+				toFilmmakers(data.filmmakers()),
 				data.entries().stream().map(e -> toView(ctx, e)).toList());
 	}
 
@@ -55,6 +58,9 @@ public interface ExportMapper {
 
 	/** Step 15: one shape for both modes (composers have no hidden flag). */
 	List<ExportComposer> toComposers(List<Composer> composers);
+
+	/** Step 20: one shape for both modes (filmmakers have no hidden flag). */
+	List<ExportFilmmaker> toFilmmakers(List<Filmmaker> filmmakers);
 
 	FullExportPerson toFullPerson(Person person);
 
@@ -74,6 +80,8 @@ public interface ExportMapper {
 	@Mapping(target = "genres", source = "genres")
 	@Mapping(target = "cast", source = "cast")
 	@Mapping(target = "composer", source = "composer")
+	@Mapping(target = "directors", source = "directors")
+	@Mapping(target = "creators", source = "creators")
 	ExportEntry toNormal(ExportedEntry entry);
 
 	@Mapping(target = ".", source = "entry")
@@ -82,6 +90,8 @@ public interface ExportMapper {
 	@Mapping(target = "genres", source = "genres")
 	@Mapping(target = "cast", source = "cast")
 	@Mapping(target = "composer", source = "composer")
+	@Mapping(target = "directors", source = "directors")
+	@Mapping(target = "creators", source = "creators")
 	FullExportEntry toFull(ExportedEntry entry);
 
 	default ExportLabel toLabel(Label label) {

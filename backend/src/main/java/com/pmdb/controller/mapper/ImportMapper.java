@@ -13,6 +13,7 @@ import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportFile;
 import com.pmdb.model.ImportedComposer;
+import com.pmdb.model.ImportedFilmmaker;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.ImportedPerson;
@@ -67,7 +68,12 @@ public abstract class ImportMapper {
 					.stream()
 					.map(c -> c == null ? null : new ImportedComposer(c.id(), c.name(), c.tmdbPersonId()))
 					.toList();
-		return new ImportFile(people, composers, entries);
+		List<ImportedFilmmaker> filmmakers = request.filmmakers() == null ? List.of()
+				: request.filmmakers()
+					.stream()
+					.map(f -> f == null ? null : new ImportedFilmmaker(f.id(), f.name(), f.tmdbPersonId()))
+					.toList();
+		return new ImportFile(people, composers, filmmakers, entries);
 	}
 
 	/** The preview in the session's shape: the duplicates carry no {@code hidden} property in normal mode. */
@@ -115,6 +121,13 @@ public abstract class ImportMapper {
 		addIfGiven(present, "seriesStatus", e.seriesStatus());
 		addIfGiven(present, "rating", e.rating());
 		addIfGiven(present, "trailer", e.trailer());
+		// step 20: a list the file gives puts its field into present, so a series' directors are "does not apply"
+		if (e.directors() != null && !e.directors().isEmpty()) {
+			present.add("director");
+		}
+		if (e.creators() != null && !e.creators().isEmpty()) {
+			present.add("creator");
+		}
 		List<SeasonInfo> seasons = e.seasons() == null ? List.of() : e.seasons().stream().map(this::toSeason).toList();
 		if (!seasons.isEmpty()) {
 			present.add(EntryInput.SEASONS);
@@ -132,7 +145,7 @@ public abstract class ImportMapper {
 							.map(r -> new ImportedEntry.Role(r.person(), r.character(), Boolean.TRUE.equals(r.voice()),
 									r.order(), r.episodeCount()))
 							.toList(),
-				e.composer());
+				e.composer(), e.directors(), e.creators());
 	}
 
 	private static void addIfGiven(Set<String> present, String key, Object value) {

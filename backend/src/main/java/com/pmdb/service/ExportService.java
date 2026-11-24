@@ -11,6 +11,8 @@ import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.ComposerRepository;
+import com.pmdb.repository.FilmmakerRepository;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
@@ -51,10 +53,13 @@ public class ExportService {
 
 	private final ComposerRepository composers;
 
+	private final FilmmakerRepository filmmakers;
+
 	public ExportService(EntryRepository entries, LabelService labels, SeriesSeasonRepository seasons,
 			WatchEventRepository watchEvents, WatchthroughRepository watchthroughs, PersonRepository people,
-			CastRoleRepository roles, ComposerRepository composers) {
+			CastRoleRepository roles, ComposerRepository composers, FilmmakerRepository filmmakers) {
 		this.composers = composers;
+		this.filmmakers = filmmakers;
 		this.entries = entries;
 		this.labels = labels;
 		this.seasons = seasons;
@@ -80,10 +85,17 @@ public class ExportService {
 			.map(e -> new ExportedEntry(e, e.getUnknownFields(), labels.visibleTags(ctx, e), labels.visibleGenres(ctx, e),
 					seasonInfos(seasonsByEntry.getOrDefault(e.getId(), List.of())),
 					eventsByEntry.getOrDefault(e.getId(), List.of()), throughsByEntry.getOrDefault(e.getId(), List.of()),
-					castByEntry.getOrDefault(e.getId(), List.of()), e.getComposer() == null ? null : e.getComposer().getId()))
+					castByEntry.getOrDefault(e.getId(), List.of()), e.getComposer() == null ? null : e.getComposer().getId(),
+					ids(e.getDirectors()), ids(e.getCreators())))
 			.toList();
-		// step 15: normal mode exactly the composers of the exported entries, full mode every composer (also unused)
-		return new ExportedData(people.findAllVisible(ctx), composers.findAllVisible(ctx), exported);
+		// step 15: normal mode exactly the composers of the exported entries, full mode every composer (also unused);
+		// step 20: the same for the directors and creators
+		return new ExportedData(people.findAllVisible(ctx), composers.findAllVisible(ctx),
+				filmmakers.findAllVisible(ctx), exported);
+	}
+
+	private static List<UUID> ids(List<Filmmaker> list) {
+		return list.stream().map(Filmmaker::getId).toList();
 	}
 
 	private static List<SeasonInfo> seasonInfos(List<SeriesSeason> rows) {

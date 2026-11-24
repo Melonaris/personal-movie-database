@@ -4,6 +4,7 @@ import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportFile;
 import com.pmdb.model.ImportedComposer;
+import com.pmdb.model.ImportedFilmmaker;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportResult;
 import com.pmdb.model.ImportedEntry;
@@ -13,6 +14,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Composer;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SeriesSeason;
@@ -78,11 +80,14 @@ public class ImportService {
 
 	private final ComposerService composers;
 
+	private final FilmmakerService filmmakers;
+
 	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
 			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
 			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles,
-			ComposerService composers) {
+			ComposerService composers, FilmmakerService filmmakers) {
 		this.composers = composers;
+		this.filmmakers = filmmakers;
 		this.entryService = entryService;
 		this.entries = entries;
 		this.fieldStates = fieldStates;
@@ -124,11 +129,13 @@ public class ImportService {
 		List<ImportedEntry> file = importFile.entries();
 		Map<String, Person> actors = createPeople(ctx, importFile.people(), actorsToCreate(file, skip));
 		Map<String, Composer> fileComposers = linkComposers(ctx, importFile.composers(), composersOnlySkipped(file, skip));
+		Map<String, Filmmaker> fileFilmmakers = linkFilmmakers(ctx, importFile.filmmakers(),
+				filmmakersOnlySkipped(file, skip));
 		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		int imported = 0;
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
-				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors, fileComposers);
+				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors, fileComposers, fileFilmmakers);
 				imported++;
 			}
 		}
@@ -148,6 +155,7 @@ public class ImportService {
 		Map<String, String> errors = new LinkedHashMap<>();
 		Set<String> actorIds = validatePeople(importFile.people(), errors);
 		Set<String> composerIds = validateComposers(importFile.composers(), errors);
+		Set<String> filmmakerIds = validateFilmmakers(importFile.filmmakers(), errors);
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
 				String prefix = "entries[" + i + "].";
@@ -155,6 +163,7 @@ public class ImportService {
 				if (e.composer() != null && !composerIds.contains(e.composer())) {
 					errors.put(prefix + "composer", "is not a composer of the file");
 				}
+				validateLists(e, filmmakerIds).forEach((key, message) -> errors.put(prefix + key, message));
 				validate(ctx, e, actorIds).forEach((key, message) -> errors.put(prefix + key, message));
 			}
 		}
@@ -238,6 +247,54 @@ public class ImportService {
 			}
 		}
 		return ids;
+	}
+
+	/** The file's directors and creators (step 20, the composers' rules); returns their ids. */
+	private static Set<String> validateFilmmakers(List<ImportedFilmmaker> list, Map<String, String> errors) {
+		Set<String> ids = new HashSet<>();
+		for (int i = 0; i < list.size(); i++) {
+			ImportedFilmmaker f = list.get(i);
+			String prefix = "filmmakers[" + i + "].";
+			if (f == null) {
+				errors.put("filmmakers[" + i + "]", "must not be null");
+				continue;
+			}
+			if (f.id() == null || f.id().isBlank()) {
+				errors.put(prefix + "id", "is required");
+			}
+			else if (!ids.add(f.id())) {
+				errors.put(prefix + "id", "is used by another filmmaker of the file");
+			}
+			String name = f.name() == null ? "" : f.name().strip();
+			if (name.isEmpty() || name.length() > Filmmaker.MAX_NAME) {
+				errors.put(prefix + "name", "must be 1 to " + Filmmaker.MAX_NAME + " characters");
+			}
+			if (f.tmdbPersonId() != null && f.tmdbPersonId() < 1) {
+				errors.put(prefix + "tmdbPersonId", "must be at least 1");
+			}
+		}
+		return ids;
+	}
+
+	/**
+	 * An entry's director and creator lists (step 20): every item names a filmmaker of the file (a repeated one counts
+	 * once), at most {@link FilmmakerService#MAX_NAMES}. That a list fits the entry's type is the field rules' check.
+	 */
+	private static Map<String, String> validateLists(ImportedEntry e, Set<String> filmmakerIds) {
+		Map<String, String> errors = new LinkedHashMap<>();
+		for (Map.Entry<String, List<String>> list : Map.of("directors", e.directors(), "creators", e.creators())
+			.entrySet()) {
+			List<String> refs = list.getValue();
+			for (int j = 0; j < refs.size(); j++) {
+				if (refs.get(j) == null || !filmmakerIds.contains(refs.get(j))) {
+					errors.put(list.getKey() + "[" + j + "]", "is not a filmmaker of the file");
+				}
+			}
+			if (new HashSet<>(refs).size() > FilmmakerService.MAX_NAMES) {
+				errors.put(list.getKey(), "must have at most " + FilmmakerService.MAX_NAMES + " names");
+			}
+		}
+		return errors;
 	}
 
 	/** The rules of a role (those of {@code addCast} and the role edit); {@code person} must be an actor of the file. */
@@ -326,7 +383,7 @@ public class ImportService {
 	 * gets {@code fallbackCreatedAt}.
 	 */
 	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt, Map<String, Person> actors,
-			Map<String, Composer> fileComposers) {
+			Map<String, Composer> fileComposers, Map<String, Filmmaker> fileFilmmakers) {
 		EntryInput input = e.input();
 		Entry entry = new Entry(input.type(), null);
 		fieldStates.prepare(entry, input, ctx.fullAccess(), true, new LinkedHashMap<>()).run();
@@ -334,6 +391,9 @@ public class ImportService {
 		entry.setCreatedAt(e.createdAt() != null ? e.createdAt() : fallbackCreatedAt);
 		labels.link(ctx, entry, e.tags(), e.genres());
 		entry.setComposer(e.composer() == null ? null : fileComposers.get(e.composer()));
+		// step 20: the lists in the file's order, a filmmaker named twice (or two file ids of one row) once
+		entry.getDirectors().addAll(distinct(e.directors(), fileFilmmakers));
+		entry.getCreators().addAll(distinct(e.creators(), fileFilmmakers));
 		entries.save(entry);
 		if (input.seasons() != null && !input.seasons().isEmpty()) {
 			seasons.replace(ctx, entry.getId(), input.seasons()
@@ -361,6 +421,49 @@ public class ImportService {
 				roles.save(new CastRole(entry, person, clean(r.character()), r.voice(), r.order(), r.episodeCount()));
 			}
 		}
+	}
+
+	private static List<Filmmaker> distinct(List<String> refs, Map<String, Filmmaker> fileFilmmakers) {
+		Map<java.util.UUID, Filmmaker> result = new java.util.LinkedHashMap<>();
+		refs.forEach(ref -> {
+			Filmmaker f = fileFilmmakers.get(ref);
+			result.putIfAbsent(f.getId(), f);
+		});
+		return List.copyOf(result.values());
+	}
+
+	/**
+	 * The file's directors and creators only skipped entries name (step 20, like the composers): they are not created.
+	 * Filmmakers no entry names (a full export's unused ones) are, so a round trip keeps them.
+	 */
+	private static Set<String> filmmakersOnlySkipped(List<ImportedEntry> file, Set<Integer> skip) {
+		Set<String> named = new HashSet<>();
+		Set<String> namedByImported = new HashSet<>();
+		for (int i = 0; i < file.size(); i++) {
+			List<String> refs = new ArrayList<>(file.get(i).directors());
+			refs.addAll(file.get(i).creators());
+			named.addAll(refs);
+			if (!skip.contains(i)) {
+				namedByImported.addAll(refs);
+			}
+		}
+		named.removeAll(namedByImported);
+		return named;
+	}
+
+	/**
+	 * The file's directors and creators by their id in the file (step 20), linked or created by
+	 * {@link FilmmakerService} like the composers, except those only skipped entries name.
+	 */
+	private Map<String, Filmmaker> linkFilmmakers(SessionContext ctx, List<ImportedFilmmaker> file,
+			Set<String> onlySkipped) {
+		Map<String, Filmmaker> result = new HashMap<>();
+		for (ImportedFilmmaker f : file) {
+			if (!onlySkipped.contains(f.id())) {
+				result.put(f.id(), filmmakers.link(ctx, f.name().strip(), f.tmdbPersonId()));
+			}
+		}
+		return result;
 	}
 
 	/**

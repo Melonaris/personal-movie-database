@@ -1,18 +1,22 @@
 package com.pmdb.model;
 
 import com.pmdb.model.entity.Composer;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Person;
 import java.util.List;
 
 /**
  * Everything the export carries, already filtered for the session (file version 2, step 13): the actors (normal mode:
- * exactly those of the roles it can see; full mode: every actor) and the entries with their roles.
+ * exactly those of the roles it can see; full mode: every actor), the composers and (step 20) the directors and
+ * creators (normal mode: those of the exported entries; full mode: all), and the entries with their roles.
  */
-public record ExportedData(List<Person> people, List<Composer> composers, List<ExportedEntry> entries) {
+public record ExportedData(List<Person> people, List<Composer> composers, List<Filmmaker> filmmakers,
+		List<ExportedEntry> entries) {
 
 	public ExportedData {
 		people = List.copyOf(people);
 		composers = List.copyOf(composers);
+		filmmakers = List.copyOf(filmmakers);
 		entries = List.copyOf(entries);
 	}
 

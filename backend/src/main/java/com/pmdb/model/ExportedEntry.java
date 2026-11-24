@@ -18,12 +18,16 @@ import java.util.TreeSet;
  * two exports of the same data are identical; read inside the transaction), and the watch data and seasons were read through the
  * entry's visibility. {@code cast} (step 13) are the entry's roles the session may see (normal mode: never a hidden
  * actor's), with their actors loaded. {@code composer} (step 15) is the id of the entry's composer (a reference to the
- * file's {@code composers}), or null.
+ * file's {@code composers}), or null. {@code directors} / {@code creators} (step 20) are the ids of the entry's lists in
+ * order (references to the file's {@code filmmakers}), read inside the transaction.
  */
 public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres, List<SeasonInfo> seasons,
-		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast, UUID composer) {
+		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast, UUID composer,
+		List<UUID> directors, List<UUID> creators) {
 
 	public ExportedEntry {
+		directors = List.copyOf(directors);
+		creators = List.copyOf(creators);
 		cast = List.copyOf(cast);
 		unknownFields = Collections.unmodifiableSet(new TreeSet<>(unknownFields));
 		tags = List.copyOf(tags);

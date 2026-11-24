@@ -136,6 +136,29 @@ class ExportImportTest {
 		composer(SECRET + " composer", 77, secretMovie);
 		composer(SECRET + " only-trashed composer", null, trashed);
 		composer(SECRET + " unused composer", null);
+
+		// step 20: directors and creators. Visible: Heat's two (TMDB, in this order) and Lost's creators (one shared
+		// with Heat). Not for normal mode: one only the hidden movie names, one only the trashed entry, one unused.
+		UUID mann = filmmaker("Michael Mann", 638);
+		UUID abrams = filmmaker("J.J. Abrams", null);
+		UUID lindelof = filmmaker("Damon Lindelof", 7);
+		list("entry_director", heat, mann, abrams);
+		list("entry_creator", lost, lindelof, abrams);
+		list("entry_director", secretMovie, filmmaker(SECRET + " director", 77), mann);
+		list("entry_director", trashed, filmmaker(SECRET + " only-trashed director", null));
+		filmmaker(SECRET + " unused filmmaker", null);
+	}
+
+	private UUID filmmaker(String name, Integer tmdbPersonId) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, ?)", id, name, tmdbPersonId);
+		return id;
+	}
+
+	private void list(String table, UUID entry, UUID... filmmakers) {
+		for (int i = 0; i < filmmakers.length; i++) {
+			jdbc.update("insert into " + table + " values (?, ?, ?)", entry, filmmakers[i], i);
+		}
 	}
 
 	private void composer(String name, Integer tmdbPersonId, UUID... entries) {
@@ -177,7 +200,20 @@ class ExportImportTest {
 			ids.put(c.get("id").asString(), "composer " + i);
 			c.put("id", "composer " + i);
 		}
+		JsonNode filmmakers = copy.get("filmmakers");
+		for (int i = 0; filmmakers != null && i < filmmakers.size(); i++) {
+			ObjectNode f = (ObjectNode) filmmakers.get(i);
+			ids.put(f.get("id").asString(), "filmmaker " + i);
+			f.put("id", "filmmaker " + i);
+		}
 		for (JsonNode e : copy.get("entries")) {
+			for (String list : List.of("directors", "creators")) {
+				if (e.has(list)) {
+					tools.jackson.databind.node.ArrayNode refs = JSON.createArrayNode();
+					e.get(list).forEach(r -> refs.add(ids.get(r.asString())));
+					((ObjectNode) e).set(list, refs);
+				}
+			}
 			if (e.has("cast")) {
 				e.get("cast").forEach(r -> ((ObjectNode) r).put("person", ids.get(r.get("person").asString())));
 			}
@@ -219,7 +255,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(4);
+		assertThat(export.get("version").asInt()).isEqualTo(5);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -271,6 +307,18 @@ class ExportImportTest {
 		assertThat(heat.get("composer").asString()).isEqualTo(composers.get(0).get("id").asString());
 		assertThat(lost.get("composer").asString()).isEqualTo(composers.get(1).get("id").asString());
 		assertThat(entryOf(export, "Ronin").has("composer")).isFalse();
+		// step 20: every filmmaker (also unused and only-trashed ones); entries name theirs by file id, in order
+		JsonNode filmmakers = export.get("filmmakers");
+		assertThat(filmmakers.findValuesAsString("name")).containsExactly("Damon Lindelof", "J.J. Abrams",
+				"Michael Mann", SECRET + " director", SECRET + " only-trashed director", SECRET + " unused filmmaker");
+		assertThat(heat.get("directors").toString()).isEqualTo("[\"" + filmmakers.get(2).get("id").asString()
+				+ "\",\"" + filmmakers.get(1).get("id").asString() + "\"]");
+		assertThat(lost.get("creators").toString()).isEqualTo("[\"" + filmmakers.get(0).get("id").asString()
+				+ "\",\"" + filmmakers.get(1).get("id").asString() + "\"]");
+		assertThat(heat.has("creators")).isFalse();
+		assertThat(entryOf(export, "Ronin").has("directors")).as("empty: absent").isFalse();
+		assertThat(filmmakers.get(2).get("tmdbPersonId").asInt()).isEqualTo(638);
+		assertThat(filmmakers.get(1).has("tmdbPersonId")).isFalse();
 	}
 
 	private static JsonNode entryOf(JsonNode export, String title) {
@@ -306,6 +354,9 @@ class ExportImportTest {
 		assertThat(export.get("composers").findValuesAsString("name")).containsExactly("Elliot Goldenthal",
 				"Michael Giacchino");
 		assertThat(heat.get("composer").asString()).isEqualTo(export.get("composers").get(0).get("id").asString());
+		// step 20: only the directors and creators of exported entries
+		assertThat(export.get("filmmakers").findValuesAsString("name")).containsExactly("Damon Lindelof", "J.J. Abrams",
+				"Michael Mann");
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -350,6 +401,11 @@ class ExportImportTest {
 		// step 16: the same trailer
 		assertThat(jdbc.queryForObject("select trailer_key from entry where title = 'Heat'", String.class))
 			.isEqualTo("14oNcFxiVaQ");
+		// step 20: the same filmmakers (also unused ones) and lists in order
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).isEqualTo(6);
+		assertThat(jdbc.queryForList("select f.name from entry e join entry_director d on d.entry_id = e.id"
+				+ " join filmmaker f on f.id = d.filmmaker_id where e.title = 'Heat' order by d.position", String.class))
+			.containsExactly("Michael Mann", "J.J. Abrams");
 	}
 
 	@Test
@@ -359,6 +415,7 @@ class ExportImportTest {
 		jdbc.update("delete from entry");
 		jdbc.update("delete from person");
 		jdbc.update("delete from composer");
+		jdbc.update("delete from filmmaker");
 		jdbc.update("delete from tag");
 		jdbc.update("delete from genre");
 
@@ -560,7 +617,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":5,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":6,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -894,6 +951,89 @@ class ExportImportTest {
 		JsonNode v3 = entryOf(export(normal), "V3");
 		assertThat(v3.has("trailer")).isFalse();
 		assertThat(v3.get("unknownFields").toString()).doesNotContain("trailer");
+	}
+
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Directors and creators (file version 5, step 20)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private static JsonNode fileV5(String filmmakers, String... entries) {
+		return JSON.readTree("{\"version\":5,\"filmmakers\":[" + filmmakers + "],\"entries\":["
+				+ String.join(",", entries) + "]}");
+	}
+
+	private List<String> listOf(String table, String title) {
+		return jdbc.queryForList("select f.name from entry e join " + table + " l on l.entry_id = e.id"
+				+ " join filmmaker f on f.id = l.filmmaker_id where e.title = ? order by l.position", String.class, title);
+	}
+
+	@Test
+	void aVersion4FileStillImportsWithoutDirectorsOrCreators() throws Exception {
+		JsonNode file = JSON.readTree("{\"version\":4,\"composers\":[],\"entries\":[{\"type\":\"MOVIE\","
+				+ "\"title\":\"Old\",\"trailer\":\"14oNcFxiVaQ\"}]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(read(api.get(normal, "/api/entries")).get("items").get(0).get("fieldStates").get("director").asString())
+			.isEqualTo("MISSING");
+	}
+
+	@Test
+	void filmmakersAreLinkedInOrderAndOnlySkippedEntriesOnesAreNotCreated() throws Exception {
+		api.create(normal, movie("Existing").known("director", List.of("lana wachowski")));
+		JsonNode file = fileV5("{\"id\":\"a\",\"name\":\"Lana Wachowski\",\"tmdbPersonId\":9339},"
+				+ "{\"id\":\"b\",\"name\":\"Lilly Wachowski\",\"tmdbPersonId\":9340},"
+				+ "{\"id\":\"c\",\"name\":\"Only skipped\"},{\"id\":\"d\",\"name\":\"LILLY WACHOWSKI\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"The Matrix\",\"directors\":[\"b\",\"a\",\"d\",\"b\"]}",
+				"{\"type\":\"SERIES\",\"title\":\"Sense8\",\"creators\":[\"a\"]}",
+				"{\"type\":\"MOVIE\",\"title\":\"Skipped\",\"directors\":[\"c\"]}");
+		assertThat(post(normal, "/api/import", ((ObjectNode) file).set("skip", JSON.readTree("[2]"))).getStatus())
+			.isEqualTo(200);
+		assertThat(listOf("entry_director", "The Matrix")).as("file order; one row named twice counts once")
+			.containsExactly("Lilly Wachowski", "lana wachowski");
+		assertThat(listOf("entry_creator", "Sense8")).containsExactly("lana wachowski");
+		assertThat(jdbc.queryForList("select name from filmmaker", String.class))
+			.containsExactlyInAnyOrder("lana wachowski", "Lilly Wachowski");
+		assertThat(jdbc.queryForObject("select tmdb_person_id from filmmaker where name = 'lana wachowski'",
+				Integer.class)).as("linked by name, given the TMDB id").isEqualTo(9339);
+	}
+
+	@Test
+	void badDirectorOrCreatorReferencesAreA400KeyedByPosition() throws Exception {
+		JsonNode bad = fileV5("{\"id\":\"a\",\"name\":\"A\"}",
+				"{\"type\":\"MOVIE\",\"title\":\"x\",\"directors\":[\"a\",\"nobody\"]}",
+				"{\"type\":\"SERIES\",\"title\":\"y\",\"directors\":[\"a\"]}",
+				"{\"type\":\"MOVIE\",\"title\":\"z\",\"creators\":[\"a\"]}");
+		MockHttpServletResponse r = post(normal, "/api/import", bad);
+		assertThat(r.getStatus()).isEqualTo(400);
+		JsonNode errors = read(r).get("errors");
+		assertThat(errors.get("entries[0].directors[1]").asString()).isEqualTo("is not a filmmaker of the file");
+		assertThat(errors.get("entries[1].director").asString()).isEqualTo("Director does not apply to SERIES");
+		assertThat(errors.get("entries[2].creator").asString()).isEqualTo("Creator does not apply to MOVIE");
+		JsonNode badFilmmaker = fileV5("{\"id\":\"a\",\"name\":\" \"},{\"id\":\"a\",\"name\":\"B\",\"tmdbPersonId\":0}",
+				"{\"type\":\"MOVIE\",\"title\":\"x\"}");
+		errors = read(post(normal, "/api/import/preview", badFilmmaker)).get("errors");
+		assertThat(errors.get("filmmakers[0].name").asString()).isEqualTo("must be 1 to 300 characters");
+		assertThat(errors.get("filmmakers[1].id").asString()).isEqualTo("is used by another filmmaker of the file");
+		assertThat(errors.get("filmmakers[1].tmdbPersonId").asString()).isEqualTo("must be at least 1");
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+	}
+
+	/**
+	 * Step 20: residual risk 6 through the import, like the composers: a file filmmaker whose name or TMDB person id a
+	 * filmmaker only a hidden entry names has links that row; the entry gets its spelling and no second row.
+	 */
+	@Test
+	void residualRisk6AnImportedFilmmakerOnlyHiddenEntriesNameGetsItsExistingSpelling() throws Exception {
+		seed();
+		JsonNode file = fileV5("{\"id\":\"a\",\"name\":\"" + (SECRET + " director").toUpperCase() + "\"},"
+				+ "{\"id\":\"b\",\"name\":\"Other spelling\",\"tmdbPersonId\":77}",
+				"{\"type\":\"MOVIE\",\"title\":\"By name\",\"directors\":[\"a\"]}",
+				"{\"type\":\"SERIES\",\"title\":\"By TMDB id\",\"creators\":[\"b\"]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(listOf("entry_director", "By name")).containsExactly(SECRET + " director");
+		assertThat(listOf("entry_creator", "By TMDB id")).containsExactly(SECRET + " director");
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker", Integer.class)).as("nothing new").isEqualTo(6);
 	}
 
 }
