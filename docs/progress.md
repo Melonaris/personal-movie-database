@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** no step planned. Step 21 (studio and network, plan.md Feature 12) is done: 21.1 to 21.12 ticked, the manual check on the demo passed (Session 75). Still open: the user's backup of the real DB before the first start (runs V2–V9); one observation of 19.8 (the demo builds' bundle is 534 kB, accepted). Next features are in future-features.md (only when the user picks one).
+- **Next:** no step planned. Step 21 (studio and network, plan.md Feature 12) is done: 21.1 to 21.12 ticked, the manual check on the demo passed (Session 75). The real DB needs no backup before its first start (the user, 2026-11-24: the app isn't in use yet, so V2–V9 can run on it as they are). Still open: one observation of 19.8 (the demo builds' bundle is 534 kB, accepted). Next features are in future-features.md (only when the user picks one).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
