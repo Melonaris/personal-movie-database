@@ -194,7 +194,8 @@ public class EntryApi {
 
 	/**
 	 * The add flow end to end: the preview of a TMDB title (as {@code session} sees it) becomes a create request (genres
-	 * as {@code tmdbGenreIds}, the computed counts dropped, status {@code WANT_TO_WATCH}, {@code rating} unknown); the
+	 * as {@code tmdbGenreIds}, the first studio and network as {@code tmdbStudioIds} / {@code tmdbNetworkIds}, the
+	 * computed counts dropped, status {@code WANT_TO_WATCH}, {@code rating} unknown); the
 	 * overrides (e.g. {@code status}, {@code hidden}) replace properties of it. Returns the created entry; fails unless
 	 * the create answers 201.
 	 */
@@ -220,6 +221,13 @@ public class EntryApi {
 					ticked.add(candidates.get(i).get("tmdbPersonId").asInt());
 				}
 				request.set(list[1], ticked);
+			}
+		}
+		// step 21: the preview ticks only the first studio and the first network
+		for (String[] list : new String[][] { { "studios", "tmdbStudioIds" }, { "networks", "tmdbNetworkIds" } }) {
+			JsonNode candidates = request.remove(list[0]);
+			if (candidates != null && !candidates.isEmpty() && !overrides.containsKey(list[0])) {
+				request.set(list[1], JsonNodeFactory.instance.arrayNode().add(candidates.get(0).get("tmdbId").asInt()));
 			}
 		}
 		request.set("tmdbGenreIds", ids);

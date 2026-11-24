@@ -3,6 +3,7 @@ package com.pmdb.controller.mapper;
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.tmdb.FullTmdbPreviewResponse;
 import com.pmdb.controller.dto.tmdb.TmdbCastMemberDto;
+import com.pmdb.controller.dto.tmdb.TmdbCompanyDto;
 import com.pmdb.controller.dto.tmdb.TmdbComposerDto;
 import com.pmdb.controller.dto.tmdb.TmdbFilmmakerDto;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
@@ -34,6 +35,8 @@ public interface TmdbDtoMapper {
 	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "directors", expression = "java(filmmakers(values.directorsIfCarried()))")
 	@Mapping(target = "creators", expression = "java(filmmakers(values.creatorsIfCarried()))")
+	@Mapping(target = "studios", expression = "java(companies(values.studiosIfCarried()))")
+	@Mapping(target = "networks", expression = "java(companies(values.networksIfCarried()))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	TmdbValuesResponse toValues(TmdbValues values);
@@ -50,6 +53,8 @@ public interface TmdbDtoMapper {
 	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "directors", expression = "java(filmmakers(values.directorsIfCarried()))")
 	@Mapping(target = "creators", expression = "java(filmmakers(values.creatorsIfCarried()))")
+	@Mapping(target = "studios", expression = "java(companies(values.studiosIfCarried()))")
+	@Mapping(target = "networks", expression = "java(companies(values.networksIfCarried()))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	@Mapping(target = "hidden", source = "adultOrSoftcore")
@@ -66,6 +71,11 @@ public interface TmdbDtoMapper {
 	/** Step 20: null (absent) when the values carry no such list (the other type, a diff side without it). */
 	default List<TmdbFilmmakerDto> filmmakers(List<TmdbValues.FilmmakerRef> list) {
 		return list == null ? null : list.stream().map(f -> new TmdbFilmmakerDto(f.tmdbPersonId(), f.name())).toList();
+	}
+
+	/** Step 21: null (absent) when the values carry no such list (networks of a movie, a diff side without it). */
+	default List<TmdbCompanyDto> companies(List<TmdbValues.CompanyRef> list) {
+		return list == null ? null : list.stream().map(c -> new TmdbCompanyDto(c.tmdbId(), c.name())).toList();
 	}
 
 	/** Null (absent) when the values carry no genres at all (a diff side without them). */
@@ -85,6 +95,8 @@ public interface TmdbDtoMapper {
 	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "directors", expression = "java(filmmakers(values.directorsIfCarried()))")
 	@Mapping(target = "creators", expression = "java(filmmakers(values.creatorsIfCarried()))")
+	@Mapping(target = "studios", expression = "java(companies(values.studiosIfCarried()))")
+	@Mapping(target = "networks", expression = "java(companies(values.networksIfCarried()))")
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	@Mapping(target = "cast", ignore = true)

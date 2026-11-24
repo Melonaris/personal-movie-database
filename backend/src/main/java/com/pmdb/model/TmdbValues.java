@@ -28,13 +28,21 @@ import java.util.UUID;
  * {@code directors} (step 20, movies only; null for a series) and {@code creators} (series only; null for a movie):
  * TMDB's candidates in TMDB's order (plan.md → Feature 11), fields the user ticks some of. On the entry's side of a
  * diff, its own list.
+ * <p>
+ * {@code studios} (step 21, both types) and {@code networks} (series only; null for a movie): TMDB's production
+ * companies and networks in TMDB's order (plan.md → Feature 12), label fields the user ticks some of. The
+ * {@code TmdbService} leaves out the ones whose label is hidden from the session. On the entry's side of a diff, its own
+ * labels the session may see.
  */
 public record TmdbValues(EntryType type, int tmdbId, String title, String originalTitle, LocalDate releaseDate,
 		String description, String posterPath, Integer runtimeMinutes, SeriesStatus seriesStatus,
 		List<GenreRef> genres, List<SeasonInfo> seasons, boolean adultOrSoftcore, List<CastMember> cast,
-		List<ComposerRef> composers, String trailer, List<FilmmakerRef> directors, List<FilmmakerRef> creators) {
+		List<ComposerRef> composers, String trailer, List<FilmmakerRef> directors, List<FilmmakerRef> creators,
+		List<CompanyRef> studios, List<CompanyRef> networks) {
 
 	public TmdbValues {
+		studios = studios == null ? null : List.copyOf(studios);
+		networks = networks == null ? null : List.copyOf(networks);
 		genres = genres == null ? null : List.copyOf(genres);
 		composers = composers == null ? null : List.copyOf(composers);
 		directors = directors == null ? null : List.copyOf(directors);
@@ -53,6 +61,32 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 
 	/** A director or creator (step 20): its TMDB person id (null for one typed in by hand) and name. */
 	public record FilmmakerRef(Integer tmdbPersonId, String name) {
+	}
+
+	/** A studio or network (step 21): its TMDB id (null for one typed in by hand) and name. */
+	public record CompanyRef(Integer tmdbId, String name) {
+	}
+
+	/** The studios, or null when this value set carries none (a diff side without them). */
+	public List<CompanyRef> studiosIfCarried() {
+		return studios;
+	}
+
+	/** The studios in TMDB's order; empty when there are none (or when the value set carries none). */
+	@Override
+	public List<CompanyRef> studios() {
+		return studios == null ? List.of() : studios;
+	}
+
+	/** The networks (series), or null when this value set carries none (a movie, a diff side without them). */
+	public List<CompanyRef> networksIfCarried() {
+		return networks;
+	}
+
+	/** The networks in TMDB's order; empty when there are none (or when the value set carries none). */
+	@Override
+	public List<CompanyRef> networks() {
+		return networks == null ? List.of() : networks;
 	}
 
 	/** The directors (movies), or null when this value set carries none (a series, a diff side without them). */
@@ -141,12 +175,21 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 
 	public TmdbValues withGenres(List<GenreRef> filtered) {
 		return new TmdbValues(type, tmdbId, title, originalTitle, releaseDate, description, posterPath, runtimeMinutes,
-				seriesStatus, filtered, seasons, adultOrSoftcore, cast, composers, trailer, directors, creators);
+				seriesStatus, filtered, seasons, adultOrSoftcore, cast, composers, trailer, directors, creators, studios,
+				networks);
 	}
 
 	public TmdbValues withCast(List<CastMember> filtered) {
 		return new TmdbValues(type, tmdbId, title, originalTitle, releaseDate, description, posterPath, runtimeMinutes,
-				seriesStatus, genres, seasons, adultOrSoftcore, filtered, composers, trailer, directors, creators);
+				seriesStatus, genres, seasons, adultOrSoftcore, filtered, composers, trailer, directors, creators, studios,
+				networks);
+	}
+
+	/** Step 21: the studios and networks (each null when not carried) replaced, e.g. by the ones the session may see. */
+	public TmdbValues withCompanies(List<CompanyRef> filteredStudios, List<CompanyRef> filteredNetworks) {
+		return new TmdbValues(type, tmdbId, title, originalTitle, releaseDate, description, posterPath, runtimeMinutes,
+				seriesStatus, genres, seasons, adultOrSoftcore, cast, composers, trailer, directors, creators,
+				filteredStudios, filteredNetworks);
 	}
 
 	/** The actor of TMDB's cast with this TMDB person id, if the title has it (any actor, not only the first 20). */
@@ -157,7 +200,8 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 	/**
 	 * Only the values of the given field keys (the keys of {@code TmdbService.FIELDS}: {@code genre} for the genres,
 	 * {@code composer} for the composers, {@code trailer} for the trailer, {@code director} / {@code creator} for the
-	 * directors / creators, {@code seasons} for the seasons, sorted by number); everything else null, and no cast (the cast is no field).
+	 * directors / creators, {@code studio} / {@code network} for the studios / networks, {@code seasons} for the seasons,
+	 * sorted by number); everything else null, and no cast (the cast is no field).
 	 * {@code type}, {@code tmdbId} and {@code adultOrSoftcore} always stay. A diff side, so it carries exactly the
 	 * differing fields.
 	 */
@@ -169,7 +213,8 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 				keys.contains("seriesStatus") ? seriesStatus : null, keys.contains("genre") ? genres() : null,
 				keys.contains("seasons") ? bySeasonNumber(seasons) : null, adultOrSoftcore, List.of(),
 				keys.contains("composer") ? composers() : null, keys.contains("trailer") ? trailer : null,
-				keys.contains("director") ? directors() : null, keys.contains("creator") ? creators() : null);
+				keys.contains("director") ? directors() : null, keys.contains("creator") ? creators() : null,
+				keys.contains("studio") ? studios() : null, keys.contains("network") ? networks() : null);
 	}
 
 	/** The seasons sorted by season number; empty for null. */

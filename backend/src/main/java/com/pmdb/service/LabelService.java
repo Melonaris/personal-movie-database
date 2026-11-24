@@ -6,6 +6,8 @@ import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.VisibleLabels;
+import com.pmdb.model.TmdbValues;
+import com.pmdb.model.TmdbValues.CompanyRef;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
@@ -86,18 +88,35 @@ public class LabelService {
 		this.networks = networks;
 		this.tmdbTitles = tmdbTitles;
 		// lambdas, so the repository calls stay in this class (ArchitectureTest: link-only methods, SessionContext)
-		this.studioKind = new CompanyKind<>("studio", Entry::getStudios, (ctx, n, h) -> studios.findNamed(ctx, n, h),
-				(id, n, h) -> studios.save(new Studio(id, n, h)));
-		this.networkKind = new CompanyKind<>("network", Entry::getNetworks,
-				(ctx, n, h) -> networks.findNamed(ctx, n, h), (id, n, h) -> networks.save(new Network(id, n, h)));
+		this.studioKind = new CompanyKind<>("studio", Entry::getStudios, TmdbValues::studios,
+				(ctx, n, h) -> studios.findNamed(ctx, n, h), (ctx, id) -> studios.findForLinking(ctx, id),
+				(ctx, n) -> studios.findWithoutTmdbId(ctx, n), (id, n, h) -> studios.save(new Studio(id, n, h)));
+		this.networkKind = new CompanyKind<>("network", Entry::getNetworks, TmdbValues::networks,
+				(ctx, n, h) -> networks.findNamed(ctx, n, h), (ctx, id) -> networks.findForLinking(ctx, id),
+				(ctx, n) -> networks.findWithoutTmdbId(ctx, n), (id, n, h) -> networks.save(new Network(id, n, h)));
 	}
 
 	/**
-	 * What linking a studio or a network needs (step 21), per kind: the field key, the entry's links, the label of a
-	 * name and a new label.
+	 * What linking a studio or a network needs (step 21), per kind: the field key, the entry's links, the TMDB title's
+	 * candidates, the label of a name, the link-only label of a TMDB id, the backfill candidates and a new label.
 	 */
-	private record CompanyKind<L extends CompanyLabel>(String field, Function<Entry, Set<L>> links, Named<L> named,
-			Creator<L> create) {
+	private record CompanyKind<L extends CompanyLabel>(String field, Function<Entry, Set<L>> links,
+			Function<TmdbValues, List<CompanyRef>> ofTitle, Named<L> named, ForLinking<L> forLinking,
+			WithoutTmdbId<L> withoutTmdbId, Creator<L> create) {
+	}
+
+	@FunctionalInterface
+	private interface ForLinking<L> {
+
+		Optional<L> find(SessionContext ctx, int tmdbId);
+
+	}
+
+	@FunctionalInterface
+	private interface WithoutTmdbId<L> {
+
+		List<L> find(SessionContext ctx, String name);
+
 	}
 
 	@FunctionalInterface
@@ -216,10 +235,10 @@ public class LabelService {
 			setGenres(ctx, entry, names(input.genres()), input.tmdbGenreIds());
 		}
 		if (input.present().contains("studio")) {
-			setCompanies(ctx, studioKind, entry, names(input.studios()));
+			setCompanies(ctx, studioKind, entry, names(input.studios()), input.tmdbStudioIds());
 		}
 		if (input.present().contains("network")) {
-			setCompanies(ctx, networkKind, entry, names(input.networks()));
+			setCompanies(ctx, networkKind, entry, names(input.networks()), input.tmdbNetworkIds());
 		}
 	}
 
@@ -227,9 +246,13 @@ public class LabelService {
 	 * Studios and networks (step 21): the genres' rules. A present list replaces the labels the session may see; in
 	 * normal mode hidden links stay untouched. A name keeps the label the entry has with that name, else takes the
 	 * visible label of that name (TMDB ones first), in full mode then the hidden one, else a new visible one is created.
+	 * TMDB ids ({@code tmdbStudioIds} / {@code tmdbNetworkIds}) are resolved like TMDB genres ({@link #companyFor});
+	 * with names, the entry gets the union.
 	 */
 	private <L extends CompanyLabel> void setCompanies(SessionContext ctx, CompanyKind<L> kind, Entry entry,
-			Set<String> names) {
+			Set<String> names, List<Integer> tmdbIds) {
+		// resolve TMDB's first: it may fail (validation, TMDB unavailable) before anything changed
+		Set<L> fromTmdb = tmdbIds == null ? Set.of() : tmdbCompanies(ctx, kind, entry, tmdbIds);
 		Set<L> current = kind.links().apply(entry);
 		Set<L> result = new LinkedHashSet<>();
 		if (!ctx.fullAccess()) {
@@ -241,8 +264,47 @@ public class LabelService {
 				.or(() -> kind.named().find(ctx, name, true))
 				.orElseGet(() -> kind.create().create(null, name, false)));
 		}
+		result.addAll(fromTmdb);
 		current.retainAll(result);
 		current.addAll(result);
+	}
+
+	/**
+	 * The studios or networks for the given TMDB ids of the entry's TMDB title; each id must be one of the title's on
+	 * TMDB. Unlike genres, normal mode does not add the title's hidden ones on its own (plan.md Feature 12 → "As
+	 * built"): the user ticks which ones the entry gets, and a hidden one is linked only when its id is sent (residual
+	 * risk 4).
+	 */
+	private <L extends CompanyLabel> Set<L> tmdbCompanies(SessionContext ctx, CompanyKind<L> kind, Entry entry,
+			List<Integer> ids) {
+		if (entry.getTmdbId() == null) {
+			throw new FieldValidationException(kind.field(), "TMDB " + kind.field() + "s need the entry's TMDB id");
+		}
+		List<CompanyRef> title = kind.ofTitle().apply(tmdbTitles.fetchForEntry(ctx, entry.getType(), entry.getTmdbId()));
+		Set<L> result = new LinkedHashSet<>();
+		for (Integer id : ids) {
+			CompanyRef ref = title.stream().filter(c -> c.tmdbId().equals(id)).findFirst()
+				.orElseThrow(() -> new FieldValidationException(kind.field(),
+						"TMDB " + kind.field() + " " + id + " is not a " + kind.field() + " of this title on TMDB"));
+			result.add(companyFor(ctx, kind, ref));
+		}
+		return result;
+	}
+
+	/**
+	 * The one studio or network of a TMDB one (the genres' rule): by its TMDB id (hidden or not, link-only), else the one
+	 * label without a TMDB id of that name the session may see gets the id (backfill), else a new visible one.
+	 */
+	private <L extends CompanyLabel> L companyFor(SessionContext ctx, CompanyKind<L> kind, CompanyRef ref) {
+		return kind.forLinking().find(ctx, ref.tmdbId()).orElseGet(() -> {
+			List<L> sameName = kind.withoutTmdbId().find(ctx, ref.name());
+			if (sameName.size() == 1) {
+				L label = sameName.getFirst();
+				label.setTmdbId(ref.tmdbId());
+				return label;
+			}
+			return kind.create().create(ref.tmdbId(), ref.name(), false);
+		});
 	}
 
 	/** The stripped names, without case duplicates (the first spelling stays). */

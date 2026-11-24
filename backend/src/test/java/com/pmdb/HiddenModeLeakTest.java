@@ -325,12 +325,14 @@ class HiddenModeLeakTest {
 			Map.entry("POST /api/entries", ME + "writeResponsesInNormalModeHaveNoHiddenProperty," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
 					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
-					+ "residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling"),
+					+ "residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling,"
+					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
 					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
-					+ "hiddenStudiosAndNetworksNeverAppearAndNormalModeEditsKeepTheirLinks"),
+					+ "hiddenStudiosAndNetworksNeverAppearAndNormalModeEditsKeepTheirLinks,"
+					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),

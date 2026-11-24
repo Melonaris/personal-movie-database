@@ -16,6 +16,7 @@ import java.util.List;
 public record FullTmdbPreviewResponse(EntryType type, Integer tmdbId, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer runtimeMinutes, SeriesStatus seriesStatus,
 		List<TmdbGenreDto> genres, List<TmdbComposerDto> composers, String trailer,
-		List<TmdbFilmmakerDto> directors, List<TmdbFilmmakerDto> creators, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes,
+		List<TmdbFilmmakerDto> directors, List<TmdbFilmmakerDto> creators, List<TmdbCompanyDto> studios,
+		List<TmdbCompanyDto> networks, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes,
 		List<TmdbCastMemberDto> cast, boolean hidden) implements TmdbPreviewView {
 }

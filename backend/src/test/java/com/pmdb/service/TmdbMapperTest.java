@@ -8,6 +8,7 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
+import com.pmdb.model.TmdbValues.CompanyRef;
 import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.FilmmakerRef;
 import com.pmdb.model.TmdbValues.GenreRef;
@@ -15,6 +16,7 @@ import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import com.pmdb.model.tmdb.TmdbAggregateCredits;
+import com.pmdb.model.tmdb.TmdbCompany;
 import com.pmdb.model.tmdb.TmdbCredits;
 import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSeries;
@@ -73,7 +75,7 @@ class TmdbMapperTest {
 		assertThat(mapper.series(client.series(true, 990110)).adultOrSoftcore()).isTrue();
 		assertThat(mapper.movie(client.movie(true, 949)).adultOrSoftcore()).isFalse();
 		assertThat(mapper.series(client.series(true, 1396)).adultOrSoftcore()).isFalse();
-		assertThat(mapper.movie(new TmdbMovie(5, "No flags", null, null, null, null, null, null, null, null, null, null))
+		assertThat(mapper.movie(new TmdbMovie(5, "No flags", null, null, null, null, null, null, null, null, null, null, null))
 			.adultOrSoftcore()).isFalse();
 	}
 
@@ -171,7 +173,7 @@ class TmdbMapperTest {
 				new TmdbCredits.Credit(7, "Actor", " HANNA  / Other", 1, false, null),
 				new TmdbCredits.Credit(8, "Someone else", "Hanna", 2, false, null)));
 		List<CastMember> cast = mapper
-			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits, null))
+			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits, null, null))
 			.cast();
 		assertThat(cast.getFirst().roles()).containsExactly(new Role("Hanna", true, null), new Role("Other", false, null));
 		assertThat(cast.get(1).roles()).containsExactly(new Role("Hanna", false, null));
@@ -230,7 +232,7 @@ class TmdbMapperTest {
 				new TmdbCredits.Credit(10, "Only voice", "(Voice)", 3, false, "/ok.jpg"),
 				new TmdbCredits.Credit(11, "Adult", "x", 4, true, "/adult.jpg")));
 		List<CastMember> cast = mapper
-			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits, null))
+			.movie(new TmdbMovie(5, "Made up", null, null, null, null, null, null, null, null, credits, null, null))
 			.cast();
 		assertThat(cast).extracting(CastMember::name).containsExactly("Only voice", "Adult", "Later");
 		assertThat(cast.getFirst().roles()).containsExactly(new Role(null, true, null));
@@ -239,10 +241,10 @@ class TmdbMapperTest {
 		assertThat(cast.get(2).roles()).containsExactly(new Role(null, false, null));
 		assertThat(cast.get(2).profilePath()).as("not a path the schema accepts").isNull();
 		assertThat(mapper.movie(new TmdbMovie(5, "x", null, null, null, null, null, null, null, null,
-				new TmdbCredits(null), null)).cast()).isEmpty();
+				new TmdbCredits(null), null, null)).cast()).isEmpty();
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null,
 				new TmdbAggregateCredits(List.of(new TmdbAggregateCredits.Member(1, "No roles", 0, List.of(), false,
-						null))), null, null)).cast()).as("an actor without a role").isEmpty();
+						null))), null, null, null, null)).cast()).as("an actor without a role").isEmpty();
 	}
 
 	private static CastMember member(List<CastMember> cast, String name) {
@@ -322,14 +324,14 @@ class TmdbMapperTest {
 				new TmdbCredits.CrewCredit(1, " ", "Sound", "Original Music Composer"),
 				new TmdbCredits.CrewCredit(2, "No job", "Sound", null),
 				new TmdbCredits.CrewCredit(3, "Crew music", "Crew", "Music")));
-		TmdbMovie movie = new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, credits, null);
+		TmdbMovie movie = new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, credits, null, null);
 		assertThat(mapper.movie(movie).composers()).isEmpty();
 		TmdbCredits music = new TmdbCredits(List.of(), List.of(new TmdbCredits.CrewCredit(4, "  Sound Music  ", "sound",
 				"music"), new TmdbCredits.CrewCredit(5, "x".repeat(310), "Sound", "original music composer")));
-		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, music, null)).composers())
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, music, null, null)).composers())
 			.as("the composer job wins over Music; names are cut to 300")
 			.containsExactly(new ComposerRef(5, "x".repeat(300)));
-		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null, null)).composers())
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null, null, null)).composers())
 			.isEmpty();
 	}
 
@@ -345,7 +347,7 @@ class TmdbMapperTest {
 				new TmdbCredits.CrewCredit(1092, "A Co-Director", "Directing", "Co-Director"),
 				new TmdbCredits.CrewCredit(9339, "Lana Wachowski", "Writing", "Screenplay")));
 		TmdbValues v = mapper.movie(new TmdbMovie(603, "The Matrix", null, null, null, null, null, null, null, null,
-				matrix, null));
+				matrix, null, null));
 		assertThat(v.directors()).containsExactly(new FilmmakerRef(9339, "Lana Wachowski"),
 				new FilmmakerRef(9340, "Lilly Wachowski"));
 		assertThat(v.creatorsIfCarried()).as("a movie has no creators").isNull();
@@ -361,7 +363,7 @@ class TmdbMapperTest {
 		// Game of Thrones (1399)
 		TmdbValues got = mapper.series(new TmdbSeries(1399, "Game of Thrones", null, null, null, null, null, null, null,
 				null, null, null, null, List.of(new TmdbSeries.Creator(9813, "David Benioff"),
-						new TmdbSeries.Creator(228068, "D.B. Weiss"))));
+						new TmdbSeries.Creator(228068, "D.B. Weiss")), null, null));
 		assertThat(got.creators()).containsExactly(new FilmmakerRef(9813, "David Benioff"),
 				new FilmmakerRef(228068, "D.B. Weiss"));
 		assertThat(got.directorsIfCarried()).as("a series' directors are not read").isNull();
@@ -371,7 +373,7 @@ class TmdbMapperTest {
 		assertThat(mapper.series(client.series(false, 1396)).creators())
 			.containsExactly(new FilmmakerRef(66633, "Vince Gilligan"));
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null, null,
-				null)).creators()).as("absent").isEmpty();
+				null, null, null)).creators()).as("absent").isEmpty();
 	}
 
 	@Test
@@ -382,11 +384,11 @@ class TmdbMapperTest {
 				new TmdbCredits.CrewCredit(2, "x".repeat(310), "Directing", " Director "),
 				new TmdbCredits.CrewCredit(2, "Twice", "Directing", "Director"),
 				new TmdbCredits.CrewCredit(3, "Lower case", "Directing", "director")));
-		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, crew, null))
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, crew, null, null))
 			.directors()).containsExactly(new FilmmakerRef(2, "x".repeat(300)));
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null, null,
 				java.util.Arrays.asList(null, new TmdbSeries.Creator(0, "Zero"), new TmdbSeries.Creator(7, "  Seven "),
-						new TmdbSeries.Creator(7, "Again")))).creators())
+						new TmdbSeries.Creator(7, "Again")), null, null)).creators())
 			.containsExactly(new FilmmakerRef(7, "Seven"));
 	}
 
@@ -441,6 +443,39 @@ class TmdbMapperTest {
 			.isEqualTo("lowercase_1");
 		assertThat(TmdbMapper.trailer(new TmdbVideos(null))).isNull();
 		assertThat(TmdbMapper.trailer(null)).isNull();
+	}
+
+	// step 21: studios and networks (plan.md → Feature 12 "Source: TMDB")
+
+	@Test
+	void studiosAreTheProductionCompaniesInTmdbsOrderAndNetworksAreForSeriesOnly() {
+		TmdbValues heat = mapper.movie(client.movie(false, 949));
+		assertThat(heat.studios()).containsExactly(new CompanyRef(174, "Warner Bros. Pictures"),
+				new CompanyRef(508, "Regency Enterprises"), new CompanyRef(675, "Forward Pass"));
+		assertThat(heat.networksIfCarried()).as("a movie has no networks").isNull();
+
+		TmdbValues lastOfUs = mapper.series(client.series(false, 100088));
+		assertThat(lastOfUs.studios()).extracting(CompanyRef::name).containsExactly("PlayStation Productions",
+				"Sony Pictures Television", "Naughty Dog", "Word Games", "The Mighty Mint", "HBO");
+		assertThat(lastOfUs.networks()).containsExactly(new CompanyRef(49, "HBO"));
+		assertThat(mapper.series(client.series(false, 1396)).networks()).containsExactly(new CompanyRef(174, "AMC"));
+	}
+
+	@Test
+	void companiesAreCleanedUpOnePerIdWithoutIdOrNameAndCutToTheLabelLength() {
+		List<TmdbCompany> raw = java.util.Arrays.asList(null, new TmdbCompany(null, "No id"), new TmdbCompany(0, "Zero"),
+				new TmdbCompany(3, "  "), new TmdbCompany(4, null), new TmdbCompany(7, "  Seven  "),
+				new TmdbCompany(7, "Seven again"), new TmdbCompany(8, "x".repeat(310)));
+		assertThat(TmdbMapper.companies(raw)).containsExactly(new CompanyRef(7, "Seven"),
+				new CompanyRef(8, "x".repeat(300)));
+		assertThat(TmdbMapper.companies(null)).isEmpty();
+		TmdbSeries noCompanies = new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null,
+				null, null, null, null);
+		assertThat(mapper.series(noCompanies).studios()).as("absent").isEmpty();
+		assertThat(mapper.series(noCompanies).networksIfCarried()).as("a series carries its (empty) networks")
+			.isEmpty();
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null, null,
+				List.of(new TmdbCompany(3, "Pixar")))).studios()).containsExactly(new CompanyRef(3, "Pixar"));
 	}
 
 }

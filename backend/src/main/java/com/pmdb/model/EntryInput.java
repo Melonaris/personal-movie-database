@@ -18,7 +18,9 @@ import java.util.UUID;
  * {@code tags} / {@code genres} are lists of names (field keys {@code tag} / {@code genre}). {@code tmdbGenreIds}
  * (null when absent) are TMDB genre ids of the entry's TMDB title, resolved to genres by {@code tmdb_genre_id}; either
  * of them present puts {@code genre} into {@code present}. {@code studios} / {@code networks} (step 21) are lists of
- * names like {@code genres} (field keys {@code studio} / {@code network}). {@code composer} (step 15) is a composer name to link or create
+ * names like {@code genres} (field keys {@code studio} / {@code network}), {@code tmdbStudioIds} / {@code tmdbNetworkIds}
+ * (null when absent) TMDB company / network ids of the entry's TMDB title, like {@code tmdbGenreIds}; either of a pair
+ * present puts its field key into {@code present}. {@code composer} (step 15) is a composer name to link or create
  * (blank or null clears it) and {@code tmdbComposerId} a TMDB composer of the entry's TMDB title; either of them present
  * puts {@code composer} into {@code present}. {@code directors} / {@code creators} (step 20) are lists of names to link
  * or create, in order (null or empty clears the list), {@code tmdbDirectorIds} / {@code tmdbCreatorIds} (null when
@@ -36,7 +38,8 @@ public record EntryInput(EntryType type, EntryStatus status, String title, Strin
 		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
 		Integer rating, String trailer, String composer, Integer tmdbComposerId, List<String> directors,
 		List<Integer> tmdbDirectorIds, List<String> creators, List<Integer> tmdbCreatorIds, List<String> tags,
-		List<String> genres, List<Integer> tmdbGenreIds, List<String> studios, List<String> networks,
+		List<String> genres, List<Integer> tmdbGenreIds, List<String> studios, List<Integer> tmdbStudioIds,
+		List<String> networks, List<Integer> tmdbNetworkIds,
 		List<SeasonInfo> seasons,
 		List<CastPick> addCast, List<UUID> removeCast, Set<String> unknownFields, Boolean hidden, Set<String> present) {
 
@@ -47,6 +50,8 @@ public record EntryInput(EntryType type, EntryStatus status, String title, Strin
 		unknownFields = unknownFields == null ? Set.of() : Set.copyOf(unknownFields);
 		present = present == null ? Set.of() : Set.copyOf(present);
 		tmdbGenreIds = tmdbGenreIds == null ? null : List.copyOf(tmdbGenreIds);
+		tmdbStudioIds = NullableLists.copy(tmdbStudioIds);
+		tmdbNetworkIds = NullableLists.copy(tmdbNetworkIds);
 		directors = NullableLists.copy(directors);
 		creators = NullableLists.copy(creators);
 		tmdbDirectorIds = NullableLists.copy(tmdbDirectorIds);

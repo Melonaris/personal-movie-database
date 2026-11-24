@@ -85,7 +85,8 @@ final class Inputs {
 				(List<String>) values.get("creator"), (List<Integer>) values.get("tmdbCreatorIds"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
 				(List<Integer>) values.get("tmdbGenreIds"), (List<String>) values.get("studio"),
-				(List<String>) values.get("network"), null, addCast, removeCast, unknown, hidden,
+				(List<Integer>) values.get("tmdbStudioIds"), (List<String>) values.get("network"),
+				(List<Integer>) values.get("tmdbNetworkIds"), null, addCast, removeCast, unknown, hidden,
 				present);
 	}
 

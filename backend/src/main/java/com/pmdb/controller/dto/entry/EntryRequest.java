@@ -35,7 +35,8 @@ import java.util.UUID;
  * with that {@code tmdb_genre_id} (created with it if there is none). Like {@code genres} it sets field
  * {@code genre}; when both are present, the entry gets the union. Needs the entry's {@code tmdbId}.</li>
  * <li>{@code studios} / {@code networks} (step 21): lists of names like {@code genres} (field keys {@code studio} /
- * {@code network}; networks are for series only)</li>
+ * {@code network}; networks are for series only); {@code tmdbStudioIds} / {@code tmdbNetworkIds}: TMDB ids of the
+ * entry's TMDB title's studios / networks, like {@code tmdbGenreIds} (with names, the entry gets the union)</li>
  * <li>{@code directors} / {@code creators} (step 20): a movie's directors, a series' creators, as names in order (at
  * most 20, each 1 to 300 characters after trimming; the same name twice ignoring case counts once); a present list
  * replaces the whole list, null or empty clears it. {@code tmdbDirectorIds} / {@code tmdbCreatorIds}: TMDB person ids
@@ -125,8 +126,16 @@ public class EntryRequest {
 	/** step 21: studios, names like {@code genres} */
 	private List<String> studios;
 
+	/** step 21: TMDB company ids of the entry's TMDB title's studios, like {@code tmdbGenreIds} */
+	@Size(max = 200, message = "must have at most 200 items")
+	private List<@NotNull(message = "must only contain TMDB company ids") @Min(value = 1, message = "must only contain TMDB company ids") Integer> tmdbStudioIds;
+
 	/** step 21: a series' networks, names like {@code genres} */
 	private List<String> networks;
+
+	/** step 21: TMDB network ids of the entry's TMDB title's networks, like {@code tmdbGenreIds} */
+	@Size(max = 200, message = "must have at most 200 items")
+	private List<@NotNull(message = "must only contain TMDB network ids") @Min(value = 1, message = "must only contain TMDB network ids") Integer> tmdbNetworkIds;
 
 	private List<@Valid SeasonDto> seasons;
 
@@ -351,6 +360,26 @@ public class EntryRequest {
 	public void setStudios(List<String> studios) {
 		this.studios = studios;
 		present("studio");
+	}
+
+	public List<Integer> getTmdbStudioIds() {
+		return tmdbStudioIds;
+	}
+
+	/** Like {@code tmdbGenreIds} (step 21): puts the field key {@code studio} into the present fields; null is empty. */
+	public void setTmdbStudioIds(List<Integer> tmdbStudioIds) {
+		this.tmdbStudioIds = tmdbStudioIds == null ? List.of() : tmdbStudioIds;
+		present("studio");
+	}
+
+	public List<Integer> getTmdbNetworkIds() {
+		return tmdbNetworkIds;
+	}
+
+	/** Like {@code tmdbGenreIds} (step 21): puts the field key {@code network} into the present fields; null is empty. */
+	public void setTmdbNetworkIds(List<Integer> tmdbNetworkIds) {
+		this.tmdbNetworkIds = tmdbNetworkIds == null ? List.of() : tmdbNetworkIds;
+		present("network");
 	}
 
 	public List<String> getNetworks() {

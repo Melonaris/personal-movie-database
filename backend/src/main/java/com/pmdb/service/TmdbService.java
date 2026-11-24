@@ -6,14 +6,18 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
+import com.pmdb.model.TmdbValues.CompanyRef;
 import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.FilmmakerRef;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.TmdbValues.GenreRef;
+import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.AppliesTo;
 import com.pmdb.repository.GenreRepository;
+import com.pmdb.repository.NetworkRepository;
+import com.pmdb.repository.StudioRepository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -32,7 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>
  * Hidden genres: a TMDB genre whose local genre (matched by {@code tmdb_genre_id}) is hidden is left out for a normal
  * session, so the preview and the diff never show it. The same for the cast (step 13): an actor whose local actor
- * (matched by {@code tmdb_person_id}) is hidden is left out before the first 20 are taken.
+ * (matched by {@code tmdb_person_id}) is hidden is left out before the first 20 are taken. And for studios and
+ * networks (step 21): one whose local label (matched by its TMDB id) is hidden is left out, like a genre.
  */
 @Service
 public class TmdbService {
@@ -45,16 +50,22 @@ public class TmdbService {
 
 	private final GenreRepository genres;
 
+	private final StudioRepository studios;
+
+	private final NetworkRepository networks;
+
 	private final EntryService entries;
 
 	private final CastService cast;
 
 	public TmdbService(TmdbClient client, TmdbMapper mapper, TmdbTitles titles, GenreRepository genres,
-			EntryService entries, CastService cast) {
+			StudioRepository studios, NetworkRepository networks, EntryService entries, CastService cast) {
 		this.client = client;
 		this.mapper = mapper;
 		this.titles = titles;
 		this.genres = genres;
+		this.studios = studios;
+		this.networks = networks;
 		this.entries = entries;
 		this.cast = cast;
 	}
@@ -108,7 +119,8 @@ public class TmdbService {
 				series ? entries.seasons(ctx, entryId) : null, false, List.of(),
 				e.getComposer() == null ? List.of()
 						: List.of(new ComposerRef(e.getComposer().getTmdbPersonId(), e.getComposer().getName())),
-				e.getTrailer(), series ? null : refs(e.getDirectors()), series ? refs(e.getCreators()) : null);
+				e.getTrailer(), series ? null : refs(e.getDirectors()), series ? refs(e.getCreators()) : null,
+				companyRefs(loaded.studios()), series ? companyRefs(loaded.networks()) : null);
 		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
 		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 
@@ -164,6 +176,11 @@ public class TmdbService {
 					(mine, theirs) -> filmmakersDiffer(mine.directors(), theirs.directors())),
 			new TmdbField("creator", TmdbValues::creators, AppliesTo.SERIES,
 					(mine, theirs) -> filmmakersDiffer(mine.creators(), theirs.creators())),
+			// step 21: like the directors: TMDB has candidates and the entry's list is empty or has one that is none
+			new TmdbField("studio", TmdbValues::studios, AppliesTo.ALL,
+					(mine, theirs) -> companiesDiffer(mine.studios(), theirs.studios())),
+			new TmdbField("network", TmdbValues::networks, AppliesTo.SERIES,
+					(mine, theirs) -> companiesDiffer(mine.networks(), theirs.networks())),
 			// step 16: TMDB's trailer key; TMDB without one is no difference
 			new TmdbField("trailer", TmdbValues::trailer, AppliesTo.ALL),
 			// seasons as a whole, by season number
@@ -196,6 +213,24 @@ public class TmdbService {
 				? m.tmdbPersonId().equals(t.tmdbPersonId()) : m.name().equalsIgnoreCase(t.name())));
 	}
 
+	/**
+	 * A studio or network list differs (step 21) when TMDB has candidates and the entry's visible list is empty or has a
+	 * label that is none of them: matched by TMDB id, else (a name typed by hand) by name ignoring case. TMDB having none
+	 * is never a difference (plan.md → Feature 12).
+	 */
+	private static boolean companiesDiffer(List<CompanyRef> mine, List<CompanyRef> theirs) {
+		if (theirs.isEmpty()) {
+			return false;
+		}
+		return mine.isEmpty() || mine.stream().anyMatch(m -> theirs.stream().noneMatch(t -> m.tmdbId() != null
+				? m.tmdbId().equals(t.tmdbId()) : m.name().equalsIgnoreCase(t.name())));
+	}
+
+	/** An entry's studios or networks the session may see as TMDB values (step 21), by name. */
+	private static List<CompanyRef> companyRefs(List<? extends CompanyLabel> labels) {
+		return labels.stream().map(l -> new CompanyRef(l.getTmdbId(), l.getName())).toList();
+	}
+
 	/** An entry's director or creator list as TMDB values (step 20), in order. */
 	private static List<FilmmakerRef> refs(List<Filmmaker> list) {
 		return list.stream().map(f -> new FilmmakerRef(f.getTmdbPersonId(), f.getName())).toList();
@@ -214,7 +249,21 @@ public class TmdbService {
 				values.genres().stream().map(GenreRef::tmdbGenreId).toList());
 		TmdbValues withGenres = hidden.isEmpty() ? values
 				: values.withGenres(values.genres().stream().filter(g -> !hidden.contains(g.tmdbGenreId())).toList());
-		return withGenres.withCast(cast.forSession(ctx, values.cast()));
+		// step 21: the studios and networks whose label is hidden, like genres
+		TmdbValues withCompanies = withGenres.withCompanies(
+				visibleCompanies(values.studiosIfCarried(), ids -> studios.tmdbIdsHiddenFrom(ctx, ids)),
+				visibleCompanies(values.networksIfCarried(), ids -> networks.tmdbIdsHiddenFrom(ctx, ids)));
+		return withCompanies.withCast(cast.forSession(ctx, values.cast()));
+	}
+
+	/** TMDB's studios or networks without those {@code hiddenFrom} names (null stays null: not carried). */
+	private static List<CompanyRef> visibleCompanies(List<CompanyRef> list,
+			Function<List<Integer>, Set<Integer>> hiddenFrom) {
+		if (list == null || list.isEmpty()) {
+			return list;
+		}
+		Set<Integer> hidden = hiddenFrom.apply(list.stream().map(CompanyRef::tmdbId).toList());
+		return hidden.isEmpty() ? list : list.stream().filter(c -> !hidden.contains(c.tmdbId())).toList();
 	}
 
 	private static void requireType(EntryType type) {

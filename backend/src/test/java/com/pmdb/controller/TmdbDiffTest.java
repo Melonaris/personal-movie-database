@@ -84,6 +84,7 @@ class TmdbDiffTest {
 			.known("genre", List.of("Crime", "Drama", "Action"))
 			.known("composer", "Elliot Goldenthal")
 			.known("director", List.of("Michael Mann"))
+			.known("studio", List.of("Warner Bros. Pictures")) // step 21: one of TMDB's is no difference
 			.known("trailer", "14oNcFxiVaQ");
 	}
 
@@ -148,7 +149,8 @@ class TmdbDiffTest {
 		UUID id = api.createId(normal, movie("Untitled Short").known("tmdbId", 550000).known("originalTitle", "Untitled Short")
 			.known("description", "my own notes")
 			.known("runtimeMinutes", 12)
-			.known("genre", List.of("Short")));
+			.known("genre", List.of("Short"))
+			.known("studio", List.of("Regency Enterprises")));
 		assertThat(diff(normal, id).get("differing")).isEmpty();
 	}
 

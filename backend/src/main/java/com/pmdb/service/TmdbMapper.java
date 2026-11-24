@@ -6,7 +6,10 @@ import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
 import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.FilmmakerRef;
+import com.pmdb.model.TmdbValues.CompanyRef;
 import com.pmdb.model.TmdbValues.GenreRef;
+import com.pmdb.model.entity.CompanyLabel;
+import com.pmdb.model.tmdb.TmdbCompany;
 import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
@@ -39,6 +42,7 @@ import org.springframework.stereotype.Component;
  * <li>movies: runtime</li>
  * <li>series: seasons with their episode counts and the airing status</li>
  * <li>the cast (step 13): actors with their roles, from the credits appended to the details request</li>
+ * <li>the studios (step 21, both types) and the networks (series)</li>
  * </ul>
  * TMDB sends {@code ""} or {@code 0} for things it doesn't know; those become null ("TMDB doesn't provide it").
  * Seasons leave out season 0 ("Specials") and announced seasons without episodes, so the computed season count is the
@@ -51,14 +55,35 @@ public class TmdbMapper {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
 				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
 				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()), trailer(m.videos()),
-				directors(m.credits()), null);
+				directors(m.credits()), null, companies(m.productionCompanies()), null);
 	}
 
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
 				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
-				seriesComposers(s.aggregateCredits()), trailer(s.videos()), null, creators(s.createdBy()));
+				seriesComposers(s.aggregateCredits()), trailer(s.videos()), null, creators(s.createdBy()),
+				companies(s.productionCompanies()), companies(s.networks()));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Studios and networks (step 21, plan.md → Feature 12 "Source: TMDB")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Production companies or networks: TMDB's order, one per id (the first), items without an id or a name dropped,
+	 * names stripped and cut to {@link CompanyLabel#MAX_NAME}.
+	 */
+	static List<CompanyRef> companies(List<TmdbCompany> raw) {
+		if (raw == null) {
+			return List.of();
+		}
+		Set<Integer> seen = new HashSet<>();
+		return raw.stream()
+			.filter(c -> c != null && c.id() != null && c.id() >= 1 && text(c.name()) != null)
+			.filter(c -> seen.add(c.id()))
+			.map(c -> new CompanyRef(c.id(), labelName(c.name())))
+			.toList();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -342,6 +367,12 @@ public class TmdbMapper {
 
 	private static Integer nonNegative(Integer i) {
 		return i == null || i < 0 ? null : i;
+	}
+
+	/** Step 21: a studio's or network's name, stripped, at most the label length ({@code studio_name_check}). */
+	private static String labelName(String name) {
+		String n = name.strip();
+		return n.length() <= CompanyLabel.MAX_NAME ? n : n.substring(0, CompanyLabel.MAX_NAME).strip();
 	}
 
 	/** TMDB's name, stripped, at most the 300 characters the {@code person} CHECK allows. */
