@@ -1,0 +1,5 @@
+@if (canHide()) {
+  <app-toggle-switch class="hide-label" [label]="switchName()" [checked]="hidden()" (checkedChange)="toggle($event)"
+    >Hidden</app-toggle-switch
+  >
+}

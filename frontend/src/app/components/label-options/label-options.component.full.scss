@@ -1,0 +1,6 @@
+// Beside the chip; only the full build gives the slot a size (the normal stand-in stays an empty inline element).
+:host {
+  display: inline-flex;
+  align-items: center;
+  margin: 4px 8px 4px 0;
+}

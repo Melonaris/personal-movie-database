@@ -1,0 +1,38 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { FULL_BUILD } from '../testing/build-variant';
+import { LabelOptionsService } from './label-options.service';
+
+describe('LabelOptionsService', () => {
+  let service: LabelOptionsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(LabelOptionsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it.runIf(!FULL_BUILD)('the normal stand-in sends nothing', () => {
+    let done = false;
+    service.save('studio', 's1', { x: 1 }).subscribe(() => (done = true));
+    expect(done).toBe(true);
+    http.expectNone(() => true);
+  });
+
+  it.runIf(FULL_BUILD)('full build: patches the studio or network', () => {
+    service.save('studio', 's 1', { x: 1 }).subscribe();
+    const studio = http.expectOne('/api/studios/s%201');
+    expect(studio.request.method).toBe('PATCH');
+    expect(studio.request.body).toEqual({ x: 1 });
+    studio.flush({});
+    service.save('network', 'n1', { x: 2 }).subscribe();
+    const network = http.expectOne('/api/networks/n1');
+    expect(network.request.method).toBe('PATCH');
+    expect(network.request.body).toEqual({ x: 2 });
+    network.flush({});
+  });
+});

@@ -14,6 +14,7 @@ import {
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
@@ -24,6 +25,7 @@ import { EntryService } from '../../services/entry.service';
 import { PersonOptionsService } from '../../services/person-options.service';
 import { PersonService } from '../../services/person.service';
 import { FieldService } from '../../services/field.service';
+import { LabelOptionsService } from '../../services/label-options.service';
 import { LabelService } from '../../services/label.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
@@ -42,7 +44,8 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
  * from /api/fields, the entry options (saved as soon as they change), and "move to trash". Entries with a TMDB id link
  * to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
  * change the entry too (status, last watched), so it is reloaded after every watch change. The Cast section (step 13)
- * lists the roles with the actors' pictures; every change there loads the cast again.
+ * lists the roles with the actors' pictures; every change there loads the cast again. Each studio and network has the
+ * `label-options` slot beside its chip (review R113); a change there loads the entry again.
  */
 @Component({
   selector: 'app-detail-page',
@@ -56,6 +59,7 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
     EntryFormComponent,
     EntryOptionsComponent,
     ItemBadgeComponent,
+    LabelOptionsComponent,
     WatchLogComponent,
     WatchthroughPanelComponent,
   ],
@@ -73,6 +77,7 @@ export class DetailPage implements OnInit {
   private readonly castService = inject(CastService);
   private readonly personService = inject(PersonService);
   private readonly personOptions = inject(PersonOptionsService);
+  private readonly labelOptions = inject(LabelOptionsService);
   private readonly trailers = inject(TrailerService);
 
   /** Asks before a role is removed (replaceable in specs). */
@@ -238,6 +243,32 @@ export class DetailPage implements OnInit {
 
   savePersonOptions(edit: PersonOptionsEdit): void {
     this.castChange(this.personOptions.save(edit.person.id, edit.change));
+  }
+
+  /**
+   * Saves a studio's or network's options (what `label-options` emits, review R113), then loads the entry again, so its
+   * labels show what is saved, also after a failure (the slot starts again from the label).
+   */
+  saveLabelOptions(kind: 'studio' | 'network', label: Label, change: object): void {
+    const e = this.entry();
+    if (!e) {
+      return;
+    }
+    const reload = () =>
+      this.entries.get(e.id).subscribe({
+        next: (fresh) => this.entry.set(fresh),
+        error: (err: unknown) => this.errors.set(errorsOf(err)),
+      });
+    this.labelOptions.save(kind, label.id, change).subscribe({
+      next: () => {
+        this.errors.set({});
+        reload();
+      },
+      error: (err: unknown) => {
+        this.errors.set(errorsOf(err));
+        reload();
+      },
+    });
   }
 
   /** Adds an actor by hand (decision D4). */

@@ -47,11 +47,12 @@
             <mat-chip-set>
               @for (l of group.labels; track l.id) {
                 @if (group.browse) {
-                  <!-- step 21: a studio or network opens the library filtered by it -->
+                  <!-- step 21: a studio or network opens the library filtered by it; review R113: its options beside the chip -->
                   <mat-chip [attr.data-label]="l.name">
                     <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
                     <app-item-badge [item]="l" />
                   </mat-chip>
+                  <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
                 } @else {
                   <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
                 }
