@@ -767,6 +767,29 @@ class HiddenModeLeakTest {
 	}
 
 	/**
+	 * Step 20: a search condition on a director or creator only hidden or trashed entries name matches nothing in normal
+	 * mode, exactly like a name nobody has; full mode finds the hidden entry.
+	 */
+	@Test
+	void aSearchForAFilmmakerOnlyHiddenOrTrashedEntriesNameFindsNothingInNormalMode() throws Exception {
+		for (String[] c : new String[][] { { "director", SECRET + " director" }, { "creator", SECRET + " creator" },
+				{ "director", "Trash-only director" } }) {
+			MockHttpServletResponse r = search(normal, cond(c[0], "IN", "[\"" + c[1] + "\"]"));
+			assertNoTrace(c[0] + " IN " + c[1], r);
+			assertThat(r.getContentAsString()).as(c[0] + " IN " + c[1])
+				.isEqualTo(search(normal, cond(c[0], "IN", "[\"nonexistent\"]")).getContentAsString());
+		}
+		assertThat(EntryControllerTestAccess.titles(read(search(normal, cond("director", "HAS_VALUE", null)))))
+			.containsExactly("Heat");
+		assertThat(read(search(normal, cond("creator", "HAS_VALUE", null))).get("total").asInt()).isZero();
+		assertNoTrace("creator IS_MISSING", search(normal, cond("creator", "IS_MISSING", null)));
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("director", "IN", "[\"" + SECRET
+				+ " DIRECTOR\"]"))))).containsExactly(SECRET + " movie");
+		assertThat(EntryControllerTestAccess.titles(read(search(full, cond("creator", "HAS_VALUE", null)))))
+			.containsExactly(SECRET + " series");
+	}
+
+	/**
 	 * Step 15: a composer only hidden or trashed entries name doesn't exist in normal mode: not in the suggestions, and a
 	 * search condition on it matches nothing, exactly like a name no composer has.
 	 */

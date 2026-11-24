@@ -224,6 +224,49 @@ class FilmmakerTest {
 		assertThat(filmmakers()).isEqualTo(1);
 	}
 
+	private List<String> search(String json) throws Exception {
+		MockHttpServletResponse r = api.send(normal, org.springframework.http.HttpMethod.POST, "/api/entries/search",
+				json);
+		assertThat(r.getStatus()).as(json + ": " + r.getContentAsString()).isEqualTo(200);
+		List<String> titles = new ArrayList<>();
+		read(r).get("items").forEach(e -> titles.add(e.get("title").asString()));
+		return titles;
+	}
+
+	private static String cond(String field, String cmp, String value) {
+		return "{\"filter\":{\"field\":\"" + field + "\",\"cmp\":\"" + cmp + "\""
+				+ (value == null ? "" : ",\"value\":" + value) + "}}";
+	}
+
+	@Test
+	void theSearchFindsEntriesByDirectorOrCreatorIgnoringCase() throws Exception {
+		api.create(normal, movie("The Matrix").known("director", List.of("Lana Wachowski", "Lilly Wachowski")));
+		api.create(normal, movie("Bound").known("director", List.of("lilly wachowski")));
+		api.create(normal, movie("Heat").known("director", List.of("Michael Mann")));
+		api.create(normal, movie("No director"));
+		api.create(normal, series("Sense8").known("creator", List.of("Lana Wachowski", "J. Michael Straczynski")));
+		api.create(normal, series("No creator"));
+
+		assertThat(search(cond("director", "IN", "[\"LILLY WACHOWSKI\"]"))).containsExactly("Bound", "The Matrix");
+		assertThat(search(cond("director", "IN", "[\"michael mann\",\"nobody\"]"))).containsExactly("Heat");
+		assertThat(search(cond("director", "IN", "[\"Lana Wachowski\",\"Lilly Wachowski\"]")))
+			.as("one row per entry").containsExactly("Bound", "The Matrix");
+		assertThat(search(cond("director", "HAS_VALUE", null))).as("movies only").containsExactly("Bound", "Heat",
+				"The Matrix");
+		assertThat(search(cond("director", "IS_MISSING", null))).as("never a series").containsExactly("No director");
+		assertThat(search(cond("creator", "IN", "[\"lana wachowski\"]"))).containsExactly("Sense8");
+		assertThat(search(cond("creator", "HAS_VALUE", null))).containsExactly("Sense8");
+		assertThat(search(cond("creator", "IS_MISSING", null))).containsExactly("No creator");
+		assertThat(search(cond("director", "IN", "[\"nobody\"]"))).isEmpty();
+
+		// only IN, HAS_VALUE and IS_MISSING; not sortable
+		for (String bad : List.of(cond("director", "EQ", "\"Michael Mann\""), cond("creator", "CONTAINS", "\"x\""),
+				"{\"sort\":[{\"field\":\"director\",\"dir\":\"ASC\"}]}")) {
+			assertThat(api.send(normal, org.springframework.http.HttpMethod.POST, "/api/entries/search", bad).getStatus())
+				.as(bad).isEqualTo(400);
+		}
+	}
+
 	@Test
 	void deletingAnEntryForGoodKeepsItsFilmmakers() throws Exception {
 		UUID id = api.createId(normal, movie("A").known("director", List.of("Kathryn Bigelow")));
