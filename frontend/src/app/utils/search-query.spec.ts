@@ -18,7 +18,7 @@ import {
   valuesFor,
   withChild,
 } from './search-query';
-import { COMPOSER } from '../testing/test-fields';
+import { COMPOSER, DIRECTOR } from '../testing/test-fields';
 
 const FIELDS = new Map<string, FieldDef>(
   [TITLE, DESCRIPTION, RELEASE_DATE, RUNTIME, RATING, STATUS, TAGS, LAST_WATCHED].map((f) => [f.key, f]),
@@ -210,6 +210,16 @@ describe('operatorLabel: the composer (step 15)', () => {
       'is not',
       'is one of',
       'has one',
+      'has none',
+    ]);
+  });
+});
+
+describe('operatorLabel: directors and creators (step 20)', () => {
+  it('words the operators for a list of names', () => {
+    expect(DIRECTOR.operators.map((op) => operatorLabel(DIRECTOR, op))).toEqual([
+      'includes any of',
+      'has any',
       'has none',
     ]);
   });

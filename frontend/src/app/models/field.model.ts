@@ -11,6 +11,8 @@ export type FieldType =
   | 'MULTI'
   /** One row of another table named by its name (step 15: the composer). */
   | 'REFERENCE'
+  /** An ordered list of rows of another table, each named by its name (step 20: directors, creators). */
+  | 'REFERENCE_LIST'
   /** A YouTube video key (step 16: the trailer); written as a YouTube link or key. */
   | 'TRAILER'
   | 'COMPUTED';
@@ -43,6 +45,7 @@ export type Widget =
   | 'boolean'
   | 'chips'
   | 'reference'
+  | 'reference-list'
   | 'trailer'
   | 'readonly';
 

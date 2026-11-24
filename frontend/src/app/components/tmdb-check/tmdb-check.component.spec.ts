@@ -4,7 +4,7 @@ import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { HIDDEN_FIELD } from '../../testing/test-entries';
-import { COMPOSER, RATING, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, CREATOR, DIRECTOR, RATING, TRAILER } from '../../testing/test-fields';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { CheckResult, TmdbCheckComponent } from './tmdb-check.component';
@@ -471,6 +471,105 @@ describe('TmdbCheckComponent: the composer (step 15)', () => {
     cmp().submit();
     expect(t.ctx.emitted[0].composer).toBeUndefined();
     expect(t.ctx.emitted[0].tmdbComposerId).toBeUndefined();
+  });
+});
+
+describe('TmdbCheckComponent: directors and creators (step 20)', () => {
+  const t = setup();
+  const { el, cmp, row, rowEl, toggle, stable } = t;
+  const render = (tmdb: TmdbValues) => t.render(tmdb, [...TMDB_FIELDS, DIRECTOR, CREATOR]);
+  const three = {
+    ...HEAT_PREVIEW,
+    directors: [
+      { tmdbPersonId: 9339, name: 'Lana Wachowski' },
+      { tmdbPersonId: 9340, name: 'Lilly Wachowski' },
+      { tmdbPersonId: 1091, name: 'Third Person' },
+    ],
+  };
+  const boxes = (key: string) => [...rowEl(key).querySelectorAll<HTMLInputElement>('.candidate input[type=checkbox]')];
+  const names = (key: string) => [...rowEl(key).querySelectorAll('.candidate')].map((c) => c.textContent?.trim());
+
+  it('three candidates: all listed, the first two ticked and sent by TMDB person id', async () => {
+    await render(three);
+    expect(rowEl('creator')).toBeNull();
+    expect(row('director').applied).toBe(true);
+    expect(toggle('director')?.getAttribute('aria-label')).toBe('Take Director from TMDB');
+    expect(names('director')).toEqual(['Lana Wachowski', 'Lilly Wachowski', 'Third Person']);
+    expect(boxes('director').map((b) => b.checked)).toEqual([true, true, false]);
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].tmdbDirectorIds).toEqual([9339, 9340]);
+    expect(t.ctx.emitted[0].directors).toBeUndefined();
+  });
+
+  it('ticking and unticking change what is sent, in TMDB order; none ticked sends nothing', async () => {
+    await render(three);
+    boxes('director')[2].click();
+    boxes('director')[0].click();
+    await stable();
+    cmp().submit();
+    expect(t.ctx.emitted[0].tmdbDirectorIds).toEqual([9340, 1091]);
+    boxes('director')[1].click();
+    boxes('director')[2].click();
+    await stable();
+    expect(cmp().effective()['director']).toEqual({ state: 'MISSING' });
+    cmp().submit();
+    expect(t.ctx.emitted[1].tmdbDirectorIds).toBeUndefined();
+    expect(t.ctx.emitted[1].directors).toBeUndefined();
+  });
+
+  it('one candidate is ticked', async () => {
+    await render({ ...HEAT_PREVIEW, directors: [{ tmdbPersonId: 638, name: 'Michael Mann' }] });
+    expect(boxes('director').map((b) => b.checked)).toEqual([true]);
+    cmp().submit();
+    expect(t.ctx.emitted[0].tmdbDirectorIds).toEqual([638]);
+  });
+
+  it('no candidate: the row is empty movable chips, no switch, and nothing is sent', async () => {
+    await render({ ...HEAT_PREVIEW, directors: [] });
+    expect(toggle('director')).toBeNull();
+    expect(row('director').applied).toBe(false);
+    expect(boxes('director')).toEqual([]);
+    expect(rowEl('director').querySelector('app-label-chips')).not.toBeNull();
+    expect(rowEl('director').querySelector('.chip')).toBeNull();
+    cmp().submit();
+    expect(t.ctx.emitted[0].directors).toBeUndefined();
+    expect(t.ctx.emitted[0].tmdbDirectorIds).toBeUndefined();
+  });
+
+  it("switched off, the row is one's own names (sent as names), with filmmaker suggestions", async () => {
+    await render(three);
+    const searches: string[] = [];
+    cmp().labelSearch.subscribe((s) => searches.push(s.kind));
+    toggle('director')!.click();
+    await stable();
+    expect(boxes('director')).toEqual([]);
+    cmp().setOwn('director', known(['Someone', 'Else']));
+    await stable();
+    expect(rowEl('director').querySelectorAll('.chip').length).toBe(2);
+    expect(rowEl('director').querySelector('.chip-earlier')).not.toBeNull();
+    const input = rowEl('director').querySelector('.chip-input') as HTMLInputElement;
+    input.value = 'So';
+    input.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(searches).toContain('filmmaker');
+    cmp().submit();
+    expect(t.ctx.emitted[0].directors).toEqual(['Someone', 'Else']);
+    expect(t.ctx.emitted[0].tmdbDirectorIds).toBeUndefined();
+    expect(el().textContent).not.toContain('Third Person');
+  });
+
+  it("a series' creators work the same way", async () => {
+    await render({
+      ...BREAKING_BAD_PREVIEW,
+      creators: [
+        { tmdbPersonId: 1295692, name: 'Neil Druckmann' },
+        { tmdbPersonId: 35796, name: 'Craig Mazin' },
+      ],
+    });
+    expect(rowEl('director')).toBeNull();
+    expect(boxes('creator').map((b) => b.checked)).toEqual([true, true]);
+    cmp().submit();
+    expect(t.ctx.emitted[0].tmdbCreatorIds).toEqual([1295692, 35796]);
   });
 });
 

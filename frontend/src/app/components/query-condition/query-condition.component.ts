@@ -60,10 +60,10 @@ export class QueryConditionComponent {
   protected readonly complete = computed(() =>
     isComplete(this.condition(), new Map(this.fields().map((f) => [f.key, f]))),
   );
-  /** Tags, genres and actors, and (step 15) the composer: values with suggestions. */
+  /** Tags, genres and actors, (step 15) the composer and (step 20) directors and creators: values with suggestions. */
   protected readonly isLabelField = computed(() => {
     const type = this.field()?.valueType;
-    return type === 'MULTI' || type === 'REFERENCE';
+    return type === 'MULTI' || type === 'REFERENCE' || type === 'REFERENCE_LIST';
   });
   protected readonly fieldLabel = fieldLabel;
   protected readonly operatorLabel = operatorLabel;

@@ -7,7 +7,7 @@ import { FieldDef } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
 import { QueryCondition } from '../../models/search.model';
 import { NORMAL_FIELDS } from '../../testing/test-entries';
-import { ACTOR, COMPOSER, RELEASE_DATE, TAGS, TITLE } from '../../testing/test-fields';
+import { ACTOR, COMPOSER, DIRECTOR, RELEASE_DATE, TAGS, TITLE } from '../../testing/test-fields';
 import { newCondition } from '../../utils/search-query';
 import { QueryConditionComponent } from './query-condition.component';
 
@@ -23,7 +23,7 @@ import { QueryConditionComponent } from './query-condition.component';
 })
 class Host {
   readonly condition = signal<QueryCondition>(newCondition());
-  readonly fields: FieldDef[] = [...NORMAL_FIELDS.filter((f) => f.operators.length > 0), ACTOR, COMPOSER];
+  readonly fields: FieldDef[] = [...NORMAL_FIELDS.filter((f) => f.operators.length > 0), ACTOR, COMPOSER, DIRECTOR];
   readonly suggestions = signal<Suggestion[]>([]);
   readonly pictures = signal(false);
   readonly removed = signal(false);
@@ -165,4 +165,26 @@ describe('QueryConditionComponent: the composer (step 15)', () => {
       expect(host().condition().values).toEqual(['Howard Shore']);
     });
   }
+});
+
+describe('QueryConditionComponent: directors and creators (step 20)', () => {
+  let fixture: ComponentFixture<Host>;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+  });
+
+  const host = () => fixture.componentInstance;
+
+  it('"director includes any of" offers the filmmaker suggestions and picking one adds a value', async () => {
+    host().condition.set(newCondition(DIRECTOR, 'IN'));
+    host().suggestions.set([{ id: 'f1', name: 'Lana Wachowski' }]);
+    await fixture.whenStable();
+    const auto = await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatAutocompleteHarness);
+    await auto.focus();
+    expect(await auto.isOpen()).toBe(true);
+    await auto.selectOption({ text: /Lana Wachowski/ });
+    expect(host().condition().values).toEqual(['Lana Wachowski']);
+  });
 });

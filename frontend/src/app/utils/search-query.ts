@@ -62,6 +62,15 @@ export function operatorLabel(field: FieldDef, op: Operator): string {
     };
     return labels[op] ?? op;
   }
+  if (type === 'REFERENCE_LIST') {
+    // step 20: a movie's directors, a series' creators
+    const labels: Partial<Record<Operator, string>> = {
+      IN: 'includes any of',
+      HAS_VALUE: 'has any',
+      IS_MISSING: 'has none',
+    };
+    return labels[op] ?? op;
+  }
   if (type === 'REFERENCE') {
     const labels: Partial<Record<Operator, string>> = {
       EQ: 'is',

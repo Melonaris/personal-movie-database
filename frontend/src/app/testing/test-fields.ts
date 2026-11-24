@@ -123,6 +123,28 @@ export const COMPOSER = def({
   sortable: true,
   operators: ['EQ', 'NEQ', 'IN', 'HAS_VALUE', 'IS_MISSING'],
 });
+/** A movie's directors (step 20): a REFERENCE_LIST field, names in order; not in ALL_FIELDS (specs add it). */
+export const DIRECTOR = def({
+  key: 'director',
+  label: 'Director',
+  type: 'REFERENCE_LIST',
+  widget: 'reference-list',
+  appliesTo: 'MOVIE',
+  needsInput: false,
+  supportsUnknown: false,
+  operators: ['IN', 'HAS_VALUE', 'IS_MISSING'],
+});
+/** A series' creators (step 20), like {@link DIRECTOR}. */
+export const CREATOR = def({
+  key: 'creator',
+  label: 'Creator',
+  type: 'REFERENCE_LIST',
+  widget: 'reference-list',
+  appliesTo: 'SERIES',
+  needsInput: false,
+  supportsUnknown: false,
+  operators: ['IN', 'HAS_VALUE', 'IS_MISSING'],
+});
 /** The trailer (step 16): a YouTube key, entered as a link; not in ALL_FIELDS (specs add it). */
 export const TRAILER = def({
   key: 'trailer',

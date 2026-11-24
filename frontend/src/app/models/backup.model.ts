@@ -11,6 +11,8 @@ export interface ExportFile {
   people?: unknown[];
   /** The composers of a version 3 file (step 15); the entries' `composer` refers to them. */
   composers?: unknown[];
+  /** The directors and creators of a version 5 file (step 20); the entries' `directors` / `creators` refer to them. */
+  filmmakers?: unknown[];
   entries: unknown[];
 }
 

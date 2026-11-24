@@ -27,7 +27,7 @@ export class AdvancedPanelComponent {
   /** The fields the builder offers: the session's searchable fields. */
   readonly fields = input.required<FieldDef[]>();
   readonly saved = input<SavedSearch[]>([]);
-  /** Field key → suggestions for tag / genre / composer / actor values. */
+  /** Field key → suggestions for tag / genre / composer / director / creator / actor values. */
   readonly suggestions = input<Record<string, Suggestion[]>>({});
   /** Condition id → the backend's rejection of it in the last search, shown under its row. */
   readonly errors = input<Record<number, string>>({});

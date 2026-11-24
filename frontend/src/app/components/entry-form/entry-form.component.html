@@ -43,6 +43,16 @@
             [suggestions]="composerSuggestions()"
             (search)="labelSearch.emit({ kind: 'composer', query: $event })"
           />
+        } @else if (f.widget === 'reference-list') {
+          <app-label-chips
+            [field]="f"
+            [inline]="true"
+            [reorderable]="true"
+            [value]="valueOf(f.key)"
+            (valueChange)="set(f.key, $event)"
+            [suggestions]="filmmakerSuggestions()"
+            (search)="labelSearch.emit({ kind: 'filmmaker', query: $event })"
+          />
         } @else if (f.widget === 'trailer') {
           <app-trailer-input
             [field]="f"

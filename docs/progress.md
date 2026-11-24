@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 20 (director and creator, plan.md Feature 11): 20.1 to 20.7 done; next 20.8. Step 19 (demo mode) is done: 19.0 to 19.8 ticked, the manual check passed and the real services were untouched (Session 66). Still open: the user's backup of the real DB before the first start (runs V2–V7); one observation of 19.8 (the demo builds' bundle is 534 kB; the login-button wrap is fixed, Session 67), see the Session 66 note
+- **Next:** step 20 (director and creator, plan.md Feature 11): 20.1 to 20.8 done; next 20.9. Step 19 (demo mode) is done: 19.0 to 19.8 ticked, the manual check passed and the real services were untouched (Session 66). Still open: the user's backup of the real DB before the first start (runs V2–V7); one observation of 19.8 (the demo builds' bundle is 534 kB; the login-button wrap is fixed, Session 67), see the Session 66 note
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -24,7 +24,7 @@ Steps 1 to 19 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 20.5 TMDB directors and creators, preview and diff, `tmdbDirectorIds` / `tmdbCreatorIds`
 - [x] 20.6 Export and import, file version 5
 - [x] 20.7 Demo seed version 5
-- [ ] 20.8 Frontend (widget, detail, query, Check row with at most two ticked, comparison row)
+- [x] 20.8 Frontend (widget, detail, query, Check row with at most two ticked, comparison row)
 - [ ] 20.9 Docs and full runs
 - [ ] 20.10 Self-review; the user picks the fixes
 - [ ] 20.11 Manual check on the demo

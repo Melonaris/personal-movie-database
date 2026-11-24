@@ -62,3 +62,19 @@ describe('tmdbValueOf: the composer (step 15)', () => {
     expect(tmdbValueOf({ type: 'MOVIE', tmdbId: 1 }, 'composer')).toBeUndefined();
   });
 });
+
+describe('tmdbValueOf: directors and creators (step 20)', () => {
+  it("is every candidate's name in TMDB's order", () => {
+    const values = {
+      type: 'MOVIE' as const,
+      tmdbId: 603,
+      directors: [
+        { tmdbPersonId: 9339, name: 'Lana Wachowski' },
+        { tmdbPersonId: 9340, name: 'Lilly Wachowski' },
+      ],
+    };
+    expect(tmdbValueOf(values, 'director')).toEqual(known(['Lana Wachowski', 'Lilly Wachowski']));
+    expect(tmdbValueOf({ ...values, directors: [] }, 'director')).toBeUndefined();
+    expect(tmdbValueOf(values, 'creator')).toBeUndefined();
+  });
+});

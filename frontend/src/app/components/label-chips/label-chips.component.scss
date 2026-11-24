@@ -55,7 +55,8 @@
   color: var(--pmdb-text);
   font: var(--mat-sys-body-small);
 }
-.chip-remove {
+.chip-remove,
+.chip-move {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -73,9 +74,14 @@
     height: 14px;
     font-size: 14px;
   }
-  &:hover {
+  &:hover:not(:disabled) {
     color: var(--pmdb-amber);
   }
+}
+/* step 20: moving a director or creator; the end that can't move is dimmed */
+.chip-move:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .chip-input {
   flex: 1 1 80px;

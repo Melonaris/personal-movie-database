@@ -27,6 +27,16 @@ export interface TmdbComposer {
   name: string;
 }
 
+/**
+ * A director or creator in TMDB values (step 20): to take it over, send its `tmdbPersonId` in
+ * `EntryRequest.tmdbDirectorIds` / `tmdbCreatorIds`. The id is absent only for a name of yours typed by hand (the
+ * comparison screen's `current`).
+ */
+export interface TmdbFilmmaker {
+  tmdbPersonId?: number;
+  name: string;
+}
+
 /** One result of GET /api/tmdb/search. `posterPath` is a path on TMDB's image CDN. */
 export interface TmdbSearchResult {
   tmdbId: number;
@@ -56,6 +66,10 @@ export interface TmdbValues {
   genres?: TmdbGenre[];
   /** TMDB's composer candidates, best first (step 15); on the comparison screen's `current`, the entry's composer. */
   composers?: TmdbComposer[];
+  /** A movie's directors in TMDB's order (step 20); on the comparison screen's `current`, the entry's list. */
+  directors?: TmdbFilmmaker[];
+  /** A series' creators in TMDB's order (step 20); on the comparison screen's `current`, the entry's list. */
+  creators?: TmdbFilmmaker[];
   /** The YouTube key of TMDB's trailer (step 16); on the comparison screen's `current`, the entry's trailer. */
   trailer?: string;
   seasons?: Season[];

@@ -32,6 +32,10 @@ let nextId = 0;
  * the arrow keys move through the suggestions, Backspace in the empty input removes the last chip; the list closes
  * on Escape (which then goes no further, so the dialog stays open), when the input loses the focus and on a press
  * anywhere else. `inline` (a row of the Check step) leaves the visible label to the row.
+ *
+ * Step 20: also the `reference-list` widget of the director and creator fields (closest reading: the same chips, whose
+ * order matters there): with `reorderable` every chip has "Move earlier" / "Move later" buttons; the order of the
+ * chips is the order of the list.
  */
 @Component({
   selector: 'app-label-chips',
@@ -49,6 +53,8 @@ export class LabelChipsComponent {
   readonly suggestions = input<Label[]>([]);
   /** A row of the Check step: no visible label (the row has it). */
   readonly inline = input(false);
+  /** The order of the names matters (step 20, the `reference-list` widget): chips can be moved. */
+  readonly reorderable = input(false);
   /** The typed text, debounced. */
   readonly search = output<string>();
 
@@ -160,6 +166,18 @@ export class LabelChipsComponent {
       return;
     }
     this.value.set(known([...this.names(), name]));
+  }
+
+  /** Moves a name one place earlier (`-1`) or later (`1`); nothing at either end. */
+  move(name: string, by: -1 | 1): void {
+    const names = [...this.names()];
+    const from = names.indexOf(name);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= names.length) {
+      return;
+    }
+    [names[from], names[to]] = [names[to], names[from]];
+    this.value.set(known(names));
   }
 
   remove(name: string): void {

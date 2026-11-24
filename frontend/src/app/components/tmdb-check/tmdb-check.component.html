@@ -62,6 +62,34 @@
               />
             }
           }
+          @case ('reference-list') {
+            @if (row.applied) {
+              <ul class="candidates" [attr.aria-label]="f.label + ' from TMDB'">
+                @for (c of candidatesOf(f.key); track c.tmdbPersonId) {
+                  <li class="candidate" [attr.data-candidate]="c.tmdbPersonId">
+                    <label>
+                      <input
+                        type="checkbox"
+                        [checked]="isTicked(f.key, c)"
+                        (change)="setTicked(f.key, c, checkboxEvent($event))"
+                      />
+                      {{ c.name }}
+                    </label>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-label-chips
+                [field]="f"
+                [inline]="true"
+                [reorderable]="true"
+                [value]="valueFor(row)"
+                (valueChange)="setOwn(f.key, $event)"
+                [suggestions]="filmmakerSuggestions()"
+                (search)="labelSearch.emit({ kind: 'filmmaker', query: $event })"
+              />
+            }
+          }
           @case ('trailer') {
             <app-trailer-input
               [field]="f"

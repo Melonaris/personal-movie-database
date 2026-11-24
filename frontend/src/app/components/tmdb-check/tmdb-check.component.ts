@@ -18,7 +18,7 @@ import { CastPick } from '../../models/cast.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
 import { Label } from '../../models/label.model';
-import { TmdbValues } from '../../models/tmdb.model';
+import { TmdbFilmmaker, TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { CheckStatus, STATUS_PILL, statusOptionsFor } from '../../utils/add-status';
@@ -51,7 +51,7 @@ export interface CheckResult {
 }
 
 /** How a row's value cell is drawn. */
-type RowKind = 'status' | 'chips' | 'reference' | 'trailer' | 'poster' | 'value';
+type RowKind = 'status' | 'chips' | 'reference' | 'reference-list' | 'trailer' | 'poster' | 'value';
 
 /** One row of the Check step. */
 export interface CheckRow {
@@ -82,7 +82,10 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  * chips prefilled with TMDB's, suggestions from the page (the session's genres) plus TMDB's not chosen yet; TMDB's go
  * back by TMDB id. The trailer has the switch and Preview (TMDB's or the typed link), or just the Unknown tick when TMDB
  * has none. Seasons of a series are one row with a switch; the composer offers TMDB's candidates as a choice when
- * there are several and is sent by TMDB person id (`tmdbComposerId`). The Cast (step 13) offers TMDB's first 20 actors
+ * there are several and is sent by TMDB person id (`tmdbComposerId`). The Director (movies) or Creator (series) row
+ * (step 20) lists all of TMDB's candidates as checkboxes, at most the first two ticked, and sends the ticked ones by
+ * TMDB person id (`tmdbDirectorIds` / `tmdbCreatorIds`; none ticked leaves the field empty); switched off, it is the
+ * movable chips of one's own names. The Cast (step 13) offers TMDB's first 20 actors
  * in two columns with their photos on request (decision U9); the ticked roles go into the same create as `addCast`,
  * nothing is ticked by default. The entry options start from the preview and over again for each new title.
  *
@@ -119,6 +122,8 @@ export class TmdbCheckComponent {
   readonly genreSuggestions = input<Label[]>([]);
   /** Composer suggestions (step 15) for the last `labelSearch` of kind `composer`. */
   readonly composerSuggestions = input<Label[]>([]);
+  /** Director and creator suggestions (step 20) for the last `labelSearch` of kind `filmmaker`. */
+  readonly filmmakerSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
 
@@ -147,6 +152,8 @@ export class TmdbCheckComponent {
   /** TMDB's composer candidates (step 15) and the chosen one's index (the first by default). */
   protected readonly composers = computed(() => this.tmdb().composers ?? []);
   protected readonly composerChoice = signal(0);
+  /** The ticked TMDB person ids of the director / creator row (step 20), by field key. */
+  protected readonly ticked = signal<Record<string, number[]>>({});
   private readonly options = viewChild(EntryOptionsComponent);
 
   protected readonly type = computed(() => this.tmdb().type);
@@ -257,6 +264,11 @@ export class TmdbCheckComponent {
         this.applySeasons.set(true);
         this.picks.set([]);
         this.composerChoice.set(0);
+        // step 20: at most the first two of TMDB's directors or creators are ticked (the user's choice, 2026-11-23)
+        this.ticked.set({
+          director: firstTwo(tmdb.directors),
+          creator: firstTwo(tmdb.creators),
+        });
         this.genreQuery.set('');
         this.localErrors.set({});
       });
@@ -275,6 +287,10 @@ export class TmdbCheckComponent {
       const status = this.status();
       // decision U7: Watching is saved as Watchlist, the watchthrough is started after the create (step 18.10)
       return known(status === 'WATCHING' ? 'WANT_TO_WATCH' : status);
+    }
+    if (row.applied && row.kind === 'reference-list') {
+      const names = this.tickedOf(row.field.key).map((c) => c.name);
+      return names.length ? known(names) : MISSING;
     }
     if (row.applied) {
       return row.tmdb!;
@@ -339,6 +355,37 @@ export class TmdbCheckComponent {
     return this.localErrors()[key] ?? this.serverErrors()[key] ?? null;
   }
 
+  /** TMDB's directors (movies) or creators (series) of the row (step 20), in TMDB's order. */
+  protected candidatesOf(key: string): TmdbFilmmaker[] {
+    return (key === 'director' ? this.tmdb().directors : this.tmdb().creators) ?? [];
+  }
+
+  /** The ticked candidates of the row, in TMDB's order. */
+  private tickedOf(key: string): TmdbFilmmaker[] {
+    const ticked = this.ticked()[key] ?? [];
+    return this.candidatesOf(key).filter((c) => c.tmdbPersonId !== undefined && ticked.includes(c.tmdbPersonId));
+  }
+
+  protected isTicked(key: string, candidate: TmdbFilmmaker): boolean {
+    return candidate.tmdbPersonId !== undefined && (this.ticked()[key] ?? []).includes(candidate.tmdbPersonId);
+  }
+
+  setTicked(key: string, candidate: TmdbFilmmaker, checked: boolean): void {
+    const id = candidate.tmdbPersonId;
+    if (id === undefined) {
+      return;
+    }
+    this.ticked.update((t) => {
+      const rest = (t[key] ?? []).filter((x) => x !== id);
+      return { ...t, [key]: checked ? [...rest, id] : rest };
+    });
+    this.clearError(key);
+  }
+
+  protected checkboxEvent(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked;
+  }
+
   protected chooseComposer(event: Event): void {
     this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
   }
@@ -387,6 +434,15 @@ export class TmdbCheckComponent {
       delete request.composer;
       request.tmdbComposerId = pickedComposer.tmdbPersonId;
     }
+    // TMDB's directors or creators (step 20) by their TMDB person ids, the ticked ones in TMDB's order
+    for (const row of this.rows().filter((r) => r.kind === 'reference-list' && r.applied)) {
+      const ids = this.tickedOf(row.field.key).map((c) => c.tmdbPersonId!);
+      const names = row.field.key === 'director' ? 'directors' : 'creators';
+      delete (request as Record<string, unknown>)[names];
+      if (ids.length) {
+        request[row.field.key === 'director' ? 'tmdbDirectorIds' : 'tmdbCreatorIds'] = ids;
+      }
+    }
     if (this.picks().length) {
       request.addCast = this.picks();
     }
@@ -398,6 +454,14 @@ export class TmdbCheckComponent {
     });
     return true;
   }
+}
+
+/** The TMDB person ids of the first two candidates (step 20: at most two are ticked by default). */
+function firstTwo(candidates: TmdbFilmmaker[] | undefined): number[] {
+  return (candidates ?? [])
+    .map((c) => c.tmdbPersonId)
+    .filter((id): id is number => id !== undefined)
+    .slice(0, 2);
 }
 
 function kindOf(field: FieldDef): RowKind {
@@ -412,6 +476,8 @@ function kindOf(field: FieldDef): RowKind {
       return 'chips';
     case 'reference':
       return 'reference';
+    case 'reference-list':
+      return 'reference-list';
     case 'trailer':
       return 'trailer';
     default:

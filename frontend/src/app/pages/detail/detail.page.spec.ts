@@ -12,7 +12,7 @@ import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testin
 import { localDate } from '../../utils/dates';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 import { TrailerService } from '../../services/trailer.service';
-import { TRAILER } from '../../testing/test-fields';
+import { TRAILER, CREATOR, DIRECTOR } from '../../testing/test-fields';
 import { DetailPage } from './detail.page';
 
 describe('DetailPage', () => {
@@ -82,6 +82,24 @@ describe('DetailPage', () => {
     const open = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
     button.click();
     expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ', 'Heat');
+  });
+
+  it('step 20: a Director row shows the names joined by commas; without any it is a dash, never a task', async () => {
+    await render([...NORMAL_FIELDS, DIRECTOR, CREATOR], {
+      ...normalEntry('e1', 'The Matrix'),
+      directors: ['Lana Wachowski', 'Lilly Wachowski'],
+      fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: 'KNOWN' },
+    });
+    expect(el().querySelector('[data-field=director]')?.textContent).toBe('Lana Wachowski, Lilly Wachowski');
+    expect(el().querySelector('[data-field=creator]')).toBeNull();
+  });
+
+  it('step 20: an empty director list is a dash, not "needs input"', async () => {
+    await render([...NORMAL_FIELDS, DIRECTOR], {
+      ...normalEntry('e1', 'Heat'),
+      fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: 'MISSING' },
+    });
+    expect(el().querySelector('[data-field=director]')?.textContent).toBe('–');
   });
 
   it('step 16: no Trailer button without a trailer', async () => {

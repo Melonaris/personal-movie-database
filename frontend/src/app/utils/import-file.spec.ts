@@ -36,3 +36,10 @@ describe('parseExportFile: version 3 (step 15)', () => {
     });
   });
 });
+
+describe('parseExportFile: version 5 (step 20)', () => {
+  it('sends the filmmakers back as they are', () => {
+    const file = { version: 5, people: [], composers: [], filmmakers: [{ id: 'f', name: 'A' }], entries: [{ directors: ['f'] }] };
+    expect(parseExportFile(JSON.stringify(file))).toEqual({ file });
+  });
+});

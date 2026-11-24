@@ -99,6 +99,7 @@ export class DetailPage implements OnInit {
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;
   readonly composerSuggestions = this.labels.composers;
+  readonly filmmakerSuggestions = this.labels.filmmakers;
   readonly watchEvents = signal<WatchEvent[]>([]);
   readonly watchthroughs = signal<Watchthrough[]>([]);
   readonly seasons = signal<Season[]>([]);

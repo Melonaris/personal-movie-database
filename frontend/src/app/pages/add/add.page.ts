@@ -151,6 +151,7 @@ export class AddPage implements OnInit {
   readonly tagSuggestions = this.labels.tags;
   readonly genreSuggestions = this.labels.genres;
   readonly composerSuggestions = this.labels.composers;
+  readonly filmmakerSuggestions = this.labels.filmmakers;
   /** The result whose data failed to load, so "Try again" loads it again; null after a failed search. */
   private failedPick: TmdbSearchResult | null = null;
   /**

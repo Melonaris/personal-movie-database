@@ -182,3 +182,48 @@ describe('LabelChipsComponent', () => {
   });
 });
 
+
+describe('LabelChipsComponent: reorderable (step 20, directors and creators)', () => {
+  @Component({
+    imports: [LabelChipsComponent],
+    template: `<app-label-chips [field]="field" [(value)]="value" [reorderable]="reorderable()" />`,
+  })
+  class ReorderHost {
+    readonly field = TAGS;
+    readonly value = signal<FieldValue>(known(['A', 'B', 'C']));
+    readonly reorderable = signal(true);
+  }
+
+  let fixture: ComponentFixture<ReorderHost>;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(ReorderHost);
+    await fixture.whenStable();
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const button = (name: string, which: 'earlier' | 'later') =>
+    el().querySelector(`[data-name="${name}"] .chip-${which}`) as HTMLButtonElement;
+
+  it('moves a name earlier or later; the ends cannot move further', async () => {
+    expect(button('A', 'earlier').disabled).toBe(true);
+    expect(button('C', 'later').disabled).toBe(true);
+    expect(button('B', 'earlier').getAttribute('aria-label')).toBe('Move B earlier');
+    button('C', 'earlier').click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.value()).toEqual(known(['A', 'C', 'B']));
+    button('A', 'later').click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.value()).toEqual(known(['C', 'A', 'B']));
+  });
+
+  it('has no move buttons when not reorderable or with one name', async () => {
+    fixture.componentInstance.reorderable.set(false);
+    await fixture.whenStable();
+    expect(el().querySelector('.chip-move')).toBeNull();
+    fixture.componentInstance.reorderable.set(true);
+    fixture.componentInstance.value.set(known(['Only']));
+    await fixture.whenStable();
+    expect(el().querySelector('.chip-move')).toBeNull();
+  });
+});

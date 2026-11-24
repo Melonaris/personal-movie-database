@@ -1,5 +1,5 @@
 import { normalEntry } from '../testing/test-entries';
-import { MISSING, UNKNOWN, UNKNOWN_WHEN_EMPTY, fieldValueOf, fieldValuesOf, known, toEntryRequest, unknownWhenEmpty } from './field-values';
+import { MISSING, UNKNOWN, UNKNOWN_WHEN_EMPTY, fieldValueOf, fieldValuesOf, known, requestProperty, toEntryRequest, unknownWhenEmpty } from './field-values';
 
 describe('field values', () => {
   it('reads typed properties and field states as form values', () => {
@@ -28,5 +28,20 @@ describe('unknownWhenEmpty (decision U8)', () => {
     for (const key of ['tag', 'composer', 'description', 'trailer']) {
       expect(unknownWhenEmpty(key)).toBe(false);
     }
+  });
+});
+
+describe('directors and creators (step 20)', () => {
+  it('read the names in order and are sent as directors / creators', () => {
+    const movie = {
+      ...normalEntry('m', 'The Matrix'),
+      directors: ['Lana Wachowski', 'Lilly Wachowski'],
+      fieldStates: { director: 'KNOWN' as const },
+    };
+    expect(fieldValueOf(movie, 'director')).toEqual(known(['Lana Wachowski', 'Lilly Wachowski']));
+    expect(fieldValueOf({ ...movie, fieldStates: { director: 'MISSING' as const } }, 'director')).toEqual(MISSING);
+    expect(toEntryRequest({ director: known(['A']), creator: MISSING })).toEqual({ directors: ['A'], creators: null });
+    expect(requestProperty('director')).toBe('directors');
+    expect(requestProperty('constructor')).toBe('constructor');
   });
 });

@@ -38,6 +38,21 @@
                     <option [value]="i" [selected]="i === composerChoice()">{{ c.name }}</option>
                   }
                 </select>
+              } @else if (listKey(row.key)) {
+                <ul class="candidates" [attr.aria-label]="row.label + ' from TMDB'">
+                  @for (c of candidatesOf(row.key); track c.tmdbPersonId) {
+                    <li class="candidate" [attr.data-candidate]="c.tmdbPersonId">
+                      <label>
+                        <input
+                          type="checkbox"
+                          [checked]="isTicked(row.key, c)"
+                          (change)="setTicked(row.key, c, checkboxEvent($event))"
+                        />
+                        {{ c.name }}
+                      </label>
+                    </li>
+                  }
+                </ul>
               } @else {
                 {{ row.tmdb }}
               }

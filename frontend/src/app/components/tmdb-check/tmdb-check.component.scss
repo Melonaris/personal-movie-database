@@ -134,3 +134,19 @@
     padding-top: 0;
   }
 }
+
+/* step 20: TMDB's directors or creators, each a checkbox */
+.candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.candidate label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

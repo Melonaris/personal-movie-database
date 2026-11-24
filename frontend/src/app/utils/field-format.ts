@@ -37,6 +37,8 @@ function formatKnown(field: FieldDef, v: unknown): string {
     case 'BOOLEAN':
       return v ? 'Yes' : 'No';
     case 'MULTI':
+    case 'REFERENCE_LIST':
+      // step 20: directors and creators, names joined by commas in their order
       return Array.isArray(v) ? v.join(', ') : String(v);
     case 'TRAILER':
       // step 16: a stored key is shown as its YouTube link
@@ -81,6 +83,7 @@ export function parseInput(field: FieldDef, raw: string): FieldValue {
     case 'BOOLEAN':
       return known(raw === 'true');
     case 'MULTI':
+    case 'REFERENCE_LIST':
       return known(
         raw
           .split(',')
@@ -97,7 +100,7 @@ export function inputText(field: FieldDef, value: FieldValue | null | undefined)
   if (!value || value.state !== 'KNOWN' || value.value === null || value.value === undefined) {
     return '';
   }
-  if (field.valueType === 'MULTI' && Array.isArray(value.value)) {
+  if ((field.valueType === 'MULTI' || field.valueType === 'REFERENCE_LIST') && Array.isArray(value.value)) {
     return value.value.join(', ');
   }
   if (field.valueType === 'TRAILER' && isTrailerKey(value.value)) {

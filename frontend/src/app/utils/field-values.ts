@@ -18,10 +18,20 @@ export function appliesTo(field: FieldDef, type: EntryType): boolean {
   return field.appliesTo === 'ALL' || field.appliesTo === type;
 }
 
-/** Field keys are the property names, except `tag` / `genre`, whose properties are `tags` / `genres`. */
+/**
+ * Field keys are the property names, except `tag` / `genre`, whose properties are `tags` / `genres`, and (step 20)
+ * `director` / `creator`, whose properties are `directors` / `creators`.
+ */
 export function requestProperty(key: string): string {
-  return key === 'tag' ? 'tags' : key === 'genre' ? 'genres' : key;
+  return Object.hasOwn(LIST_PROPERTY, key) ? LIST_PROPERTY[key] : key;
 }
+
+const LIST_PROPERTY: Record<string, string> = {
+  tag: 'tags',
+  genre: 'genres',
+  director: 'directors',
+  creator: 'creators',
+};
 
 /** One field of an entry as {state, value}, or undefined if the field doesn't apply to it. */
 export function fieldValueOf(entry: Entry, key: string): FieldValue | undefined {
@@ -34,6 +44,9 @@ export function fieldValueOf(entry: Entry, key: string): FieldValue | undefined 
   }
   if (key === 'tag' || key === 'genre') {
     return known((key === 'tag' ? entry.tags : entry.genres).map((l) => l.name));
+  }
+  if (key === 'director' || key === 'creator') {
+    return known([...((key === 'director' ? entry.directors : entry.creators) ?? [])]);
   }
   return known((entry as unknown as Record<string, unknown>)[key]);
 }

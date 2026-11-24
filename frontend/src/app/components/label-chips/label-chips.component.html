@@ -6,10 +6,30 @@
   <div class="chip-box">
     @if (names().length) {
       <ul class="chips" [attr.aria-label]="f.label">
-        @for (name of names(); track name) {
+        @for (name of names(); track name; let first = $first; let last = $last) {
           <li class="chip" [attr.data-name]="name">
             <span class="chip-name">{{ name }}</span>
             <app-item-badge [item]="labelFor(name)" />
+            @if (reorderable() && names().length > 1) {
+              <button
+                type="button"
+                class="chip-move chip-earlier"
+                [disabled]="first"
+                [attr.aria-label]="'Move ' + name + ' earlier'"
+                (click)="move(name, -1)"
+              >
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+              </button>
+              <button
+                type="button"
+                class="chip-move chip-later"
+                [disabled]="last"
+                [attr.aria-label]="'Move ' + name + ' later'"
+                (click)="move(name, 1)"
+              >
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+              </button>
+            }
             <button type="button" class="chip-remove" [attr.aria-label]="'Remove ' + name" (click)="remove(name)">
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
             </button>

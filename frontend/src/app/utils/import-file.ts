@@ -14,10 +14,11 @@ export function parseExportFile(text: string): { file: ExportFile } | { error: s
   if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { entries?: unknown }).entries)) {
     return { error: 'This file is not an export file: it has no list of entries.' };
   }
-  const { version, people, composers, entries } = parsed as {
+  const { version, people, composers, filmmakers, entries } = parsed as {
     version?: unknown;
     people?: unknown;
     composers?: unknown;
+    filmmakers?: unknown;
     entries: unknown[];
   };
   const file: ExportFile = { entries };
@@ -31,6 +32,10 @@ export function parseExportFile(text: string): { file: ExportFile } | { error: s
   // the composers of a version 3 file (step 15), sent back as they are
   if (Array.isArray(composers)) {
     file.composers = composers;
+  }
+  // the directors and creators of a version 5 file (step 20), sent back as they are
+  if (Array.isArray(filmmakers)) {
+    file.filmmakers = filmmakers;
   }
   return { file };
 }

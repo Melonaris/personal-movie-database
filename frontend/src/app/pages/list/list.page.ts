@@ -164,6 +164,9 @@ export class ListPage implements OnInit {
     tag: this.labels.tags(),
     genre: this.labels.genres(),
     composer: this.labels.composers(),
+    // step 20: one list of filmmakers for both fields
+    director: this.labels.filmmakers(),
+    creator: this.labels.filmmakers(),
     actor: this.actors.list(),
   }));
 
@@ -417,7 +420,12 @@ export class ListPage implements OnInit {
       this.actors.search(event.q);
       return;
     }
-    const kind = event.field === 'tag' || event.field === 'genre' || event.field === 'composer' ? event.field : null;
+    const kind =
+      event.field === 'tag' || event.field === 'genre' || event.field === 'composer'
+        ? event.field
+        : event.field === 'director' || event.field === 'creator'
+          ? 'filmmaker'
+          : null;
     if (!kind) return;
     this.labels.search(kind, event.q);
   }

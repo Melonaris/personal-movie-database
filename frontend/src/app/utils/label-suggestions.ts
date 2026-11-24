@@ -3,11 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, Observable, Subject, switchMap } from 'rxjs';
 import { Label, LabelKind } from '../models/label.model';
 
-/** Tag, genre and (step 15) composer suggestions for autocomplete: the latest answer per kind. */
+/** Tag, genre, (step 15) composer and (step 20) filmmaker suggestions for autocomplete: the latest answer per kind. */
 export interface LabelSuggestions {
   readonly tags: Signal<Label[]>;
   readonly genres: Signal<Label[]>;
   readonly composers: Signal<Label[]>;
+  /** Directors and creators (step 20): one list for both fields. */
+  readonly filmmakers: Signal<Label[]>;
   /** Asks for suggestions; an older query of the same kind that hasn't answered yet is dropped. */
   search(kind: LabelKind, q: string): void;
 }
@@ -22,9 +24,19 @@ export function labelSuggestions(
   search: (kind: LabelKind, q: string) => Observable<Label[]>,
   destroyRef?: DestroyRef,
 ): LabelSuggestions {
-  const lists = { tag: signal<Label[]>([]), genre: signal<Label[]>([]), composer: signal<Label[]>([]) };
-  const queries = { tag: new Subject<string>(), genre: new Subject<string>(), composer: new Subject<string>() };
-  for (const kind of ['tag', 'genre', 'composer'] as const) {
+  const lists = {
+    tag: signal<Label[]>([]),
+    genre: signal<Label[]>([]),
+    composer: signal<Label[]>([]),
+    filmmaker: signal<Label[]>([]),
+  };
+  const queries = {
+    tag: new Subject<string>(),
+    genre: new Subject<string>(),
+    composer: new Subject<string>(),
+    filmmaker: new Subject<string>(),
+  };
+  for (const kind of ['tag', 'genre', 'composer', 'filmmaker'] as const) {
     queries[kind]
       .pipe(
         switchMap((q) => search(kind, q).pipe(catchError(() => EMPTY))),
@@ -36,6 +48,7 @@ export function labelSuggestions(
     tags: lists.tag.asReadonly(),
     genres: lists.genre.asReadonly(),
     composers: lists.composer.asReadonly(),
+    filmmakers: lists.filmmaker.asReadonly(),
     search: (kind, q) => queries[kind].next(q),
   };
 }

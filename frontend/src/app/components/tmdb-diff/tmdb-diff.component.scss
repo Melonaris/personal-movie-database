@@ -50,3 +50,16 @@
 .same {
   color: var(--pmdb-text-muted);
 }
+
+/* step 20: TMDB's directors or creators, each a checkbox */
+.candidates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.candidate label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

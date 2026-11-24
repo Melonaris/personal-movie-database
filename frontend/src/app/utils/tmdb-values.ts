@@ -30,6 +30,8 @@ const TMDB_PROPERTY: Record<string, keyof TmdbValues> = {
   seriesStatus: 'seriesStatus',
   genre: 'genres',
   composer: 'composers',
+  director: 'directors',
+  creator: 'creators',
   trailer: 'trailer',
 };
 
@@ -39,13 +41,16 @@ export function tmdbValueOf(values: TmdbValues | null | undefined, key: string):
   if (!values || !property) {
     return undefined;
   }
-  // genres as their names; the composer (step 15) as the first candidate's name (the preview's default choice)
+  // genres as their names; the composer (step 15) as the first candidate's name (the preview's default choice);
+  // directors and creators (step 20) as all candidates' names (the Check and comparison rows tick some of them)
   const v =
     property === 'genres'
       ? values.genres?.map((g) => g.name)
       : property === 'composers'
         ? values.composers?.[0]?.name
-        : values[property];
+        : property === 'directors' || property === 'creators'
+          ? values[property]?.map((f) => f.name)
+          : values[property];
   if (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) {
     return undefined;
   }

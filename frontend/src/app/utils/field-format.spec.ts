@@ -9,6 +9,7 @@ import {
 } from './field-format';
 import { MISSING, UNKNOWN, known } from './field-values';
 import {
+  DIRECTOR,
   DESCRIPTION,
   FAVORITE,
   LAST_WATCHED,
@@ -131,5 +132,13 @@ describe('typeYearText', () => {
     expect(typeYearText('SERIES', '2022')).toBe('Series · 2022');
     expect(typeYearText('SERIES')).toBe('Series');
     expect(typeYearText('MOVIE', null)).toBe('Movie');
+  });
+});
+
+describe('directors and creators (step 20)', () => {
+  it('show the names joined by commas, in order', () => {
+    expect(formatFieldValue(DIRECTOR, known(['Lana Wachowski', 'Lilly Wachowski']))).toBe('Lana Wachowski, Lilly Wachowski');
+    expect(inputText(DIRECTOR, known(['A', 'B']))).toBe('A, B');
+    expect(parseInput(DIRECTOR, ' A , B ,')).toEqual(known(['A', 'B']));
   });
 });

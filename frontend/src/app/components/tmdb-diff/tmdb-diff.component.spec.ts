@@ -4,7 +4,7 @@ import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
 import { TEST_CAST_ATTACHED, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
-import { COMPOSER, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, DIRECTOR, TRAILER } from '../../testing/test-fields';
 
 describe('TmdbDiffComponent', () => {
   let fixture: ComponentFixture<TmdbDiffComponent>;
@@ -171,6 +171,79 @@ describe('TmdbDiffComponent: the composer (step 15)', () => {
     cmp().toggle('composer', true);
     expect(cmp().submit()).toBe(true);
     expect(emitted[0]).toEqual({ tmdbComposerId: 1639821 });
+  });
+});
+
+describe('TmdbDiffComponent: directors and creators (step 20)', () => {
+  let fixture: ComponentFixture<TmdbDiffComponent>;
+  let emitted: EntryRequest[];
+  const entry = (directors: string[]): Entry => ({
+    ...normalEntry('e1', 'The Matrix'),
+    ...(directors.length ? { directors } : {}),
+    fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: directors.length ? 'KNOWN' : 'MISSING' },
+  });
+  const diff = (current: { tmdbPersonId?: number; name: string }[]): TmdbDiff => ({
+    entryId: 'e1',
+    tmdbId: 603,
+    differing: ['director'],
+    current: { type: 'MOVIE', tmdbId: 603, directors: current },
+    tmdb: {
+      type: 'MOVIE',
+      tmdbId: 603,
+      directors: [
+        { tmdbPersonId: 9339, name: 'Lana Wachowski' },
+        { tmdbPersonId: 9340, name: 'Lilly Wachowski' },
+        { tmdbPersonId: 1091, name: 'Third Person' },
+      ],
+    },
+  });
+
+  async function render(e: Entry, d: TmdbDiff) {
+    fixture = TestBed.createComponent(TmdbDiffComponent);
+    fixture.componentRef.setInput('fields', [...TMDB_FIELDS, DIRECTOR]);
+    fixture.componentRef.setInput('entry', e);
+    fixture.componentRef.setInput('diff', d);
+    emitted = [];
+    fixture.componentInstance.take.subscribe((r) => emitted.push(r));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const cmp = () => fixture.componentInstance;
+  const boxes = () => [...el().querySelectorAll<HTMLInputElement>('[data-row=director] .candidate input')];
+
+  it('an empty list: all candidates, the first two ticked; taking it over sends their TMDB person ids', async () => {
+    await render(entry([]), diff([]));
+    expect(el().querySelector('[data-row=director] .current')?.textContent?.trim()).toBe('–');
+    expect(boxes().map((b) => b.checked)).toEqual([true, true, false]);
+    expect(cmp().submit()).toBe(false);
+    cmp().toggle('director', true);
+    expect(cmp().submit()).toBe(true);
+    expect(emitted[0]).toEqual({ tmdbDirectorIds: [9339, 9340] });
+  });
+
+  it('the ones the entry already has start ticked (by TMDB id, else by name); ticking changes the list', async () => {
+    await render(entry(['lilly wachowski', 'Someone Else']), diff([{ name: 'lilly wachowski' }, { name: 'Someone Else' }]));
+    expect(el().querySelector('[data-row=director] .current')?.textContent).toContain('lilly wachowski, Someone Else');
+    expect(boxes().map((b) => b.checked)).toEqual([false, true, false]);
+    boxes()[2].click();
+    fixture.detectChanges();
+    cmp().toggle('director', true);
+    cmp().submit();
+    expect(emitted[0]).toEqual({ tmdbDirectorIds: [9340, 1091] });
+
+    await render(entry(['Lana']), diff([{ tmdbPersonId: 9339, name: 'Lana' }]));
+    expect(boxes().map((b) => b.checked)).toEqual([true, false, false]);
+  });
+
+  it('nothing ticked takes nothing over', async () => {
+    await render(entry([]), diff([]));
+    boxes()[0].click();
+    boxes()[1].click();
+    fixture.detectChanges();
+    cmp().toggle('director', true);
+    expect(cmp().submit()).toBe(false);
   });
 });
 

@@ -48,7 +48,8 @@ export interface LabelSearch {
 
 /**
  * The edit form, generated from the field list (/api/fields, passed in by the page): one "value or unknown" input per
- * editable field that applies to the type (chips for tags and genres, a name with suggestions for the composer). A new field in the backend shows up here
+ * editable field that applies to the type (chips for tags and genres, a name with suggestions for the composer,
+ * chips that can be moved for a movie's directors or a series' creators, step 20). A new field in the backend shows up here
  * without a frontend change.
  *
  * - create (Add by hand, step 18.11, plan.md → Feature 9 "Add dialog" 5): every applicable field that needs input must
@@ -86,6 +87,8 @@ export class EntryFormComponent {
   readonly genreSuggestions = input<Label[]>([]);
   /** Composer suggestions (step 15) for the last `labelSearch` of kind `composer`. */
   readonly composerSuggestions = input<Label[]>([]);
+  /** Director and creator suggestions (step 20) for the last `labelSearch` of kind `filmmaker`. */
+  readonly filmmakerSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
   /** Only these field keys (e.g. a task's missing fields in the quick-fill); null = every editable field. */

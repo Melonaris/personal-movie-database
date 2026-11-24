@@ -7,7 +7,7 @@ import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { CreatedEntry, EntryFormComponent, LabelSearch } from './entry-form.component';
-import { COMPOSER, RATING, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, CREATOR, DIRECTOR, RATING, TRAILER } from '../../testing/test-fields';
 
 @Component({
   imports: [EntryFormComponent],
@@ -199,6 +199,62 @@ describe('EntryFormComponent: the composer (step 15)', () => {
       input.dispatchEvent(new Event('input'));
       vi.advanceTimersByTime(200);
       expect(host.searched()).toEqual({ kind: 'composer', query: 'sho' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('EntryFormComponent: directors and creators (step 20)', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+
+  async function render(type: EntryType, initial: Record<string, FieldValue> = {}) {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    host.fields.set([...NORMAL_FIELDS, DIRECTOR, CREATOR]);
+    host.type.set(type);
+    host.initial.set(initial);
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const form = () => fixture.debugElement.children[0].componentInstance as EntryFormComponent;
+  const chips = () => [...el().querySelectorAll('[data-field=director] .chip')].map((c) => c.getAttribute('data-name'));
+
+  it("shows only the field of the entry's type, as movable chips", async () => {
+    await render('MOVIE', { director: known(['Lana Wachowski', 'Lilly Wachowski']) });
+    expect(el().querySelector('app-label-chips [data-field=director]')).not.toBeNull();
+    expect(el().querySelector('[data-field=creator]')).toBeNull();
+    expect(chips()).toEqual(['Lana Wachowski', 'Lilly Wachowski']);
+    await render('SERIES');
+    expect(el().querySelector('[data-field=creator]')).not.toBeNull();
+    expect(el().querySelector('[data-field=director]')).toBeNull();
+  });
+
+  it('reorders, removes and adds names and sends the list in order; an empty list is null', async () => {
+    await render('MOVIE', { title: known('The Matrix'), director: known(['Lana Wachowski', 'Lilly Wachowski']) });
+    (el().querySelector('[data-name="Lilly Wachowski"] .chip-earlier') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(chips()).toEqual(['Lilly Wachowski', 'Lana Wachowski']);
+    form().submit();
+    expect(host.saved()).toEqual({ directors: ['Lilly Wachowski', 'Lana Wachowski'] });
+    (el().querySelector('[data-name="Lana Wachowski"] .chip-remove') as HTMLButtonElement).click();
+    (el().querySelector('[data-name="Lilly Wachowski"] .chip-remove') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    form().submit();
+    expect(host.saved()).toEqual({ directors: null });
+  });
+
+  it('asks for filmmaker suggestions as a labelSearch of kind filmmaker', async () => {
+    await render('SERIES');
+    vi.useFakeTimers();
+    try {
+      const input = el().querySelector('[data-field=creator] input.chip-input') as HTMLInputElement;
+      input.value = 'gil';
+      input.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(200);
+      expect(host.searched()).toEqual({ kind: 'filmmaker', query: 'gil' });
     } finally {
       vi.useRealTimers();
     }

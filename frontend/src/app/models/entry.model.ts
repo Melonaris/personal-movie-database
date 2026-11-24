@@ -31,6 +31,10 @@ export interface Entry {
   composer?: string;
   /** The trailer's YouTube video key (step 16), absent when the entry has none. */
   trailer?: string;
+  /** A movie's directors' names in order (step 20), absent when it has none. */
+  directors?: string[];
+  /** A series' creators' names in order (step 20), absent when it has none. */
+  creators?: string[];
   tags: Label[];
   genres: Label[];
   lastWatched?: string;
@@ -67,6 +71,14 @@ export interface EntryRequest {
   composer?: string | null;
   /** Step 15: TMDB's person id of one of the entry's TMDB title's composers (instead of `composer`). */
   tmdbComposerId?: number;
+  /** Step 20: a movie's directors as names in order (linked ignoring case, or created); a present list replaces all. */
+  directors?: string[] | null;
+  /** Step 20: TMDB person ids of directors of the entry's TMDB title (instead of `directors`). */
+  tmdbDirectorIds?: number[];
+  /** Step 20: a series' creators as names in order, like `directors`. */
+  creators?: string[] | null;
+  /** Step 20: TMDB person ids of creators of the entry's TMDB title (instead of `creators`). */
+  tmdbCreatorIds?: number[];
   tags?: string[] | null;
   genres?: string[] | null;
   tmdbGenreIds?: number[];
