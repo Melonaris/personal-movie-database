@@ -267,6 +267,86 @@ class FilmmakerTest {
 		}
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// TMDB (Heat 949: Michael Mann 638; The Last of Us 100088: Neil Druckmann 1295692, Craig Mazin 35796)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void thePreviewCarriesDirectorsForMoviesAndCreatorsForSeriesInBothModes() throws Exception {
+		for (Cookie session : List.of(normal, full)) {
+			JsonNode heat = read(api.get(session, "/api/tmdb/preview?type=MOVIE&tmdbId=949"));
+			assertThat(heat.get("directors").toString()).isEqualTo("[{\"tmdbPersonId\":638,\"name\":\"Michael Mann\"}]");
+			assertThat(heat.has("creators")).isFalse();
+			JsonNode show = read(api.get(session, "/api/tmdb/preview?type=SERIES&tmdbId=100088"));
+			assertThat(show.get("creators").toString()).isEqualTo("[{\"tmdbPersonId\":1295692,\"name\":\"Neil Druckmann\"},"
+					+ "{\"tmdbPersonId\":35796,\"name\":\"Craig Mazin\"}]");
+			assertThat(show.has("directors")).isFalse();
+		}
+		assertThat(read(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=550000")).get("directors").toString())
+			.as("no crew").isEqualTo("[]");
+	}
+
+	@Test
+	void tmdbPeopleAreTakenOverByTheirPersonIdInTheOrderSent() throws Exception {
+		JsonNode show = api.createFromPreview(normal, "SERIES", 100088, java.util.Map.of());
+		assertThat(names(show, "creators")).containsExactly("Neil Druckmann", "Craig Mazin");
+		assertThat(jdbc.queryForList("select tmdb_person_id from filmmaker order by name", Integer.class))
+			.containsExactly(35796, 1295692);
+		// only one ticked, and the order as sent
+		JsonNode one = api.createFromPreview(normal, "SERIES", 100088,
+				java.util.Map.of("tmdbCreatorIds", List.of(35796)));
+		assertThat(names(one, "creators")).containsExactly("Craig Mazin");
+		UUID id = UUID.fromString(one.get("id").asString());
+		assertThat(names(read(api.update(normal, id, body().with("tmdbCreatorIds", List.of(35796, 1295692, 35796)))),
+				"creators"))
+			.containsExactly("Craig Mazin", "Neil Druckmann");
+		// none ticked: MISSING
+		JsonNode none = api.createFromPreview(normal, "SERIES", 100088, java.util.Map.of("tmdbCreatorIds", List.of()));
+		assertThat(none.has("creators")).isFalse();
+		assertThat(none.get("fieldStates").get("creator").asString()).isEqualTo("MISSING");
+		assertThat(filmmakers()).isEqualTo(2);
+	}
+
+	@Test
+	void aTmdbPersonLinksAHandTypedNameAndGivesItTheTmdbId() throws Exception {
+		api.create(normal, series("Typed").known("creator", List.of("craig mazin")));
+		JsonNode show = api.createFromPreview(normal, "SERIES", 100088, java.util.Map.of());
+		assertThat(names(show, "creators")).as("the existing spelling").containsExactly("Neil Druckmann", "craig mazin");
+		assertThat(jdbc.queryForObject("select tmdb_person_id from filmmaker where name = 'craig mazin'", Integer.class))
+			.isEqualTo(35796);
+		assertThat(filmmakers()).isEqualTo(2);
+	}
+
+	@Test
+	void tmdbIdsNeedATmdbTitleThatHasThem() throws Exception {
+		assertError(api.create(normal, movie("No TMDB id").with("tmdbDirectorIds", List.of(638))), "tmdbDirectorIds",
+				"needs the entry's TMDB id");
+		assertError(api.create(normal, movie("Wrong").known("tmdbId", 949).with("tmdbDirectorIds", List.of(638, 240))),
+				"tmdbDirectorIds", "is not a director of this title on TMDB");
+		assertError(api.create(normal, series("Wrong").known("tmdbId", 100088).with("tmdbCreatorIds", List.of(638))),
+				"tmdbCreatorIds", "is not a creator of this title on TMDB");
+		MockHttpServletResponse r = api.create(normal, movie("Zero").known("tmdbId", 949)
+			.with("tmdbDirectorIds", List.of(0)));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("tmdbDirectorIds").asString()).contains("must only contain TMDB person ids");
+		r = api.create(normal, movie("Unknown title").known("tmdbId", 999999)
+			.with("tmdbDirectorIds", List.of(638)));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("tmdbId")).isTrue();
+		// in normal mode an adult title doesn't exist, exactly like an unknown one
+		r = api.create(normal, movie("Adult").known("tmdbId", 990100).with("tmdbDirectorIds", List.of(638)));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("tmdbId")).isTrue();
+		// an update checks against the TMDB id the entry has after it
+		UUID id = api.createId(normal, movie("Heat").known("tmdbId", 949));
+		assertError(api.update(normal, id, body().known("tmdbId", 935).with("tmdbDirectorIds", List.of(638))),
+				"tmdbDirectorIds", "is not a director of this title on TMDB");
+		assertThat(names(read(api.update(normal, id, body().with("tmdbDirectorIds", List.of(638)))), "directors"))
+			.containsExactly("Michael Mann");
+		assertThat(filmmakers()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isEqualTo(1);
+	}
+
 	@Test
 	void deletingAnEntryForGoodKeepsItsFilmmakers() throws Exception {
 		UUID id = api.createId(normal, movie("A").known("director", List.of("Kathryn Bigelow")));

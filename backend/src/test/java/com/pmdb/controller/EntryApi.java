@@ -209,6 +209,17 @@ public class EntryApi {
 		if (composers != null && !composers.isEmpty() && !overrides.containsKey("composer")) {
 			request.put("tmdbComposerId", composers.get(0).get("tmdbPersonId").asInt());
 		}
+		// step 20: the preview ticks at most the first two directors (movies) or creators (series)
+		for (String[] list : new String[][] { { "directors", "tmdbDirectorIds" }, { "creators", "tmdbCreatorIds" } }) {
+			JsonNode candidates = request.remove(list[0]);
+			if (candidates != null && !candidates.isEmpty() && !overrides.containsKey(list[0])) {
+				ArrayNode ticked = JsonNodeFactory.instance.arrayNode();
+				for (int i = 0; i < Math.min(2, candidates.size()); i++) {
+					ticked.add(candidates.get(i).get("tmdbPersonId").asInt());
+				}
+				request.set(list[1], ticked);
+			}
+		}
 		request.set("tmdbGenreIds", ids);
 		request.put("status", "WANT_TO_WATCH");
 		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));

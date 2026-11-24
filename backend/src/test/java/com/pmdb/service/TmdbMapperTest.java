@@ -9,6 +9,7 @@ import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
 import com.pmdb.model.TmdbValues.ComposerRef;
+import com.pmdb.model.TmdbValues.FilmmakerRef;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.enums.EntryType;
@@ -241,7 +242,7 @@ class TmdbMapperTest {
 				new TmdbCredits(null), null)).cast()).isEmpty();
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null,
 				new TmdbAggregateCredits(List.of(new TmdbAggregateCredits.Member(1, "No roles", 0, List.of(), false,
-						null))), null)).cast()).as("an actor without a role").isEmpty();
+						null))), null, null)).cast()).as("an actor without a role").isEmpty();
 	}
 
 	private static CastMember member(List<CastMember> cast, String name) {
@@ -330,6 +331,63 @@ class TmdbMapperTest {
 			.containsExactly(new ComposerRef(5, "x".repeat(300)));
 		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, null, null)).composers())
 			.isEmpty();
+	}
+
+	// step 20: directors and creators (plan.md → Feature 11 "Source: TMDB")
+
+	@Test
+	void aMoviesDirectorsAreTheCrewWithJobDirectorInTmdbsOrder() {
+		// The Matrix (603) as TMDB lists its Directing crew: two directors, then other Directing jobs
+		TmdbCredits matrix = new TmdbCredits(List.of(), List.of(
+				new TmdbCredits.CrewCredit(9339, "Lana Wachowski", "Directing", "Director"),
+				new TmdbCredits.CrewCredit(1091, "Someone Assisting", "Directing", "Assistant Director"),
+				new TmdbCredits.CrewCredit(9340, "Lilly Wachowski", "Directing", "Director"),
+				new TmdbCredits.CrewCredit(1092, "A Co-Director", "Directing", "Co-Director"),
+				new TmdbCredits.CrewCredit(9339, "Lana Wachowski", "Writing", "Screenplay")));
+		TmdbValues v = mapper.movie(new TmdbMovie(603, "The Matrix", null, null, null, null, null, null, null, null,
+				matrix, null));
+		assertThat(v.directors()).containsExactly(new FilmmakerRef(9339, "Lana Wachowski"),
+				new FilmmakerRef(9340, "Lilly Wachowski"));
+		assertThat(v.creatorsIfCarried()).as("a movie has no creators").isNull();
+		// the recorded titles: one director each; Heat's second unit and assistant directors are other people
+		assertThat(mapper.movie(client.movie(false, 949)).directors()).containsExactly(new FilmmakerRef(638, "Michael Mann"));
+		assertThat(mapper.movie(client.movie(false, 935)).directors())
+			.containsExactly(new FilmmakerRef(240, "Stanley Kubrick"));
+		assertThat(mapper.movie(client.movie(false, 550000)).directors()).as("no crew").isEmpty();
+	}
+
+	@Test
+	void aSeriesCreatorsAreItsCreatedByInTmdbsOrder() {
+		// Game of Thrones (1399)
+		TmdbValues got = mapper.series(new TmdbSeries(1399, "Game of Thrones", null, null, null, null, null, null, null,
+				null, null, null, null, List.of(new TmdbSeries.Creator(9813, "David Benioff"),
+						new TmdbSeries.Creator(228068, "D.B. Weiss"))));
+		assertThat(got.creators()).containsExactly(new FilmmakerRef(9813, "David Benioff"),
+				new FilmmakerRef(228068, "D.B. Weiss"));
+		assertThat(got.directorsIfCarried()).as("a series' directors are not read").isNull();
+		// the recorded fixtures carry created_by
+		assertThat(mapper.series(client.series(false, 100088)).creators()).containsExactly(
+				new FilmmakerRef(1295692, "Neil Druckmann"), new FilmmakerRef(35796, "Craig Mazin"));
+		assertThat(mapper.series(client.series(false, 1396)).creators())
+			.containsExactly(new FilmmakerRef(66633, "Vince Gilligan"));
+		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null, null,
+				null)).creators()).as("absent").isEmpty();
+	}
+
+	@Test
+	void directorsAndCreatorsWithoutIdOrNameAreDroppedNamesCutAndEachPersonOnce() {
+		TmdbCredits crew = new TmdbCredits(List.of(), java.util.Arrays.asList(null,
+				new TmdbCredits.CrewCredit(null, "No id", "Directing", "Director"),
+				new TmdbCredits.CrewCredit(1, " ", "Directing", "Director"),
+				new TmdbCredits.CrewCredit(2, "x".repeat(310), "Directing", " Director "),
+				new TmdbCredits.CrewCredit(2, "Twice", "Directing", "Director"),
+				new TmdbCredits.CrewCredit(3, "Lower case", "Directing", "director")));
+		assertThat(mapper.movie(new TmdbMovie(5, "T", null, null, null, null, null, null, null, null, crew, null))
+			.directors()).containsExactly(new FilmmakerRef(2, "x".repeat(300)));
+		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null, null,
+				java.util.Arrays.asList(null, new TmdbSeries.Creator(0, "Zero"), new TmdbSeries.Creator(7, "  Seven "),
+						new TmdbSeries.Creator(7, "Again")))).creators())
+			.containsExactly(new FilmmakerRef(7, "Seven"));
 	}
 
 	// step 16: the trailer pick (plan.md → Feature 7 "Source: TMDB videos")

@@ -83,6 +83,7 @@ class TmdbDiffTest {
 			.known("runtimeMinutes", 170)
 			.known("genre", List.of("Crime", "Drama", "Action"))
 			.known("composer", "Elliot Goldenthal")
+			.known("director", List.of("Michael Mann"))
 			.known("trailer", "14oNcFxiVaQ");
 	}
 
@@ -209,6 +210,48 @@ class TmdbDiffTest {
 		UUID teasersOnly = api.createId(normal, movie("Heat (only teasers)").known("tmdbId", 990301)
 			.known("trailer", "dQw4w9WgXcQ"));
 		assertThat(texts(diff(normal, teasersOnly).get("differing"))).doesNotContain("trailer");
+	}
+
+	/**
+	 * Step 20: a director or creator list differs when TMDB has candidates and the entry's list is empty or names
+	 * someone who is none of them (by TMDB person id, else by name ignoring case); TMDB having nobody never differs.
+	 */
+	@Test
+	void directorsAndCreatorsDifferWhenTheEntrysListNamesSomeoneElseOrNobody() throws Exception {
+		UUID none = api.createId(normal, heatFromTmdb().missing("director"));
+		JsonNode d = diff(normal, none);
+		assertThat(texts(d.get("differing"))).containsExactly("director");
+		assertThat(d.get("tmdb").get("directors").toString()).isEqualTo("[{\"tmdbPersonId\":638,\"name\":\"Michael Mann\"}]");
+		assertThat(d.get("current").get("directors").toString()).isEqualTo("[]");
+		assertThat(d.get("tmdb").has("creators")).isFalse();
+
+		// someone else as well: differs; the current side lists the entry's names in order
+		UUID more = api.createId(normal, heatFromTmdb().known("director", List.of("michael mann", "Someone Else")));
+		d = diff(normal, more);
+		assertThat(texts(d.get("differing"))).containsExactly("director");
+		assertThat(d.get("current").get("directors").toString())
+			.isEqualTo("[{\"name\":\"michael mann\"},{\"name\":\"Someone Else\"}]");
+		// taking TMDB's over replaces the list by the ticked ones; the hand-typed name links by name and gets the id
+		JsonNode taken = read(api.update(normal, more, body().with("tmdbDirectorIds", List.of(638))));
+		assertThat(texts(taken.get("directors"))).containsExactly("michael mann");
+		assertThat(diff(normal, more).get("differing")).isEmpty();
+		assertThat(jdbc.queryForObject("select tmdb_person_id from filmmaker where name = 'michael mann'", Integer.class))
+			.isEqualTo(638);
+
+		// a series: creators (The Last of Us 100088: Neil Druckmann, Craig Mazin); one of them alone is no difference
+		UUID show = api.createId(normal, series("The Last of Us").known("tmdbId", 100088)
+			.known("creator", List.of("Craig Mazin")));
+		assertThat(texts(diff(normal, show).get("differing"))).doesNotContain("creator").doesNotContain("director");
+		api.update(normal, show, body().known("creator", List.of("Craig Mazin", "Nobody From TMDB")));
+		d = diff(normal, show);
+		assertThat(texts(d.get("differing"))).contains("creator");
+		assertThat(d.get("tmdb").get("creators").toString()).isEqualTo(
+				"[{\"tmdbPersonId\":1295692,\"name\":\"Neil Druckmann\"},{\"tmdbPersonId\":35796,\"name\":\"Craig Mazin\"}]");
+		assertThat(d.get("tmdb").has("directors")).isFalse();
+
+		// TMDB without a director (edge movie 550000 has no crew) is never a difference
+		UUID own = api.createId(normal, movie("Own").known("tmdbId", 550000).known("director", List.of("Someone")));
+		assertThat(texts(diff(normal, own).get("differing"))).doesNotContain("director");
 	}
 
 	@Test

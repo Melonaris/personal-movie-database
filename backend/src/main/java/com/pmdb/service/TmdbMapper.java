@@ -5,6 +5,7 @@ import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
 import com.pmdb.model.TmdbValues.ComposerRef;
+import com.pmdb.model.TmdbValues.FilmmakerRef;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.TmdbValues.Role;
 import com.pmdb.model.enums.EntryType;
@@ -49,14 +50,55 @@ public class TmdbMapper {
 	public TmdbValues movie(TmdbMovie m) {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
 				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
-				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()), trailer(m.videos()));
+				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()), trailer(m.videos()),
+				directors(m.credits()), null);
 	}
 
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
 				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
-				seriesComposers(s.aggregateCredits()), trailer(s.videos()));
+				seriesComposers(s.aggregateCredits()), trailer(s.videos()), null, creators(s.createdBy()));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Directors and creators (step 20, plan.md → Feature 11 "Source: TMDB")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** The director's job on TMDB; "Co-Director", "Assistant Director" and the other Directing jobs are other people. */
+	static final String DIRECTOR_JOB = "Director";
+
+	/** A movie's directors: the crew with job "Director", in TMDB's order, one per person. */
+	static List<FilmmakerRef> directors(TmdbCredits credits) {
+		if (credits == null || credits.crew() == null) {
+			return List.of();
+		}
+		return filmmakers(credits.crew()
+			.stream()
+			.filter(c -> c != null && c.job() != null && c.job().strip().equals(DIRECTOR_JOB))
+			.map(c -> new FilmmakerRef(c.id(), c.name()))
+			.toList());
+	}
+
+	/** A series' creators: {@code created_by}, in TMDB's order, one per person. */
+	static List<FilmmakerRef> creators(List<TmdbSeries.Creator> createdBy) {
+		if (createdBy == null) {
+			return List.of();
+		}
+		return filmmakers(createdBy.stream()
+			.filter(java.util.Objects::nonNull)
+			.map(c -> new FilmmakerRef(c.id(), c.name()))
+			.toList());
+	}
+
+	/** Items without a person id or a name dropped, names cut to 300, one per person id (the first). */
+	private static List<FilmmakerRef> filmmakers(List<FilmmakerRef> raw) {
+		Set<Integer> seen = new HashSet<>();
+		return raw.stream()
+			.filter(f -> f.tmdbPersonId() != null && f.tmdbPersonId() >= 1 && text(f.name()) != null)
+			.filter(f -> seen.add(f.tmdbPersonId()))
+			.map(f -> new FilmmakerRef(f.tmdbPersonId(), personName(f.name())))
+			.toList();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

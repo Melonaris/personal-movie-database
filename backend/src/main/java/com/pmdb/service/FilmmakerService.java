@@ -41,9 +41,9 @@ public class FilmmakerService {
 	enum ListField {
 
 		DIRECTOR("director", "directors", "tmdbDirectorIds", "director", Entry::getDirectors, EntryInput::directors,
-				EntryInput::tmdbDirectorIds, v -> List.of()),
+				EntryInput::tmdbDirectorIds, TmdbValues::directors),
 		CREATOR("creator", "creators", "tmdbCreatorIds", "creator", Entry::getCreators, EntryInput::creators,
-				EntryInput::tmdbCreatorIds, v -> List.of());
+				EntryInput::tmdbCreatorIds, TmdbValues::creators);
 
 		final String key;
 
@@ -60,11 +60,12 @@ public class FilmmakerService {
 
 		final Function<EntryInput, List<Integer>> ids;
 
-		final Function<TmdbValues, List<FilmmakerPick>> candidates;
+		final Function<TmdbValues, List<TmdbValues.FilmmakerRef>> candidates;
 
 		ListField(String key, String namesProperty, String idsProperty, String noun,
 				Function<Entry, List<Filmmaker>> list, Function<EntryInput, List<String>> names,
-				Function<EntryInput, List<Integer>> ids, Function<TmdbValues, List<FilmmakerPick>> candidates) {
+				Function<EntryInput, List<Integer>> ids,
+				Function<TmdbValues, List<TmdbValues.FilmmakerRef>> candidates) {
 			this.key = key;
 			this.namesProperty = namesProperty;
 			this.idsProperty = idsProperty;
@@ -177,7 +178,7 @@ public class FilmmakerService {
 			errors.put(field.idsProperty, "needs the entry's TMDB id");
 			return Optional.empty();
 		}
-		List<FilmmakerPick> candidates;
+		List<TmdbValues.FilmmakerRef> candidates;
 		try {
 			candidates = field.candidates.apply(titles.fetchForEntry(ctx, type, tmdbId));
 		}
@@ -187,7 +188,7 @@ public class FilmmakerService {
 		}
 		List<FilmmakerPick> picks = new ArrayList<>();
 		for (Integer id : new LinkedHashSet<>(ids)) {
-			Optional<FilmmakerPick> candidate = candidates.stream()
+			Optional<TmdbValues.FilmmakerRef> candidate = candidates.stream()
 				.filter(c -> id.equals(c.tmdbPersonId()))
 				.findFirst();
 			if (candidate.isEmpty()) {

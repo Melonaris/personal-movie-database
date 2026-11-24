@@ -8,12 +8,20 @@ import java.util.List;
  * TMDB v3 {@code GET /tv/{id}}, only the properties the app uses. {@code status} is the airing status ("Returning
  * Series", "Ended", "Canceled", "In Production", "Planned", "Pilot"). {@code adult} and {@code softcore} are TMDB's
  * content flags (absent = not flagged). {@code aggregateCredits} is the cast of all seasons (step 13), appended to the
- * same request; absent = no cast. {@code videos} (step 16) likewise; absent = no videos.
+ * same request; absent = no cast. {@code videos} (step 16) likewise; absent = no videos. {@code createdBy} (step 20) is
+ * part of the base response: the creators in TMDB's order; absent = none.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TmdbSeries(Integer id, String name, @JsonProperty("original_name") String originalName,
 		@JsonProperty("first_air_date") String firstAirDate, String overview,
 		@JsonProperty("poster_path") String posterPath, String status, List<TmdbGenre> genres,
 		List<TmdbSeason> seasons, Boolean adult, Boolean softcore,
-		@JsonProperty("aggregate_credits") TmdbAggregateCredits aggregateCredits, TmdbVideos videos) {
+		@JsonProperty("aggregate_credits") TmdbAggregateCredits aggregateCredits, TmdbVideos videos,
+		@JsonProperty("created_by") List<Creator> createdBy) {
+
+	/** One of the series' creators (step 20): TMDB's person id and name. */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Creator(Integer id, String name) {
+	}
+
 }

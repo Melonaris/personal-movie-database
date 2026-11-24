@@ -7,6 +7,8 @@ import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.ComposerRef;
+import com.pmdb.model.TmdbValues.FilmmakerRef;
+import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.TmdbValues.GenreRef;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryType;
@@ -106,7 +108,7 @@ public class TmdbService {
 				series ? entries.seasons(ctx, entryId) : null, false, List.of(),
 				e.getComposer() == null ? List.of()
 						: List.of(new ComposerRef(e.getComposer().getTmdbPersonId(), e.getComposer().getName())),
-				e.getTrailer());
+				e.getTrailer(), series ? null : refs(e.getDirectors()), series ? refs(e.getCreators()) : null);
 		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
 		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 
@@ -157,6 +159,11 @@ public class TmdbService {
 			new TmdbField("genre", TmdbService::nameSet, AppliesTo.ALL),
 			// step 15: TMDB has composers and the entry's composer is none of them
 			new TmdbField("composer", TmdbValues::composers, AppliesTo.ALL, TmdbService::composerDiffers),
+			// step 20: TMDB has candidates and the entry's list is empty or names someone who is none of them
+			new TmdbField("director", TmdbValues::directors, AppliesTo.MOVIE,
+					(mine, theirs) -> filmmakersDiffer(mine.directors(), theirs.directors())),
+			new TmdbField("creator", TmdbValues::creators, AppliesTo.SERIES,
+					(mine, theirs) -> filmmakersDiffer(mine.creators(), theirs.creators())),
 			// step 16: TMDB's trailer key; TMDB without one is no difference
 			new TmdbField("trailer", TmdbValues::trailer, AppliesTo.ALL),
 			// seasons as a whole, by season number
@@ -174,6 +181,24 @@ public class TmdbService {
 		return current.composers().stream().noneMatch(mine -> tmdb.composers().stream().anyMatch(theirs -> mine
 			.tmdbPersonId() != null ? mine.tmdbPersonId().equals(theirs.tmdbPersonId())
 					: mine.name().equalsIgnoreCase(theirs.name())));
+	}
+
+	/**
+	 * A director or creator list differs (step 20) when TMDB has candidates and the entry's list is empty or names
+	 * someone who is none of them: matched by TMDB person id, else (a name typed by hand) by name ignoring case. TMDB
+	 * having nobody is never a difference (plan.md → Feature 11).
+	 */
+	private static boolean filmmakersDiffer(List<FilmmakerRef> mine, List<FilmmakerRef> theirs) {
+		if (theirs.isEmpty()) {
+			return false;
+		}
+		return mine.isEmpty() || mine.stream().anyMatch(m -> theirs.stream().noneMatch(t -> m.tmdbPersonId() != null
+				? m.tmdbPersonId().equals(t.tmdbPersonId()) : m.name().equalsIgnoreCase(t.name())));
+	}
+
+	/** An entry's director or creator list as TMDB values (step 20), in order. */
+	private static List<FilmmakerRef> refs(List<Filmmaker> list) {
+		return list.stream().map(f -> new FilmmakerRef(f.getTmdbPersonId(), f.getName())).toList();
 	}
 
 	private static Set<String> nameSet(TmdbValues v) {

@@ -747,6 +747,25 @@ class HiddenModeLeakTest {
 		// control: a new name keeps the typed spelling
 		r = api.update(normal, other, EntryApi.body().known("creator", List.of("Brand-New CREATOR")));
 		assertThat(read(r).get("creators").toString()).isEqualTo("[\"Brand-New CREATOR\"]");
+
+		// TMDB ids (tmdbDirectorIds / tmdbCreatorIds) link by TMDB person id the same way: Kubrick (240, Dr.
+		// Strangelove 935) and Craig Mazin (35796, The Last of Us 100088) as only the hidden entries name them
+		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, 240)", UUID.randomUUID(),
+				SECRET + " kubrick");
+		jdbc.update("insert into entry_director select ?, id, 1 from filmmaker where tmdb_person_id = 240", hiddenMovie);
+		jdbc.update("insert into filmmaker (id, name, tmdb_person_id) values (?, ?, 35796)", UUID.randomUUID(),
+				SECRET + " mazin");
+		jdbc.update("insert into entry_creator select ?, id, 1 from filmmaker where tmdb_person_id = 35796", hiddenSeries);
+		tools.jackson.databind.JsonNode strangelove = api.createFromPreview(normal, "MOVIE", 935, Map.of());
+		assertThat(strangelove.get("directors").toString()).isEqualTo("[\"" + SECRET + " kubrick\"]");
+		tools.jackson.databind.JsonNode lastOfUs = api.createFromPreview(normal, "SERIES", 100088, Map.of());
+		assertThat(lastOfUs.get("creators").toString()).isEqualTo("[\"Neil Druckmann\",\"" + SECRET + " mazin\"]");
+		UUID show = UUID.fromString(lastOfUs.get("id").asString());
+		r = api.update(normal, show, EntryApi.body().with("tmdbCreatorIds", List.of(35796)));
+		assertThat(read(r).get("creators").toString()).isEqualTo("[\"" + SECRET + " mazin\"]");
+		assertThat(jdbc.queryForObject("select count(*) from filmmaker where tmdb_person_id in (240, 35796)",
+				Integer.class))
+			.isEqualTo(2);
 	}
 
 	/**
