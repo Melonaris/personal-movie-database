@@ -24,7 +24,7 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **Why it matters:** the next feature that reads the data model (or a migration author) builds on an index that doesn't exist.
 - **Fix:** rewrite the two bullets as built (`tmdb_company_id INTEGER UNIQUE` with its CHECK, `name TEXT NOT NULL` 1 to 300 characters, no unique name index, see "As built"); shorten the As-built bullet to the reason. build-steps.md 21.2 goes to the archive with 21.12; correct it there in passing.
 - **Severity:** doc · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (c327e7d)
 
 ### R103: Feature 3's residual risks 1, 4 and 6 don't name studios and networks
 - **Where:** `docs/plan.md` 169 ("Hidden genres and tags"), 203 (risk 1), 206 (risk 4), 208 (risk 6); Feature 12 → "Hidden mode" (769) says these risks "widen to studios and networks the same way as for genres (one test each)".
