@@ -31,14 +31,14 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 - **What's wrong:** composers, filmmakers and actors each got a sentence and their test names in the risk texts; studios and networks only in the leak checklist line. The risks are where the user's acceptances live, so the widening is not recorded where it was accepted.
 - **Fix:** one sentence each: risk 1 (the preview and the comparison screen omit TMDB studios / networks whose label is hidden; test `TmdbStudioNetworkTest.inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId`), risk 4 (`tmdbStudioIds` / `tmdbNetworkIds` or an import file carrying the TMDB id of a hidden one links it silently, same test plus R107's), risk 6 (a typed, imported or TMDB-linked studio or network only hidden or trashed entries carry gives its spelling; `HiddenModeLeakTest.residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling` plus R107's). Add "studios, networks" to the "Hidden genres and tags" bullet's title or a pointer to Feature 12.
 - **Severity:** doc · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (0fa0f5a)
 
 ### R104: architecture.md still lists only tags and genres (and three full-only endpoints) in places step 21 changed
 - **Where:** `docs/architecture.md` 381 ("Today these are `PATCH /api/tags/{id}`, `PATCH /api/genres/{id}` and (step 13) `PATCH /api/people/{id}`"), 73 ("Normal-mode edits of tags and genres only replace the visible labels ...; the label lists in responses come from `LabelService.visibleTags` / `visibleGenres`"), 159 (`ExportService.export` "via `LabelService.visibleTags` / `visibleGenres`"), 160 ("The mapper maps `tags`, `genres` and `unknownFields` **explicitly**").
 - **What's wrong:** `PATCH /api/studios|networks/{id}` are full-only too (line 29 of the same file says so); the edits, the response lists and the export also cover `studios` / `networks` (`LabelService.visible`, `visibleStudios` / `visibleNetworks`, the explicit `studios` / `networks` mappings in `ExportMapper` 85–86 / 97–98, which matter for the same leak reason).
 - **Fix:** name the two endpoints on 381; say "labels (tags, genres, studios, networks)" and `LabelService.visible` on 73 and 159; add `studios`, `networks` to the explicit mappings on 160.
 - **Severity:** doc · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (736c1f0)
 
 ---
 
