@@ -9,15 +9,34 @@
   height: 100%;
 }
 
-.person-link {
-  color: var(--pmdb-text);
-  text-decoration: none;
+// The row or card: the link and the ⋮ button side by side (a button can't be inside a link).
+.person {
+  position: relative;
   border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-card);
   background: var(--pmdb-raised);
+  -webkit-touch-callout: none; // the long-press opens the page's menu, not the browser's
   transition:
     transform var(--pmdb-motion-fast) var(--pmdb-ease-out),
     border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
     box-shadow var(--pmdb-motion-base) var(--pmdb-ease-out);
+
+  // the focus ring is drawn on the whole item (a card clips its link)
+  &:has(> .person-link:focus-visible) {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+.person-link {
+  min-width: 0;
+  color: var(--pmdb-text);
+  text-decoration: none;
+  border-radius: inherit;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 .body {
@@ -62,18 +81,45 @@
   background: var(--pmdb-control);
 }
 
+.more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--pmdb-amber);
+  }
+}
+
 // --- rows --------------------------------------------------------------------------------------------------------
 
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: var(--pmdb-radius-card);
+  gap: 4px;
+  padding-right: 6px;
 
   &:hover {
     transform: var(--pmdb-move-row-hover);
     border-color: var(--pmdb-border-warm);
+  }
+
+  .person-link {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0 8px 12px;
   }
 
   .avatar {
@@ -106,16 +152,19 @@
 // --- cards -------------------------------------------------------------------------------------------------------
 
 .card {
-  display: flex;
-  flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border-radius: var(--pmdb-radius-card);
 
   &:hover {
     transform: var(--pmdb-move-card-hover);
     border-color: var(--pmdb-border-warm);
     box-shadow: var(--pmdb-card-hover-shadow);
+  }
+
+  .person-link {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
   }
 
   .cover {
@@ -131,18 +180,29 @@
     font-size: 56px;
   }
 
-  // the card rating badge's style
-  .badge {
+  // the card rating badge's style, and the ⋮ button on the same translucent background
+  .badge,
+  .more {
     position: absolute;
     top: 8px;
-    left: 8px;
-    padding: 2px 6px;
     border-radius: 7px;
     background: var(--pmdb-badge-bg);
+  }
+
+  .badge {
+    left: 8px;
+    padding: 2px 6px;
     color: var(--pmdb-amber);
     font-size: 12px;
     font-weight: var(--pmdb-weight-medium);
     line-height: 16px;
+  }
+
+  .more {
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    color: var(--pmdb-text);
   }
 
   .body {
@@ -164,10 +224,11 @@
 }
 
 @media (forced-colors: active) {
-  .person-link:hover {
+  .person:hover {
     border-color: Highlight;
   }
-  .card .badge {
+  .card .badge,
+  .card .more {
     border: 1px solid CanvasText;
   }
 }

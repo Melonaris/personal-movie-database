@@ -1,0 +1,37 @@
+// The picture input (decision D3): the TMDB preview, the URL input and the choices on one wrapping line.
+:host {
+  display: block;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.url {
+  flex: 1 1 260px;
+}
+
+.tmdb-photo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* decision D3: TMDB's photo is only a preview until the user chooses it */
+.tmdb-preview {
+  filter: grayscale(1);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.form-error {
+  color: var(--mat-sys-error);
+  margin: 0;
+  flex-basis: 100%;
+}

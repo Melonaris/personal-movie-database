@@ -52,6 +52,11 @@ const ALLOWLIST = [
   { pattern: /\.type==[`'"]hidden[`'"]/g, why: "the CDK's focus trap skips <input type=hidden> (InteractivityChecker)" },
   { pattern: /\b[\w$]+\.visibility=[`'"]hidden[`'"]/g, why: 'the CDK measures the scrollbar with an invisible element' },
   { pattern: /\b_ariaHiddenElements\b/g, why: "the CDK dialog sets aria-hidden on the rest of the page while open" },
+  // step 22: the Actors page's message with Undo is the app's first Material snack bar
+  {
+    pattern: /\._animationState={1,3}[`'"]hidden[`'"]/g,
+    why: "MatSnackBarContainer's animation state (`visible` / `hidden`), set and compared",
+  },
   // step 19: the demo builds only; the demo's own login button (step 19.6) names the full mode on purpose
   ...(DEMO ? [{ pattern: /Full \(hidden\)/g, why: "the demo login button's text (demo builds only)" }] : []),
 ];

@@ -1,0 +1,34 @@
+// A checkbox drawn inside the menu item (the item itself is the page's `mat-menu-item` with `role="menuitemcheckbox"`).
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--pmdb-border-input);
+  border-radius: 3px;
+  box-sizing: border-box;
+
+  &.on {
+    border-color: var(--pmdb-amber);
+    background: var(--pmdb-amber);
+    color: var(--pmdb-on-amber);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (forced-colors: active) {
+  .box.on {
+    background: Highlight;
+  }
+}

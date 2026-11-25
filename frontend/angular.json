@@ -92,6 +92,18 @@
                   "with": "src/app/utils/entry-options.full.ts"
                 },
                 {
+                  "replace": "src/app/components/person-mark/person-mark.component.ts",
+                  "with": "src/app/components/person-mark/person-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/people-list-options/people-list-options.component.ts",
+                  "with": "src/app/components/people-list-options/people-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/person-menu-options/person-menu-options.component.ts",
+                  "with": "src/app/components/person-menu-options/person-menu-options.component.full.ts"
+                },
+                {
                   "replace": "src/app/testing/build-variant.ts",
                   "with": "src/app/testing/build-variant.full.ts"
                 }
@@ -152,6 +164,18 @@
                 {
                   "replace": "src/app/utils/entry-options.ts",
                   "with": "src/app/utils/entry-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/person-mark/person-mark.component.ts",
+                  "with": "src/app/components/person-mark/person-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/people-list-options/people-list-options.component.ts",
+                  "with": "src/app/components/people-list-options/people-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/person-menu-options/person-menu-options.component.ts",
+                  "with": "src/app/components/person-menu-options/person-menu-options.component.full.ts"
                 },
                 {
                   "replace": "src/app/testing/build-variant.ts",

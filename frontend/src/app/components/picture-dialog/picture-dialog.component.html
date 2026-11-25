@@ -1,0 +1,11 @@
+<h2 mat-dialog-title class="heading">{{ heading }}</h2>
+<mat-dialog-content>
+  <app-picture-editor
+    urlLabel="Your own image URL"
+    [person]="person"
+    [error]="error()"
+    [busy]="busy()"
+    (chosen)="chosen.emit($event)"
+    (cancelled)="cancel()"
+  />
+</mat-dialog-content>

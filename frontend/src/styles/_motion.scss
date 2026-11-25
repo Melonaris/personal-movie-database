@@ -18,6 +18,7 @@
   --pmdb-move-card-hover: translateY(-5px); // library cards lift
   --pmdb-move-row-hover: translateX(4px); // library rows slide right
   --pmdb-move-enter: translateY(6px); // results fading in after a filter or view change
+  --pmdb-move-row-leave: translateX(-24px); // step 22: a row sliding out of the No picture yet list
   --pmdb-move-menu-enter: translateY(-6px) scale(0.97); // the More menu
   --pmdb-move-dialog-enter: translateY(16px); // the add dialog rises in (step 18.8)
   --pmdb-move-step-forward: translateX(16px); // the add dialog's next step slides in from the right
@@ -46,6 +47,7 @@
     --pmdb-move-card-hover: none;
     --pmdb-move-row-hover: none;
     --pmdb-move-enter: none;
+    --pmdb-move-row-leave: none;
     --pmdb-move-menu-enter: none;
     --pmdb-move-dialog-enter: none;
     --pmdb-move-step-forward: none;

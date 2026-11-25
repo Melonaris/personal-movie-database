@@ -112,8 +112,10 @@ mat-toolbar .mat-mdc-button {
 
 // The More menu (class `more-menu` on its `mat-menu`; Material's panel is outside the component): a fade and scale in
 // instead of Material's own (the move is a motion token, so nothing moves and the fade is instant under reduced
-// motion), a hairline border, and amber text and icon on the hovered or keyboard-focused row.
-.mat-mdc-menu-panel.more-menu {
+// motion), a hairline border, and amber text and icon on the hovered or keyboard-focused row. The Actors page's
+// context menu (class `person-menu`, step 22) looks the same.
+.mat-mdc-menu-panel.more-menu,
+.mat-mdc-menu-panel.person-menu {
   border: 1px solid var(--pmdb-border-menu);
   animation: more-menu-enter var(--pmdb-motion-base) var(--pmdb-ease-out);
 
@@ -123,6 +125,17 @@ mat-toolbar .mat-mdc-button {
     --mat-menu-item-label-text-color: var(--pmdb-menu-hover-text);
     --mat-menu-item-icon-color: var(--pmdb-menu-hover-text);
   }
+}
+// The Actors page's context menu (step 22): the actor's name as a decorative header above the items.
+.mat-mdc-menu-panel.person-menu .menu-header {
+  max-width: 280px;
+  padding: 8px 16px 6px;
+  overflow: hidden;
+  color: var(--pmdb-text-secondary);
+  font-size: 13px;
+  font-weight: var(--pmdb-weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 @keyframes more-menu-enter {
   from {
@@ -250,4 +263,45 @@ select.pmdb-input.flat {
   overflow: clip;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+// A toggle chip (step 22, the Actors page's filters; `aria-pressed`): outlined, amber while on. Global, because the
+// page's chips and the list options' chips (another component) look the same.
+.pmdb-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    color var(--pmdb-motion-fast) var(--pmdb-ease-out);
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+  &:hover {
+    border-color: var(--pmdb-amber);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--pmdb-amber);
+    background: var(--pmdb-amber);
+    color: var(--pmdb-on-amber);
+  }
+}
+@media (forced-colors: active) {
+  .pmdb-chip[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
 }

@@ -3,8 +3,10 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { PersonListItem } from '../../models/cast.model';
-import { ACTORS_VIEW_STORAGE_KEY, PeoplePage, SEARCH_DELAY_MS } from './people.page';
+import { FULL_BUILD } from '../../testing/build-variant';
+import { ACTORS_VIEW_STORAGE_KEY, LEAVE_MS, PeoplePage, SEARCH_DELAY_MS } from './people.page';
 
 const BROWSE = '/api/people/browse';
 
@@ -29,6 +31,7 @@ describe('PeoplePage', () => {
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -38,6 +41,7 @@ describe('PeoplePage', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     localStorage.clear();
+    document.querySelectorAll(".cdk-overlay-container").forEach((c) => (c.innerHTML = ""));
     http.verify();
   });
 
@@ -185,7 +189,7 @@ describe('PeoplePage', () => {
     expect(url()).toBe('/people?view=cards');
     expect(el().querySelector('.cards')).not.toBeNull();
     expect(localStorage.getItem(ACTORS_VIEW_STORAGE_KEY)).toBe('cards');
-    expect(el().querySelector('.person-link.card')).not.toBeNull();
+    expect(el().querySelector('.person.card')).not.toBeNull();
   });
 
   it('a URL without a view takes the remembered one; a view in the URL wins and is remembered', async () => {
@@ -247,5 +251,244 @@ describe('PeoplePage', () => {
     second.flush(page([item('2', 'Second')]));
     await harness.fixture.whenStable();
     expect(rows().map((r) => r.textContent?.trim())).toEqual([expect.stringContaining('Second')]);
+  });
+
+  // --- the context menu, the picture dialog and Undo (22.4) ------------------------------------------------------
+
+  describe('the context menu', () => {
+    const val = (pictureUrl?: string) =>
+      item('p1', 'Val Kilmer', 3, {
+        person: { id: 'p1', name: 'Val Kilmer', tmdbProfilePath: '/v.jpg', ...(pictureUrl ? { pictureUrl } : {}) },
+      });
+    const more = (id = 'p1') => el().querySelector(`.person[data-id="${id}"] .more`) as HTMLButtonElement;
+    const menu = () => document.querySelector('.person-menu') as HTMLElement | null;
+    const menuItems = () => [...document.querySelectorAll('.person-menu .mat-mdc-menu-item')] as HTMLButtonElement[];
+    const menuTexts = () => menuItems().map((b) => b.textContent?.trim());
+    const dialog = () => document.querySelector('.cdk-overlay-container [role=dialog]') as HTMLElement | null;
+    const inDialog = <T extends Element>(selector: string) =>
+      document.querySelector(`.cdk-overlay-container ${selector}`) as T | null;
+    const snack = () => document.querySelector('.mat-mdc-simple-snack-bar .mat-mdc-snack-bar-label')?.textContent?.trim();
+    const undoButton = () => document.querySelector('.mat-mdc-snack-bar-action') as HTMLButtonElement | null;
+    const picture = (method: string) => http.expectOne((r) => r.url === '/api/people/p1/picture' && r.method === method);
+
+    async function settle() {
+      await harness.fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      await harness.fixture.whenStable();
+    }
+
+    async function openMenu(id = 'p1') {
+      more(id).click();
+      await settle();
+    }
+
+    it('without a picture: the name as a header and Set picture…; no Open actor, no Remove', async () => {
+      await render(page([val()]));
+      await openMenu();
+      expect(menu()).not.toBeNull();
+      expect(document.querySelector('.person-menu .menu-header')?.textContent).toBe('Val Kilmer');
+      expect(document.querySelector('.person-menu .menu-header')?.getAttribute('aria-hidden')).toBe('true');
+      expect(menuTexts()).toEqual(['Set picture…']);
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+      expect(document.body.textContent).not.toContain('Open actor');
+    });
+
+    it('with a picture: Change picture… and Remove picture', async () => {
+      await render(page([val('https://example.org/v.jpg')]));
+      await openMenu();
+      expect(menuTexts()).toEqual(['Change picture…', 'Remove picture']);
+    });
+
+    it('a right-click on the row opens it too', async () => {
+      await render(page([val()]));
+      el()
+        .querySelector('.person-link')!
+        .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 50 }));
+      await settle();
+      expect(menuTexts()).toEqual(['Set picture…']);
+    });
+
+    it('Escape closes it and the focus goes back to the ⋮ button', async () => {
+      await render(page([val()]));
+      await openMenu();
+      menuItems()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      await settle();
+      expect(document.activeElement).toBe(more());
+      expect(more().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("Set picture… with TMDB's photo: saved, the message with Undo, the page loads again; Undo removes it", async () => {
+      await render(page([val()]));
+      await openMenu();
+      menuItems()[0].click();
+      await settle();
+      expect(dialog()?.getAttribute('aria-label')).toBe('Picture of Val Kilmer');
+      inDialog<HTMLButtonElement>('button.use-tmdb')!.click();
+      const put = picture('PUT');
+      expect(put.request.body).toEqual({ pictureUrl: 'https://image.tmdb.org/t/p/w185/v.jpg' });
+      put.flush({ id: 'p1', name: 'Val Kilmer', pictureUrl: 'https://image.tmdb.org/t/p/w185/v.jpg' });
+      await settle();
+      expect(snack()).toBe('Picture of Val Kilmer saved');
+      await answer(page([val('https://image.tmdb.org/t/p/w185/v.jpg')]));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(more());
+
+      undoButton()!.click();
+      picture('DELETE').flush(null);
+      await answer(page([val()]));
+    });
+
+    it('an own URL that breaks the rule, and a 404, stay in the dialog; the list does not change', async () => {
+      await render(page([val()]));
+      await openMenu();
+      menuItems()[0].click();
+      await settle();
+      const input = inDialog<HTMLInputElement>('.editor input')!;
+      input.value = 'ftp://example.org/v.jpg';
+      input.dispatchEvent(new Event('input'));
+      inDialog<HTMLButtonElement>('button.save')!.click();
+      await settle();
+      expect(inDialog('.form-error')?.textContent).toContain('http or https');
+      http.expectNone((r) => r.url === '/api/people/p1/picture');
+
+      input.value = 'https://example.org/v.jpg';
+      input.dispatchEvent(new Event('input'));
+      inDialog<HTMLButtonElement>('button.save')!.click();
+      picture('PUT').flush(null, { status: 404, statusText: 'Not Found' });
+      await settle();
+      expect(dialog()).not.toBeNull();
+      expect(inDialog('.form-error')?.textContent).toBeTruthy();
+      http.expectNone((r) => r.url === BROWSE);
+      expect(snack()).toBeUndefined();
+    });
+
+    it('Keep empty closes the dialog without a change; the focus goes back to the ⋮ button', async () => {
+      await render(page([val()]));
+      await openMenu();
+      menuItems()[0].click();
+      await settle();
+      inDialog<HTMLButtonElement>('button.close')!.click();
+      await settle();
+      expect(dialog()).toBeNull();
+      http.expectNone((r) => r.url.startsWith('/api/people/p1'));
+      expect(document.activeElement).toBe(more());
+    });
+
+    it('Remove picture: removed at once, the message with Undo; Undo puts the previous URL back', async () => {
+      await render(page([val('https://example.org/v.jpg')]));
+      await openMenu();
+      menuItems()[1].click();
+      picture('DELETE').flush(null);
+      await settle();
+      expect(snack()).toBe('Picture of Val Kilmer removed');
+      await answer(page([val()]));
+      undoButton()!.click();
+      const put = picture('PUT');
+      expect(put.request.body).toEqual({ pictureUrl: 'https://example.org/v.jpg' });
+      put.flush({});
+      await answer(page([val('https://example.org/v.jpg')]));
+    });
+
+    it('under No picture yet a row that got a picture slides out, the message says so, the focus goes to the search', async () => {
+      await render(page([val(), item('p2', 'Other')]), '/people?nopicture=1');
+      await openMenu();
+      menuItems()[0].click();
+      await settle();
+      vi.useFakeTimers();
+      inDialog<HTMLButtonElement>('button.use-tmdb')!.click();
+      picture('PUT').flush({});
+      harness.fixture.detectChanges();
+      expect(el().querySelector('li.leaving-row .person[data-id="p1"]')).not.toBeNull();
+      vi.advanceTimersByTime(LEAVE_MS - 1);
+      http.expectNone((r) => r.url === BROWSE);
+      vi.advanceTimersByTime(1);
+      vi.useRealTimers();
+      await settle();
+      expect(snack()).toBe('Picture of Val Kilmer saved. It left the No picture yet list.');
+      await answer(page([item('p2', 'Other')]));
+      expect(el().querySelector('.person[data-id="p1"]')).toBeNull();
+      expect(document.activeElement).toBe(input());
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build has no further item, even for full-mode data', async () => {
+      await render(page([{ ...val(), person: { ...val().person, hidden: false } } as PersonListItem]));
+      await openMenu();
+      expect(menuTexts()).toEqual(['Set picture…']);
+      expect(document.querySelector('[role=menuitemcheckbox]')).toBeNull();
+    });
+
+    it.runIf(FULL_BUILD)('the full build: the Hidden checkbox item hides the actor and the page loads again', async () => {
+      const full = { ...val(), person: { ...val().person, hidden: false }, hasHiddenEntries: false } as PersonListItem;
+      await render(page([full]));
+      await openMenu();
+      const hide = document.querySelector('.person-menu [role=menuitemcheckbox]') as HTMLButtonElement;
+      expect(hide.textContent?.trim()).toBe('Hidden');
+      expect(hide.getAttribute('aria-checked')).toBe('false');
+      hide.click();
+      const patch = http.expectOne((r) => r.url === '/api/people/p1' && r.method === 'PATCH');
+      expect(patch.request.body).toEqual({ hidden: true });
+      patch.flush({});
+      await answer(page([{ ...full, person: { ...full.person, hidden: true } } as PersonListItem]));
+    });
+  });
+
+  describe('the full-build marks and Only hidden', () => {
+    const fullItem = (id: string, name: string, hidden: boolean, hasHiddenEntries: boolean) =>
+      ({ person: { id, name, hidden }, entryCount: 2, hasHiddenEntries }) as PersonListItem;
+    const onlyHidden = () => el().querySelector('app-people-list-options button') as HTMLButtonElement | null;
+
+    it.runIf(!FULL_BUILD)('the normal build shows no mark and no Only hidden, even for full-mode data', async () => {
+      await render(page([fullItem('1', 'A', true, true)]));
+      expect(el().querySelector('app-person-mark svg')).toBeNull();
+      expect(onlyHidden()).toBeNull();
+      expect(el().textContent).not.toMatch(/hidden/i);
+    });
+
+    it.runIf(FULL_BUILD)('marks hidden actors amber and actors with hidden entries muted, after the name', async () => {
+      await render(
+        page([fullItem('1', 'A', true, false), fullItem('2', 'B', false, true), fullItem('3', 'C', false, false)]),
+      );
+      const tone = (id: string) =>
+        el().querySelector(`.person[data-id="${id}"] .name app-person-mark svg`)?.getAttribute('data-tone') ?? null;
+      expect([tone('1'), tone('2'), tone('3')]).toEqual(['amber', 'muted', null]);
+    });
+
+    it.runIf(FULL_BUILD)('Only hidden: hidden=1 in the URL, hidden=true in the request, its count and empty texts', async () => {
+      await render(page([fullItem('1', 'A', true, false)], 7));
+      onlyHidden()!.click();
+      let req = await answer(page([fullItem('1', 'A', true, false)], 7));
+      expect(url()).toBe('/people?hidden=1');
+      expect(params(req)).toEqual({ hidden: 'true', page: '0', size: '25' });
+      expect(onlyHidden()!.getAttribute('aria-pressed')).toBe('true');
+      expect(count()).toBe('7 hidden actors');
+
+      chip().click();
+      req = await answer(page([], 0));
+      expect(url()).toBe('/people?hidden=1&nopicture=1');
+      expect(params(req)).toEqual({ hidden: 'true', noPicture: 'true', page: '0', size: '25' });
+      expect(count()).toBe('0 hidden actors without a picture');
+      expect(empty()).toBe('Every hidden actor has a picture.');
+
+      await harness.navigateByUrl('/people?hidden=1&q=zed');
+      await answer(page([], 0));
+      expect(empty()).toBe('No hidden actor matches "zed".');
+      await harness.navigateByUrl('/people?hidden=1');
+      await answer(page([], 0));
+      expect(empty()).toBe('No hidden actors.');
+      expect(onlyHidden()).not.toBeNull(); // it stays while on
+
+      onlyHidden()!.click();
+      req = await answer(page([fullItem('1', 'A', true, false)]));
+      expect(url()).toBe('/people');
+      expect(params(req)).toEqual({ page: '0', size: '25' });
+    });
+
+    it.runIf(FULL_BUILD)('turning Only hidden off goes back to the first page', async () => {
+      await render(page([fullItem('1', 'A', true, false)], 60, 1), '/people?hidden=1&page=2');
+      onlyHidden()!.click();
+      const req = await answer();
+      expect(params(req)['page']).toBe('0');
+    });
   });
 });

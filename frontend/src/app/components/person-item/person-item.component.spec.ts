@@ -1,12 +1,18 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { PersonListItem } from '../../models/cast.model';
-import { PersonItemComponent, PersonItemView } from './person-item.component';
+import { LONG_PRESS_MS, PersonItemComponent, PersonItemView, PersonMenuRequest } from './person-item.component';
 
 @Component({
   imports: [PersonItemComponent],
-  template: `<app-person-item [item]="item()" [view]="view()" [highlight]="highlight()" />`,
+  template: `<app-person-item
+    [item]="item()"
+    [view]="view()"
+    [highlight]="highlight()"
+    [menuOpen]="menuOpen()"
+    (menuRequested)="requests.push($event)"
+  />`,
 })
 class Host {
   readonly item = signal<PersonListItem>({
@@ -16,6 +22,8 @@ class Host {
   });
   readonly view = signal<PersonItemView>('row');
   readonly highlight = signal('');
+  readonly menuOpen = signal(false);
+  readonly requests: PersonMenuRequest[] = [];
 }
 
 describe('PersonItemComponent', () => {
@@ -82,12 +90,100 @@ describe('PersonItemComponent', () => {
 
   it('a card is one link named "<name>, 12 entries" with the count badge', async () => {
     await set((h) => h.view.set('card'));
-    expect(link().classList).toContain('card');
+    expect(el().querySelector('.person')?.classList).toContain('card');
     expect(link().getAttribute('aria-label')).toBe('Val Kilmer, 12 entries');
     expect(el().querySelector('.badge')?.textContent).toBe('12');
     expect(el().querySelector('.badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(el().querySelector('.count')?.textContent).toBe('12 entries');
     expect(el().querySelector('.latest')).toBeNull();
     expect(el().querySelector('app-person-item')?.getAttribute('data-view')).toBe('card');
+  });
+
+  describe('asks for its context menu', () => {
+    const requests = () => fixture.componentInstance.requests;
+    const more = () => el().querySelector('button.more') as HTMLButtonElement;
+    const person = () => el().querySelector('.person') as HTMLElement;
+
+    it('from the ⋮ button "Actions for <name>", below it, without opening the person page', async () => {
+      expect(more().getAttribute('aria-label')).toBe('Actions for Val Kilmer');
+      expect(more().getAttribute('aria-haspopup')).toBe('menu');
+      expect(more().getAttribute('aria-expanded')).toBe('false');
+      expect(link().contains(more())).toBe(false); // a button is never inside the link
+      vi.spyOn(more(), 'getBoundingClientRect').mockReturnValue({ left: 300, bottom: 40 } as DOMRect);
+      more().click();
+      expect(requests()).toEqual([{ x: 300, y: 40, source: 'button' }]);
+      await set((h) => h.menuOpen.set(true));
+      expect(more().getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('on a right-click at the pointer, instead of the browser menu', () => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 30 });
+      link().dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(requests()).toEqual([{ x: 120, y: 30, source: 'row' }]);
+    });
+
+    it('with the menu key or Shift+F10 on the focused link, below the row', () => {
+      vi.spyOn(link(), 'getBoundingClientRect').mockReturnValue({ left: 10, bottom: 70 } as DOMRect);
+      for (const init of [{ key: 'ContextMenu' }, { key: 'F10', shiftKey: true }]) {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        link().dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+      link().dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', bubbles: true }));
+      expect(requests()).toEqual([
+        { x: 10, y: 70, source: 'row' },
+        { x: 10, y: 70, source: 'row' },
+      ]);
+      // the contextmenu event the key also fires is the same request
+      link().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      expect(requests().length).toBe(2);
+    });
+
+    it('on a touch long-press, and the click it ends with does not navigate', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      vi.useFakeTimers();
+      try {
+        const touch = (type: string, x = 50, y = 20) =>
+          person().dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerType: 'touch' }));
+        touch('pointerdown');
+        vi.advanceTimersByTime(LONG_PRESS_MS - 1);
+        expect(requests()).toEqual([]);
+        vi.advanceTimersByTime(1);
+        expect(requests()).toEqual([{ x: 50, y: 20, source: 'row' }]);
+        link().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        expect(navigate).not.toHaveBeenCalled();
+        // a short tap, or a touch that moves (a scroll), opens nothing
+        touch('pointerdown');
+        vi.advanceTimersByTime(100);
+        touch('pointerup');
+        touch('pointerdown');
+        touch('pointermove', 50, 60);
+        vi.advanceTimersByTime(LONG_PRESS_MS);
+        expect(requests().length).toBe(1);
+        link().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        expect(navigate).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a mouse press is no long-press', () => {
+      vi.useFakeTimers();
+      try {
+        person().dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType: 'mouse' }));
+        vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+        expect(requests()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('on a card too, with the ⋮ button over the picture', async () => {
+      await set((h) => h.view.set('card'));
+      expect(el().querySelector('.cover')).not.toBeNull();
+      more().click();
+      expect(requests().map((r) => r.source)).toEqual(['button']);
+    });
   });
 });

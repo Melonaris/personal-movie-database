@@ -1,0 +1,19 @@
+// Never shrinks, so it stays visible after a name cut with "…".
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.hidden-mark {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+
+.hidden-mark[data-tone='amber'] {
+  color: var(--pmdb-amber);
+}
+
+.hidden-mark[data-tone='muted'] {
+  color: var(--pmdb-text-muted);
+}

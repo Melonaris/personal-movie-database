@@ -26,22 +26,12 @@
 </form>
 
 <div class="controls">
-  <app-segmented-control
-    class="sort"
-    label="Sort"
-    [options]="sortOptions"
-    [value]="state().sort"
-    (changed)="setSort($event)"
-  />
-  <button
-    type="button"
-    class="chip no-picture"
-    [attr.aria-pressed]="state().noPicture"
-    (click)="toggleNoPicture()"
-  >
+  <app-segmented-control class="sort" label="Sort" [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+  <button type="button" class="pmdb-chip no-picture" [attr.aria-pressed]="state().noPicture" (click)="toggleNoPicture()">
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">hide_image</mat-icon>
     No picture yet
   </button>
+  <app-people-list-options [params]="extra()" [items]="items()" (changed)="setOptions($event)" />
   <span class="spacer"></span>
   <app-segmented-control
     class="view-switch"
@@ -60,8 +50,14 @@
     @if (items().length) {
       <ul class="items" [class.rows]="state().view === 'list'" [class.cards]="state().view === 'cards'">
         @for (item of items(); track item.person.id) {
-          <li>
-            <app-person-item [item]="item" [view]="state().view === 'cards' ? 'card' : 'row'" [highlight]="shownQ()" />
+          <li [class.leaving-row]="leavingIds().has(item.person.id)">
+            <app-person-item
+              [item]="item"
+              [view]="state().view === 'cards' ? 'card' : 'row'"
+              [highlight]="shownQ()"
+              [menuOpen]="menuIsOpen() && menuItem()?.person?.id === item.person.id"
+              (menuRequested)="openMenu(item, $event)"
+            />
           </li>
         }
       </ul>
@@ -77,3 +73,38 @@
   [pageSizeOptions]="pageSizes"
   (page)="onPage($event)"
 />
+
+<!-- The context menu's anchor: placed at the pointer, or below the ⋮ button or the row, before the menu opens. -->
+<span
+  class="menu-anchor"
+  aria-hidden="true"
+  [style.left.px]="menuAt().x"
+  [style.top.px]="menuAt().y"
+  [matMenuTriggerFor]="actions"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="menuIsOpen.set(true)"
+  (menuClosed)="menuClosed()"
+></span>
+<mat-menu #actions="matMenu" class="person-menu" [overlapTrigger]="false" [aria-label]="menuLabel()">
+  @if (menuItem(); as m) {
+    <div class="menu-header" aria-hidden="true">{{ m.person.name }}</div>
+    <button mat-menu-item type="button" class="set-picture" (click)="openPicture(m)">
+      {{ m.person.pictureUrl ? 'Change picture…' : 'Set picture…' }}
+    </button>
+    @if (m.person.pictureUrl) {
+      <button mat-menu-item type="button" class="remove-picture" (click)="removePicture(m)">Remove picture</button>
+    }
+    @for (option of menuOptions(); track option.label) {
+      <button
+        mat-menu-item
+        type="button"
+        class="menu-option"
+        role="menuitemcheckbox"
+        [attr.aria-checked]="option.checked"
+        (click)="saveOption(m, option)"
+      >
+        <app-person-menu-options [option]="option" />
+      </button>
+    }
+  }
+</mat-menu>

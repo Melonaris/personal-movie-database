@@ -59,40 +59,6 @@
   }
 }
 
-// A toggle chip (`aria-pressed`): outlined, amber while on.
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--pmdb-border);
-  border-radius: var(--pmdb-radius-pill);
-  background: var(--pmdb-control);
-  color: var(--pmdb-text);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-  transition:
-    background-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
-    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
-    color var(--pmdb-motion-fast) var(--pmdb-ease-out);
-
-  mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-  }
-  &:hover {
-    border-color: var(--pmdb-amber);
-  }
-  &[aria-pressed='true'] {
-    border-color: var(--pmdb-amber);
-    background: var(--pmdb-amber);
-    color: var(--pmdb-on-amber);
-  }
-}
-
 .error {
   color: var(--mat-sys-error);
 }
@@ -136,8 +102,23 @@
   color: var(--pmdb-text-secondary);
 }
 
-@media (forced-colors: active) {
-  .chip[aria-pressed='true'] {
-    border: 2px solid Highlight;
+// A row that got a picture slides out of the No picture yet list before the page loads again (a motion token: no
+// move and no delay under reduced motion).
+.leaving-row {
+  animation: row-leave var(--pmdb-motion-base) var(--pmdb-ease-out) forwards;
+  pointer-events: none;
+}
+@keyframes row-leave {
+  to {
+    opacity: 0;
+    transform: var(--pmdb-move-row-leave);
   }
+}
+
+// The context menu's anchor: a point, placed by the page before the menu opens.
+.menu-anchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
