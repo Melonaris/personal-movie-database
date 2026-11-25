@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 22 (Actors page, plan.md Feature 13), sub-task 22.6 (read-only review; the user picks the findings). 22.1 to 22.5 are done (Session 78). Still open: one observation of 19.8 (the demo builds' bundle is 536 kB since step 22, accepted).
+- **Next:** step 22 (Actors page, plan.md Feature 13), sub-task 22.7 (manual check on the demo). 22.1 to 22.6 are done (Sessions 78 to 81; the review R114 to R122 is applied). Still open: one observation of 19.8 (the demo builds' bundle is 536 kB since step 22, accepted); on a phone or Chrome's touch emulation check R116's long-press in 22.7.
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -22,7 +22,7 @@ Steps 1 to 21 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [x] 22.3 Frontend page
 - [x] 22.4 Context menu, picture dialog and the full-build slots
 - [x] 22.5 Docs and full runs
-- [ ] 22.6 Review and approved fixes
+- [x] 22.6 Review and approved fixes
 - [ ] 22.7 Manual check on the demo
 - [ ] 22.8 Archive
 
@@ -68,7 +68,8 @@ Found by the self-reviews, not fixed there because they touch code outside the r
   4. The quick-fill form gets no tag / genre suggestions (`labelSuggestions` is not wired into the tasks page), because tags and genres have `needs_input = false` and are never part of a task today. Wire it up if a label field ever needs input.
 
 ## Notes
-Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
+
+- **Session 81 (step 22.6, waves 3 to 6, subagent):** R117 (d08bd40: specs for the tooltip enabled only while the name is cut, row and card, and, full variant, the mark right after the name with `flex-shrink: 0`; the unit tests have no layout engine, so the mark's box is checked by structure and computed style, not by `getBoundingClientRect`), R118 (b6a05d7: `.leaving-row` animates over `--pmdb-motion-slow`, `LEAVE_MS` comment names it), R119 (c45d01f: `utils/view-storage.ts` `readView` / `writeView` + spec, used by the library and Actors pages), R120 (576dfc3: two comments rewrapped; `PersonBrowseTest` and `ArchitectureTest` green), R121 (c110d08: the card link is `aria-labelledby` name + count like a row; reads "Val Kilmer 12 entries" (no comma any more) in the normal build and "Val Kilmer Hidden 12 entries" in the full build; spec and a full-variant case), R122 (29e73c3: `MESSAGE_MS` 15 s, plan.md Feature 13 and architecture.md updated, a spec asserts the `open` call; the same commit holds the R121 doc lines). Full suites: `npm test` 904 / 929 / 916 passed (normal / full / demo), both build checks passed. Next: 22.7.Newest first. One entry per session or interruption: what was done, what is half-finished and where, decisions made that aren't in plan.md, and anything the next session must know.
 - **Session 80 (step 22.6, wave 2, subagent):** R114 (ee542d5: `HiddenModeLeakTest.theActorsPageOrdersAndPagesByVisibleEntriesOnly`, a second visible actor with 2 visible entries beside Val Kilmer's 1 visible and 2 hidden: `sort=entries` and `size=1` pages in normal mode, the reversed order in full mode), R115 (3751d98: the picture editor's draft linked to the actor's id; read differently from the review's literal fix, which still recomputes, since `linkedSignal` runs both the source function and the computation in its own reactive context: the source is a `computed` of the id and the computation reads the person `untracked`), R116 (32b86b3: the long-press `contextmenu` stops the press timer and still swallows the click it ends with, the timer skips a request within 600 ms, every `pointerdown` clears the click guard; one clause in architecture.md). Still to check on a phone or Chrome's touch emulation in 22.7 (R116). Full suites: `./mvnw test` 657 (6 skipped); `npm test` 899 / 922 / 911 passed (normal / full / demo), both build checks passed. Next: waves 3 to 6.
 
 - **Session 79 (step 22.6, coordinator):** review `docs/review-2026-11-25-actors-page.md` (33fd5f7, R114 to R122; hidden mode holds, no doc findings). The user picked waves 2 to 5 in full, R121 (b): cards read the mark like the rows, and R122: keep the snack bar's auto-dismiss but at 15 s instead of 8. Applied in order: wave 2 by one subagent (opus, high), then waves 3 to 6 by one subagent (sonnet, medium).
