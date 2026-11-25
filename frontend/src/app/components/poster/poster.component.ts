@@ -5,9 +5,9 @@ import { posterUrl } from '../../utils/tmdb-values';
 /**
  * Where a poster is shown, which sets its box (plan.md → Feature 9): `row` 46 × 68 (library list), `card` the card's
  * width × 170 (library cards), `thumb` 32 × 48 (duplicate notes), `result` the card's width at 2 : 3 (TMDB results),
- * `preview` 120 × 180 (the add flow's Preview card).
+ * `preview` 120 × 180 (the add flow's Preview card), `page` 200 × 300 (the entry page).
  */
-export type PosterSize = 'thumb' | 'row' | 'card' | 'result' | 'preview';
+export type PosterSize = 'thumb' | 'row' | 'card' | 'result' | 'preview' | 'page';
 
 /** The TMDB image width loaded per size: about twice the box's width, for sharp images on high-density screens. */
 const IMAGE_WIDTH: Record<PosterSize, string> = {
@@ -16,6 +16,7 @@ const IMAGE_WIDTH: Record<PosterSize, string> = {
   card: 'w342',
   result: 'w342',
   preview: 'w342',
+  page: 'w342',
 };
 
 /**

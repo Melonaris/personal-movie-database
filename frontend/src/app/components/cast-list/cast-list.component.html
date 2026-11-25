@@ -41,13 +41,16 @@
                 <span class="episodes">{{ text }}</span>
               }
             </span>
-            <span class="role-actions">
-              <button mat-button type="button" class="edit" (click)="edit(r)">Edit</button>
-              <button mat-button type="button" class="remove" [disabled]="busy()" (click)="removed.emit(r)">Remove</button>
-              <app-person-options [person]="r.person" (changed)="optionsChange.emit({ person: r.person, change: $event })" />
-            </span>
           }
         </div>
+        @if (editingId() !== r.id) {
+          <!-- Right of the row on a wide screen, under the text on a phone (cast-list.component.scss) -->
+          <span class="role-actions">
+            <button mat-button type="button" class="edit" (click)="edit(r)">Edit</button>
+            <button mat-button type="button" class="remove" [disabled]="busy()" (click)="removed.emit(r)">Remove</button>
+            <app-person-options [person]="r.person" (changed)="optionsChange.emit({ person: r.person, change: $event })" />
+          </span>
+        }
       </li>
     }
   </ul>

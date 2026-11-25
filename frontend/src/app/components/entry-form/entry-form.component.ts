@@ -102,6 +102,8 @@ export class EntryFormComponent {
   /** Only these field keys (e.g. a task's missing fields in the quick-fill); null = every editable field. */
   readonly only = input<string[] | null>(null);
   readonly cancelLabel = input('Cancel');
+  /** Save and Cancel above the fields instead of below them (the entry screen's edit form). */
+  readonly actionsFirst = input(false);
 
   /** The edit form's changed fields, or the quick fill's values (not emitted when creating). */
   readonly saved = output<EntryRequest>();

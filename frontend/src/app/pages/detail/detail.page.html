@@ -2,15 +2,27 @@
   <h2>Not found</h2>
   <p>This entry doesn't exist.</p>
 } @else if (entry(); as e) {
-  <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
-  @if (!editing() && e.trailer) {
-    <button mat-stroked-button type="button" class="trailer" (click)="playTrailer(e.trailer)">
-      <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
-      Trailer
-    </button>
-  }
+  <div class="title-row">
+    <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
+    @if (!editing()) {
+      <!-- Edit in line with the title; the rarer actions sit behind the ellipsis -->
+      <div class="title-actions">
+        <button mat-flat-button type="button" class="edit" (click)="editing.set(true)">Edit</button>
+        <button mat-icon-button type="button" class="more-actions" aria-label="More actions" [matMenuTriggerFor]="entryMenu">
+          <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
+        </button>
+        <mat-menu #entryMenu="matMenu" xPosition="before">
+          @if (e.tmdbId) {
+            <a mat-menu-item class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
+          }
+          <button mat-menu-item type="button" class="delete" (click)="moveToTrash()">Move to trash</button>
+        </mat-menu>
+      </div>
+    }
+  </div>
   @if (editing()) {
     <app-entry-form
+      [actionsFirst]="true"
       [fields]="fields()"
       [type]="e.type"
       [initial]="initial()"
@@ -33,6 +45,19 @@
       (trailerPreview)="playTrailer($event)"
     />
   } @else {
+    <!-- Two columns from 900 px: the facts on the left, the people and the viewing on the right; one column on a phone -->
+    <div class="layout">
+    <div class="about">
+    <!-- the trailer button sits right under the picture, centred on it -->
+    <div class="poster-block">
+      <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
+      @if (e.trailer) {
+        <button mat-stroked-button type="button" class="trailer" (click)="playTrailer(e.trailer)">
+          <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
+          Trailer
+        </button>
+      }
+    </div>
     <dl class="fields">
       @for (row of rows(); track row.key) {
         <dt>{{ row.label }}</dt>
@@ -53,6 +78,12 @@
                     <app-item-badge [item]="l" />
                   </mat-chip>
                   <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
+                } @else if (group.link) {
+                  <!-- a genre or tag opens the library filtered by it -->
+                  <mat-chip [attr.data-label]="l.name">
+                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.link, l.name)">{{ l.name }}</a>
+                    <app-item-badge [item]="l" />
+                  </mat-chip>
                 } @else {
                   <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
                 }
@@ -62,6 +93,8 @@
         }
       }
     </div>
+    </div>
+    <div class="activity">
     <section class="cast" data-section="cast">
       <h3>Cast</h3>
       <app-cast-list
@@ -111,15 +144,10 @@
       />
     }
     <app-entry-options [fields]="fields()" [source]="e" (changed)="saveOptions($event)" />
+    </div>
+    </div>
     @for (line of errorLines(); track $index) {
       <p class="page-error" role="alert">{{ line }}</p>
     }
-    <div class="actions">
-      <button mat-flat-button type="button" (click)="editing.set(true)">Edit</button>
-      @if (e.tmdbId) {
-        <a mat-stroked-button class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
-      }
-      <button mat-button type="button" class="delete" (click)="moveToTrash()">Move to trash</button>
-    </div>
   }
 }

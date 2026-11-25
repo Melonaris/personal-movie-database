@@ -60,6 +60,12 @@ describe('PosterComponent', () => {
     expect(img()?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w92/other.jpg');
   });
 
+  it('the entry page size loads the larger image', async () => {
+    await create({ path: '/abc.jpg', title: 'Heat', size: 'page' });
+    expect(el().dataset['size']).toBe('page');
+    expect(img()?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w342/abc.jpg');
+  });
+
   it('carries its size on the host', async () => {
     await create({ title: 'Heat', size: 'preview' });
     expect(el().dataset['size']).toBe('preview');

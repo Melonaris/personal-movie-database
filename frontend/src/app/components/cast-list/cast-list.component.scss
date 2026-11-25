@@ -7,9 +7,13 @@
   gap: 12px;
 }
 
+// A row: the picture, the name and the character, and the actions. On a wide screen the actions sit at the right end of
+// the row; on a phone they wrap under the text, aligned with the names (the picture is 56 px, its gap 12 px, and the
+// button's own 12 px of padding come off the indent).
 .role {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
 
@@ -17,7 +21,19 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.role-actions {
+  flex: none;
+}
+
+@media (max-width: 599px) {
+  .role-actions {
+    flex: 1 1 100%;
+    margin-left: 56px;
+  }
 }
 
 .name {

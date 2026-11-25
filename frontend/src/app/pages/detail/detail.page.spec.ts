@@ -61,6 +61,13 @@ describe('DetailPage', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
+  /** Opens the ellipsis menu beside the title; its items live in the overlay, not in the page. */
+  async function openMenu(): Promise<void> {
+    (el().querySelector('button.more-actions') as HTMLButtonElement).click();
+    await fixture.whenStable();
+  }
+  const menuItem = (selector: string) => document.querySelector(`.mat-mdc-menu-panel ${selector}`) as HTMLElement | null;
+
   it('shows formatted fields, "needs input" for open tasks, and tags', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
     expect(el().querySelector('h2')?.textContent).toContain('Heat');
@@ -106,6 +113,7 @@ describe('DetailPage', () => {
     await render(NORMAL_FIELDS, {
       ...normalEntry('e1', 'Breaking Bad'),
       type: 'SERIES',
+      genres: [{ id: 'g1', name: 'thriller' }],
       studios: [
         { id: 's1', name: 'Sony Pictures Television' },
         { id: 's2', name: 'A & B Films' },
@@ -119,9 +127,11 @@ describe('DetailPage', () => {
     expect(adv(link('A & B Films'))).toEqual({ field: 'studio', cmp: 'IN', value: ['A & B Films'] });
     expect(adv(link('AMC'))).toEqual({ field: 'network', cmp: 'IN', value: ['AMC'] });
     const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
-    expect(titles).toEqual(['Studio', 'Network', 'Tags']);
-    // tags and genres stay plain chips
-    expect(el().querySelector('[data-label=crime] a')).toBeNull();
+    expect(titles).toEqual(['Genres', 'Studio', 'Network', 'Tags']);
+    // genres and tags link to the library filtered by them
+    expect(adv(link('thriller'))).toEqual({ field: 'genre', cmp: 'IN', value: ['thriller'] });
+    expect(adv(link('crime'))).toEqual({ field: 'tag', cmp: 'IN', value: ['crime'] });
+    expect(new URL(link('crime').href).pathname).toBe('/');
   });
 
   it('step 21: a movie has no Network group, and an empty studio list shows no group', async () => {
@@ -135,14 +145,56 @@ describe('DetailPage', () => {
     expect(el().querySelector('button.trailer')).toBeNull();
   });
 
+  it('shows the poster as the picture on the page, not as a row of its path', async () => {
+    await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), posterPath: '/abc.jpg' });
+    const poster = el().querySelector('.about app-poster') as HTMLElement;
+    expect(poster.dataset['size']).toBe('page');
+    expect(poster.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w342/abc.jpg');
+    expect(el().querySelector('[data-field=posterPath]')).toBeNull();
+  });
+
+  it('shows the placeholder with the initials when there is no poster', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    const poster = el().querySelector('.about app-poster') as HTMLElement;
+    expect(poster.querySelector('img')).toBeNull();
+    expect(poster.textContent).toContain('H');
+  });
+
+  it('Edit sits in line with the title; Refresh and Move to trash are behind the ellipsis menu', async () => {
+    await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    const row = el().querySelector('.title-row') as HTMLElement;
+    expect(row.querySelector('h2')?.textContent).toContain('Heat');
+    expect(row.querySelector('button.edit')).not.toBeNull();
+    expect(row.querySelector('button.more-actions')?.getAttribute('aria-label')).toBe('More actions');
+    // nothing of the menu is in the page until it is opened
+    expect(el().querySelector('a.refresh')).toBeNull();
+    expect(el().querySelector('button.delete')).toBeNull();
+    await openMenu();
+    expect(menuItem('a.refresh')).not.toBeNull();
+    expect(menuItem('button.delete')).not.toBeNull();
+  });
+
+  it('the Trailer button sits right under the poster, in the same block', async () => {
+    await render([...NORMAL_FIELDS, TRAILER], {
+      ...normalEntry('e1', 'Heat'),
+      trailer: 'dQw4w9WgXcQ',
+      fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
+    });
+    const block = el().querySelector('.about .poster-block') as HTMLElement;
+    expect(block.children[0].tagName.toLowerCase()).toBe('app-poster');
+    expect(block.children[1].classList).toContain('trailer');
+  });
+
   it('links entries with a TMDB id to the comparison screen', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
-    expect(el().querySelector('a.refresh')?.getAttribute('href')).toBe('/entries/e1/refresh');
+    await openMenu();
+    expect(menuItem('a.refresh')?.getAttribute('href')).toBe('/entries/e1/refresh');
   });
 
   it('offers no refresh without a TMDB id', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: undefined });
-    expect(el().querySelector('a.refresh')).toBeNull();
+    await openMenu();
+    expect(menuItem('a.refresh')).toBeNull();
   });
 
   it('normal mode renders no hide toggle and no hidden icon', async () => {
@@ -282,7 +334,8 @@ describe('DetailPage', () => {
 
   it('a failing move to the trash shows an error and stays on the entry', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    (el().querySelector('button.delete') as HTMLButtonElement).click();
+    await openMenu();
+    menuItem('button.delete')!.click();
     http.expectOne('/api/entries/e1').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(el().querySelector('.page-error')?.textContent).toContain('failed');
@@ -296,7 +349,8 @@ describe('DetailPage', () => {
 
   it('moving to the trash calls DELETE', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    (el().querySelector('button.delete') as HTMLButtonElement).click();
+    await openMenu();
+    menuItem('button.delete')!.click();
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.method).toBe('DELETE');
     req.flush(null);

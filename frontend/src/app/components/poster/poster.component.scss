@@ -43,6 +43,19 @@
   --initials-size: 36px;
 }
 
+:host([data-size='page']) {
+  width: 200px;
+  height: 300px;
+  border-radius: 12px;
+  --initials-size: 48px;
+
+  @media (max-width: 599px) {
+    width: 140px;
+    height: 210px;
+    --initials-size: 34px;
+  }
+}
+
 .image,
 .placeholder {
   display: block;

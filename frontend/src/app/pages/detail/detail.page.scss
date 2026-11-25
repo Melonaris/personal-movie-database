@@ -12,6 +12,38 @@ dd {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+// Two columns from 900 px (the facts 2 parts, the people and the viewing 3 parts), one column below. The actions and
+// the errors span both.
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.about,
+.activity {
+  min-width: 0;
+}
+// The poster and, right under it, the trailer button, centred on the picture (the block is as wide as the picture).
+.poster-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 200px;
+  margin-bottom: 16px;
+
+  @media (max-width: 599px) {
+    width: 140px;
+  }
+}
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 32px;
+  }
+}
+
 // The edit form as a page block (the form itself has no width cap, review R80).
 app-entry-form {
   display: block;
@@ -30,10 +62,22 @@ app-entry-form {
 .page-error {
   color: var(--mat-sys-error);
 }
-.actions {
+// The title with Edit in line behind it and the ellipsis menu (Refresh from TMDB, Move to trash) after that.
+.title-row {
   display: flex;
-  gap: 8px;
-  margin-top: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+
+  h2 {
+    margin: 0;
+  }
+}
+.title-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 // The add flow created the series but could not start its watchthrough (decision U7): a note over the panel.
 .start-note {

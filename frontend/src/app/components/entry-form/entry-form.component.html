@@ -1,4 +1,11 @@
 <form class="entry-form" novalidate (submit)="$event.preventDefault(); submit()">
+  <!-- The entry screen's edit form: Save and Cancel above the fields -->
+  @if (actionsFirst()) {
+    <div class="actions top">
+      <button mat-button type="button" class="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
+      <button mat-flat-button type="submit" [disabled]="busy()">Save</button>
+    </div>
+  }
   @for (f of formFields(); track f.key) {
     <div class="row" [attr.data-row]="f.key" [class.tall]="f.widget === 'textarea'">
       <span class="row-label">{{ f.label }}</span>
@@ -90,8 +97,10 @@
   @if (generalError(); as message) {
     <div class="form-error general" role="alert">{{ message }}</div>
   }
-  <div class="actions">
-    <button mat-button type="button" class="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
-    <button mat-flat-button type="submit" [disabled]="busy()">{{ creating() ? 'Create' : 'Save' }}</button>
-  </div>
+  @if (!actionsFirst()) {
+    <div class="actions">
+      <button mat-button type="button" class="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
+      <button mat-flat-button type="submit" [disabled]="busy()">{{ creating() ? 'Create' : 'Save' }}</button>
+    </div>
+  }
 </form>

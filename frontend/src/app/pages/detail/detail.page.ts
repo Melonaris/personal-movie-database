@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
@@ -14,6 +15,7 @@ import {
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { PosterComponent } from '../../components/poster/poster.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
@@ -53,7 +55,9 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
+    MatMenuModule,
     RouterLink,
+    PosterComponent,
     CastAddComponent,
     CastListComponent,
     EntryFormComponent,
@@ -135,7 +139,13 @@ export class DetailPage implements OnInit {
       // the trailer (step 16) has its own button instead of a row
       .filter(
         (f) =>
-          f.widget !== 'chips' && f.widget !== 'trailer' && !isEntryOption(f) && f.key !== 'title' && e.fieldStates[f.key],
+          f.widget !== 'chips' &&
+          f.widget !== 'trailer' &&
+          !isEntryOption(f) &&
+          f.key !== 'title' &&
+          // the poster is shown as the picture itself, not as a row of its path
+          f.key !== 'posterPath' &&
+          e.fieldStates[f.key],
       )
       .map((f) => {
         const value = fieldValueOf(e, f.key)!;
@@ -157,20 +167,23 @@ export class DetailPage implements OnInit {
    * The label rows. Studios and (series) networks (step 21, plan.md → Feature 12 "Screens") link each name to the
    * library with the advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
    */
-  protected readonly labelGroups = computed<{ title: string; labels: Label[]; browse?: 'studio' | 'network' }[]>(() => {
+  protected readonly labelGroups = computed<
+    { title: string; labels: Label[]; browse?: 'studio' | 'network'; link?: 'tag' | 'genre' }[]
+  >(() => {
     const e = this.entry();
     return e
       ? [
-          { title: 'Genres', labels: e.genres },
+          // genres and tags open the library filtered by them (they have no options here: hiding them is not offered)
+          { title: 'Genres', labels: e.genres, link: 'genre' as const },
           { title: 'Studio', labels: e.studios ?? [], browse: 'studio' },
           ...(e.type === 'SERIES' ? [{ title: 'Network', labels: e.networks ?? [], browse: 'network' as const }] : []),
-          { title: 'Tags', labels: e.tags },
+          { title: 'Tags', labels: e.tags, link: 'tag' as const },
         ]
       : [];
   });
 
-  /** The library's query parameters for "entries with this studio / network" (the `adv` filter, Feature 8). */
-  protected browseParams(field: 'studio' | 'network', name: string): Record<string, string> {
+  /** The library's query parameters for "entries with this studio / network / tag" (the `adv` filter, Feature 8). */
+  protected browseParams(field: 'studio' | 'network' | 'tag' | 'genre', name: string): Record<string, string> {
     return toLibraryParams({ ...DEFAULT_STATE, adv: { field, cmp: 'IN', value: [name] } });
   }
 
