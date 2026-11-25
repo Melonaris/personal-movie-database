@@ -97,7 +97,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **What's wrong:** text was inserted into a wrapped paragraph without rewrapping; the rest of both files stays within 120.
 - **Fix:** rewrap both paragraphs. Comment only.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (576dfc3)
 
 ---
 

@@ -16,7 +16,7 @@
     <a
       class="person-link"
       [routerLink]="['/people', p.id]"
-      [attr.aria-label]="cardLabel()"
+      [attr.aria-labelledby]="ids.name + ' ' + ids.count"
       [matTooltip]="p.name"
       [matTooltipDisabled]="!cut()"
       (keydown)="onKeydown($event)"

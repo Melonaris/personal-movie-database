@@ -46,7 +46,8 @@ let nextId = 0;
  * (lazy, no referrer, the stand-in when there is none or it fails to load: the rendering rules of
  * `components/person-picture`), the name (one line, the search's matches marked, the full name in a tooltip only when
  * it is cut, also on keyboard focus; the full build's mark after it), in a row the newest entry ("Latest: <title>
- * (<year>)") and the entry count, on a card the count as a badge; and the ⋮ button "Actions for <name>".
+ * (<year>)") and the entry count, on a card the count as a badge (a card link is named by name, mark and count, like a
+ * row); and the ⋮ button "Actions for <name>".
  *
  * The context menu itself is the page's: the item only asks for it (`menuRequested`) on a right-click, a touch
  * long-press (about 500 ms; the click that follows doesn't navigate), the ⋮ button, and the menu key or Shift+F10 on
@@ -90,8 +91,6 @@ export class PersonItemComponent {
   protected readonly describedBy = computed(() =>
     [this.latest() ? this.ids.latest : null, this.ids.count].filter((id) => id !== null).join(' '),
   );
-  /** A card's link: "<name>, 12 entries". */
-  protected readonly cardLabel = computed(() => `${this.item().person.name}, ${this.countText()}`);
   protected readonly actionsLabel = computed(() => `Actions for ${this.item().person.name}`);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

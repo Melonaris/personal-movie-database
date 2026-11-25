@@ -92,10 +92,12 @@ describe('PersonItemComponent', () => {
     expect(el().querySelector('.name')?.textContent).toBe('Val Kilmer');
   });
 
-  it('a card is one link named "<name>, 12 entries" with the count badge', async () => {
+  it('a card is one link named by its name and its count with the count badge', async () => {
     await set((h) => h.view.set('card'));
     expect(el().querySelector('.person')?.classList).toContain('card');
-    expect(link().getAttribute('aria-label')).toBe('Val Kilmer, 12 entries');
+    expect(link().hasAttribute('aria-label')).toBe(false);
+    const named = link().getAttribute('aria-labelledby')!.split(' ');
+    expect(named.map((id) => el().querySelector(`[id="${id}"]`)?.textContent)).toEqual(['Val Kilmer', '12 entries']);
     expect(el().querySelector('.badge')?.textContent).toBe('12');
     expect(el().querySelector('.badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(el().querySelector('.count')?.textContent).toBe('12 entries');
@@ -136,6 +138,21 @@ describe('PersonItemComponent', () => {
     expect(mark.previousElementSibling?.tagName.toLowerCase()).toBe('app-clipped-text');
     expect(mark.querySelector('svg')?.getAttribute('aria-label')).toBe('Hidden, has hidden entries');
     expect(getComputedStyle(mark).flexShrink).toBe('0');
+  });
+
+  it.runIf(FULL_BUILD)('the full build: a card reads the mark with the name, like a row', async () => {
+    await set((h) => {
+      h.view.set('card');
+      h.item.set({
+        person: { id: 'p1', name: 'Val Kilmer', hidden: true },
+        entryCount: 12,
+        hasHiddenEntries: false,
+      } as never);
+    });
+    const named = link().getAttribute('aria-labelledby')!.split(' ');
+    const name = el().querySelector(`[id="${named[0]}"]`)!;
+    expect(name.querySelector('svg')?.getAttribute('aria-label')).toBe('Hidden');
+    expect(el().querySelector(`[id="${named[1]}"]`)?.textContent).toBe('12 entries');
   });
 
   describe('asks for its context menu', () => {
