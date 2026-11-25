@@ -1,7 +1,11 @@
 import { Component, signal } from '@angular/core';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { FULL_BUILD } from '../../testing/build-variant';
 import { PersonListItem } from '../../models/cast.model';
+import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
 import { LONG_PRESS_MS, PersonItemComponent, PersonItemView, PersonMenuRequest } from './person-item.component';
 
 @Component({
@@ -97,6 +101,41 @@ describe('PersonItemComponent', () => {
     expect(el().querySelector('.count')?.textContent).toBe('12 entries');
     expect(el().querySelector('.latest')).toBeNull();
     expect(el().querySelector('app-person-item')?.getAttribute('data-view')).toBe('card');
+  });
+
+  describe('the full name in a tooltip only when the name is cut', () => {
+    const tooltip = () => fixture.debugElement.query(By.css('a.person-link')).injector.get(MatTooltip);
+    const clipped = () => fixture.debugElement.query(By.directive(ClippedTextComponent));
+
+    for (const view of ['row', 'card'] as const) {
+      it(`a ${view}: the tooltip shows the name and is disabled until the name is cut`, async () => {
+        await set((h) => h.view.set(view));
+        expect(tooltip().message).toBe('Val Kilmer');
+        expect(tooltip().disabled).toBe(true);
+        clipped().triggerEventHandler('cut', true);
+        await fixture.whenStable();
+        expect(tooltip().disabled).toBe(false);
+        clipped().triggerEventHandler('cut', false);
+        await fixture.whenStable();
+        expect(tooltip().disabled).toBe(true);
+      });
+    }
+  });
+
+  it.runIf(FULL_BUILD)('the full build: the mark sits right after the name and never shrinks, so a cut name leaves it visible', async () => {
+    await set((h) =>
+      h.item.set({
+        person: { id: 'p1', name: 'A very long name that cannot possibly fit into this narrow row', hidden: true },
+        entryCount: 3,
+        hasHiddenEntries: true,
+      } as never),
+    );
+    // (no layout engine in the unit tests: the box itself is checked by structure and by the rule that keeps it)
+    const name = el().querySelector('.name') as HTMLElement;
+    const mark = name.querySelector('app-person-mark') as HTMLElement;
+    expect(mark.previousElementSibling?.tagName.toLowerCase()).toBe('app-clipped-text');
+    expect(mark.querySelector('svg')?.getAttribute('aria-label')).toBe('Hidden, has hidden entries');
+    expect(getComputedStyle(mark).flexShrink).toBe('0');
   });
 
   describe('asks for its context menu', () => {
