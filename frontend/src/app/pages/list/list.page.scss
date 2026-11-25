@@ -23,10 +23,13 @@
 // The toolbar: the filters on the left, the sort, the list options and the view switch on the right (margin-left
 // auto). The quick filter stays on one line and scrolls sideways when it doesn't fit (phone width, decision Q1); the
 // padding keeps the focus ring inside the scrolling box. On a phone the Type field wraps to a line of its own.
-// Type and Sort are as high as the quick filter's row (about 40 px) and the text is 14 px: the form-field tokens are
-// set here, inherited by both fields.
+// Type and Sort are exactly as high as the sliders beside them (40 px) and the text is 14 px. The form-field tokens are
+// set here and inherited by both fields: the height alone is not enough, the field adds its vertical padding (8 px each)
+// and the text's line height (20 px) to it, so those are set to add up to the same 40 px.
 .toolbar {
   --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-container-text-line-height: 20px;
   --mat-form-field-container-text-size: 14px;
   display: flex;
   flex-wrap: wrap;
