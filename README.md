@@ -38,6 +38,19 @@ session cookie is the same for both. Both ports are bound to `127.0.0.1` (this P
 - **The first start against an existing database runs the Flyway migrations (V2, V3, V4) on it: back up first with
   `scripts/backup.sh`.**
 
+## Run the demo (made-up data)
+A separate copy of the app with made-up data to click through, next to the real one. It has its own database in memory
+(`tmpfs`), so it never touches the real data. A plain `docker compose up -d` never starts it.
+```
+docker compose --profile demo up -d --build db-demo app-demo   # open http://127.0.0.1:8081
+docker compose --profile demo stop app-demo db-demo             # stop
+docker compose --profile demo rm -sf app-demo db-demo           # or remove the containers
+```
+Always name the demo services: a plain `docker compose down` would also stop the real `app` and `db`. `DEMO_PORT` in
+`.env` changes the port. The demo data is seeded at startup; **Demo → Reset data** in the toolbar menu reloads it. The
+demo uses manual entries only unless `TMDB_API_KEY` is set (then it reads TMDB, read only). Its config is
+`docker/demo.env`, not `backend/.env`. Details: `docs/commands.md` → "Demo mode".
+
 ## Run (development)
 ```
 docker compose up -d db                   # only Postgres (named volume pmdb-pgdata)
