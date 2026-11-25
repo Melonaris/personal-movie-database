@@ -57,3 +57,13 @@ TMDB `production_companies` (movies and series) and `networks` (series only). A 
 - **Noisy data:** TMDB lists every co-producer and financier; show only the first one or two, or let the user pick which to keep.
 - For series, the network (HBO, Netflix, ...) is often the more useful value.
 - Worth it mainly for browsing and filtering ("all A24 films"); hidden mode applies like for actors and genres.
+
+## 6. Actors page (browse all actors) — built in step 22
+**Built as plan.md → Feature 13 (step 22, 2026-11-25), which replaces this sketch where they differ:** sort by name and by entry count, pages like the library, lazy-loaded pictures, a No picture yet filter, the picture set through a context menu, and in the full build the marks and an Only hidden filter; actors without entries are not listed (not picked).
+
+A `/people` page in the nav: browse and search all actors by name, each row linking to the existing person page (`/people/:id`, Feature 5 D1, which already lists the actor's entries and sets the picture). Today an actor can only be reached through one of their entries. Mostly frontend; `GET /api/people?q=&limit=` (D2) already searches actors the session can see. Best built after step 18 so it gets the new style from the start.
+- **Sorting:** by name only, or also by number of entries ("who do I watch most")? The count is a new aggregate: in normal mode it counts only visible, live entries and hidden actors are never listed (Criteria query with `VisibilitySpecs`; leak test with hidden data seeded).
+- **Paging:** casts add up to hundreds of actors; the current endpoint has a `limit` but no paging (pages or infinite scroll).
+- **Pictures in the list:** each picture loads from its URL's host, so a list page means many outside requests. Options: lazy-load, show on request like the actor suggestions (R55b), or only for actors with a picture.
+- **Actors without entries** (after a permanent delete) don't exist in normal mode; full mode could list them for tidying up (extra scope, `.full` files only).
+- **Maybe:** set the picture from the list; a "no picture yet" filter to work through the gaps.
