@@ -1317,6 +1317,42 @@ class HiddenModeLeakTest {
 		assertThat(read(api.get(full, "/api/people/browse?hidden=true")).get("total").asInt()).isEqualTo(3);
 	}
 
+	/**
+	 * Review R114 (Feature 13 → Hidden mode): a hidden entry acts on the Actors page even where its count isn't shown,
+	 * so the order of {@code sort=entries} and the page an actor lands on come from visible entries only. Val Kilmer
+	 * has 1 visible and 2 hidden entries, Tom Sizemore 2 visible ones: normal mode puts Sizemore first, full mode Kilmer.
+	 */
+	@Test
+	void theActorsPageOrdersAndPagesByVisibleEntriesOnly() throws Exception {
+		UUID kilmer = person(5576, "Val Kilmer", false, null);
+		role(visibleMovie, kilmer, "Chris");
+		role(hiddenMovie, kilmer, SECRET + " role of a visible actor");
+		role(hiddenSeries, kilmer, SECRET + " series role of a visible actor");
+		UUID sizemore = person(3197, "Tom Sizemore", false, null);
+		role(visibleMovie, sizemore, "Michael");
+		role(api.createId(normal, movie("Strange Days")), sizemore, "Max");
+
+		var sorted = read(api.get(normal, "/api/people/browse?sort=entries"));
+		assertThat(sorted.get("total").asInt()).isEqualTo(2);
+		assertThat(sorted.get("items").get(0).at("/person/name").asString()).isEqualTo("Tom Sizemore");
+		assertThat(sorted.get("items").get(1).at("/person/name").asString()).isEqualTo("Val Kilmer");
+		List<UUID> onPage = List.of(sizemore, kilmer);
+		for (int page = 0; page < onPage.size(); page++) {
+			MockHttpServletResponse r = api.get(normal, "/api/people/browse?sort=entries&size=1&page=" + page);
+			assertNoTrace("actors page " + page, r);
+			var json = read(r);
+			assertThat(json.get("total").asInt()).as("page " + page).isEqualTo(2);
+			assertThat(json.get("items")).as("page " + page).hasSize(1);
+			assertThat(json.get("items").get(0).at("/person/id").asString()).as("page " + page)
+				.isEqualTo(onPage.get(page).toString());
+		}
+
+		// full mode counts the hidden entries, so the order turns round
+		var everything = read(api.get(full, "/api/people/browse?sort=entries"));
+		assertThat(everything.get("items").get(0).at("/person/id").asString()).isEqualTo(kilmer.toString());
+		assertThat(everything.get("items").get(1).at("/person/id").asString()).isEqualTo(sizemore.toString());
+	}
+
 	@Test
 	void everyOperationOnAnActorNormalModeCannotSeeIsA404() throws Exception {
 		UUID none = UUID.randomUUID();
