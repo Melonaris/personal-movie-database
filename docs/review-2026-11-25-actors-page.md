@@ -14,6 +14,8 @@ Every finding has a `Status:` line for the fixers. Update it to `done (<commit>)
 
 ---
 
+**The user picked (2026-11-25):** waves 2, 3, 4 and 5 in full, R121 (b) and R122 with a 15 s snack bar (see each).
+
 ## Wave 1: rules and docs
 
 Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the slots, the allowlist entry, the closest readings); the one doc consequence of a finding below is named in its Fix.
@@ -109,6 +111,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** the marks are the full build's main information on this page (and what Only hidden filters by); the list / card switch shouldn't change what is announced.
 - **Options:** (a) keep it as built (the plan's literal name; marks are visual on cards). (b) Give the card's link `aria-labelledby="<name id> <count id>"` like the row, so it reads "Val Kilmer Hidden 12 entries" in the full build and "Val Kilmer 12 entries" in the normal one, with no full-mode name in shared code; update plan.md's "As built" line and the card spec (`person-item.component.spec.ts` 91) and add a full-variant case. Recommendation: (b).
 - **Severity:** decision · **Size:** S · **Decision:** yes
+- **The user's choice (2026-11-25):** (b), cards read the mark like the rows (`aria-labelledby`).
 - Status: open
 
 ### R122: The snack bar's Undo is out of reach for keyboard and screen-reader users in 8 seconds
@@ -117,4 +120,5 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** Remove picture is one keystroke in the menu; without a reachable Undo, a slip needs the dialog and the old URL (which the user may not have).
 - **Options:** (a) keep it (Undo is a convenience for pointer users; the dialog can set the picture again). (b) No auto-dismiss: `duration` 0, the message stays until the next change, a navigation (dismiss it on the page's destroy) or its own close; the plan's "short message" then reads "until the next change". (c) Keep 8 s for pointer users but move the focus to the Undo button when the change came from the keyboard (the menu key, Shift+F10 or Enter on a menu item), and back to the row after Undo or Escape. Recommendation: (b) as the smallest change; record the choice in plan.md Feature 13 "After a change".
 - **Severity:** decision · **Size:** S (a, b) / M (c) · **Decision:** yes
+- **The user's choice (2026-11-25):** neither option as written: keep auto-dismiss but **15 seconds** instead of 8 ("keep it for 15 s").
 - Status: open
