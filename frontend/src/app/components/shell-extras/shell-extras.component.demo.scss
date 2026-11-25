@@ -15,3 +15,15 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+// On a phone the bar has no room for these (the real bar already fits 375 px with a few pixels to spare): they take a
+// thin row of their own below it, at the right (the bar wraps, app.scss).
+@media (max-width: 599px) {
+  :host {
+    order: 10;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    margin: 0;
+    padding-bottom: 6px;
+  }
+}

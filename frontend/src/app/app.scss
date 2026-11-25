@@ -22,8 +22,13 @@ main { padding: 16px; }
   .brand-short {
     display: inline;
   }
+  // The bar may wrap: whatever does not fit (a long Tasks badge, the items of the shell's extras slot) goes to a row of
+  // its own instead of widening the page.
   mat-toolbar {
     padding: 0 8px;
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
   }
   nav {
     display: flex;
