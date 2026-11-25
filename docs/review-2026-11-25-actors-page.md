@@ -76,7 +76,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** a small visual stutter in the one animation the user approved with the prototype; the timer and the CSS can drift further apart since nothing ties them.
 - **Fix:** animate over `--pmdb-motion-slow` (300 ms, already a token; 0 ms under reduced motion like the others), so CSS and `LEAVE_MS` agree; mention the token beside `LEAVE_MS` in its comment.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (b6a05d7)
 
 ---
 

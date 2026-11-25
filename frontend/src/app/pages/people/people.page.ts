@@ -46,6 +46,7 @@ import { failureMessage, readableErrors } from '../../utils/api-error';
 import { errorsOf } from '../../utils/field-values';
 import { LibraryView } from '../../utils/library-query';
 import { prefersReducedMotion } from '../../utils/motion';
+import { readView, writeView } from '../../utils/view-storage';
 import {
   DEFAULT_PEOPLE_STATE,
   MAX_NAME_TEXT,
@@ -75,25 +76,6 @@ export const LEAVE_MS = 300;
 
 /** How long the message after a picture change (with Undo) stays. */
 export const MESSAGE_MS = 8000;
-
-/** The stored list / card choice; null when there is none or the storage cannot be read (private mode, blocked). */
-function storedView(): LibraryView | null {
-  try {
-    const v = localStorage.getItem(ACTORS_VIEW_STORAGE_KEY);
-    return v === 'cards' || v === 'list' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Remembers the list / card choice; a storage that cannot be written is ignored. */
-function storeView(view: LibraryView): void {
-  try {
-    localStorage.setItem(ACTORS_VIEW_STORAGE_KEY, view);
-  } catch {
-    // nothing remembered; the URL still carries the view
-  }
-}
 
 /** Where the focus goes back to after the menu, the dialog or a change: an actor's ⋮ button or its row. */
 interface FocusTarget {
@@ -203,7 +185,7 @@ export class PeoplePage {
   /** The first URL the page reads: the only one where a missing `view` means the remembered choice. */
   private firstUrl = true;
   /** The view the browser remembers (or null), so it is only written when it changes. */
-  private rememberedView = storedView();
+  private rememberedView = readView(ACTORS_VIEW_STORAGE_KEY);
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
   private leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -280,7 +262,7 @@ export class PeoplePage {
   private remember(view: LibraryView): void {
     if (view === this.rememberedView) return;
     this.rememberedView = view;
-    storeView(view);
+    writeView(ACTORS_VIEW_STORAGE_KEY, view);
   }
 
   /** Loads the page the URL describes (again). */

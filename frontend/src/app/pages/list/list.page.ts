@@ -59,6 +59,7 @@ import {
   watchingShown,
 } from '../../utils/library-query';
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
+import { readView, writeView } from '../../utils/view-storage';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 import type { AddPage, AddResult } from '../add/add.page';
 
@@ -67,25 +68,6 @@ export const TYPING_DELAY_MS = 300;
 
 /** Where the browser remembers the list / card choice (plan.md → Feature 9; the URL's `view` wins). */
 export const VIEW_STORAGE_KEY = 'pmdb.library-view';
-
-/** The stored list / card choice; null when there is none or the storage cannot be read (private mode, blocked). */
-function storedView(): LibraryView | null {
-  try {
-    const v = localStorage.getItem(VIEW_STORAGE_KEY);
-    return v === 'cards' || v === 'list' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Remembers the list / card choice; a storage that cannot be written is ignored. */
-function storeView(view: LibraryView): void {
-  try {
-    localStorage.setItem(VIEW_STORAGE_KEY, view);
-  } catch {
-    // nothing remembered; the URL still carries the view
-  }
-}
 
 /**
  * The library (plan.md → Feature 8): one page for browsing and searching. Its state lives in the URL's query
@@ -202,7 +184,7 @@ export class ListPage implements OnInit {
   /** The first URL the page reads: the only one where a missing `view` means the remembered choice. */
   private firstUrl = true;
   /** The view the browser remembers (or null), so it is only written when it changes. */
-  private rememberedView = storedView();
+  private rememberedView = readView(VIEW_STORAGE_KEY);
   /** The add dialog while it is open. */
   private addRef: MatDialogRef<AddPage, AddResult> | null = null;
   /** The add dialog while it is open (read-only, for the specs). */
@@ -317,7 +299,7 @@ export class ListPage implements OnInit {
   private remember(view: LibraryView): void {
     if (view === this.rememberedView) return;
     this.rememberedView = view;
-    storeView(view);
+    writeView(VIEW_STORAGE_KEY, view);
   }
 
   reload(): void {
