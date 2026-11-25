@@ -128,10 +128,16 @@ export class PersonItemComponent {
     this.request({ x: rect.left, y: rect.bottom, source: 'button' });
   }
 
-  /** A right-click opens the menu at the pointer; a keyboard's `contextmenu` (no position) below the link. */
+  /**
+   * A right-click opens the menu at the pointer; a keyboard's `contextmenu` (no position) below the link. A touch
+   * long-press can fire it before the press timer: the gesture is handled then, so the timer stops, and the click it
+   * ends with doesn't navigate either.
+   */
   protected onContextMenu(event: MouseEvent): void {
     event.preventDefault();
-    if (Date.now() - this.lastRequest < REPEAT_MS) return;
+    if (this.pressStart) this.swallowClick = true;
+    this.cancelPress();
+    if (this.isRepeat()) return;
     if (event.clientX === 0 && event.clientY === 0) {
       this.requestBelowLink();
       return;
@@ -148,6 +154,8 @@ export class PersonItemComponent {
   }
 
   protected onPointerDown(event: PointerEvent): void {
+    // a new gesture: a long-press that ended without a click leaves nothing to swallow
+    this.swallowClick = false;
     if (event.pointerType !== 'touch') return;
     this.cancelPress();
     this.pressStart = { x: event.clientX, y: event.clientY };
@@ -156,6 +164,7 @@ export class PersonItemComponent {
       this.pressStart = null;
       if (!at) return;
       this.swallowClick = true;
+      if (this.isRepeat()) return;
       this.request({ x: at.x, y: at.y, source: 'row' });
     }, LONG_PRESS_MS);
   }
@@ -174,6 +183,10 @@ export class PersonItemComponent {
     const link = this.host.nativeElement.querySelector('.person-link');
     const rect = (link ?? this.host.nativeElement).getBoundingClientRect();
     this.request({ x: rect.left, y: rect.bottom, source: 'row' });
+  }
+
+  private isRepeat(): boolean {
+    return Date.now() - this.lastRequest < REPEAT_MS;
   }
 
   private request(request: PersonMenuRequest): void {

@@ -40,7 +40,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** a small data loss in a form; the person-picture specs didn't change, so they don't catch it.
 - **Fix:** link the draft to the actor's identity, not the object: `linkedSignal({ source: () => this.person().id, computation: () => this.person().pictureUrl ?? '' })` (the editor is created anew for each opening, so a fresh start per actor is all that's needed). A spec in `picture-editor.component.spec.ts`: type a URL, set a new person object with the same id → the input keeps the typed text; a person with another id → it starts from that one's URL.
 - **Severity:** bug · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (3751d98)
 
 ### R116: A long-press can ask for the menu twice, and its click guard can swallow a later tap
 - **Where:** `frontend/src/app/components/person-item/person-item.component.ts` 132–140 (`onContextMenu`: ignores a request within `REPEAT_MS` of the last, but doesn't cancel the running press timer), 150–161 (`onPointerDown`: the 500 ms timer requests without looking at `lastRequest`, and sets `swallowClick`), 105–112 (`swallowClick` is cleared only by a click on this item).

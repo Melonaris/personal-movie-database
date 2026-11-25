@@ -168,6 +168,44 @@ describe('PersonItemComponent', () => {
       }
     });
 
+    it("asks once when the browser's long-press contextmenu comes before the timer, and swallows its click", () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      vi.useFakeTimers();
+      try {
+        person().dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, clientX: 50, clientY: 20 }), { pointerType: 'touch' }));
+        vi.advanceTimersByTime(400);
+        link().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 20 }));
+        vi.advanceTimersByTime(LONG_PRESS_MS);
+        expect(requests()).toEqual([{ x: 50, y: 20, source: 'row' }]);
+        link().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        expect(navigate).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a long-press that ends without a click does not swallow the next tap', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      vi.useFakeTimers();
+      try {
+        const touch = (type: string) =>
+          person().dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: 50, clientY: 20 }), { pointerType: 'touch' }));
+        touch('pointerdown');
+        vi.advanceTimersByTime(LONG_PRESS_MS);
+        touch('pointerup');
+        expect(requests().length).toBe(1);
+        // no click after the long-press; later a tap
+        vi.advanceTimersByTime(2000);
+        touch('pointerdown');
+        touch('pointerup');
+        link().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(requests().length).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('a mouse press is no long-press', () => {
       vi.useFakeTimers();
       try {
