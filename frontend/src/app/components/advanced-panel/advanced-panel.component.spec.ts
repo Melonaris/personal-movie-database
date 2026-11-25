@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelect } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
 import { FieldDef } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
@@ -71,7 +72,8 @@ describe('AdvancedPanelComponent', () => {
   });
 
   it('offers the fields it is given, so full mode also gets the hidden field', async () => {
-    const options = () => [...el().querySelectorAll('.field-input option')].map((o) => (o as HTMLOptionElement).value);
+    const options = () =>
+      (fixture.debugElement.query(By.css('.field-input')).componentInstance as MatSelect).options.map((o) => o.value);
     await setQuery(newGroup('AND', [newCondition()]));
     expect(options()).not.toContain('hidden');
     host().fields.set(FULL_FIELDS.filter((f) => f.operators.length > 0));

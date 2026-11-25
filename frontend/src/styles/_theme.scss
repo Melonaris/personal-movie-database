@@ -115,4 +115,11 @@
       outlined-outline-color: var(--pmdb-border),
     )
   );
+  // A floated label sits on the outline, and the outline turns amber on focus: an amber label on that line read as
+  // the line running through the text, so the label stays secondary grey while the field is focused.
+  @include mat.form-field-overrides(
+    (
+      outlined-focus-label-text-color: var(--pmdb-text-secondary),
+    )
+  );
 }

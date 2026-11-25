@@ -2,22 +2,22 @@
 <div class="query-condition" [class.incomplete]="!complete()" [attr.data-id]="c.id">
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field-select">
     <mat-label>Field</mat-label>
-    <select matNativeControl class="field-input" (change)="setField(inputValue($event))">
-      <option value="" [selected]="c.field === null">Choose a field</option>
+    <mat-select class="field-input" [value]="c.field ?? ''" (selectionChange)="setField($event.value)">
+      <mat-option value="">Choose a field</mat-option>
       @for (f of fields(); track f.key) {
-        <option [value]="f.key" [selected]="c.field === f.key">{{ fieldLabel(f) }}</option>
+        <mat-option [value]="f.key">{{ fieldLabel(f) }}</mat-option>
       }
-    </select>
+    </mat-select>
   </mat-form-field>
 
   @if (field(); as f) {
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="op-select">
       <mat-label>Operator</mat-label>
-      <select matNativeControl class="op-input" (change)="setOperator($any(inputValue($event)))">
+      <mat-select class="op-input" [value]="c.cmp" (selectionChange)="setOperator($event.value)">
         @for (op of f.operators; track op) {
-          <option [value]="op" [selected]="c.cmp === op">{{ operatorLabel(f, op) }}</option>
+          <mat-option [value]="op">{{ operatorLabel(f, op) }}</mat-option>
         }
-      </select>
+      </mat-select>
     </mat-form-field>
 
     @switch (shape()) {
@@ -33,11 +33,11 @@
         @if (f.valueType === 'ENUM') {
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value">
             <mat-label>Values</mat-label>
-            <select matNativeControl multiple class="value-input" (change)="setValues(selectedValues($event))">
+            <mat-select multiple class="value-input" [value]="c.values" (selectionChange)="setValues($event.value)">
               @for (o of f.options; track o.value) {
-                <option [value]="o.value" [selected]="c.values.includes(o.value)">{{ o.label }}</option>
+                <mat-option [value]="o.value">{{ o.label }}</mat-option>
               }
-            </select>
+            </mat-select>
           </mat-form-field>
         } @else {
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="value list">
@@ -101,19 +101,19 @@
     <mat-label>{{ label }}</mat-label>
     @switch (f.valueType) {
       @case ('ENUM') {
-        <select matNativeControl class="value-input" (change)="setValue(index, inputValue($event))">
-          <option value="" [selected]="!c.values[index]">Choose</option>
+        <mat-select class="value-input" [value]="c.values[index] || ''" (selectionChange)="setValue(index, $event.value)">
+          <mat-option value="">Choose</mat-option>
           @for (o of f.options; track o.value) {
-            <option [value]="o.value" [selected]="c.values[index] === o.value">{{ o.label }}</option>
+            <mat-option [value]="o.value">{{ o.label }}</mat-option>
           }
-        </select>
+        </mat-select>
       }
       @case ('BOOLEAN') {
-        <select matNativeControl class="value-input" (change)="setValue(index, inputValue($event))">
-          <option value="" [selected]="!c.values[index]">Choose</option>
-          <option value="true" [selected]="c.values[index] === 'true'">Yes</option>
-          <option value="false" [selected]="c.values[index] === 'false'">No</option>
-        </select>
+        <mat-select class="value-input" [value]="c.values[index] || ''" (selectionChange)="setValue(index, $event.value)">
+          <mat-option value="">Choose</mat-option>
+          <mat-option value="true">Yes</mat-option>
+          <mat-option value="false">No</mat-option>
+        </mat-select>
       }
       @case ('MULTI') {
         <input

@@ -3,6 +3,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatAutocompleteHarness } from '@angular/material/autocomplete/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { FieldDef } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
 import { QueryCondition } from '../../models/search.model';
@@ -77,7 +78,10 @@ describe('QueryConditionComponent', () => {
   });
 
   it('labels fields that only apply to one type and uses a minutes suffix for durations', async () => {
-    const labels = [...el().querySelectorAll('.field-input option')].map((o) => o.textContent?.trim());
+    const field = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness.with({ selector: '.field-input' }));
+    await field.open();
+    const labels = (await field.getOptions()).length ? await Promise.all((await field.getOptions()).map((o) => o.getText())) : [];
+    await field.close();
     expect(labels).toContain('Runtime (movies)');
     expect(labels).toContain('Last watched (movies)');
     component().setField('runtimeMinutes');

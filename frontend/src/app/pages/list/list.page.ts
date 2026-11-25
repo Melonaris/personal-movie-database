@@ -479,11 +479,14 @@ export class ListPage implements OnInit {
         ref.afterClosed().subscribe((result) => {
           this.addRef = null;
           if (this.destroyed) return;
-          if (result) {
-            void this.router.navigate(
-              ['/entries', result.entryId],
-              result.note ? { state: { [START_NOTE_STATE]: result.note } } : undefined,
-            );
+          if (result?.note) {
+            // a series that was created but could not start its watchthrough: the entry's page shows why (decision U7)
+            void this.router.navigate(['/entries', result.entryId], { state: { [START_NOTE_STATE]: result.note } });
+          } else if (result) {
+            // saved: the dialog just closes and the library stays, with the new entry in the list, so several entries
+            // can be added one after another
+            this.go({ add: false }, true);
+            this.reload();
           } else if (this.state().add) {
             this.go({ add: false }, true);
           }
@@ -515,12 +518,13 @@ export class ListPage implements OnInit {
     return n === 0 ? 'No entries' : n === 1 ? '1 entry' : `${n} entries`;
   });
 
+  /** The one wording of an empty list: "match" when a filter, search or the advanced panel narrows it. */
   protected emptyText(): string {
     const s = this.state();
     if (s.filter === 'watching' && s.q.trim() === '' && s.type === null && s.adv === null && this.options().length === 0) {
-      return 'Nothing in progress. Start a series on its page.';
+      return 'No series in progress.';
     }
-    return this.narrowed() ? 'Nothing matches.' : 'Nothing here yet.';
+    return this.narrowed() ? 'No entries match.' : 'No entries yet.';
   }
 
   /** A condition's errors go under its row; the rest (sort, limits, a failure) is listed above the results. */

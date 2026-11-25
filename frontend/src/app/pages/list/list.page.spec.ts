@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { By } from '@angular/platform-browser';
+import { MatSelect } from '@angular/material/select';
 import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry, page } from '../../testing/test-entries';
@@ -178,7 +179,7 @@ describe('ListPage', () => {
       expect(el().querySelector('.quick-filter [role=radiogroup]')?.getAttribute('aria-label')).toBe('Quick filter');
       expect(quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
       expect(quick('all').getAttribute('aria-checked')).toBe('true');
-      expect(el().querySelector('.quick-filters mat-button-toggle-group')).toBeNull();
+      expect(el().querySelector('.filters mat-button-toggle-group')).toBeNull();
     });
 
     it('a click on a quick filter navigates', async () => {
@@ -518,7 +519,7 @@ describe('ListPage', () => {
         await render(NORMAL_FIELDS, { items: [], total: 0, page: 2, size: 50 }, '/?page=3');
         http.expectNone(SEARCH);
         expect(url()).toBe('/?page=3');
-        expect(el().querySelector('.empty')?.textContent).toContain('Nothing here yet.');
+        expect(el().querySelector('.empty')?.textContent).toContain('No entries yet.');
       });
     });
   });
@@ -606,10 +607,10 @@ describe('ListPage', () => {
     const items = () => [...el().querySelectorAll('app-library-item')].map((i) => i.getAttribute('data-view'));
     const stored = () => localStorage.getItem(VIEW_STORAGE_KEY);
 
-    it('sits directly after the quick filter in the same row, icon only, list by default', async () => {
+    it('sits at the right end of the toolbar after the sort, icon only, list by default', async () => {
       await render(NORMAL_FIELDS, page([normalEntry('e1', 'Heat')]));
-      const filter = el().querySelector('.quick-filters > .quick-filter');
-      expect(filter?.nextElementSibling?.classList).toContain('view-switch');
+      const sort = el().querySelector('.view app-library-sort');
+      expect(sort?.nextElementSibling?.classList).toContain('view-switch');
       expect(el().querySelector('.view-switch [role=radiogroup]')?.getAttribute('aria-label')).toBe('View');
       expect(viewOption('list').getAttribute('aria-label')).toBe('List view');
       expect(viewOption('cards').getAttribute('aria-label')).toBe('Card view');
@@ -777,7 +778,8 @@ describe('ListPage', () => {
     function fieldOptions(): string[] {
       component().query.set(newGroup('AND', [newCondition()]));
       harness.detectChanges();
-      return [...el().querySelectorAll('.field-input option')].map((o) => (o as HTMLOptionElement).value);
+      const select = harness.fixture.debugElement.query(By.css('.field-input')).componentInstance as MatSelect;
+      return select.options.map((o) => o.value);
     }
 
     it('is collapsed by default: no builder and no request for the saved searches', async () => {
@@ -1084,7 +1086,7 @@ describe('ListPage', () => {
       expect(url()).toBe('/');
     });
 
-    it('saving closes it and opens the new entry\'s page', async () => {
+    it('saving just closes it: the library stays and reloads with the new entry', async () => {
       await render(NORMAL_FIELDS, page([]), '/?add=1');
       await opened();
       const addPage = component().addDialog!.componentInstance;
@@ -1093,7 +1095,10 @@ describe('ListPage', () => {
       http.expectOne('/api/entries').flush(normalEntry('e1', 'Heat'));
       await closed();
       await harness.fixture.whenStable();
-      expect(url()).toBe('/entries/e1');
+      expect(url()).toBe('/');
+      http.expectOne(SEARCH).flush(page([normalEntry('e1', 'Heat')]));
+      await harness.fixture.whenStable();
+      expect(el().querySelector('app-library-item')).not.toBeNull();
     });
 
     it("U7: a failed start's note goes to the entry page in the navigation state", async () => {
@@ -1149,11 +1154,11 @@ describe('ListPage', () => {
 
     it('says what an empty list means', async () => {
       await render(NORMAL_FIELDS, page([]));
-      expect(el().querySelector('.empty')?.textContent).toContain('Nothing here yet.');
+      expect(el().querySelector('.empty')?.textContent).toContain('No entries yet.');
       await navigate('/?filter=watching');
-      expect(el().querySelector('.empty')?.textContent).toContain('Nothing in progress. Start a series on its page.');
+      expect(el().querySelector('.empty')?.textContent).toContain('No series in progress.');
       await navigate('/?q=zzz');
-      expect(el().querySelector('.empty')?.textContent).toContain('Nothing matches.');
+      expect(el().querySelector('.empty')?.textContent).toContain('No entries match.');
     });
 
     it('shows a failed load', async () => {

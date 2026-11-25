@@ -46,34 +46,42 @@
   />
 }
 
-<div class="quick-filters">
-  <app-segmented-control
-    class="quick-filter"
-    label="Quick filter"
-    [options]="quickFilters()"
-    [value]="state().filter"
-    (changed)="setFilter($event)"
-  />
-  <app-segmented-control
-    class="view-switch"
-    label="View"
-    [options]="viewOptions"
-    [value]="state().view"
-    (changed)="setView($event)"
-  />
-</div>
-
-<div class="controls">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Type</mat-label>
-    <mat-select class="type-select" [value]="state().type" (selectionChange)="setType($event.value)">
-      <mat-option [value]="null">Movies and series</mat-option>
-      <mat-option value="MOVIE">Movies</mat-option>
-      <mat-option value="SERIES">Series</mat-option>
-    </mat-select>
-  </mat-form-field>
-  <app-library-sort [sortKey]="sortKey()" [fields]="sortableFields()" (changed)="setSort($event)" />
-  <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
+<!-- One toolbar: the filters on the left (hidden while the advanced panel is open), the sort, the list options and the
+     view switch on the right. -->
+<div class="toolbar">
+  <div class="filters">
+    @if (!state().panel) {
+      <div class="quick-scroll">
+        <app-segmented-control
+          class="quick-filter"
+          label="Quick filter"
+          [options]="quickFilters()"
+          [value]="state().filter"
+          (changed)="setFilter($event)"
+        />
+      </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="type-field">
+        <mat-label>Type</mat-label>
+        <!-- "ALL" stands for no type: a null option value would show nothing in the field -->
+        <mat-select class="type-select" [value]="state().type ?? 'ALL'" (selectionChange)="setType($event.value === 'ALL' ? null : $event.value)">
+          <mat-option value="ALL">All</mat-option>
+          <mat-option value="MOVIE">Movies</mat-option>
+          <mat-option value="SERIES">Series</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
+    }
+  </div>
+  <div class="view">
+    <app-library-sort [sortKey]="sortKey()" [fields]="sortableFields()" (changed)="setSort($event)" />
+    <app-segmented-control
+      class="view-switch"
+      label="View"
+      [options]="viewOptions"
+      [value]="state().view"
+      (changed)="setView($event)"
+    />
+  </div>
 </div>
 
 @if (errors().length) {

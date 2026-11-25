@@ -13,36 +13,38 @@
   --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
   --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
   --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
-  transition: box-shadow var(--pmdb-motion-fast) ease;
-
-  // the border turns amber through the tokens above; the soft glow on hover, the focus ring (with the glow) on focus
-  &:hover {
-    box-shadow: var(--pmdb-glow-ring);
-  }
-  &:focus-within {
-    box-shadow: var(--pmdb-focus-ring);
-  }
-}
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 12px;
+  // The outline is the only frame: the field's own outline turns amber on hover and focus (the tokens above). A box
+  // shadow here drew a second ring that did not follow the outline's notch for the floating label.
 }
 .error {
   color: var(--mat-sys-error);
 }
-// The quick filter and the view switch right after it (so the switch slides along when Watching appears or
-// disappears) stay on one line and scroll sideways when they don't fit (phone width, decision Q1); the padding keeps
-// the focus ring inside the scrolling box.
-.quick-filters {
+
+// The toolbar: the filters on the left, the sort, the list options and the view switch on the right (margin-left
+// auto). The quick filter stays on one line and scrolls sideways when it doesn't fit (phone width, decision Q1); the
+// padding keeps the focus ring inside the scrolling box. On a phone the Type field wraps to a line of its own.
+// Type and Sort are as high as the quick filter's row (about 40 px) and the text is 14 px: the form-field tokens are
+// set here, inherited by both fields.
+.toolbar {
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-text-size: 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.quick-scroll {
+  max-width: 100%;
   padding: 6px;
-  margin-inline: -6px;
+  margin: -6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -51,6 +53,20 @@
   app-segmented-control {
     flex: none;
   }
+}
+.type-field {
+  flex: 0 0 180px;
+}
+.view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+}
+.view mat-form-field {
+  flex: 0 0 180px;
 }
 
 // The results fade out while a changed quick filter loads and fade in (a new block) after a quick filter or view
@@ -100,10 +116,21 @@
   .title-field {
     flex: 1 1 100%;
   }
-  .controls {
+  // on a phone the filters take a line, the sort and the view switch the next one (the view switch stays right)
+  .filters {
+    flex: 1 1 100%;
+  }
+  .toolbar {
     gap: 8px;
   }
-  .controls mat-form-field {
+  .type-field {
+    flex: 1 1 140px;
+  }
+  .view {
+    flex: 1 1 100%;
+    gap: 8px;
+  }
+  .view mat-form-field {
     flex: 1 1 140px;
   }
 }

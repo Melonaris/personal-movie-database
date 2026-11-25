@@ -27,25 +27,26 @@
   --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
   --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
   --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
-  transition: box-shadow var(--pmdb-motion-fast) ease;
-
-  &:hover {
-    box-shadow: var(--pmdb-glow-ring);
-  }
-  &:focus-within {
-    box-shadow: var(--pmdb-focus-ring);
-  }
+  // the outline is the only frame (see the library's title field): no box shadow around it
 }
 
-// Sort, the filter chips and (at the end) the view switch on one line, scrolling sideways when narrow (like the
-// library's quick filters); the padding keeps the focus ring inside the scrolling box.
+// Sort, the filter chips and the list options on the left, scrolling sideways in their own box when narrow (like the
+// library's quick filters); the view switch stays at the right end, always in view. The padding keeps the focus ring
+// inside the scrolling box.
 .controls {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
+}
+.filters {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 6px;
-  margin-inline: -6px;
+  margin: -6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -54,9 +55,9 @@
   > * {
     flex: none;
   }
-  .spacer {
-    flex: 1 1 auto;
-  }
+}
+.view-switch {
+  flex: none;
 }
 
 .error {

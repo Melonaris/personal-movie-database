@@ -8,6 +8,7 @@ import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { FieldDef, Operator } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
@@ -33,6 +34,7 @@ import { suggestionPictures } from '../../utils/suggestion-pictures';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     ItemBadgeComponent,
     SuggestionPictureComponent,
   ],
@@ -126,10 +128,6 @@ export class QueryConditionComponent {
 
   protected inputValue(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;
-  }
-
-  protected selectedValues(event: Event): string[] {
-    return [...(event.target as HTMLSelectElement).selectedOptions].map((o) => o.value);
   }
 
   protected htmlType(field: FieldDef): string {

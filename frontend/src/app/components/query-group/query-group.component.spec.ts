@@ -7,6 +7,7 @@ import { FULL_FIELDS, NORMAL_FIELDS } from '../../testing/test-entries';
 import { ACTOR } from '../../testing/test-fields';
 import { QueryConditionComponent } from '../query-condition/query-condition.component';
 import { By } from '@angular/platform-browser';
+import { MatSelect } from '@angular/material/select';
 import { newGroup, toFilter } from '../../utils/search-query';
 import { LabelSearch, QueryGroupComponent } from './query-group.component';
 
@@ -44,14 +45,57 @@ describe('QueryGroupComponent', () => {
     await fixture.whenStable();
   }
 
-  /** Sets a native select or input in the n-th condition (document order) and fires its event. */
+  const conditionOf = (conditionIndex: number) => fixture.debugElement.queryAll(By.css('.query-condition'))[conditionIndex];
+
+  /** The Material select of the n-th condition (document order) that matches `selector`, or null for an input. */
+  function selectOf(conditionIndex: number, selector: string): MatSelect | null {
+    const found = conditionOf(conditionIndex).query(By.css(selector));
+    return found.componentInstance instanceof MatSelect ? found.componentInstance : null;
+  }
+
+  /** Picks options of a Material select (a multiple select gets each value) through its own API. */
+  async function pick(conditionIndex: number, select: MatSelect, values: string[]) {
+    select.open();
+    fixture.detectChanges();
+    for (const value of values) {
+      select.options.find((o) => o.value === value)!.select();
+    }
+    select.close();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** Sets the n-th condition's select (a Material select) or input (native, fires `event`). */
   async function set(conditionIndex: number, selector: string, value: string, event = 'change') {
-    const condition = el().querySelectorAll('.query-condition')[conditionIndex];
-    const input = condition.querySelector(selector) as HTMLInputElement | HTMLSelectElement;
+    const select = selectOf(conditionIndex, selector);
+    if (select) {
+      await pick(conditionIndex, select, [value]);
+      return;
+    }
+    const input = conditionOf(conditionIndex).query(By.css(selector)).nativeElement as HTMLInputElement;
     input.value = value;
     input.dispatchEvent(new Event(event));
     await fixture.whenStable();
   }
+
+  /** The option values and labels of a condition's Material select. */
+  function optionsOf(conditionIndex: number, selector: string): { value: string; label: string }[] {
+    const select = selectOf(conditionIndex, selector)!;
+    return select.options.map((o) => ({ value: o.value, label: o.viewValue }));
+  }
+
+
+  it('shows AND / OR only with two or more conditions or groups on its level', async () => {
+    const toggle = () => el().querySelector('.query-group.root > .op-toggle');
+    expect(toggle()).toBeNull();
+    await click('.add-condition');
+    expect(toggle()).toBeNull();
+    await click('.add-condition');
+    expect(toggle()).not.toBeNull();
+    await click('.query-group.root > .op-toggle [data-value=OR]');
+    await click('.query-group.root > .op-toggle [data-value=AND]');
+    expect(host().query().op).toBe('AND');
+  });
 
   it('builds a nested AND / OR tree from clicks and produces the request JSON', async () => {
     await click('.add-condition');
@@ -83,10 +127,10 @@ describe('QueryGroupComponent', () => {
       ],
     });
 
-    expect(el().querySelector('.op-toggle [data-value=AND]')!.textContent!.trim()).toBe('AND');
-    expect(el().querySelector('.op-toggle [data-value=OR]')!.textContent!.trim()).toBe('OR');
+    expect(el().querySelector('.query-group.root > .op-toggle [data-value=AND]')!.textContent!.trim()).toBe('AND');
+    expect(el().querySelector('.query-group.root > .op-toggle [data-value=OR]')!.textContent!.trim()).toBe('OR');
     // switch the root to OR, then remove the nested group
-    await click('.op-toggle [data-value=OR]');
+    await click('.query-group.root > .op-toggle [data-value=OR]');
     expect(host().query().op).toBe('OR');
     await click('.remove-group', nested);
     expect(json()).toEqual({ op: 'OR', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] });
@@ -119,12 +163,9 @@ describe('QueryGroupComponent', () => {
     expect(json()).toEqual({ op: 'AND', children: [{ field: 'releaseDate', cmp: 'IS_UNKNOWN' }] });
     await set(0, '.field-input', 'status');
     await set(0, '.op-input', 'IN');
-    const multi = el().querySelector('select.value-input') as HTMLSelectElement;
+    const multi = selectOf(0, '.value-input')!;
     expect(multi.multiple).toBe(true);
-    multi.options[0].selected = true;
-    multi.options[1].selected = true;
-    multi.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
+    await pick(0, multi, ['WANT_TO_WATCH', 'WATCHED']);
     expect(json()).toEqual({
       op: 'AND',
       children: [{ field: 'status', cmp: 'IN', value: ['WANT_TO_WATCH', 'WATCHED'] }],
@@ -134,7 +175,7 @@ describe('QueryGroupComponent', () => {
   it('a tag condition asks for suggestions through an output and shows them', async () => {
     await click('.add-condition');
     await set(0, '.field-input', 'tag');
-    expect([...el().querySelectorAll('.op-input option')].map((o) => o.textContent?.trim())).toEqual([
+    expect(optionsOf(0, '.op-input').map((o) => o.label)).toEqual([
       'has',
       "doesn't have",
       'has any of',
@@ -149,7 +190,7 @@ describe('QueryGroupComponent', () => {
 
   it('normal mode never offers the hidden field; full mode does', async () => {
     await click('.add-condition');
-    const options = () => [...el().querySelectorAll('.field-input option')].map((o) => (o as HTMLOptionElement).value);
+    const options = () => optionsOf(0, '.field-input').map((o) => o.value);
     expect(options()).not.toContain('hidden');
     expect(el().textContent).not.toMatch(/hidden/i);
     host().fields.set(FULL_FIELDS.filter((f) => f.operators.length > 0));

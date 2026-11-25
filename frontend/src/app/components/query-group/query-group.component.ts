@@ -5,7 +5,7 @@ import { FieldDef } from '../../models/field.model';
 import { Suggestion } from '../../models/label.model';
 import { GroupOp, QueryCondition, QueryGroup, QueryNode } from '../../models/search.model';
 import { MAX_DEPTH, newCondition, newGroup, withChild } from '../../utils/search-query';
-import { SegmentedOption, SegmentedControlComponent } from '../segmented-control/segmented-control.component';
+import { SegmentedOption } from '../segmented-control/segmented-control.component';
 import { QueryConditionComponent } from '../query-condition/query-condition.component';
 
 /** A tag or genre value is being typed in a condition of this field. */
@@ -21,7 +21,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-query-group',
-  imports: [MatButtonModule, MatIconModule, SegmentedControlComponent, QueryConditionComponent],
+  imports: [MatButtonModule, MatIconModule, QueryConditionComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './query-group.component.html',
   styleUrl: './query-group.component.scss',
@@ -43,6 +43,9 @@ export class QueryGroupComponent {
 
   /** A nested group's conditions must stay within the backend's depth limit. */
   protected readonly canAddGroup = computed(() => this.depth() + 2 <= MAX_DEPTH);
+
+  /** AND / OR only means something with two or more conditions or groups on this level. */
+  protected readonly combinable = computed(() => this.group().children.length > 1);
 
   protected readonly opOptions: SegmentedOption<GroupOp>[] = [
     { value: 'AND', label: 'AND' },

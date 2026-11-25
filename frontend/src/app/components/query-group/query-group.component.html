@@ -1,20 +1,12 @@
 @let g = group();
-<div class="query-group" [class.root]="depth() === 1" [class.nested]="depth() > 1" [attr.data-id]="g.id" [attr.data-depth]="depth()">
-  <div class="group-head">
-    <app-segmented-control
-      class="op-toggle"
-      label="Combine conditions"
-      [options]="opOptions"
-      [value]="g.op"
-      (changed)="setOp($event)"
-    />
-    @if (depth() > 1) {
-      <button mat-icon-button type="button" class="remove-group" aria-label="Remove group" (click)="remove.emit()">
-        <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
-      </button>
-    }
-  </div>
-
+<div
+  class="query-group"
+  [class.root]="depth() === 1"
+  [class.nested]="depth() > 1"
+  [class.combinable]="combinable()"
+  [attr.data-id]="g.id"
+  [attr.data-depth]="depth()"
+>
   <div class="children">
     @for (child of g.children; track child.id; let i = $index) {
       @if (child.kind === 'group') {
@@ -55,5 +47,30 @@
         <mat-icon fontSet="material-symbols-outlined">add</mat-icon> Group
       </button>
     }
+    @if (depth() > 1) {
+      <button mat-button type="button" class="remove-group" aria-label="Remove group" (click)="remove.emit()">
+        <mat-icon fontSet="material-symbols-outlined">delete</mat-icon> Group
+      </button>
+    }
   </div>
+
+  @if (combinable()) {
+    <!-- Two or more conditions or groups on this level: AND / OR on the container's left border. The amber pill slides
+         from one to the other (a motion token: it jumps under reduced motion). -->
+    <div class="op-toggle" [class.or]="g.op === 'OR'" role="group" aria-label="Combine conditions">
+      <span class="op-pill" aria-hidden="true"></span>
+      @for (o of opOptions; track o.value) {
+        <button
+          type="button"
+          class="op-option"
+          [attr.data-value]="o.value"
+          [attr.aria-pressed]="g.op === o.value"
+          [class.on]="g.op === o.value"
+          (click)="setOp(o.value)"
+        >
+          {{ o.label }}
+        </button>
+      }
+    </div>
+  }
 </div>
