@@ -48,7 +48,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** the long-press is the touch way into the menu (plan.md Feature 13 "Context menu"); 375 px phones are the main touch case.
 - **Fix:** in `onContextMenu` call `cancelPress()` before anything else (the gesture is handled); in the timer check `Date.now() - this.lastRequest < REPEAT_MS` like `onContextMenu`; clear `swallowClick` at the start of `onPointerDown` (a new gesture) or after `REPEAT_MS`. Specs: `contextmenu` at 400 ms, then the timer → one request; a long-press without a click, then a tap → it navigates. Check on a phone (or Chrome's touch emulation) in 22.7.
 - **Severity:** bug · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (32b86b3)
 
 ---
 
