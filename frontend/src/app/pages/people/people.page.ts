@@ -74,8 +74,8 @@ export const ACTORS_VIEW_STORAGE_KEY = 'pmdb.actors-view';
  */
 export const LEAVE_MS = 300;
 
-/** How long the message after a picture change (with Undo) stays. */
-export const MESSAGE_MS = 8000;
+/** How long the message after a picture change (with Undo) stays: 15 s, long enough to tab to Undo (review R122). */
+export const MESSAGE_MS = 15000;
 
 /** Where the focus goes back to after the menu, the dialog or a change: an actor's ⋮ button or its row. */
 interface FocusTarget {

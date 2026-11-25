@@ -4,9 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { PersonListItem } from '../../models/cast.model';
 import { FULL_BUILD } from '../../testing/build-variant';
-import { ACTORS_VIEW_STORAGE_KEY, LEAVE_MS, PeoplePage, SEARCH_DELAY_MS } from './people.page';
+import { ACTORS_VIEW_STORAGE_KEY, LEAVE_MS, MESSAGE_MS, PeoplePage, SEARCH_DELAY_MS } from './people.page';
 
 const BROWSE = '/api/people/browse';
 
@@ -377,11 +378,15 @@ describe('PeoplePage', () => {
 
     it('Remove picture: removed at once, the message with Undo; Undo puts the previous URL back', async () => {
       await render(page([val('https://example.org/v.jpg')]));
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
       await openMenu();
       menuItems()[1].click();
       picture('DELETE').flush(null);
       await settle();
       expect(snack()).toBe('Picture of Val Kilmer removed');
+      // 15 seconds, so a keyboard user can reach Undo (review R122)
+      expect(MESSAGE_MS).toBe(15_000);
+      expect(open).toHaveBeenCalledWith('Picture of Val Kilmer removed', 'Undo', { duration: MESSAGE_MS, politeness: 'polite' });
       await answer(page([val()]));
       undoButton()!.click();
       const put = picture('PUT');
