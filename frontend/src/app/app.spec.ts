@@ -28,7 +28,10 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter(
-          ['', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({ path, component: Stub })),
+          ['', 'people', 'people/:id', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({
+            path,
+            component: Stub,
+          })),
         ),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -93,15 +96,16 @@ describe('App', () => {
   });
 
   describe('the bar once logged in', () => {
-    it('has Library, Tasks, More and Logout, and none of the old links', async () => {
+    it('has Library, Actors (step 22), Tasks, More and Logout, and none of the old links', async () => {
       await loggedIn();
       const items = [...el().querySelectorAll('nav a, nav button, button.logout')].map((e) => e.textContent?.trim());
-      expect(items).toEqual(['Library', 'Tasks', 'More arrow_drop_down', 'Logout']);
+      expect(items).toEqual(['Library', 'Actors', 'Tasks', 'More arrow_drop_down', 'Logout']);
       for (const gone of ['Continue watching', 'Search', 'Add', 'Trash', 'Export', 'Import']) {
         expect(text()).not.toContain(gone);
       }
       expect((el().querySelector('.nav-library') as HTMLElement).getAttribute('href')).toBe('/');
       expect((el().querySelector('.nav-tasks') as HTMLElement).getAttribute('href')).toBe('/tasks');
+      expect((el().querySelector('.nav-actors') as HTMLElement).getAttribute('href')).toBe('/people');
     });
   });
 
@@ -277,6 +281,24 @@ describe('App', () => {
     fixture.detectChanges();
     expect(el().querySelector('.nav-tasks')?.classList.contains('active')).toBe(true);
     expect(el().querySelector('.nav-library')?.classList.contains('active')).toBe(false);
+  });
+
+  it('Actors is highlighted on the Actors page, with its query, and on a person page (step 22)', async () => {
+    await loggedIn();
+    const router = TestBed.inject(Router);
+    const actors = () => el().querySelector('.nav-actors')!.classList.contains('active');
+    for (const url of ['/people', '/people?q=val&sort=entries', '/people/p1']) {
+      await router.navigateByUrl(url);
+      await fixture.whenStable();
+      // the badge is loaded again only when the path changes
+      http
+        .match((r) => r.url === '/api/tasks')
+        .forEach((r) => r.flush({ fields: [], items: [], total: 0, page: 0, size: 1 }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(actors(), url).toBe(true);
+      expect(el().querySelector('.nav-library')!.classList.contains('active'), url).toBe(false);
+    }
   });
 
   it('Library stays highlighted while the library URL has a query or a fragment (R78)', async () => {

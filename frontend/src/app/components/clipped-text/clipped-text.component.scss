@@ -7,3 +7,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+// The search highlight (step 22: the Actors page's names): the matching part, amber on a faint amber fill.
+mark {
+  border-radius: 2px;
+  background: var(--pmdb-mark-bg);
+  color: var(--pmdb-mark-text);
+}

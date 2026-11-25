@@ -108,3 +108,32 @@ describe('ClippedTextComponent', () => {
     }
   });
 });
+
+@Component({
+  imports: [ClippedTextComponent],
+  template: `<app-clipped-text [text]="text()" [highlight]="highlight()" />`,
+})
+class HighlightHost {
+  readonly text = signal('Val Kilmer');
+  readonly highlight = signal('');
+}
+
+describe('ClippedTextComponent highlight (step 22)', () => {
+  it('marks the matches of the search text and keeps the text exactly as it is', async () => {
+    const fixture = TestBed.createComponent(HighlightHost);
+    await fixture.whenStable();
+    const el = fixture.nativeElement.querySelector('app-clipped-text') as HTMLElement;
+    expect(el.textContent).toBe('Val Kilmer');
+    expect(el.querySelector('mark')).toBeNull();
+
+    fixture.componentInstance.highlight.set('kil');
+    await fixture.whenStable();
+    expect(el.textContent).toBe('Val Kilmer');
+    expect([...el.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['Kil']);
+
+    fixture.componentInstance.highlight.set('nobody');
+    await fixture.whenStable();
+    expect(el.querySelector('mark')).toBeNull();
+    expect(el.textContent).toBe('Val Kilmer');
+  });
+});

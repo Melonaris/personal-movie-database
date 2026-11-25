@@ -1,0 +1,79 @@
+<div class="heading">
+  <h2>Actors</h2>
+  <p class="count" role="status" aria-live="polite">{{ countText() }}</p>
+</div>
+
+<form class="search-row" role="search" (submit)="$event.preventDefault(); searchEntered()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+    <mat-label>Search by name</mat-label>
+    <input
+      #searchInput
+      matInput
+      type="search"
+      class="search-input"
+      name="q"
+      autocomplete="off"
+      [attr.maxlength]="maxText"
+      [value]="text()"
+      (input)="onSearchInput($event)"
+    />
+    @if (text()) {
+      <button mat-icon-button matSuffix type="button" class="clear-search" aria-label="Clear the search" (click)="clearSearch()">
+        <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+</form>
+
+<div class="controls">
+  <app-segmented-control
+    class="sort"
+    label="Sort"
+    [options]="sortOptions"
+    [value]="state().sort"
+    (changed)="setSort($event)"
+  />
+  <button
+    type="button"
+    class="chip no-picture"
+    [attr.aria-pressed]="state().noPicture"
+    (click)="toggleNoPicture()"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">hide_image</mat-icon>
+    No picture yet
+  </button>
+  <span class="spacer"></span>
+  <app-segmented-control
+    class="view-switch"
+    label="View"
+    [options]="viewOptions"
+    [value]="state().view"
+    (changed)="setView($event)"
+  />
+</div>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+@for (key of [resultsKey()]; track key) {
+  <div class="results" [class.leaving]="leaving()" [attr.data-view]="state().view">
+    @if (items().length) {
+      <ul class="items" [class.rows]="state().view === 'list'" [class.cards]="state().view === 'cards'">
+        @for (item of items(); track item.person.id) {
+          <li>
+            <app-person-item [item]="item" [view]="state().view === 'cards' ? 'card' : 'row'" [highlight]="shownQ()" />
+          </li>
+        }
+      </ul>
+    } @else if (loaded()) {
+      <p class="empty">{{ emptyText() }}</p>
+    }
+  </div>
+}
+<mat-paginator
+  [length]="total()"
+  [pageIndex]="state().page"
+  [pageSize]="state().size"
+  [pageSizeOptions]="pageSizes"
+  (page)="onPage($event)"
+/>

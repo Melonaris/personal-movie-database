@@ -100,6 +100,9 @@
   --pmdb-menu-bg: #1d212c;
   --pmdb-menu-hover: #2a2f3d;
   --pmdb-menu-hover-text: var(--pmdb-amber);
+  // The search highlight in a name (step 22, the Actors page)
+  --pmdb-mark-bg: rgba(245, 185, 66, 0.22);
+  --pmdb-mark-text: var(--pmdb-amber);
 
   // Radii
   --pmdb-radius-control: 10px;

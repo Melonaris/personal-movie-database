@@ -1,0 +1,143 @@
+// The Actors page (plan.md → Feature 13); the library's look, tokens only.
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+
+  h2 {
+    margin-bottom: 8px;
+  }
+}
+.count {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+
+.search-row {
+  display: flex;
+  margin-bottom: 12px;
+}
+.search-field {
+  flex: 1 1 280px;
+  max-width: 640px;
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-control);
+  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
+  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
+  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
+  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
+  transition: box-shadow var(--pmdb-motion-fast) ease;
+
+  &:hover {
+    box-shadow: var(--pmdb-glow-ring);
+  }
+  &:focus-within {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+// Sort, the filter chips and (at the end) the view switch on one line, scrolling sideways when narrow (like the
+// library's quick filters); the padding keeps the focus ring inside the scrolling box.
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 6px;
+  margin-inline: -6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pmdb-border-input) transparent;
+
+  > * {
+    flex: none;
+  }
+  .spacer {
+    flex: 1 1 auto;
+  }
+}
+
+// A toggle chip (`aria-pressed`): outlined, amber while on.
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    color var(--pmdb-motion-fast) var(--pmdb-ease-out);
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+  &:hover {
+    border-color: var(--pmdb-amber);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--pmdb-amber);
+    background: var(--pmdb-amber);
+    color: var(--pmdb-on-amber);
+  }
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+// The results fade out while a changed sort, filter or page loads and fade in (a new block) afterwards; under
+// reduced motion the tokens make both instant.
+.results {
+  margin-bottom: 12px;
+  animation: results-enter var(--pmdb-motion-base) var(--pmdb-ease-out);
+  transition:
+    opacity var(--pmdb-motion-base) var(--pmdb-ease-out),
+    transform var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+.results.leaving {
+  opacity: 0;
+  transform: var(--pmdb-move-enter);
+}
+@keyframes results-enter {
+  from {
+    opacity: 0;
+    transform: var(--pmdb-move-enter);
+  }
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+.empty {
+  color: var(--pmdb-text-secondary);
+}
+
+@media (forced-colors: active) {
+  .chip[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
+}

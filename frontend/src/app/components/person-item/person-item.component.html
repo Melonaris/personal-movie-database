@@ -1,0 +1,63 @@
+@let i = item();
+@let p = i.person;
+@if (view() === 'card') {
+  <a
+    class="person-link card"
+    [routerLink]="['/people', p.id]"
+    [attr.data-id]="p.id"
+    [attr.aria-label]="cardLabel()"
+    [matTooltip]="p.name"
+    [matTooltipDisabled]="!cut()"
+  >
+    <span class="cover">
+      @if (picture(); as url) {
+        <img class="picture" [src]="url" alt="" referrerpolicy="no-referrer" loading="lazy" (error)="failed()" />
+      } @else {
+        <span class="stand-in"><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">person</mat-icon></span>
+      }
+      <span class="badge" aria-hidden="true">{{ i.entryCount }}</span>
+    </span>
+    <span class="body">
+      <span class="name" [id]="ids.name"
+        ><app-clipped-text class="title" [text]="p.name" [highlight]="highlight()" (cut)="cut.set($event)"
+      /></span>
+      <span class="count" [id]="ids.count">{{ countText() }}</span>
+    </span>
+  </a>
+} @else {
+  <a
+    class="person-link row"
+    [routerLink]="['/people', p.id]"
+    [attr.data-id]="p.id"
+    [attr.aria-labelledby]="ids.name"
+    [attr.aria-describedby]="describedBy()"
+    [matTooltip]="p.name"
+    [matTooltipDisabled]="!cut()"
+  >
+    <span class="avatar">
+      @if (picture(); as url) {
+        <img
+          class="picture"
+          [src]="url"
+          alt=""
+          referrerpolicy="no-referrer"
+          loading="lazy"
+          width="48"
+          height="48"
+          (error)="failed()"
+        />
+      } @else {
+        <span class="stand-in"><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">person</mat-icon></span>
+      }
+    </span>
+    <span class="body">
+      <span class="name" [id]="ids.name"
+        ><app-clipped-text class="title" [text]="p.name" [highlight]="highlight()" (cut)="cut.set($event)"
+      /></span>
+      @if (latest(); as text) {
+        <span class="latest" [id]="ids.latest">{{ text }}</span>
+      }
+    </span>
+    <span class="count" [id]="ids.count"><span class="number">{{ i.entryCount }}</span> {{ countUnit() }}</span>
+  </a>
+}

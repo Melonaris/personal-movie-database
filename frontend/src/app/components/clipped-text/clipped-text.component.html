@@ -1,1 +1,2 @@
-{{ text() }}
+<!-- one line on purpose: whitespace around the parts would become spaces in the text -->
+@for (part of parts(); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {<ng-container>{{ part.text }}</ng-container>}}

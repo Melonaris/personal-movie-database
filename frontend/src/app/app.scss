@@ -10,7 +10,8 @@
 .spacer { flex: 1 1 auto; }
 main { padding: 16px; }
 
-// Phone layout (375 px): Library, Tasks, More and Logout all fit; the brand shrinks to "PMDB".
+// Phone layout (375 px): Library, Actors, Tasks, More and Logout all fit (step 22: the link padding tightens); the
+// brand shrinks to "PMDB".
 @media (max-width: 599px) {
   .brand {
     margin-right: 4px;
@@ -29,10 +30,15 @@ main { padding: 16px; }
   }
   mat-toolbar .mat-mdc-button {
     min-width: 0;
-    padding: 0 8px;
+    padding: 0 6px;
   }
   main {
     padding: 12px;
+  }
+}
+@media (max-width: 399px) {
+  mat-toolbar .mat-mdc-button {
+    padding: 0 4px;
   }
 }
 

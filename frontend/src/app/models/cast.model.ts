@@ -96,3 +96,29 @@ export interface PersonEntries<E> {
   person: Person;
   entries: { entry: E; roles: Omit<CastRole, 'person'>[] }[];
 }
+
+/** An actor's newest entry on the Actors page (step 22): "Latest: <title> (<year>)"; no release date when unknown. */
+export interface LatestEntry {
+  id: string;
+  title: string;
+  releaseDate?: string;
+}
+
+/**
+ * One actor of the Actors page (GET /api/people/browse, step 22): the actor, the number of entries the session can
+ * see with a role of it, and the newest of them (absent when none).
+ */
+export interface PersonListItem {
+  person: Person;
+  entryCount: number;
+  latest?: LatestEntry;
+}
+
+/** The Actors page's request (GET /api/people/browse): name filter, sort, the No picture yet filter, paging. */
+export interface PeopleRequest {
+  q?: string;
+  sort?: 'name' | 'entries';
+  noPicture?: boolean;
+  page: number;
+  size: number;
+}
