@@ -105,7 +105,7 @@
 // A row that got a picture slides out of the No picture yet list before the page loads again (a motion token: no
 // move and no delay under reduced motion).
 .leaving-row {
-  animation: row-leave var(--pmdb-motion-base) var(--pmdb-ease-out) forwards;
+  animation: row-leave var(--pmdb-motion-slow) var(--pmdb-ease-out) forwards;
   pointer-events: none;
 }
 @keyframes row-leave {

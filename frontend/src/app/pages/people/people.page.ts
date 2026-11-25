@@ -67,7 +67,10 @@ export const SEARCH_DELAY_MS = 300;
 /** Where the browser remembers the list / card choice of this page (plan.md → Feature 13; the URL's `view` wins). */
 export const ACTORS_VIEW_STORAGE_KEY = 'pmdb.actors-view';
 
-/** How long a row that got a picture slides out of the No picture yet list before the page loads again. */
+/**
+ * How long a row that got a picture slides out of the No picture yet list before the page loads again: the same
+ * time as `--pmdb-motion-slow`, which the `.leaving-row` animation takes (both 0 under reduced motion).
+ */
 export const LEAVE_MS = 300;
 
 /** How long the message after a picture change (with Undo) stays. */

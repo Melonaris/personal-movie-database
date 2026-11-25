@@ -62,7 +62,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** the tooltip is the only way to read a long name in a row or card; a later change of the item's layout (e.g. dropping `min-width: 0` or the mark's `flex: none`) would break it unnoticed.
 - **Fix:** in `person-item.component.spec.ts`: emit `cut` true / false from the `app-clipped-text` (or give the name a narrow width) and assert the link's `MatTooltip.disabled` follows, for a row and a card. In the full variant (`it.runIf(FULL_BUILD)`): a hidden actor with a long name in a narrow row keeps the mark's box inside the row (`getBoundingClientRect` of the svg within the `.name` box) and its `aria-label`.
 - **Severity:** test · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (d08bd40)
 
 ---
 
