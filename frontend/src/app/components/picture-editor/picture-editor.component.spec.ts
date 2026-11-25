@@ -76,6 +76,20 @@ describe('PictureEditorComponent', () => {
     expect(chosen).toEqual([]);
   });
 
+  it("keeps the typed URL when the same actor's data reloads; another actor starts from its own URL", async () => {
+    await render({ id: 'p1', name: 'A', pictureUrl: 'https://example.org/a.jpg' });
+    typeUrl('https://typed.example/x.jpg');
+    await fixture.whenStable();
+    fixture.componentRef.setInput('person', { id: 'p1', name: 'A', pictureUrl: 'https://example.org/a.jpg' });
+    await fixture.whenStable();
+    expect(input().value).toBe('https://typed.example/x.jpg');
+    fixture.componentInstance.save();
+    expect(chosen).toEqual(['https://typed.example/x.jpg']);
+    fixture.componentRef.setInput('person', { id: 'p2', name: 'B', pictureUrl: 'https://example.org/b.jpg' });
+    await fixture.whenStable();
+    expect(input().value).toBe('https://example.org/b.jpg');
+  });
+
   it("shows an error from outside, its own one first, and the dialog's label", async () => {
     await render({ id: 'p1', name: 'A' }, { error: 'Not found.', urlLabel: 'Your own image URL' });
     expect(el().querySelector('.form-error')?.textContent).toBe('Not found.');

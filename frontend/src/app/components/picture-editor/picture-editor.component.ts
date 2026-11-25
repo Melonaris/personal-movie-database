@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -33,8 +42,17 @@ export class PictureEditorComponent {
   /** "Keep empty" / "Cancel": nothing changes. */
   readonly cancelled = output<void>();
 
-  /** The URL input's text; starts from the current (or broken) picture URL. */
-  protected readonly draft = linkedSignal(() => this.person().pictureUrl ?? '');
+  /**
+   * The URL input's text; starts from the current (or broken) picture URL. Linked to the actor's id, not the object:
+   * a reload of the same actor (a new `person` object) keeps what was typed. The source is a `computed`, whose
+   * equality stops a new object with the same id, and the computation reads the person untracked: a plain function
+   * or a tracked read there would link the draft to the object again (both run in the linked signal's context).
+   */
+  private readonly personId = computed(() => this.person().id);
+  protected readonly draft = linkedSignal({
+    source: this.personId,
+    computation: () => untracked(() => this.person().pictureUrl ?? ''),
+  });
   protected readonly localError = signal<string | null>(null);
   /** TMDB's photo did not load (it is left out then). */
   protected readonly previewFailed = signal(false);

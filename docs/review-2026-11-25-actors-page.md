@@ -32,7 +32,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** the code is right by construction today (the `ORDER BY` uses the same filtered `count(distinct entry.id)`), but a later change to the order (e.g. a subquery count or a cached count column) would leak the existence of hidden entries through the position alone, and no test would fail.
 - **Fix:** in the same test (or a new one beside it) seed a second visible actor with 2 visible entries while Val Kilmer keeps 1 visible and 2 hidden ones; assert `?sort=entries` lists the second actor first in normal mode (and Val Kilmer first in full mode), and `?sort=entries&size=1` puts the second actor on page 0 and Val Kilmer on page 1 with `total` 2.
 - **Severity:** test · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (ee542d5)
 
 ### R115: The extracted picture editor drops the typed URL when its actor's data reloads (a change on the person and entry pages)
 - **Where:** `frontend/src/app/components/picture-editor/picture-editor.component.ts` 37 (`draft = linkedSignal(() => this.person().pictureUrl ?? '')`); used inline by `components/person-picture`, whose `person` input is replaced on every reload: `pages/person/person.page.ts` 72–77 (`saveOptions` → `load()`, the full build's Hidden toggle), `pages/detail` (every cast change loads the cast again; `cast-list` tracks roles by id, so an open editor of another actor survives with a new `person` object).
