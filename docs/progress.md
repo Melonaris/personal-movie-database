@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 22 (Actors page, plan.md Feature 13), sub-task 22.2. 22.1 is done: the user approved the design with a clickable prototype (2026-11-25, "Looks good, finalize"). Still open: one observation of 19.8 (the demo builds' bundle is 534 kB, accepted).
+- **Next:** step 22 (Actors page, plan.md Feature 13), sub-task 22.3 (frontend page). 22.1 (design, approved 2026-11-25) and 22.2 (`GET /api/people/browse`) are done. Still open: one observation of 19.8 (the demo builds' bundle is 534 kB, accepted).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -18,7 +18,7 @@ Steps 1 to 21 (incl. 3R and R) are done; their checklists are in [progress-archi
 
 ### Step 22: Actors page (opus, high)
 - [x] 22.1 Design (plan.md Feature 13, build-steps, checklist)
-- [ ] 22.2 Backend: `GET /api/people/browse`
+- [x] 22.2 Backend: `GET /api/people/browse`
 - [ ] 22.3 Frontend page
 - [ ] 22.4 Context menu, picture dialog and the full-build slots
 - [ ] 22.5 Docs and full runs

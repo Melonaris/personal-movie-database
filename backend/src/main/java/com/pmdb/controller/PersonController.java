@@ -1,10 +1,13 @@
 package com.pmdb.controller;
 
+import com.pmdb.controller.dto.PageResponse;
 import com.pmdb.controller.dto.cast.PersonEntriesResponse;
+import com.pmdb.controller.dto.cast.PersonListItemView;
 import com.pmdb.controller.dto.cast.PersonView;
 import com.pmdb.controller.dto.cast.PictureRequest;
 import com.pmdb.controller.mapper.CastMapper;
 import com.pmdb.controller.mapper.EntryMapper;
+import com.pmdb.model.PersonBrowseQuery;
 import com.pmdb.model.SessionContext;
 import com.pmdb.service.PersonService;
 import jakarta.validation.Valid;
@@ -28,6 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
  * other session exactly like an unknown path (no 405 from a method this controller maps).
  * <ul>
  * <li>{@code GET /api/people?q=&limit=}: actor suggestions (decision D2), the actors the session can see</li>
+ * <li>{@code GET /api/people/browse?q=&sort=name|entries&noPicture=&page=&size=}: the Actors page (step 22); full mode
+ * also {@code &hidden=true}</li>
  * <li>{@code GET /api/people/{id}/entries}: the person page (decision D1): the actor and every live entry the session
  * can see with a role of it</li>
  * <li>{@code PUT /api/people/{id}/picture} {@code {pictureUrl}}: sets or changes the picture (http / https, at most
@@ -56,6 +61,21 @@ public class PersonController {
 	public List<PersonView> search(SessionContext ctx, @RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "20") int limit) {
 		return mapper.toViews(ctx, people.search(ctx, q, limit));
+	}
+
+	/**
+	 * The Actors page (step 22): one page of the actors the session can see, each with its entry count and newest entry
+	 * ({@code hidden=true} filters in full mode only; a normal session's value is ignored).
+	 */
+	@GetMapping("/browse")
+	public PageResponse<PersonListItemView> browse(SessionContext ctx, @RequestParam(required = false) String q,
+			@RequestParam(required = false) String sort, @RequestParam(defaultValue = "false") boolean noPicture,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "" + PersonBrowseQuery.DEFAULT_SIZE) int size,
+			@RequestParam(required = false) String hidden) {
+		// hidden is read as a plain string: normal mode ignores any value (CastMapper.toBrowseQuery)
+		return mapper.toBrowsePage(ctx,
+				people.browse(ctx, mapper.toBrowseQuery(ctx, q, sort, noPicture, page, size, hidden)));
 	}
 
 	@GetMapping("/{id}/entries")

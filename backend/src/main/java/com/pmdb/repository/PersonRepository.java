@@ -21,8 +21,10 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  * Actors (step 13). Read only through the methods that take a {@link SessionContext}; they add
  * {@code VisibilitySpecs.personVisibleTo(ctx)}: in normal mode an actor exists only if it is not hidden and a visible,
  * live entry has a role of it. The one deliberate exception is {@link #findForLinking} (link-only, never returned).
+ * The Actors page (step 22) is the fragment {@link PersonAggregates}.
  */
-public interface PersonRepository extends JpaRepository<Person, UUID>, JpaSpecificationExecutor<Person> {
+public interface PersonRepository
+		extends JpaRepository<Person, UUID>, JpaSpecificationExecutor<Person>, PersonAggregates {
 
 	/** An actor the session may see; a hidden one (or one only hidden or trashed entries use) is like a missing one. */
 	default Optional<Person> find(SessionContext ctx, UUID id) {

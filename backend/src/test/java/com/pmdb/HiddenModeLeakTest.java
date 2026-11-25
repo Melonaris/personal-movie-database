@@ -62,7 +62,10 @@ class HiddenModeLeakTest {
 			"/api/tmdb/search", List.of("type=MOVIE&query=Heat", "type=MOVIE&query=fake adult",
 					"type=SERIES&query=fake adult"),
 			"/api/tmdb/preview", List.of("type=MOVIE&tmdbId=949", "type=MOVIE&tmdbId=990100",
-					"type=SERIES&tmdbId=990110", "type=MOVIE&tmdbId=990101"));
+					"type=SERIES&tmdbId=990110", "type=MOVIE&tmdbId=990101"),
+			// step 22: no required parameters, but every filter and the full-only one (ignored in normal mode) is called
+			"/api/people/browse", List.of("", "sort=entries", "noPicture=true", "q=" + SECRET, "hidden=true",
+					"hidden=true&noPicture=true&sort=entries"));
 
 	@Autowired
 	MockMvc mvc;
@@ -291,7 +294,7 @@ class HiddenModeLeakTest {
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
-				"/api/people/{id}/entries", "/api/people", "/api/composers", "/api/filmmakers");
+				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -1253,6 +1256,65 @@ class HiddenModeLeakTest {
 			assertThat(EntryApi.whole(api.get(normal, "/api/people/" + unseen + "/entries")))
 				.isEqualTo(EntryApi.whole(api.get(normal, "/api/people/" + UUID.randomUUID() + "/entries")));
 		}
+	}
+
+	/**
+	 * Step 22 (Feature 13 → Hidden mode): the Actors page never lists a hidden actor or one only hidden or trashed
+	 * entries use, never counts a hidden or trashed entry or names one as {@code latest}, counts only listed actors in
+	 * {@code total}, has no {@code hasHiddenEntries} or {@code hidden} property, and ignores {@code hidden=true} (the GET
+	 * discovery above calls it with the SAMPLE_QUERY parameters too).
+	 */
+	@Test
+	void theActorsPageListsAndCountsOnlyWhatNormalModeCanSee() throws Exception {
+		UUID actor = person(5576, "Val Kilmer", false, null);
+		role(visibleMovie, actor, "Chris");
+		role(visibleMovie, actor, "Chris again");
+		role(hiddenMovie, actor, SECRET + " role of a visible actor");
+		role(hiddenSeries, actor, SECRET + " series role of a visible actor");
+		role(visibleTrashed, actor, SECRET + " trashed role");
+		// the hidden movie is the actor's newest entry in full mode
+		jdbc.update("update entry set release_date = date '2024-01-01' where id = ?", hiddenMovie);
+		jdbc.update("update entry set release_date = date '1995-12-15' where id = ?", visibleMovie);
+
+		List<String> plain = null;
+		for (String query : List.of("", "?sort=entries", "?noPicture=true", "?q=" + SECRET, "?q=kilmer", "?hidden=true",
+				"?hidden=true&noPicture=true", "?hidden=x")) {
+			MockHttpServletResponse r = api.get(normal, "/api/people/browse" + query);
+			assertNoTrace("actors page " + query, r);
+			assertThat(r.getStatus()).as(query).isEqualTo(200);
+			var page = read(r);
+			if (query.contains(SECRET)) {
+				assertThat(page.get("items")).as(query).isEmpty();
+				assertThat(page.get("total").asInt()).as(query).isZero();
+				continue;
+			}
+			assertThat(page.get("total").asInt()).as(query).isEqualTo(1);
+			var item = page.get("items").get(0);
+			assertThat(item.at("/person/id").asString()).isEqualTo(actor.toString());
+			assertThat(item.get("entryCount").asInt()).as(query).isEqualTo(1);
+			assertThat(item.at("/latest/id").asString()).as(query).isEqualTo(visibleMovie.toString());
+			assertThat(item.has("hasHiddenEntries")).isFalse();
+			assertThat(item.get("person").has("hidden")).isFalse();
+			if (query.isEmpty()) {
+				plain = EntryApi.whole(r);
+			}
+			else if (query.startsWith("?hidden")) {
+				assertThat(EntryApi.whole(r)).as("hidden=… changes nothing in normal mode: " + query).isEqualTo(plain);
+			}
+		}
+
+		// full mode: the hidden actor and the one only on hidden entries too, the hidden entries counted and marked
+		var everything = read(api.get(full, "/api/people/browse"));
+		assertThat(everything.get("total").asInt()).isEqualTo(3);
+		assertThat(everything.toString()).doesNotContain("only-trashed-actor");
+		for (var item : everything.get("items")) {
+			if (item.at("/person/id").asString().equals(actor.toString())) {
+				assertThat(item.get("entryCount").asInt()).isEqualTo(3);
+				assertThat(item.at("/latest/id").asString()).isEqualTo(hiddenMovie.toString());
+				assertThat(item.get("hasHiddenEntries").asBoolean()).isTrue();
+			}
+		}
+		assertThat(read(api.get(full, "/api/people/browse?hidden=true")).get("total").asInt()).isEqualTo(3);
 	}
 
 	@Test

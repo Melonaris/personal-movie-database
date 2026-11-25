@@ -1,25 +1,32 @@
 package com.pmdb.service;
 
 import com.pmdb.exception.NotFoundException;
+import com.pmdb.model.BrowsedPerson;
 import com.pmdb.model.EntryWithStates;
+import com.pmdb.model.PersonBrowseQuery;
 import com.pmdb.model.PersonEntries;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
 import com.pmdb.repository.CastRoleRepository;
+import com.pmdb.repository.PersonAggregates;
 import com.pmdb.repository.PersonRepository;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Actors (plan.md → Feature 5, step 13): the picture and the hidden flag. Every actor is found through
+ * Actors (plan.md → Feature 5, step 13): the picture and the hidden flag; the Actors page (step 22, Feature 13). Every actor is found through
  * {@code PersonRepository.find(ctx, id)}, so in normal mode a hidden actor, and one that only hidden or trashed entries
  * have a role of, is the bare 404 of a nonexistent id.
  * <p>
@@ -85,14 +92,44 @@ public class PersonService {
 		}
 		List<Entry> sorted = entriesById.values()
 			.stream()
-			.sorted(Comparator.comparing(Entry::getReleaseDate, Comparator.nullsLast(Comparator.reverseOrder()))
-				.thenComparing(Entry::getTitle, String.CASE_INSENSITIVE_ORDER)
-				.thenComparing(Entry::getId))
+			.sorted(newestFirst(Entry::getReleaseDate, Entry::getTitle, Entry::getId))
 			.toList();
 		List<EntryWithStates> withStates = entryService.withStates(ctx, sorted);
 		return new PersonEntries(person, withStates.stream()
 			.map(e -> new PersonEntries.EntryRoles(e, byEntry.get(e.entry().getId())))
 			.toList());
+	}
+
+	/**
+	 * The Actors page (step 22, plan.md → Feature 13): one page of the actors the session can see with a role on a live
+	 * entry, each with its count of live entries the session can see and the newest of them (the one the person page
+	 * lists first). The full-mode filter ({@code hidden}) and {@code hasHiddenEntries} exist for a full session only:
+	 * a normal session gets exactly the answer without them.
+	 */
+	@Transactional(readOnly = true)
+	public Page<BrowsedPerson> browse(SessionContext ctx, PersonBrowseQuery query) {
+		Page<PersonAggregates.Counted> page = people.browse(ctx, ctx.fullAccess() ? query : query.withoutHiddenFilter());
+		List<UUID> ids = page.getContent().stream().map(c -> c.person().getId()).toList();
+		Map<UUID, BrowsedPerson.Latest> latest = new HashMap<>();
+		people.liveEntriesOf(ctx, ids)
+			.stream()
+			.sorted(newestFirst(PersonAggregates.EntryOfPerson::releaseDate, PersonAggregates.EntryOfPerson::title,
+					PersonAggregates.EntryOfPerson::entryId))
+			.forEach(e -> latest.putIfAbsent(e.personId(),
+					new BrowsedPerson.Latest(e.entryId(), e.title(), e.releaseDate())));
+		return page.map(c -> new BrowsedPerson(c.person(), c.entryCount(), latest.get(c.person().getId()),
+				ctx.fullAccess() && c.hasHiddenEntries()));
+	}
+
+	/**
+	 * The person page's order of an actor's entries: newest release first, entries without a release date last, then
+	 * title ignoring case, then id. The Actors page's "Latest" is the first entry in it.
+	 */
+	private static <T> Comparator<T> newestFirst(Function<T, LocalDate> releaseDate, Function<T, String> title,
+			Function<T, UUID> id) {
+		return Comparator.comparing(releaseDate, Comparator.nullsLast(Comparator.<LocalDate>reverseOrder()))
+			.thenComparing(title, String.CASE_INSENSITIVE_ORDER)
+			.thenComparing(id);
 	}
 
 	/** Actors the session can see whose name contains {@code q} (the actor suggestions, decision D2), by name. */
