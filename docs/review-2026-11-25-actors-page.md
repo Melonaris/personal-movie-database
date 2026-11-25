@@ -90,7 +90,7 @@ Nothing found. The docs of 22.5 match the code (the endpoint, the fragment, the 
 - **Why it matters:** the next fix to the storage rule (e.g. another value, a quota error) has to be made twice.
 - **Fix:** `utils/view-storage.ts` with `readView(key): LibraryView | null` and `writeView(key, view)` (both try/catch), used by both pages; the keys stay page constants. No behaviour change; the pages' storage specs stay as they are.
 - **Severity:** cleanup · **Size:** S · **Decision:** no
-- Status: open
+- Status: done (c45d01f)
 
 ### R120: Two comment lines were extended past the line width
 - **Where:** `backend/src/main/java/com/pmdb/service/PersonService.java` 29 (the class Javadoc's first line, 144 characters), `frontend/src/app/app.ts` 19 (the top bar comment, 132 characters).

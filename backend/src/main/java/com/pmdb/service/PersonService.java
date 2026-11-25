@@ -26,9 +26,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Actors (plan.md → Feature 5, step 13): the picture and the hidden flag; the Actors page (step 22, Feature 13). Every actor is found through
- * {@code PersonRepository.find(ctx, id)}, so in normal mode a hidden actor, and one that only hidden or trashed entries
- * have a role of, is the bare 404 of a nonexistent id.
+ * Actors (plan.md → Feature 5, step 13): the picture and the hidden flag; the Actors page (step 22, Feature 13). Every
+ * actor is found through {@code PersonRepository.find(ctx, id)}, so in normal mode a hidden actor, and one that only
+ * hidden or trashed entries have a role of, is the bare 404 of a nonexistent id.
  * <p>
  * One picture per actor, shown in both modes (residual risk 7, accepted 2026-11-21).
  */

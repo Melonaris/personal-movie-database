@@ -17,8 +17,9 @@ const MORE_ROUTES = ['/trash', '/export', '/import'];
 
 /**
  * The top bar (plan.md → Feature 8): Library, Actors (step 22), Tasks (with the number of entries with open tasks),
- * More (Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97): until it has
- * loaded, a stand-in button that looks the same holds its place and remembers what happened to it (`moreEarly`).
+ * More (Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97):
+ * until it has loaded, a stand-in button that looks the same holds its place and remembers what happened to it
+ * (`moreEarly`).
  */
 @Component({
   selector: 'app-root',
