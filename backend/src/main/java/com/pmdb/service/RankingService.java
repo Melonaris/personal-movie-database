@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryScore;
 import com.pmdb.model.PickedRound;
+import com.pmdb.model.PlacedRound;
 import com.pmdb.model.RankingScores;
 import com.pmdb.model.RankingState;
 import com.pmdb.model.RankingStatus;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -229,6 +231,61 @@ public class RankingService {
 		after.forEach(state -> byId.put(state.id(), state));
 		for (Entry entry : round) {
 			RankingState state = byId.get(entry.getId());
+			if (!entries.updateRanking(ctx, entry.getId(), state.rating(), state.rd(), state.rounds())) {
+				throw new IllegalArgumentException("not a live entry the session may see");
+			}
+			entry.setRanking(state.rating(), state.rd(), state.rounds());
+		}
+	}
+
+	/**
+	 * Stores imported rounds and rebuilds their entries' ratings by replaying them (step 23.6, plan.md → Feature 14
+	 * "Export, import and demo"; spec 9 "Editing a submitted result"): in {@code submittedAt} order (rounds with the same
+	 * time in the given order), each round one Glicko-1 rating period from the values the previous rounds left
+	 * ({@link RankingMath#update}), starting from the entries' current values, which for the import's new entries are the
+	 * starting values (1500, 500, 0 rounds). Every round gets 5 {@code round_entry} rows under a new round id with its
+	 * own {@code submitted_at}. The final values are written once per entry with {@link EntryRepository#updateRanking}
+	 * (ranking is not an edit: {@code updatedAt} stays) and kept in step on the entities.
+	 * <p>
+	 * The entries must be live entries the session may see (the import's just-created ones); they need not be eligible:
+	 * a stored round counts whatever happened to its entries since (spec 3.1).
+	 *
+	 * @throws IllegalArgumentException if a round isn't 5 different entries with valid places, or an entry isn't a live
+	 * entry the session may see
+	 */
+	@Transactional
+	public void storeAndReplay(SessionContext ctx, List<PlacedRound> rounds) {
+		if (rounds.isEmpty()) {
+			return;
+		}
+		List<PlacedRound> ordered = new ArrayList<>(rounds);
+		ordered.sort(Comparator.comparing(PlacedRound::submittedAt)); // stable: equal times keep the given order
+		Map<UUID, Entry> touched = new LinkedHashMap<>();
+		Map<UUID, RankingState> states = new HashMap<>();
+		for (PlacedRound round : ordered) {
+			List<Entry> roundEntriesList = new ArrayList<>(round.places().keySet());
+			List<Integer> places = roundEntriesList.stream().map(round.places()::get).toList();
+			if (roundEntriesList.size() != ROUND_SIZE || !validPlaces(places)) {
+				throw new IllegalArgumentException("not a round: 5 different entries with valid places");
+			}
+			List<RankingState> before = new ArrayList<>();
+			for (Entry entry : roundEntriesList) {
+				touched.putIfAbsent(entry.getId(), entry);
+				before.add(states.computeIfAbsent(entry.getId(),
+						id -> new RankingState(id, entry.getRankRating(), entry.getRankRd(), entry.getRankRounds())));
+			}
+			RankingMath.update(before, places).forEach(state -> states.put(state.id(), state));
+			UUID roundId = UUID.randomUUID();
+			for (int i = 0; i < ROUND_SIZE; i++) {
+				roundEntries.save(new RoundEntry(roundId, roundEntriesList.get(i).getId(), places.get(i),
+						round.submittedAt()));
+			}
+		}
+		// the new entries' rows before the rows that point at them and the bulk updates of their values
+		entries.flush();
+		roundEntries.flush();
+		for (Entry entry : touched.values()) {
+			RankingState state = states.get(entry.getId());
 			if (!entries.updateRanking(ctx, entry.getId(), state.rating(), state.rd(), state.rounds())) {
 				throw new IllegalArgumentException("not a live entry the session may see");
 			}

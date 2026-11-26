@@ -2,10 +2,13 @@ package com.pmdb.service;
 
 import com.pmdb.model.ExportedData;
 import com.pmdb.model.ExportedEntry;
+import com.pmdb.model.ExportedRound;
+import com.pmdb.model.RoundPlace;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.RoundEntry;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
@@ -15,10 +18,13 @@ import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.PersonRepository;
+import com.pmdb.repository.RoundEntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
 import com.pmdb.repository.spec.EntrySorts;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
  * The JSON export (plan.md: Backup &amp; export): every live entry the session may see with its watch events,
  * watchthroughs, seasons, tags, genres and unknown markers. Normal mode gets no hidden entry, no hidden tag or genre
  * and nothing that was read through a hidden entry; full mode gets everything. Trashed entries are not exported.
+ * Step 23.6 (file version 7): the ranking rounds, whole, of exported entries only.
  */
 @Service
 @Transactional(readOnly = true)
@@ -55,9 +62,13 @@ public class ExportService {
 
 	private final FilmmakerRepository filmmakers;
 
+	private final RoundEntryRepository roundEntries;
+
 	public ExportService(EntryRepository entries, LabelService labels, SeriesSeasonRepository seasons,
 			WatchEventRepository watchEvents, WatchthroughRepository watchthroughs, PersonRepository people,
-			CastRoleRepository roles, ComposerRepository composers, FilmmakerRepository filmmakers) {
+			CastRoleRepository roles, ComposerRepository composers, FilmmakerRepository filmmakers,
+			RoundEntryRepository roundEntries) {
+		this.roundEntries = roundEntries;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
 		this.entries = entries;
@@ -92,7 +103,25 @@ public class ExportService {
 		// step 15: normal mode exactly the composers of the exported entries, full mode every composer (also unused);
 		// step 20: the same for the directors and creators
 		return new ExportedData(people.findAllVisible(ctx), composers.findAllVisible(ctx),
-				filmmakers.findAllVisible(ctx), exported);
+				filmmakers.findAllVisible(ctx), exported, rounds(ctx));
+	}
+
+	/**
+	 * The ranking rounds of the export (step 23.6, plan.md → Feature 14 "Export, import and demo"): every round whose 5
+	 * entries are exported, whole, oldest first. Normal mode gets only rounds of visible entries, so a round with a hidden
+	 * entry is absent like one that never happened (spec 15.5: rounds stay whole); in both modes a round with a trashed
+	 * entry, or one that lost a permanently deleted entry, is left out (its entries can't all be named in the file).
+	 */
+	private List<ExportedRound> rounds(SessionContext ctx) {
+		Map<UUID, List<RoundEntry>> byRound = new LinkedHashMap<>();
+		for (RoundEntry row : roundEntries.findWholeRoundsOfLiveEntries(ctx)) {
+			byRound.computeIfAbsent(row.getRoundId(), id -> new ArrayList<>()).add(row);
+		}
+		return byRound.entrySet()
+			.stream()
+			.map(round -> new ExportedRound(round.getKey(), round.getValue().getFirst().getSubmittedAt(),
+					round.getValue().stream().map(row -> new RoundPlace(row.getEntryId(), row.getPlace())).toList()))
+			.toList();
 	}
 
 	private static List<UUID> ids(List<Filmmaker> list) {

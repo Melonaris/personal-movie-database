@@ -8,6 +8,7 @@ import com.pmdb.controller.dto.export.ImportLabel;
 import com.pmdb.controller.dto.export.ImportPerson;
 import com.pmdb.controller.dto.export.ImportPreviewResponse;
 import com.pmdb.controller.dto.export.ImportRequest;
+import com.pmdb.controller.dto.export.ImportRound;
 import com.pmdb.controller.dto.export.ImportWatchEvent;
 import com.pmdb.controller.dto.export.ImportWatchthrough;
 import com.pmdb.exception.FieldValidationException;
@@ -18,6 +19,7 @@ import com.pmdb.model.ImportedFilmmaker;
 import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.ImportedPerson;
+import com.pmdb.model.ImportedRound;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import java.util.ArrayList;
@@ -80,7 +82,10 @@ public abstract class ImportMapper {
 					.stream()
 					.map(f -> f == null ? null : new ImportedFilmmaker(f.id(), f.name(), f.tmdbPersonId()))
 					.toList();
-		return new ImportFile(people, composers, filmmakers, entries);
+		// step 23.6: the rounds as they are (the service checks them); none in an older file
+		List<ImportedRound> rounds = request.rounds() == null ? List.of()
+				: request.rounds().stream().map(ImportMapper::toRound).toList();
+		return new ImportFile(people, composers, filmmakers, entries, rounds);
 	}
 
 	/** The preview in the session's shape: the duplicates carry no {@code hidden} property in normal mode. */
@@ -148,7 +153,7 @@ public abstract class ImportMapper {
 		EntryInput input = new EntryInput(e.type(), e.status(), e.title(), e.originalTitle(), e.releaseDate(),
 				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.trailer(), null, null,
 				null, null, null, null, null, null, null, null, null, null, null, seasons, null, null, withoutRemovedFields(e.unknownFields()), full ? hiddenAt(position, e.hidden(), errors) : null, present);
-		return new ImportedEntry(input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
+		return new ImportedEntry(e.id(), input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
 				labels(full, position + ".genres", e.genres(), errors),
 				companies(full, position + ".studios", e.studios(), errors),
 				companies(full, position + ".networks", e.networks(), errors),
@@ -161,6 +166,17 @@ public abstract class ImportMapper {
 									r.order(), r.episodeCount()))
 							.toList(),
 				e.composer(), e.directors(), e.creators());
+	}
+
+	private static ImportedRound toRound(ImportRound round) {
+		if (round == null) {
+			return null;
+		}
+		return new ImportedRound(round.id(), round.submittedAt(), round.places() == null ? null
+				: round.places()
+					.stream()
+					.map(p -> p == null ? null : new ImportedRound.Place(p.entry(), p.place()))
+					.toList());
 	}
 
 	private static Set<String> withoutRemovedFields(Set<String> unknownFields) {

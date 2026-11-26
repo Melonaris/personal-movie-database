@@ -2,17 +2,29 @@ package com.pmdb.repository;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.RoundEntry;
+import com.pmdb.repository.spec.RoundSpecs;
+import java.util.List;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 /**
  * The rows of submitted ranking rounds (step 23, plan.md → Feature 14). Guarded like the watch data: a round names
  * entries, hidden ones included, so outside this package it is only written ({@code save}, {@code flush}) or read
- * through methods that take a {@link SessionContext} (ArchitectureTest). Reads come with the steps that need them (the
- * export's whole rounds of exported entries, step 23.6); a permanently deleted entry takes its rows with it
- * ({@code ON DELETE CASCADE}).
+ * through methods that take a {@link SessionContext} (ArchitectureTest). A permanently deleted entry takes its rows
+ * with it ({@code ON DELETE CASCADE}).
  */
 public interface RoundEntryRepository
 		extends JpaRepository<RoundEntry, RoundEntry.Key>, JpaSpecificationExecutor<RoundEntry> {
+
+	/**
+	 * The rows of every round whose 5 entries are live entries the session may see (step 23.6, the export;
+	 * {@link RoundSpecs#wholeRoundOfLiveEntries}): rounds are whole or absent, never partial. Oldest round first (by
+	 * {@code submitted_at}, then round id), each round's rows by place, then entry id.
+	 */
+	default List<RoundEntry> findWholeRoundsOfLiveEntries(SessionContext ctx) {
+		return findAll(RoundSpecs.wholeRoundOfLiveEntries(ctx),
+				Sort.by("submittedAt", "roundId", "place", "entryId"));
+	}
 
 }

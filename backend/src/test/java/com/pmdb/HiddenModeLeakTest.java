@@ -352,7 +352,8 @@ class HiddenModeLeakTest {
 			Map.entry("POST /api/import",
 					"com.pmdb.controller.ExportImportTest#normalModeImportAndPreviewNeverRevealHiddenEntries,"
 							+ "com.pmdb.controller.ExportImportTest#studiosAndNetworksAreLinkedLikeGenresAndNeverToAHiddenOneInNormalMode,"
-							+ "com.pmdb.controller.ExportImportTest#residualRisks4And6AnImportedStudioOrNetworkLinksAHiddenOneByIdAndGivesTheSpellingOfOneOnlyHiddenEntriesCarry"),
+							+ "com.pmdb.controller.ExportImportTest#residualRisks4And6AnImportedStudioOrNetworkLinksAHiddenOneByIdAndGivesTheSpellingOfOneOnlyHiddenEntriesCarry,"
+							+ "com.pmdb.controller.RankingExportImportTest#aNormalModeRoundTripReplaysOnlyTheRoundsOfVisibleEntries"),
 			Map.entry("POST /api/entries/{id}/watch-events",
 					"com.pmdb.controller.WatchEventTest#aHiddenMoviesWatchLogIsA404InNormalModeLikeANonexistentOne"),
 			Map.entry("PUT /api/entries/{id}/watch-events/{eventId}",
@@ -1657,6 +1658,36 @@ class HiddenModeLeakTest {
 		// and nothing of the round or the hidden movie shows in normal mode
 		assertNoTrace("status", api.get(normal, "/api/ranking/status"));
 		assertNoTrace("round", api.get(normal, "/api/ranking/round"));
+	}
+
+	/**
+	 * Step 23.6 (plan.md → Feature 14 "Export, import and demo"; checklist: "the JSON export only contains visible
+	 * entries"): normal mode exports only whole rounds of entries it exports, so a round with a hidden entry (also one
+	 * mixed with visible entries) or a trashed one is absent like one that never happened; full mode exports it.
+	 */
+	@Test
+	void theNormalModeExportHasNoRoundWithAHiddenEntry() throws Exception {
+		List<UUID> visible = fiveVisibleEligible();
+		UUID visibleRound = UUID.randomUUID();
+		UUID mixedRound = UUID.randomUUID();
+		UUID trashedRound = UUID.randomUUID();
+		List<List<UUID>> rounds = List.of(visible,
+				List.of(visible.get(0), visible.get(1), visible.get(2), visible.get(3), hiddenMovie),
+				List.of(visible.get(0), visible.get(1), visible.get(2), hiddenSeries, visibleTrashed));
+		List<UUID> roundIds = List.of(visibleRound, mixedRound, trashedRound);
+		for (int r = 0; r < rounds.size(); r++) {
+			for (int i = 0; i < 5; i++) {
+				jdbc.update("insert into round_entry (round_id, entry_id, place, submitted_at) values (?, ?, ?, now())",
+						roundIds.get(r), rounds.get(r).get(i), i + 1);
+			}
+		}
+		MockHttpServletResponse export = api.get(normal, "/api/export");
+		assertNoTrace("export", export);
+		assertThat(export.getContentAsString()).doesNotContain(hiddenMovie.toString(), hiddenSeries.toString(),
+				mixedRound.toString(), trashedRound.toString(), visibleTrashed.toString());
+		assertThat(read(export).get("rounds").findValuesAsString("id")).containsExactly(visibleRound.toString());
+		assertThat(read(api.get(full, "/api/export")).get("rounds").findValuesAsString("id"))
+			.containsExactlyInAnyOrder(visibleRound.toString(), mixedRound.toString());
 	}
 
 	/**

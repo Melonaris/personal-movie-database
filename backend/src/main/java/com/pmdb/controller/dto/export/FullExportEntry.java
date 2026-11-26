@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** An entry in the full-mode export: like {@link ExportEntry} plus {@code hidden}, with all labels and their flags. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record FullExportEntry(EntryType type, EntryStatus status, String title, boolean hidden,
+public record FullExportEntry(UUID id, EntryType type, EntryStatus status, String title, boolean hidden,
 		String originalTitle, LocalDate releaseDate, String description, String posterPath, Integer tmdbId,
 		Integer runtimeMinutes, SeriesStatus seriesStatus, String trailer, UUID composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> directors,

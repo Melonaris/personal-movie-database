@@ -9,6 +9,8 @@ import com.pmdb.model.ImportPreview;
 import com.pmdb.model.ImportResult;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.ImportedPerson;
+import com.pmdb.model.ImportedRound;
+import com.pmdb.model.PlacedRound;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
@@ -52,6 +54,12 @@ import org.springframework.transaction.annotation.Transactional;
  * entries: nothing existing is changed, and a duplicate is only reported (a warning, like in the add flow), never
  * merged.
  * <p>
+ * <b>Ranking rounds</b> (step 23.6, file version 7; plan.md → Feature 14 "Export, import and demo"): the file's rounds
+ * name its entries by their {@code id} in the file. They are stored and replayed in {@code submittedAt} order from the
+ * starting values ({@link RankingService#storeAndReplay}), so the new entries' ratings follow from the rounds alone. A
+ * round naming an entry that isn't in the file is a 400 ({@code rounds[2].places[0].entry}); a round naming a skipped
+ * entry is left out whole (rounds stay whole, spec 15.5). An older file has no rounds: its entries come in unranked.
+ * <p>
  * <b>Hidden mode:</b> {@code hidden} (of an entry or a label) only counts for a full session; the service ignores it for
  * a normal one, so everything imported in normal mode is visible. The duplicate check only sees what the session may
  * see ({@link EntryService#similar}), so a duplicate of a hidden entry is never reported in normal mode and creating it
@@ -83,10 +91,13 @@ public class ImportService {
 
 	private final FilmmakerService filmmakers;
 
+	private final RankingService ranking;
+
 	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
 			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
 			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles,
-			ComposerService composers, FilmmakerService filmmakers) {
+			ComposerService composers, FilmmakerService filmmakers, RankingService ranking) {
+		this.ranking = ranking;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
 		this.entryService = entryService;
@@ -134,12 +145,18 @@ public class ImportService {
 				filmmakersOnlySkipped(file, skip));
 		Instant start = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		int imported = 0;
+		Map<String, Entry> byFileId = new HashMap<>();
 		for (int i = 0; i < file.size(); i++) {
 			if (!skip.contains(i)) {
-				create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors, fileComposers, fileFilmmakers);
+				Entry entry = create(ctx, file.get(i), start.plus(i, ChronoUnit.MICROS), actors, fileComposers,
+						fileFilmmakers);
+				if (file.get(i).id() != null) {
+					byFileId.put(file.get(i).id(), entry);
+				}
 				imported++;
 			}
 		}
+		ranking.storeAndReplay(ctx, placedRounds(importFile.rounds(), byFileId));
 		return new ImportResult(imported, file.size() - imported);
 	}
 
@@ -173,9 +190,107 @@ public class ImportService {
 				errors.put("skip", "Position " + index + " is not an entry of the file");
 			}
 		}
+		validateRounds(importFile.rounds(), validateEntryIds(file, errors), errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
+	}
+
+	/**
+	 * The entries' ids in the file (step 23.6): optional, but not blank and not used twice (skipped entries included:
+	 * they are in the file). Returns them.
+	 */
+	private static Set<String> validateEntryIds(List<ImportedEntry> file, Map<String, String> errors) {
+		Set<String> ids = new HashSet<>();
+		for (int i = 0; i < file.size(); i++) {
+			String id = file.get(i).id();
+			if (id == null) {
+				continue;
+			}
+			if (id.isBlank()) {
+				errors.put("entries[" + i + "].id", "must not be blank");
+			}
+			else if (!ids.add(id)) {
+				errors.put("entries[" + i + "].id", "is used by another entry of the file");
+			}
+		}
+		return ids;
+	}
+
+	/**
+	 * The file's rounds (step 23.6): each has an id not used by another round, a {@code submittedAt}, and 5 places
+	 * naming 5 different entries of the file with valid places (competition numbering, spec 6.1). Keyed by position:
+	 * {@code rounds[2].places[0].entry}.
+	 */
+	private static void validateRounds(List<ImportedRound> rounds, Set<String> entryIds, Map<String, String> errors) {
+		Set<String> roundIds = new HashSet<>();
+		for (int i = 0; i < rounds.size(); i++) {
+			ImportedRound round = rounds.get(i);
+			String prefix = "rounds[" + i + "]";
+			if (round == null) {
+				errors.put(prefix, "must not be null");
+				continue;
+			}
+			if (round.id() == null || round.id().isBlank()) {
+				errors.put(prefix + ".id", "is required");
+			}
+			else if (!roundIds.add(round.id())) {
+				errors.put(prefix + ".id", "is used by another round of the file");
+			}
+			if (round.submittedAt() == null) {
+				errors.put(prefix + ".submittedAt", "is required");
+			}
+			List<ImportedRound.Place> places = round.places();
+			if (places == null || places.size() != RankingService.ROUND_SIZE) {
+				errors.put(prefix + ".places", "must have " + RankingService.ROUND_SIZE + " places");
+				continue;
+			}
+			boolean complete = true;
+			for (int j = 0; j < places.size(); j++) {
+				ImportedRound.Place place = places.get(j);
+				String at = prefix + ".places[" + j + "]";
+				if (place == null) {
+					errors.put(at, "must not be null");
+					complete = false;
+					continue;
+				}
+				if (place.entry() == null || !entryIds.contains(place.entry())) {
+					errors.put(at + ".entry", "is not an entry of the file");
+					complete = false;
+				}
+				if (place.place() == null) {
+					errors.put(at + ".place", "is required");
+					complete = false;
+				}
+			}
+			if (!complete) {
+				continue;
+			}
+			if (places.stream().map(ImportedRound.Place::entry).distinct().count() != RankingService.ROUND_SIZE) {
+				errors.put(prefix + ".places", "must name " + RankingService.ROUND_SIZE + " different entries");
+			}
+			else if (!RankingService.validPlaces(places.stream().map(ImportedRound.Place::place).toList())) {
+				errors.put(prefix + ".places",
+						"must be the places 1 to 5 of a round; tied entries share a place (1, 2, 2, 4, 5)");
+			}
+		}
+	}
+
+	/**
+	 * The file's rounds with the created entries (step 23.6). A round naming an entry the import skipped is left out
+	 * whole: rounds stay whole (spec 15.5), and a round with fewer than 5 entries can't be stored or replayed (a replay
+	 * skips such a round, plan.md → Feature 14 "Data model"). The rounds were validated before.
+	 */
+	private static List<PlacedRound> placedRounds(List<ImportedRound> rounds, Map<String, Entry> byFileId) {
+		List<PlacedRound> result = new ArrayList<>();
+		for (ImportedRound round : rounds) {
+			if (round.places().stream().allMatch(p -> byFileId.containsKey(p.entry()))) {
+				Map<Entry, Integer> places = new LinkedHashMap<>();
+				round.places().forEach(p -> places.put(byFileId.get(p.entry()), p.place()));
+				result.add(new PlacedRound(round.submittedAt(), places));
+			}
+		}
+		return result;
 	}
 
 	private Map<String, String> validate(SessionContext ctx, ImportedEntry e, Set<String> actorIds) {
@@ -399,9 +514,9 @@ public class ImportService {
 
 	/**
 	 * Creates one validated entry with its labels, seasons and watch data; it keeps the file's creation time, else it
-	 * gets {@code fallbackCreatedAt}.
+	 * gets {@code fallbackCreatedAt}. Returns the created entry.
 	 */
-	private void create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt, Map<String, Person> actors,
+	private Entry create(SessionContext ctx, ImportedEntry e, Instant fallbackCreatedAt, Map<String, Person> actors,
 			Map<String, Composer> fileComposers, Map<String, Filmmaker> fileFilmmakers) {
 		EntryInput input = e.input();
 		Entry entry = new Entry(input.type(), null);
@@ -441,6 +556,7 @@ public class ImportService {
 				roles.save(new CastRole(entry, person, clean(r.character()), r.voice(), r.order(), r.episodeCount()));
 			}
 		}
+		return entry;
 	}
 
 	private static List<Filmmaker> distinct(List<String> refs, Map<String, Filmmaker> fileFilmmakers) {

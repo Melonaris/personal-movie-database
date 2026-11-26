@@ -13,9 +13,10 @@ import java.util.List;
  * naming an actor of the file by its id there. {@code composer} (file version 3, step 15): the id of a composer of the
  * file, or null. {@code directors} / {@code creators} (file version 5, step 20): ids of the file's filmmakers, in order
  * (may contain nulls, which the import service reports). {@code studios} / {@code networks} (file version 6, step 21):
- * labels like the genres, kept apart for the same reason.
+ * labels like the genres, kept apart for the same reason. {@code id} (file version 7, step 23.6): the entry's id in the
+ * file, which the file's rounds name; optional (older files have none), never the id of the created entry.
  */
-public record ImportedEntry(EntryInput input, Instant createdAt, List<Label> tags, List<Label> genres,
+public record ImportedEntry(String id, EntryInput input, Instant createdAt, List<Label> tags, List<Label> genres,
 		List<Company> studios, List<Company> networks, List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<Role> cast, String composer,
 		List<String> directors, List<String> creators) {
 

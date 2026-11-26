@@ -20,9 +20,11 @@ import java.util.Set;
  * like in the entry request: in normal mode any value, even a malformed one, is ignored like an unknown property.
  * {@code directors} / {@code creators} (step 20, file version 5) are ids of the file's {@code filmmakers}, in order.
  * {@code studios} / {@code networks} (step 21, file version 6) are labels like {@code genres}, with their TMDB ids.
+ * {@code id} (step 23.6, file version 7) is any text, unique among the file's entries, that the file's rounds name;
+ * optional (older files have none).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record ImportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
+public record ImportEntry(String id, EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
 		SeriesStatus seriesStatus, String trailer, String composer, List<String> directors,
 		List<String> creators, Instant createdAt, Object hidden,

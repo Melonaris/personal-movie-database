@@ -11,6 +11,7 @@ import com.pmdb.controller.dto.export.ExportPerson;
 import com.pmdb.controller.dto.export.ExportPersonView;
 import com.pmdb.controller.dto.export.ExportResponse;
 import com.pmdb.controller.dto.export.ExportRole;
+import com.pmdb.controller.dto.export.ExportRound;
 import com.pmdb.controller.dto.export.ExportWatchEvent;
 import com.pmdb.controller.dto.export.ExportWatchthrough;
 import com.pmdb.controller.dto.export.FullExportCompany;
@@ -19,6 +20,7 @@ import com.pmdb.controller.dto.export.FullExportLabel;
 import com.pmdb.controller.dto.export.FullExportPerson;
 import com.pmdb.model.ExportedData;
 import com.pmdb.model.ExportedEntry;
+import com.pmdb.model.ExportedRound;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
@@ -50,7 +52,14 @@ public interface ExportMapper {
 		return new ExportResponse(ExportResponse.VERSION, exportedAt,
 				data.people().stream().map(p -> toPersonView(ctx, p)).toList(), toComposers(data.composers()),
 				toFilmmakers(data.filmmakers()),
-				data.entries().stream().map(e -> toView(ctx, e)).toList());
+				data.entries().stream().map(e -> toView(ctx, e)).toList(),
+				data.rounds().stream().map(ExportMapper::toRound).toList());
+	}
+
+	/** Step 23.6: a whole round; its places name the entries by their id, which is their {@code id} in the file. */
+	private static ExportRound toRound(ExportedRound round) {
+		return new ExportRound(round.id(), round.submittedAt(),
+				round.places().stream().map(p -> new ExportRound.Place(p.entryId(), p.place())).toList());
 	}
 
 	/** An actor in the session's shape (normal mode: no {@code hidden} property). */

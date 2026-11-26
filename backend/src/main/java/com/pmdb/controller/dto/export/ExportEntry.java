@@ -14,10 +14,11 @@ import java.util.UUID;
 /**
  * An entry in the normal-mode export: no {@code hidden} property at all, and only the labels the session may see.
  * {@code studios} / {@code networks} (step 21, file version 6) like {@code genres}, with their TMDB ids. Empty fields
- * are left out; {@code unknownFields} are the field keys that were marked deliberately unknown.
+ * are left out; {@code unknownFields} are the field keys that were marked deliberately unknown. {@code id} (step 23.6,
+ * file version 7): the entry's id, which the file's rounds name.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record ExportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
+public record ExportEntry(UUID id, EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
 		SeriesStatus seriesStatus, String trailer, UUID composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> directors,

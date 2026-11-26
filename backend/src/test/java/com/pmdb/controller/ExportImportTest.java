@@ -203,9 +203,10 @@ class ExportImportTest {
 
 	/**
 	 * The export without its timestamp and with the actors' ids replaced by their position in {@code people} (the ids
-	 * are only references inside the file; an import creates new actors with new ids).
+	 * are only references inside the file; an import creates new actors with new ids); likewise the composers,
+	 * filmmakers, entries and rounds (step 23.6). Package-private for {@code RankingExportImportTest}.
 	 */
-	private static JsonNode comparable(JsonNode export) {
+	static JsonNode comparable(JsonNode export) {
 		ObjectNode copy = (ObjectNode) withoutTimestamp(export);
 		Map<String, String> ids = new java.util.HashMap<>();
 		JsonNode people = copy.get("people");
@@ -225,6 +226,25 @@ class ExportImportTest {
 			ObjectNode f = (ObjectNode) filmmakers.get(i);
 			ids.put(f.get("id").asString(), "filmmaker " + i);
 			f.put("id", "filmmaker " + i);
+		}
+		// step 23.6: the entries' ids (references for the rounds) by position, and the rounds' ids by position
+		JsonNode fileEntries = copy.get("entries");
+		for (int i = 0; i < fileEntries.size(); i++) {
+			ObjectNode e = (ObjectNode) fileEntries.get(i);
+			ids.put(e.get("id").asString(), "entry " + i);
+			e.put("id", "entry " + i);
+		}
+		JsonNode rounds = copy.get("rounds");
+		for (int i = 0; i < rounds.size(); i++) {
+			ObjectNode round = (ObjectNode) rounds.get(i);
+			round.put("id", "round " + i);
+			round.get("places").forEach(p -> ((ObjectNode) p).put("entry", ids.get(p.get("entry").asString())));
+			// tied entries come by their (new) id: order them by their position instead
+			List<JsonNode> places = new ArrayList<>();
+			round.get("places").forEach(places::add);
+			places.sort(java.util.Comparator.<JsonNode>comparingInt(p -> p.get("place").asInt())
+				.thenComparingInt(p -> Integer.parseInt(p.get("entry").asString().substring("entry ".length()))));
+			round.putArray("places").addAll(places);
 		}
 		for (JsonNode e : copy.get("entries")) {
 			for (String list : List.of("directors", "creators")) {
@@ -275,7 +295,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(6);
+		assertThat(export.get("version").asInt()).isEqualTo(7);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -655,7 +675,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":7,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":8,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
