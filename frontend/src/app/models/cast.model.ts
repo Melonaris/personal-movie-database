@@ -2,8 +2,9 @@
 
 /**
  * An actor. `pictureUrl` is the picture the user chose (absent = the stand-in); `tmdbProfilePath` is TMDB's profile
- * photo, which the picture input only offers as a preview (decision D3). Only the designated full-build files read
- * anything beyond these properties (docs/architecture.md → "Normal and full build").
+ * photo, which the picture input only offers as a preview (decision D3). `pictureUnknown` (step 25, only sent when
+ * true): the picture was left empty on purpose ("Leave empty" on an actor picture task). Only the designated
+ * full-build files read anything beyond these properties (docs/architecture.md → "Normal and full build").
  */
 export interface Person {
   id: string;
@@ -11,6 +12,7 @@ export interface Person {
   pictureUrl?: string;
   tmdbPersonId?: number;
   tmdbProfilePath?: string;
+  pictureUnknown?: boolean;
 }
 
 /** One role of an entry (GET /api/entries/{id}/cast): an actor playing one character. */
@@ -112,6 +114,15 @@ export interface PersonListItem {
   person: Person;
   entryCount: number;
   latest?: LatestEntry;
+}
+
+/**
+ * One actor picture task (GET /api/people/picture-tasks, step 25): an actor with a role on an entry the session can
+ * see, without a picture and not marked as left empty, with the number of those entries.
+ */
+export interface PictureTask {
+  person: Person;
+  entryCount: number;
 }
 
 /** The Actors page's request (GET /api/people/browse): name filter, sort, the No picture yet filter, paging. */

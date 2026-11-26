@@ -1,12 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { PeopleRequest, Person, PersonEntries, PersonListItem } from '../models/cast.model';
+import { PeopleRequest, Person, PersonEntries, PersonListItem, PictureTask } from '../models/cast.model';
 import { Entry, Page } from '../models/entry.model';
 
 /**
  * Actors (step 13): the picture by URL (one picture per actor, shown everywhere the app shows that actor) and the
- * person page; the Actors page (step 22).
+ * person page; the Actors page (step 22); the actor picture tasks and their unknown mark (step 25).
  */
 @Injectable({ providedIn: 'root' })
 export class PersonService {
@@ -18,6 +18,24 @@ export class PersonService {
 
   removePicture(personId: string): Observable<void> {
     return this.http.delete<void>(`${person(personId)}/picture`);
+  }
+
+  /** "Leave empty" (step 25): marks the actor's picture as deliberately unknown; the actor is no task any more. */
+  markPictureUnknown(personId: string): Observable<void> {
+    return this.http.put<void>(`${person(personId)}/picture-unknown`, null);
+  }
+
+  /** Clears the mark: the actor needs a picture again (a task while it has none). */
+  clearPictureUnknown(personId: string): Observable<void> {
+    return this.http.delete<void>(`${person(personId)}/picture-unknown`);
+  }
+
+  /**
+   * One page of the actor picture tasks (step 25): the actors the session can see without a picture and without the
+   * mark, by name; `total` is the Tasks badge's actor count (`size` 1 reads it).
+   */
+  pictureTasks(page: number, size: number): Observable<Page<PictureTask>> {
+    return this.http.get<Page<PictureTask>>('/api/people/picture-tasks', { params: { page, size } });
   }
 
   /** Actor suggestions (decision D2): the actors the session can see whose name contains `q`, by name. */
