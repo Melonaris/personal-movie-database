@@ -24,3 +24,14 @@ export const STATUS_PILL: Record<CheckStatus, 'watchlist' | 'watching' | 'watche
   WATCHING: 'watching',
   WATCHED: 'watched',
 };
+
+/**
+ * The Last watched date the add flow offers with Watched (plan.md → Watch status): 1 January 2000, the day the user's
+ * watched titles without a watch log were backfilled with, so new entries match.
+ */
+export const LAST_WATCHED_DEFAULT = '2000-01-01';
+
+/** The problem with the Last watched input, or null: it is required while Watched is picked. */
+export function lastWatchedProblem(text: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? null : 'Enter the day you last watched it.';
+}

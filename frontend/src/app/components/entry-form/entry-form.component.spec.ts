@@ -92,6 +92,7 @@ describe('EntryFormComponent', () => {
       title: 'Heat',
       status: 'WATCHED',
       tags: ['crime'],
+      lastWatchedOn: '2000-01-01',
       unknownFields: ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes'],
     });
     expect(host.created()?.start).toBeNull();
@@ -519,6 +520,53 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     expect(form().submit()).toBe(true);
     expect(host.created()?.request.status).toBe('WATCHED');
     expect(host.created()?.start).toBeNull();
+  });
+
+  it('Watched shows the Last watched date, 1 January 2000 by default, sent as lastWatchedOn', async () => {
+    await render('MOVIE');
+    const date = () => row('status').querySelector('app-last-watched input') as HTMLInputElement | null;
+    expect(date()).toBeNull();
+    fillTheRest();
+    await pick('WATCHED');
+    expect(date()?.type).toBe('date');
+    expect(date()?.value).toBe('2000-01-01');
+    expect(row('status').querySelector('app-last-watched label')?.textContent?.trim()).toBe('Last watched');
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.lastWatchedOn).toBe('2000-01-01');
+
+    await type('[data-row=status] input[name=lastWatchedOn]', '2023-07-14');
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.lastWatchedOn).toBe('2023-07-14');
+
+    await pick('WANT_TO_WATCH');
+    expect(date()).toBeNull();
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.lastWatchedOn).toBeUndefined();
+  });
+
+  it('an empty Last watched date is refused under the row', async () => {
+    await render('SERIES');
+    fillTheRest();
+    await pick('WATCHED');
+    await type('[data-row=status] input[name=lastWatchedOn]', '');
+    expect(form().submit()).toBe(false);
+    fixture.detectChanges();
+    expect(row('status').querySelector('[data-error-for=status]')?.textContent?.trim()).toBe(
+      'Enter the day you last watched it.',
+    );
+    expect(host.created()).toBeNull();
+    await type('[data-row=status] input[name=lastWatchedOn]', '2001-02-03');
+    expect(row('status').querySelector('[data-error-for=status]')).toBeNull();
+    expect(form().submit()).toBe(true);
+    expect(host.created()?.request.lastWatchedOn).toBe('2001-02-03');
+  });
+
+  it('the edit form has no Last watched date and never sends one', async () => {
+    await render('MOVIE', false);
+    expect(el().querySelector('app-last-watched')).toBeNull();
+    form().set('status', known('WATCHED'));
+    expect(form().submit()).toBe(true);
+    expect(host.saved()).toEqual({ status: 'WATCHED' });
   });
 
   it('changing the type to a movie while Watching is picked falls back to Watchlist, with no start', async () => {

@@ -1,0 +1,11 @@
+// Like the Season and Episode inputs of Watching (start-progress): a small label beside a plain 30 px input.
+.last-watched {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+}
+.date {
+  width: 160px;
+}

@@ -30,6 +30,15 @@
                 (episodeChange)="setStartEpisode($event)"
               />
             }
+            @if (watched()) {
+              <app-last-watched
+                class="last-watched"
+                [date]="lastWatched()"
+                [invalid]="!!errorFor('status')"
+                [describedBy]="errorFor('status') ? 'form-status-error' : null"
+                (dateChange)="setLastWatched($event)"
+              />
+            }
           </div>
         } @else if (f.widget === 'chips') {
           <app-label-chips

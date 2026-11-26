@@ -21,12 +21,13 @@ import { isEntryOption } from '../../utils/entry-options';
 import { validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
 import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
-import { CheckStatus, statusOptionsFor } from '../../utils/add-status';
+import { CheckStatus, LAST_WATCHED_DEFAULT, lastWatchedProblem, statusOptionsFor } from '../../utils/add-status';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
 import { SegmentedControlComponent } from '../segmented-control/segmented-control.component';
+import { LastWatchedComponent } from '../last-watched/last-watched.component';
 import { StartProgressComponent } from '../start-progress/start-progress.component';
 import { TrailerInputComponent } from '../trailer-input/trailer-input.component';
 import { ValueOrUnknownComponent } from '../value-or-unknown/value-or-unknown.component';
@@ -58,7 +59,8 @@ export interface LabelSearch {
  * - create (Add by hand, step 18.11, plan.md → Feature 9 "Add dialog" 5): every applicable field that needs input must
  *   be filled or marked unknown before saving; the rating starts as Unknown and an empty one stays Unknown (decision
  *   U8); the status is the sliding Watchlist · Watching · Watched control (Watchlist by default, Watching only for a
- *   series, with Season and Episode inputs, S1E1 by default, decision U7) and the result is emitted as `created`
+ *   series, with Season and Episode inputs, S1E1 by default, decision U7; Watched with the required Last watched date,
+ *   1 January 2000 by default, sent as `lastWatchedOn`) and the result is emitted as `created`
  *   (the request plus where the watchthrough starts), not as `saved`
  * - edit: only changed fields are sent; clearing a field is allowed (it becomes an open task)
  * - the entry options (`EntryOptionsComponent`) add their part to the request; not with `only` (the quick fill)
@@ -71,7 +73,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, SegmentedControlComponent, StartProgressComponent, MatButtonModule],
+  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, SegmentedControlComponent, StartProgressComponent, LastWatchedComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -145,6 +147,8 @@ export class EntryFormComponent {
   /** Create: the Season and Episode inputs as typed (with Watching only). */
   protected readonly startSeason = signal<string>(START_TEXT.season);
   protected readonly startEpisode = signal<string>(START_TEXT.episode);
+  /** Create: the Last watched input as typed (with Watched only; 1 January 2000 by default). */
+  protected readonly lastWatched = signal<string>(LAST_WATCHED_DEFAULT);
   protected readonly statusOptions = computed(() => statusOptionsFor(this.type()));
   /** Create: the status control's value. */
   protected readonly status = computed<CheckStatus>(() => {
@@ -154,6 +158,8 @@ export class EntryFormComponent {
     const v = this.valueOf('status');
     return v.state === 'KNOWN' && v.value === 'WATCHED' ? 'WATCHED' : 'WANT_TO_WATCH';
   });
+  /** Create: the Last watched input shows (Watched is picked). */
+  protected readonly watched = computed(() => this.creating() && this.status() === 'WATCHED');
 
   /** Editable fields of the type, except `type` (fixed) and the entry options; only `only` if given. */
   readonly formFields = computed<FieldDef[]>(() => {
@@ -224,6 +230,11 @@ export class EntryFormComponent {
     this.clearError('status');
   }
 
+  protected setLastWatched(text: string): void {
+    this.lastWatched.set(text);
+    this.clearError('status');
+  }
+
   set(key: string, value: FieldValue): void {
     this.values.update((v) => ({ ...v, [key]: value }));
     this.clearError(key);
@@ -247,6 +258,10 @@ export class EntryFormComponent {
       this.creating() && this.watching() ? startProgressOf([], this.startSeason(), this.startEpisode()) : null;
     if (start && 'problem' in start) {
       errors['status'] = start.problem;
+    }
+    const lastWatchedError = this.watched() ? lastWatchedProblem(this.lastWatched()) : null;
+    if (lastWatchedError) {
+      errors['status'] = lastWatchedError;
     }
     for (const f of this.formFields()) {
       const v = this.valueOf(f.key);
@@ -276,6 +291,10 @@ export class EntryFormComponent {
     const request = toEntryRequest(changed);
     if (this.creating()) {
       request.type = this.type();
+    }
+    // Watched: the day it was last watched, logged by the backend with the create
+    if (this.watched()) {
+      request.lastWatchedOn = this.lastWatched();
     }
     this.options()?.addTo(request);
     if (this.creating()) {

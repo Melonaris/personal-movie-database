@@ -269,7 +269,7 @@ components/<name>/  reusable components: entry-form, label-chips, value-or-unkno
                person-item, picture-editor, picture-dialog (step 22; see "Actors page (step 22)");
                trailer-input, trailer-dialog (step 16);
                segmented-control (step 18.4), poster, clipped-text, status-pill, progress-track (step 18.5), library-item (step 18.6; see "Restyle (step 18)" below);
-               toggle-switch, cast-photo (step 18.9); add-preview, start-progress (step 18.10; entry-card is the Preview's larger card);
+               toggle-switch, cast-photo (step 18.9); add-preview, start-progress (step 18.10; entry-card is the Preview's larger card), last-watched (2026-11-26: the add flow's Last watched date with Watched);
                the slots with a full-build file: item-badge, entry-options, list-options, person-options, label-options, person-mark, people-list-options, person-menu-options (see "Normal and full build");
                the slots with a demo-build file: login-extras, shell-extras (see "Demo build")
 guards/        auth.guard

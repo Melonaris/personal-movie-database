@@ -21,7 +21,13 @@ import { Label, LabelKind } from '../../models/label.model';
 import { TmdbCompany, TmdbFilmmaker, TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
-import { CheckStatus, STATUS_PILL, statusOptionsFor } from '../../utils/add-status';
+import {
+  CheckStatus,
+  LAST_WATCHED_DEFAULT,
+  STATUS_PILL,
+  lastWatchedProblem,
+  statusOptionsFor,
+} from '../../utils/add-status';
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
@@ -43,6 +49,7 @@ import { EntryCard } from '../entry-card/entry-card.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
+import { LastWatchedComponent } from '../last-watched/last-watched.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
 import { SegmentedControlComponent } from '../segmented-control/segmented-control.component';
 import { StartProgressComponent } from '../start-progress/start-progress.component';
@@ -103,7 +110,8 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  *
  * Watching (decision U7) is present only for a series; with it, the Season and Episode inputs (S1E1 by default) show
  * below the control and are checked against TMDB's seasons while that row is taken. If Watching ever disappears while
- * picked, the status falls back to Watchlist.
+ * picked, the status falls back to Watchlist. With Watched, the required Last watched date (1 January 2000 by default)
+ * shows below the control and goes into the request as `lastWatchedOn`.
  *
  * Saves nothing itself: Next validates and emits a `CheckResult` (the request, the Preview card, the start progress);
  * the page shows the Preview step and creates from there. Inputs and outputs only.
@@ -120,6 +128,7 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
     CastPickerComponent,
     SegmentedControlComponent,
     StartProgressComponent,
+    LastWatchedComponent,
     ToggleSwitchComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -156,6 +165,8 @@ export class TmdbCheckComponent {
   /** The Season and Episode inputs as typed (with Watching only; S1E1 by default). */
   readonly startSeason = signal<string>(START_TEXT.season);
   readonly startEpisode = signal<string>(START_TEXT.episode);
+  /** The Last watched input as typed (with Watched only; 1 January 2000 by default). */
+  readonly lastWatched = signal<string>(LAST_WATCHED_DEFAULT);
   protected readonly applySeasons = signal(true);
   /** The roles ticked in the Cast section (step 13), sent as `addCast`. */
   protected readonly picks = signal<CastPick[]>([]);
@@ -179,6 +190,8 @@ export class TmdbCheckComponent {
   protected readonly statusOptions = computed(() => statusOptionsFor(this.type()));
   /** The Season and Episode inputs show: Watching is picked (a series only). */
   protected readonly watching = computed(() => this.status() === 'WATCHING');
+  /** The Last watched input shows: Watched is picked. */
+  protected readonly watched = computed(() => this.status() === 'WATCHED');
 
   /** Editable fields of the type, except `type` (fixed) and the entry options. */
   readonly formFields = computed<FieldDef[]>(() =>
@@ -246,6 +259,7 @@ export class TmdbCheckComponent {
       title: text('title') ?? '',
       year: year !== undefined && Number.isFinite(year) ? year : undefined,
       pill: STATUS_PILL[this.status()],
+      lastWatched: this.watched() && !lastWatchedProblem(this.lastWatched()) ? fullDate(this.lastWatched()) : undefined,
       rating: text('rating'),
       releaseDate: release ? fullDate(release) : undefined,
       runtime: text('runtimeMinutes'),
@@ -281,6 +295,7 @@ export class TmdbCheckComponent {
         this.status.set('WANT_TO_WATCH');
         this.startSeason.set(START_TEXT.season);
         this.startEpisode.set(START_TEXT.episode);
+        this.lastWatched.set(LAST_WATCHED_DEFAULT);
         this.applySeasons.set(true);
         this.picks.set([]);
         this.composerChoice.set(0);
@@ -344,6 +359,11 @@ export class TmdbCheckComponent {
 
   setStartEpisode(text: string): void {
     this.startEpisode.set(text);
+    this.clearError('status');
+  }
+
+  setLastWatched(text: string): void {
+    this.lastWatched.set(text);
     this.clearError('status');
   }
 
@@ -454,6 +474,10 @@ export class TmdbCheckComponent {
     if (start && 'problem' in start) {
       errors['status'] = start.problem;
     }
+    const lastWatchedError = this.watched() ? lastWatchedProblem(this.lastWatched()) : null;
+    if (lastWatchedError) {
+      errors['status'] = lastWatchedError;
+    }
     for (const f of this.formFields()) {
       const v = values[f.key] ?? MISSING;
       const message = validateFieldValue(f, v);
@@ -499,6 +523,10 @@ export class TmdbCheckComponent {
     }
     if (this.picks().length) {
       request.addCast = this.picks();
+    }
+    // Watched: the day it was last watched, logged by the backend with the create
+    if (this.watched()) {
+      request.lastWatchedOn = this.lastWatched();
     }
     this.options()?.addTo(request);
     this.checked.emit({

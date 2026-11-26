@@ -76,7 +76,8 @@ export interface AddResult {
  *    Its Next emits the request and the card; the Check step stays mounted (`offstage`, `inert`) while
  * 4. Preview shows them, so Back finds it as it was. Create there posts the request; with Watching (a series, decision
  *    U7) it then starts the watchthrough (the local day, the Check step's season and episode). A failed start still
- *    opens the entry, with a note; nothing is deleted or retried.
+ *    opens the entry, with a note; nothing is deleted or retried. With Watched the request carries `lastWatchedOn`,
+ *    which the backend logs in the same create (a watch event or a finished watchthrough).
  * Both duplicate checks are warnings, never blocks. Every step change moves the focus to the new step's heading.
  */
 @Component({

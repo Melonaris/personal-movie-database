@@ -1,0 +1,14 @@
+<label class="last-watched" [attr.for]="id">
+  <span class="part-label">Last watched</span>
+  <input
+    class="pmdb-input date"
+    type="date"
+    name="lastWatchedOn"
+    required
+    [id]="id"
+    [value]="date()"
+    [attr.aria-invalid]="invalid() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    (input)="date.set(text($event))"
+  />
+</label>

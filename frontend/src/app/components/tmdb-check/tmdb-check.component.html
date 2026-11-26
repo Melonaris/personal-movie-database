@@ -30,6 +30,15 @@
                   (episodeChange)="setStartEpisode($event)"
                 />
               }
+              @if (watched()) {
+                <app-last-watched
+                  class="last-watched"
+                  [date]="lastWatched()"
+                  [invalid]="!!errorFor('status')"
+                  [describedBy]="errorFor('status') ? 'check-status-error' : null"
+                  (dateChange)="setLastWatched($event)"
+                />
+              }
             </div>
           }
           @case ('chips') {

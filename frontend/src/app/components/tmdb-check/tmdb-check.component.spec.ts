@@ -196,6 +196,7 @@ describe('TmdbCheckComponent', () => {
         tmdbId: 949,
         tmdbGenreIds: [28, 80],
         status: 'WATCHED',
+        lastWatchedOn: '2000-01-01',
       },
     ]);
     expect(t.ctx.emitted[0]).not.toHaveProperty('hidden');
@@ -872,5 +873,88 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     await stable();
     expect(cmp().status()).toBe('WANT_TO_WATCH');
     expect(rowEl('status').querySelector('app-start-progress')).toBeNull();
+  });
+});
+
+describe('TmdbCheckComponent: Watched asks for the Last watched date', () => {
+  const t = setup();
+  const { cmp, rowEl, stable } = t;
+  const radio = (text: string) =>
+    ([...rowEl('status').querySelectorAll('[role=radio]')] as HTMLButtonElement[]).find(
+      (r) => r.textContent?.trim() === text,
+    )!;
+  const date = () => rowEl('status').querySelector('app-last-watched input') as HTMLInputElement | null;
+  async function type(value: string) {
+    date()!.value = value;
+    date()!.dispatchEvent(new Event('input'));
+    await stable();
+  }
+
+  it('shows a Last watched date only with Watched, 1 January 2000 by default, and sends it (a movie)', async () => {
+    await t.render(HEAT_PREVIEW);
+    expect(date()).toBeNull();
+    radio('Watched').click();
+    await stable();
+    expect(date()?.type).toBe('date');
+    expect(date()?.name).toBe('lastWatchedOn');
+    expect(date()?.value).toBe('2000-01-01');
+    expect(rowEl('status').querySelector('app-last-watched label')?.textContent?.trim()).toBe('Last watched');
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].status).toBe('WATCHED');
+    expect(t.ctx.emitted[0].lastWatchedOn).toBe('2000-01-01');
+    expect(t.ctx.results[0].start).toBeNull();
+    expect(t.ctx.results[0].card.lastWatched).toBe('1 January 2000');
+
+    radio('Watchlist').click();
+    await stable();
+    expect(date()).toBeNull();
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[1].lastWatchedOn).toBeUndefined();
+    expect(t.ctx.results[1].card.lastWatched).toBeUndefined();
+  });
+
+  it('sends a typed date; for a series too, and never with Watching', async () => {
+    await t.render(BREAKING_BAD_PREVIEW);
+    radio('Watched').click();
+    await stable();
+    await type('2024-03-01');
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].lastWatchedOn).toBe('2024-03-01');
+    expect(t.ctx.results[0].start).toBeNull();
+    radio('Watching').click();
+    await stable();
+    expect(date()).toBeNull();
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[1].lastWatchedOn).toBeUndefined();
+  });
+
+  it('an empty date is refused under the row until one is entered', async () => {
+    await t.render(HEAT_PREVIEW);
+    cmp().setStatus('WATCHED');
+    await stable();
+    await type('');
+    expect(cmp().submit()).toBe(false);
+    await stable();
+    const error = () => rowEl('status').querySelector('[data-error-for=status]');
+    expect(error()?.textContent?.trim()).toBe('Enter the day you last watched it.');
+    expect(date()?.getAttribute('aria-invalid')).toBe('true');
+    expect(t.ctx.emitted).toEqual([]);
+    await type('2010-05-05');
+    expect(error()).toBeNull();
+    expect(cmp().submit()).toBe(true);
+    expect(t.ctx.emitted[0].lastWatchedOn).toBe('2010-05-05');
+  });
+
+  it('a new TMDB title starts over at Watchlist and 1 January 2000', async () => {
+    await t.render(HEAT_PREVIEW);
+    cmp().setStatus('WATCHED');
+    await stable();
+    await type('2024-03-01');
+    t.ctx.fixture.componentRef.setInput('tmdb', BREAKING_BAD_PREVIEW);
+    await stable();
+    expect(cmp().status()).toBe('WANT_TO_WATCH');
+    cmp().setStatus('WATCHED');
+    await stable();
+    expect(date()?.value).toBe('2000-01-01');
   });
 });

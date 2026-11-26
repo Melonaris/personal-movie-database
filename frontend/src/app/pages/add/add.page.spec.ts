@@ -97,6 +97,25 @@ describe('AddPage', () => {
     expect(navigate).toHaveBeenCalledWith(['/entries', 'e1']);
   });
 
+  it('a movie added as Watched sends its Last watched date with the create, and nothing else', async () => {
+    await render();
+    await toPreview();
+    const check = component(TmdbCheckComponent);
+    check.setStatus('WATCHED');
+    await stable();
+    const date = el().querySelector('app-tmdb-check app-last-watched input') as HTMLInputElement;
+    expect(date.value).toBe('2000-01-01');
+    expect(check.submit()).toBe(true);
+    await stable();
+    expect(el().querySelector('app-add-preview [data-summary=lastWatched]')?.textContent).toContain('1 January 2000');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page().createChecked();
+    const create = http.expectOne('/api/entries');
+    expect(create.request.body).toMatchObject({ type: 'MOVIE', status: 'WATCHED', lastWatchedOn: '2000-01-01' });
+    create.flush(normalEntry('e1', 'Heat'));
+    http.expectNone((r) => r.url.includes('/watch-events') || r.url.includes('/watchthroughs'));
+  });
+
   describe('the Preview step (step 18.10)', () => {
     const checkPane = () => el().querySelector('section.check-step') as HTMLElement;
     const line = (key: string) => el().querySelector(`[data-summary="${key}"] dd`) as HTMLElement;
@@ -258,6 +277,22 @@ describe('AddPage', () => {
       expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
     });
 
+    it('Watched sends the Last watched date with the create; the backend logs the finished watchthrough', async () => {
+      await toSeriesCheck();
+      const check = component(TmdbCheckComponent);
+      check.setStatus('WATCHED');
+      check.setLastWatched('2019-09-09');
+      await stable();
+      expect(check.submit()).toBe(true);
+      await stable();
+      page().createChecked();
+      const create = http.expectOne('/api/entries');
+      expect(create.request.body).toMatchObject({ type: 'SERIES', status: 'WATCHED', lastWatchedOn: '2019-09-09' });
+      create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      http.expectNone((r) => r.url.includes('/watchthroughs'));
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
+    });
+
     it('sends an overwritten season and episode as typed', async () => {
       await toSeriesCheck();
       await watching('2', '5');
@@ -364,6 +399,20 @@ describe('AddPage', () => {
       create.flush(normalEntry('e1', 'Heat'));
       http.expectNone((r) => r.url.includes('/watchthroughs'));
       expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });
+    });
+
+    it('Watched shows the Last watched date (1 January 2000) and sends it with the one create', async () => {
+      await manual('SERIES', 'Breaking Bad');
+      fillTheRest();
+      expect(row('status').querySelector('app-last-watched')).toBeNull();
+      await click('[data-row=status] [data-value=WATCHED]');
+      expect((row('status').querySelector('app-last-watched input') as HTMLInputElement).value).toBe('2000-01-01');
+      await click('app-entry-form button[type=submit]');
+      const create = http.expectOne('/api/entries');
+      expect(create.request.body).toMatchObject({ type: 'SERIES', status: 'WATCHED', lastWatchedOn: '2000-01-01' });
+      create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      http.expectNone((r) => r.url.includes('/watchthroughs') || r.url.includes('/watch-events'));
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
     });
 
     it('Watching is only there for a series, and the type switch takes it away again', async () => {

@@ -17,6 +17,8 @@ export interface EntryCard {
   pill?: PillStatus;
   /** The rating as text ("8"), when known. */
   rating?: string;
+  /** The add flow's Last watched date in full ("1 January 2000"), with Watched only (the Preview's summary list). */
+  lastWatched?: string;
   /** The release date in full ("15 December 1995"). */
   releaseDate?: string;
   /** A movie's runtime ("2 h 50 min"). */
