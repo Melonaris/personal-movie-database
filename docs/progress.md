@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Next:** step 23, Entry ranking (plan.md Feature 14, build-steps.md; planned 2026-11-26). It replaces the manual rating. It starts with 23.0: the coordinator's read-only count of saved searches using `rating` on the real database, which needs the user's OK. Then 23.1 removes the rating. Step 22 (Actors page, plan.md Feature 13) is done: 22.1 to 22.8 ticked, the manual check on the demo passed (Session 82, follow-up in Session 83). Still open: one observation of 19.8 (the demo builds' bundle is 536 kB since step 22, accepted). Next features are in future-features.md (only when the user picks one).
+- **Next:** step 23, Entry ranking (plan.md Feature 14, build-steps.md; planned 2026-11-26). It replaces the manual rating. 23.0 is done (no saved search uses `rating`; 2026-11-26). Next is 23.1, removing the rating, without a saved-search migration. Step 22 (Actors page, plan.md Feature 13) is done: 22.1 to 22.8 ticked, the manual check on the demo passed (Session 82, follow-up in Session 83). Still open: one observation of 19.8 (the demo builds' bundle is 536 kB since step 22, accepted). Next features are in future-features.md (only when the user picks one).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -17,7 +17,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 Steps 1 to 22 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
 ### Step 23: Entry ranking
-- [ ] 23.0 Saved searches using `rating` counted on the real database (coordinator, with the user's OK)
+- [x] 23.0 Saved searches using `rating` counted on the real database (coordinator, with the user's OK): **0 of 0** saved searches, so 23.1 needs no saved-search migration. The real database is at V9, and 99 entries have a manual rating, which V10 will drop (the user should take a backup before the first run).
 - [ ] 23.1 Manual rating removed (V10, code, demo seed, frontend, docs)
 - [ ] 23.2 Data model V11 and the eligible-entry query
 - [ ] 23.3 Ranking service (Glicko-1, picking, score, certainty)
