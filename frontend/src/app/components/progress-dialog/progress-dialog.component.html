@@ -1,0 +1,47 @@
+<h2 mat-dialog-title class="heading">Update progress</h2>
+<form (submit)="$event.preventDefault(); save()" novalidate>
+  <mat-dialog-content>
+    <p class="summary">{{ summary() }}</p>
+    <div class="inputs" role="group" aria-label="Move to">
+      <label class="part" [attr.for]="id + '-season'">
+        <span class="part-label">Season</span>
+        <input
+          class="pmdb-input number season"
+          type="number"
+          name="season"
+          min="0"
+          step="1"
+          inputmode="numeric"
+          [id]="id + '-season'"
+          [value]="season()"
+          [attr.aria-invalid]="problem() ? 'true' : null"
+          [attr.aria-describedby]="problem() ? id + '-problem' : null"
+          (input)="season.set(text($event))"
+        />
+      </label>
+      <label class="part" [attr.for]="id + '-episode'">
+        <span class="part-label">Episode</span>
+        <input
+          class="pmdb-input number episode"
+          type="number"
+          name="episode"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          [id]="id + '-episode'"
+          [value]="episode()"
+          [attr.aria-invalid]="problem() ? 'true' : null"
+          [attr.aria-describedby]="problem() ? id + '-problem' : null"
+          (input)="episode.set(text($event))"
+        />
+      </label>
+    </div>
+    @if (problem(); as p) {
+      <p class="problem" role="alert" [id]="id + '-problem'">{{ p }}</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end" class="actions">
+    <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
+    <button mat-flat-button type="submit" class="save">Save</button>
+  </mat-dialog-actions>
+</form>

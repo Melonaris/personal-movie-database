@@ -1,8 +1,10 @@
 // A library entry as a row or a card (plan.md → Feature 9 "Library page"); tokens only. The moves are the motion
 // tokens (`none` and 0 ms under reduced motion, so only the border and the shadow change there).
 :host {
+  position: relative;
   display: block;
   min-width: 0;
+  -webkit-touch-callout: none; // the long-press opens the page's menu, not the browser's
 }
 
 :host([data-view='card']) {
@@ -39,13 +41,37 @@
   text-overflow: ellipsis;
 }
 
+// The ⋮ button of a row (a card has none): beside the link, vertically centred.
+.more {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--pmdb-amber);
+  }
+}
+
 // --- rows --------------------------------------------------------------------------------------------------------
 
 .row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px;
+  padding: 8px 48px 8px 12px; // room for the ⋮ button at the right
   border-radius: var(--pmdb-radius-card);
 
   &:hover {

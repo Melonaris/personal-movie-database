@@ -31,6 +31,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 21 | Studio and network | opus | high |
 | 22 | Actors page | opus | high |
 | 23 | Entry ranking (replaces the manual rating) | opus | high |
+| 24 | Quick actions from the library (context menu) | opus (one session, no subagents: the coordinator's brief) | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -39,6 +40,18 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 ---
 
 The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 and 23 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+
+## Step 24: Quick actions from the library (context menu)
+**Model:** opus, high · **Source:** [plan.md → Feature 15](plan.md#feature-15-quick-actions-from-the-library-step-24). Frontend only: no backend change and no new endpoint (so `HiddenModeLeakTest` needs no change).
+
+- **24.1 Utils:** `utils/quick-actions.ts` (the menu items per state, next episode and next season, the Update progress check and its wording) with specs. The "an episode must exist" check becomes one shared `progressMiss` in `utils/watch-format.ts`, which the entry page's `progressProblem` uses too (its specs stay green).
+- **24.2 Service:** `services/quick-actions.service.ts` (the calls of each action, its message and its Undo, existing endpoints only) with specs.
+- **24.3 Update progress dialog:** `components/progress-dialog` (season and episode inputs prefilled, the check, Cancel and Save) with specs.
+- **24.4 Library item:** the ⋮ button on rows, right-click and long-press on rows and cards (`menuRequested` output) with specs.
+- **24.5 Library page:** the Material menu, the actions, the snackbar with Undo, the reload and the focus, with specs.
+- **24.6 Finish:** docs (plan.md Feature 15, architecture.md, the future idea archived), the full frontend suites and the build check.
+
+**Done when:** every item of plan.md Feature 15 works from a row's ⋮ button, a right-click and a long-press (cards: right-click and long-press only), each action reloads the library and shows its message with Undo, no "viewed N times" / "finished" text or Watched pill shows, and the full frontend suites and the build check are green.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.

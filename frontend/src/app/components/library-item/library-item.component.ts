@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Entry } from '../../models/entry.model';
@@ -22,18 +33,41 @@ export type ItemProgress = Pick<
   'currentSeason' | 'currentEpisode' | 'seasonEpisodes' | 'episodesWatched' | 'totalEpisodes'
 >;
 
+/**
+ * The item asks for its context menu: where to open it (viewport coordinates: the pointer, or below the ⋮ button or
+ * the link) and from what, so the page can put the focus back there.
+ */
+export interface LibraryMenuRequest {
+  x: number;
+  y: number;
+  /** The ⋮ button of a row, or the link itself (right-click, long-press, the menu key, Shift+F10). */
+  source: 'button' | 'row';
+}
+
+/** How long a touch has to rest on an item before its menu opens. */
+export const LONG_PRESS_MS = 500;
+/** How far a touch may move and still count as a long-press. */
+const LONG_PRESS_SLOP_PX = 10;
+/** A second request this soon after the first is the same gesture (a long-press also fires `contextmenu`). */
+const REPEAT_MS = 600;
+
 let nextId = 0;
 
 /**
  * One entry of the library (plan.md → Feature 9 "Library page"), a link to its page: poster, title (one line, the full
  * title in a tooltip only when it is cut, also on keyboard focus), the item badge after it, the ranking score (step
- * 23.8: where the rating badge was; "Unranked", or nothing without watch history), type and year, the status pill
- * (Watchlist and Watching; none for Watched) and, for a series being watched, the episode and the progress bar. The link's accessible name is the title; the rest is its description. Inputs only.
+ * 23.8: where the rating badge was; "Unranked", or nothing without watch history), type and year,
+ * the status pill (Watchlist and Watching; none for Watched) and, for a series being watched, the episode and the
+ * progress bar. The link's accessible name is the title; the rest is its description. A row has a ⋮ button
+ * "Actions for <title>"; rows and cards ask for the page's context menu (`menuRequested`) on a right-click, a touch
+ * long-press (about 500 ms; the click that follows doesn't open the entry) and the menu key or Shift+F10 on the link
+ * (plan.md → Feature 15). Inputs and outputs only.
  */
 @Component({
   selector: 'app-library-item',
   imports: [
     RouterLink,
+    MatIconModule,
     MatTooltipModule,
     ClippedTextComponent,
     ItemBadgeComponent,
@@ -45,13 +79,25 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './library-item.component.html',
   styleUrl: './library-item.component.scss',
-  host: { '[attr.data-view]': 'view()' },
+  host: {
+    '[attr.data-view]': 'view()',
+    '(contextmenu)': 'onContextMenu($event)',
+    '(pointerdown)': 'onPointerDown($event)',
+    '(pointermove)': 'onPointerMove($event)',
+    '(pointerup)': 'cancelPress()',
+    '(pointercancel)': 'cancelPress()',
+    '(pointerleave)': 'cancelPress()',
+  },
 })
 export class LibraryItemComponent {
   readonly entry = input.required<Entry>();
   readonly view = input<LibraryItemView>('row');
   /** The progress of the running watchthrough of a series being watched, when the list has it. */
   readonly progress = input<ItemProgress | null | undefined>(null);
+  /** The page's context menu is open for this entry (the ⋮ button's `aria-expanded`). */
+  readonly menuOpen = input(false);
+  /** The item asks for its context menu. */
+  readonly menuRequested = output<LibraryMenuRequest>();
 
   /** Whether the title is cut (then the link carries the tooltip). */
   protected readonly cut = signal(false);
@@ -103,4 +149,101 @@ export class LibraryItemComponent {
     if (this.ranked()) ids.push(this.ids.score);
     return ids.join(' ');
   });
+  protected readonly actionsLabel = computed(() => `Actions for ${this.entry().title}`);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private pressTimer: ReturnType<typeof setTimeout> | undefined;
+  private pressStart: { x: number; y: number } | null = null;
+  /** A long-press opened the menu: the click it ends with must not open the entry. */
+  private swallowClick = false;
+  private lastRequest = 0;
+
+  constructor() {
+    // capture phase: before the router link's own click handler
+    const onClick = (event: MouseEvent) => {
+      if (!this.swallowClick) return;
+      this.swallowClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    this.host.nativeElement.addEventListener('click', onClick, true);
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.pressTimer);
+      this.host.nativeElement.removeEventListener('click', onClick, true);
+    });
+  }
+
+  /** The ⋮ button: the menu opens below it. */
+  protected openFromButton(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.request({ x: rect.left, y: rect.bottom, source: 'button' });
+  }
+
+  /**
+   * A right-click opens the menu at the pointer; a keyboard's `contextmenu` (no position) below the link. A touch
+   * long-press can fire it before the press timer: the gesture is handled then, so the timer stops, and the click it
+   * ends with doesn't open the entry either.
+   */
+  protected onContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    if (this.pressStart) this.swallowClick = true;
+    this.cancelPress();
+    if (this.isRepeat()) return;
+    if (event.clientX === 0 && event.clientY === 0) {
+      this.requestBelowLink();
+      return;
+    }
+    this.request({ x: event.clientX, y: event.clientY, source: 'row' });
+  }
+
+  /** The menu key or Shift+F10 on the focused link. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      event.preventDefault();
+      this.requestBelowLink();
+    }
+  }
+
+  protected onPointerDown(event: PointerEvent): void {
+    // a new gesture: a long-press that ended without a click leaves nothing to swallow
+    this.swallowClick = false;
+    if (event.pointerType !== 'touch') return;
+    this.cancelPress();
+    this.pressStart = { x: event.clientX, y: event.clientY };
+    this.pressTimer = setTimeout(() => {
+      const at = this.pressStart;
+      this.pressStart = null;
+      if (!at) return;
+      this.swallowClick = true;
+      if (this.isRepeat()) return;
+      this.request({ x: at.x, y: at.y, source: 'row' });
+    }, LONG_PRESS_MS);
+  }
+
+  protected onPointerMove(event: PointerEvent): void {
+    const at = this.pressStart;
+    if (at && Math.hypot(event.clientX - at.x, event.clientY - at.y) > LONG_PRESS_SLOP_PX) this.cancelPress();
+  }
+
+  protected cancelPress(): void {
+    clearTimeout(this.pressTimer);
+    this.pressStart = null;
+  }
+
+  private requestBelowLink(): void {
+    const link = this.host.nativeElement.querySelector('.entry-row');
+    const rect = (link ?? this.host.nativeElement).getBoundingClientRect();
+    this.request({ x: rect.left, y: rect.bottom, source: 'row' });
+  }
+
+  private isRepeat(): boolean {
+    return Date.now() - this.lastRequest < REPEAT_MS;
+  }
+
+  private request(request: LibraryMenuRequest): void {
+    this.lastRequest = Date.now();
+    this.menuRequested.emit(request);
+  }
 }

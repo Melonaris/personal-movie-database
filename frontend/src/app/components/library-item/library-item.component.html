@@ -9,6 +9,7 @@
   [attr.aria-describedby]="describedBy()"
   [matTooltip]="e.title"
   [matTooltipDisabled]="!cut()"
+  (keydown)="onKeydown($event)"
 >
   @if (view() === 'card') {
     <div class="cover">
@@ -69,3 +70,15 @@
     </div>
   }
 </a>
+@if (view() === 'row') {
+  <button
+    type="button"
+    class="more"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="menuOpen()"
+    [attr.aria-label]="actionsLabel()"
+    (click)="openFromButton($event)"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">more_vert</mat-icon>
+  </button>
+}

@@ -128,6 +128,8 @@
               [entry]="e"
               [view]="state().view === 'cards' ? 'card' : 'row'"
               [progress]="progress().get(e.id)"
+              [menuOpen]="menuIsOpen() && menuEntry()?.id === e.id"
+              (menuRequested)="openMenu(e, $event)"
             />
           </li>
         }
@@ -144,3 +146,25 @@
   [pageSizeOptions]="[25, 50, 100]"
   (page)="onPage($event)"
 />
+
+<!-- The entries' context menu: the anchor is placed at the pointer, or below the ⋮ button or the entry, before the menu opens. -->
+<span
+  class="menu-anchor"
+  aria-hidden="true"
+  [style.left.px]="menuAt().x"
+  [style.top.px]="menuAt().y"
+  [matMenuTriggerFor]="actions"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="menuIsOpen.set(true)"
+  (menuClosed)="menuClosed()"
+></span>
+<mat-menu #actions="matMenu" class="library-menu" [overlapTrigger]="false" [aria-label]="menuLabel()">
+  @for (a of menuActions(); track a.id) {
+    <button mat-menu-item type="button" class="menu-action" [attr.data-action]="a.id" (click)="run(a)">
+      @if (a.icon) {
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ a.icon }}</mat-icon>
+      }
+      <span class="menu-label">{{ a.label }}</span>
+    </button>
+  }
+</mat-menu>

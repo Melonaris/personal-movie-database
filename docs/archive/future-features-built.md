@@ -72,3 +72,12 @@ A `/people` page in the nav: browse and search all actors by name, each row link
 **Built (plan.md → Feature 13 and Feature 5 D3, 2026-11-26):** the Actors page's picture dialog (`picture-dialog`, using `picture-editor`) offers TMDB's photo (greyscale preview) or your own URL, like the entry page's cast and the person page. Since 2026-11-26 TMDB profile photos are also stored and previewed for cast members TMDB flags adult.
 
 The idea was: the TMDB picture suggestion is also offered when browsing actors (the Actors page and the actor's own page), not only in the add flow.
+
+## 8. Quick actions from the library (context menu) — built in step 24
+**Built as plan.md → Feature 15 (step 24, 2026-11-26), which replaces this sketch where they differ:** right-click, long-press and a ⋮ button on rows (cards: right-click and long-press only) open a menu per state: Mark as watched / Add a viewing (movies), Mark as watched (series on the watchlist), Mark as watched / Next episode / Next season / Update progress (series being watched), Start watching (watched series); every action reloads the library and shows a message with Undo.
+
+The original sketch:
+- A series that is being watched gets **Update progress**: a small dialog with the season and episode inputs (the same check as the detail page progress, so an episode must exist) and two shortcut buttons: **Next episode** (one episode on) and **First episode of next season**.
+- A movie gets **Mark as watched**, a quick button that logs a viewing for today (a watch event, the same as the detail page "Log a viewing" without the note).
+- A series gets **Finished watching**, a quick button that finishes the series watchthrough (status Watched, the watchthrough marked finished). It does not log a movie-style viewing.
+- The menu is a context menu on the library rows and cards (a long press on touch, where there is no right-click).
