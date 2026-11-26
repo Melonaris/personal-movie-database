@@ -10,6 +10,8 @@ import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.TmdbWireMockConfiguration;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -179,6 +181,95 @@ class ActorPictureTaskTest {
 		assertThat(marked(hidden)).isTrue();
 		assertThat(unmark(full, hidden).getStatus()).isEqualTo(204);
 		assertThat(marked(hidden)).isFalse();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// The task list (25.2)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private JsonNode tasks(Cookie session, String query) throws Exception {
+		return ok(api.get(session, "/api/people/picture-tasks" + (query.isEmpty() ? "" : "?" + query)));
+	}
+
+	private static List<String> names(JsonNode page) {
+		List<String> names = new ArrayList<>();
+		page.get("items").forEach(i -> names.add(i.at("/person/name").asString()));
+		return names;
+	}
+
+	@Test
+	void anActorWithALiveRoleNoPictureAndNoMarkIsATask() throws Exception {
+		UUID heat = api.createId(normal, movie("Heat"));
+		UUID ronin = api.createId(normal, movie("Ronin"));
+		UUID bob = person("bob", null, false);
+		UUID ann = person("Ann", null, false);
+		role(heat, bob);
+		role(ronin, bob);
+		role(heat, bob);
+		role(heat, ann);
+		role(heat, person("Pictured", "https://example.org/a.jpg", false));
+		UUID marked = person("Marked", null, false);
+		role(heat, marked);
+		jdbc.update("update person set picture_unknown = true where id = ?", marked);
+		// no role at all, and only a role on a trashed entry: no task in either mode
+		person("Roleless", null, false);
+		UUID trashed = api.createId(normal, movie("Trashed"));
+		role(trashed, person("Only trashed", null, false));
+		assertThat(api.delete(normal, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+
+		for (Cookie session : new Cookie[] { normal, full }) {
+			JsonNode page = tasks(session, "");
+			assertThat(names(page)).containsExactly("Ann", "bob");
+			assertThat(page.get("total").asInt()).isEqualTo(2);
+			assertThat(page.get("page").asInt()).isZero();
+			assertThat(page.get("size").asInt()).isEqualTo(10);
+			assertThat(page.at("/items/1/entryCount").asInt()).as("two roles on Heat count once").isEqualTo(2);
+			assertThat(page.at("/items/1/person/id").asString()).isEqualTo(bob.toString());
+		}
+		assertThat(tasks(normal, "").at("/items/0/person").has("hidden")).isFalse();
+		assertThat(tasks(full, "").at("/items/0/person/hidden").asBoolean()).isFalse();
+
+		// Leave empty: the actor leaves the list; clearing the mark brings it back
+		assertThat(mark(normal, ann).getStatus()).isEqualTo(204);
+		assertThat(names(tasks(normal, ""))).containsExactly("bob");
+		assertThat(unmark(normal, ann).getStatus()).isEqualTo(204);
+		assertThat(names(tasks(normal, ""))).containsExactly("Ann", "bob");
+		// Assign a picture: the actor leaves the list; removing it brings it back
+		assertThat(api.send(normal, HttpMethod.PUT, "/api/people/" + bob + "/picture",
+				"{\"pictureUrl\":\"https://example.org/b.jpg\"}").getStatus()).isEqualTo(200);
+		assertThat(names(tasks(normal, ""))).containsExactly("Ann");
+		assertThat(api.delete(normal, "/api/people/" + bob + "/picture").getStatus()).isEqualTo(204);
+		assertThat(names(tasks(normal, ""))).containsExactly("Ann", "bob");
+	}
+
+	@Test
+	void tasksAreSortedByNameIgnoringCaseThenIdAndPaged() throws Exception {
+		UUID heat = api.createId(normal, movie("Heat"));
+		UUID alice1 = person("Alice", null, false);
+		UUID alice2 = person("alice", null, false);
+		role(heat, alice1);
+		role(heat, alice2);
+		for (int i = 0; i < 12; i++) {
+			role(heat, person("Actor %02d".formatted(i), null, false));
+		}
+		List<String> alices = new ArrayList<>(List.of(alice1.toString(), alice2.toString()));
+		alices.sort(null);
+
+		JsonNode first = tasks(normal, "");
+		assertThat(first.get("items")).hasSize(10);
+		assertThat(first.get("total").asInt()).isEqualTo(14);
+		assertThat(first.at("/items/0/person/name").asString()).isEqualTo("Actor 00");
+		JsonNode second = tasks(normal, "page=1");
+		assertThat(names(second)).hasSize(4).startsWith("Actor 10", "Actor 11");
+		// the two Alices by id
+		assertThat(List.of(second.at("/items/2/person/id").asString(), second.at("/items/3/person/id").asString()))
+			.isEqualTo(alices);
+		assertThat(tasks(normal, "size=1").get("items")).hasSize(1);
+		assertThat(tasks(normal, "size=1").get("total").asInt()).isEqualTo(14);
+		assertThat(tasks(normal, "size=0").get("size").asInt()).isEqualTo(1);
+		assertThat(tasks(normal, "size=5000").get("size").asInt()).isEqualTo(200);
+		assertThat(tasks(normal, "page=-3").get("page").asInt()).isZero();
+		assertThat(tasks(normal, "page=99").get("items")).isEmpty();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

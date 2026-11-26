@@ -295,7 +295,7 @@ class HiddenModeLeakTest {
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
 				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
-				"/api/ranking/round", "/api/ranking/status");
+				"/api/ranking/round", "/api/ranking/status", "/api/people/picture-tasks");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -1361,6 +1361,53 @@ class HiddenModeLeakTest {
 		var everything = read(api.get(full, "/api/people/browse?sort=entries"));
 		assertThat(everything.get("items").get(0).at("/person/id").asString()).isEqualTo(kilmer.toString());
 		assertThat(everything.get("items").get(1).at("/person/id").asString()).isEqualTo(sizemore.toString());
+	}
+
+	/**
+	 * Step 25 (Feature 16 → Hidden mode): the actor picture tasks never list or count a hidden actor, or one only hidden
+	 * or trashed entries use (all three seeded without a picture), have no {@code hidden} property in normal mode, and
+	 * count only the listed actors in {@code total} (the Tasks badge). Full mode lists the hidden actor with
+	 * {@code hidden} and the one only hidden entries use, never the one only trashed entries use.
+	 */
+	@Test
+	void theActorPictureTasksListAndCountOnlyWhatNormalModeCanSee() throws Exception {
+		jdbc.update("update person set picture_url = null where id = ?", onlyOnHiddenActor);
+		UUID actor = person(5576, "Val Kilmer", false, null);
+		role(visibleMovie, actor, "Chris");
+		role(hiddenMovie, actor, SECRET + " role of a visible actor");
+		role(visibleTrashed, actor, SECRET + " trashed role");
+
+		for (String query : List.of("", "?size=1", "?page=0&size=200", "?hidden=true")) {
+			MockHttpServletResponse r = api.get(normal, "/api/people/picture-tasks" + query);
+			assertNoTrace("picture tasks " + query, r);
+			assertThat(r.getStatus()).as(query).isEqualTo(200);
+			var page = read(r);
+			assertThat(page.get("total").asInt()).as(query).isEqualTo(1);
+			var item = page.get("items").get(0);
+			assertThat(item.at("/person/id").asString()).isEqualTo(actor.toString());
+			assertThat(item.get("entryCount").asInt()).as("the hidden and the trashed entry don't count").isEqualTo(1);
+			assertThat(item.get("person").has("hidden")).isFalse();
+		}
+		assertThat(read(api.get(normal, "/api/people/picture-tasks?page=1&size=1")).get("items")).isEmpty();
+
+		// a full-mode mark on a hidden actor changes nothing normal mode sees
+		var before = EntryApi.whole(api.get(normal, "/api/people/picture-tasks"));
+		assertThat(api.send(full, HttpMethod.PUT, "/api/people/" + hiddenActor + "/picture-unknown", null).getStatus())
+			.isEqualTo(204);
+		assertThat(EntryApi.whole(api.get(normal, "/api/people/picture-tasks"))).isEqualTo(before);
+		assertThat(api.delete(full, "/api/people/" + hiddenActor + "/picture-unknown").getStatus()).isEqualTo(204);
+
+		// full mode: the hidden actor (marked hidden) and the one only on the hidden movie too, never the trashed one
+		var everything = read(api.get(full, "/api/people/picture-tasks"));
+		assertThat(everything.get("total").asInt()).isEqualTo(3);
+		assertThat(everything.toString()).doesNotContain("only-trashed-actor");
+		for (var item : everything.get("items")) {
+			String id = item.at("/person/id").asString();
+			assertThat(item.at("/person/hidden").asBoolean()).as(id).isEqualTo(id.equals(hiddenActor.toString()));
+			if (id.equals(actor.toString())) {
+				assertThat(item.get("entryCount").asInt()).isEqualTo(2);
+			}
+		}
 	}
 
 	@Test

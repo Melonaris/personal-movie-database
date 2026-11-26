@@ -13,6 +13,7 @@ import com.pmdb.controller.dto.cast.PersonListItemView;
 import com.pmdb.controller.dto.cast.PersonResponse;
 import com.pmdb.controller.dto.cast.PersonUpdateRequest;
 import com.pmdb.controller.dto.cast.PersonView;
+import com.pmdb.controller.dto.cast.PictureTaskResponse;
 import com.pmdb.controller.dto.entry.EntryView;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.BrowsedPerson;
@@ -20,6 +21,7 @@ import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.NewRole;
 import com.pmdb.model.PersonBrowseQuery;
 import com.pmdb.model.PersonEntries;
+import com.pmdb.model.PictureTask;
 import com.pmdb.model.RoleChange;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
@@ -111,6 +113,13 @@ public interface CastMapper {
 		return ctx.fullAccess()
 				? new FullPersonListItemResponse(person, item.entryCount(), latestEntry, item.hasHiddenEntries())
 				: new PersonListItemResponse(person, item.entryCount(), latestEntry);
+	}
+
+	/** One page of the actor picture tasks (step 25) in the session's shape. */
+	default PageResponse<PictureTaskResponse> toPictureTaskPage(SessionContext ctx, Page<PictureTask> page) {
+		return new PageResponse<>(
+				page.getContent().stream().map(t -> new PictureTaskResponse(toView(ctx, t.person()), t.entryCount())).toList(),
+				page.getTotalElements(), page.getNumber(), page.getSize());
 	}
 
 	/** A role added by hand (decision D4); an absent {@code voice} is false. */

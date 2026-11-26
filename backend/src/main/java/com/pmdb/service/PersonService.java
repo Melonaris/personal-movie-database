@@ -3,9 +3,11 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.BrowsedPerson;
+import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.PersonBrowseQuery;
 import com.pmdb.model.PersonEntries;
+import com.pmdb.model.PictureTask;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
@@ -149,6 +151,18 @@ public class PersonService {
 		return Comparator.comparing(releaseDate, Comparator.nullsLast(Comparator.<LocalDate>reverseOrder()))
 			.thenComparing(title, String.CASE_INSENSITIVE_ORDER)
 			.thenComparing(id);
+	}
+
+	/**
+	 * One page of the actor picture tasks (step 25, plan.md → Feature 16): the actors with a role on a live entry the
+	 * session can see, without a picture and without the unknown mark, by name ignoring case then id. In normal mode a
+	 * hidden actor, or one only hidden or trashed entries use, is neither listed nor counted. {@code page} below 0 is 0,
+	 * {@code size} is clamped to 1 … {@link EntryListQuery#MAX_SIZE}.
+	 */
+	@Transactional(readOnly = true)
+	public Page<PictureTask> pictureTasks(SessionContext ctx, int page, int size) {
+		return people.pictureTasks(ctx, Math.max(0, page), Math.clamp(size, 1, EntryListQuery.MAX_SIZE))
+			.map(c -> new PictureTask(c.person(), c.entryCount()));
 	}
 
 	/** Actors the session can see whose name contains {@code q} (the actor suggestions, decision D2), by name. */
