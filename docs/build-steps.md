@@ -40,31 +40,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 and 23 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
-
-## Step 24: Quick actions from the library (context menu)
-**Model:** opus, high · **Source:** [plan.md → Feature 15](plan.md#feature-15-quick-actions-from-the-library-step-24). Frontend only: no backend change and no new endpoint (so `HiddenModeLeakTest` needs no change).
-
-- **24.1 Utils:** `utils/quick-actions.ts` (the menu items per state, next episode and next season, the Update progress check and its wording) with specs. The "an episode must exist" check becomes one shared `progressMiss` in `utils/watch-format.ts`, which the entry page's `progressProblem` uses too (its specs stay green).
-- **24.2 Service:** `services/quick-actions.service.ts` (the calls of each action, its message and its Undo, existing endpoints only) with specs.
-- **24.3 Update progress dialog:** `components/progress-dialog` (season and episode inputs prefilled, the check, Cancel and Save) with specs.
-- **24.4 Library item:** the ⋮ button on rows, right-click and long-press on rows and cards (`menuRequested` output) with specs.
-- **24.5 Library page:** the Material menu, the actions, the snackbar with Undo, the reload and the focus, with specs.
-- **24.6 Finish:** docs (plan.md Feature 15, architecture.md, the future idea archived), the full frontend suites and the build check.
-
-**Done when:** every item of plan.md Feature 15 works from a row's ⋮ button, a right-click and a long-press (cards: right-click and long-press only), each action reloads the library and shows its message with Undo, no "viewed N times" / "finished" text or Watched pill shows, and the full frontend suites and the build check are green.
-
-## Step 25: Actor picture tasks
-**Model:** opus, high · **Source:** [plan.md → Feature 16](plan.md#feature-16-actor-picture-tasks-step-25). **Status: approved by the user 2026-11-26, built (25.1 to 25.6 done).** Backend and frontend; migration V12, export file version 8.
-
-- **25.1 Data and answers (backend):** V13 (originally V12; renumbered when merged after main's V12) (`person.picture_unknown`, its CHECK), `PersonService` clears the mark when a picture is set, `PUT` / `DELETE /api/people/{id}/picture-unknown`, export version 8 and import (a version 7 file still imports) with tests, including the CHECK backstop and the bare 404 of a hidden actor in normal mode.
-- **25.2 Task list (backend):** `PersonAggregates` page and count, `GET /api/people/picture-tasks` with its normal-mode leak tests (hidden, only-hidden-entries and only-trashed actors seeded; full mode lists the hidden one), `HiddenModeLeakTest` discovery and `WRITE_ENDPOINT_TESTS` entries.
-- **25.3 Service (frontend):** `services/people.service.ts` gets the list and the two mark calls, with specs.
-- **25.4 Section (frontend):** `components/actor-picture-tasks/` (inputs and outputs), its place on the Tasks page below the entry inbox, Assign a picture (the Feature 13 dialog), Leave empty with Undo, paging and the empty state, with specs.
-- **25.5 Badge and marks:** the Tasks badge and the summary line count both kinds; the full build's person-mark on hidden actors in the section; the architecture and build checks.
-- **25.6 Finish:** demo seed (a few actors without pictures), docs (plan.md Feature 16 as built, architecture.md, the future idea archived), full backend and frontend suites, demo check.
-
-**Done when:** an actor with a live role, no picture and no mark is listed on the Tasks page and answered by Assign a picture or Leave empty (with Undo); a normal session never lists, counts or marks a hidden actor or one only hidden or trashed entries use; full suites, the leak tests and the build checks are green.
+The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24 and 25 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
