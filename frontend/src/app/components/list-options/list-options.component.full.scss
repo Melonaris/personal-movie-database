@@ -1,0 +1,10 @@
+// The chip's look is the global `.pmdb-chip` (styles.scss), like the Actors and Genres pages' Only hidden.
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.chip-icon {
+  width: 18px;
+  height: 18px;
+}

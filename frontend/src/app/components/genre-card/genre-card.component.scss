@@ -41,7 +41,10 @@
   height: 100%;
   min-width: 0;
   padding: 8px 40px 8px 12px;
-  border-radius: inherit;
+  // Inside the card's 1px border; clips the full build's shade to the rounded corners (its own `inherit` would come
+  // from the mark's host, which has no radius).
+  border-radius: calc(var(--pmdb-radius-card) - 1px);
+  overflow: hidden;
   color: var(--pmdb-text);
   text-decoration: none;
 
