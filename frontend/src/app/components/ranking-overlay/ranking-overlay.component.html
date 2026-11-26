@@ -1,0 +1,158 @@
+<div class="head">
+  <h2 mat-dialog-title class="heading">{{ heading }}</h2>
+  <button mat-icon-button type="button" class="close" aria-label="Close" (click)="close()">
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
+</div>
+@if (progress(); as p) {
+  <p class="progress">{{ p }}</p>
+}
+
+<mat-dialog-content class="content">
+  @if (pause()) {
+    <div class="break">
+      <p class="break-text">Time for a short break? Judging gets harder in long sessions.</p>
+      <div class="break-actions">
+        <button mat-button type="button" class="stop" (click)="close()">Stop</button>
+        <button mat-flat-button type="button" class="continue" (click)="continued.emit()">
+          Continue
+        </button>
+      </div>
+    </div>
+  } @else if (round()) {
+    <p class="hint" [id]="ids.hint">
+      Best first: click the entries in order, or drag them onto the places. Drop onto a taken place,
+      or use =, for a tie.
+    </p>
+    <p class="sr-only" [id]="ids.keys">
+      Enter places or takes out, the arrow keys move, T ties with the place above.
+    </p>
+    @if (notice(); as n) {
+      <p class="notice" role="status">{{ n }}</p>
+    }
+    <div class="board" cdkDropListGroup [class.busy]="busy()">
+      <section class="pool" aria-label="Entries without a place">
+        <div
+          class="list pool-list"
+          cdkDropList
+          cdkDropListSortingDisabled
+          [cdkDropListData]="poolId"
+          (cdkDropListDropped)="dropped($event)"
+        >
+          @for (e of pool(); track e.id) {
+            <div
+              class="card"
+              cdkDrag
+              [cdkDragData]="e.id"
+              [cdkDragStartDelay]="{ touch: 150, mouse: 0 }"
+              (cdkDragEnded)="dragEnded()"
+            >
+              <button
+                type="button"
+                class="pick"
+                [attr.data-entry]="e.id"
+                [attr.aria-label]="label(e)"
+                [attr.aria-describedby]="ids.keys"
+                (click)="pick(e.id)"
+                (keydown)="key($event, e.id)"
+              >
+                <app-poster size="thumb" [path]="e.posterPath" [title]="e.title" />
+                <span class="text">
+                  <span class="title">{{ e.title }}</span>
+                  <span class="meta">{{ meta(e) }}</span>
+                </span>
+              </button>
+            </div>
+          } @empty {
+            <p class="all-placed">All placed</p>
+          }
+        </div>
+      </section>
+      <ol class="places" aria-label="Places, best first">
+        @for (row of rows(); track row.index) {
+          <li class="slot" [class.filled]="row.entries.length > 0">
+            <span class="place" aria-hidden="true">{{ row.place ?? '' }}</span>
+            <div
+              class="list slot-list"
+              cdkDropList
+              cdkDropListSortingDisabled
+              cdkDropListOrientation="horizontal"
+              [cdkDropListData]="row.index"
+              (cdkDropListDropped)="dropped($event)"
+            >
+              @for (e of row.entries; track e.id) {
+                <div
+                  class="card placed"
+                  cdkDrag
+                  [cdkDragData]="e.id"
+                  [cdkDragStartDelay]="{ touch: 150, mouse: 0 }"
+                  (cdkDragEnded)="dragEnded()"
+                >
+                  <button
+                    type="button"
+                    class="pick"
+                    [attr.data-entry]="e.id"
+                    [attr.aria-label]="label(e)"
+                    [attr.aria-describedby]="ids.keys"
+                    (click)="pick(e.id)"
+                    (keydown)="key($event, e.id)"
+                  >
+                    <app-poster size="thumb" [path]="e.posterPath" [title]="e.title" />
+                    <span class="text">
+                      <span class="title">{{ e.title }}</span>
+                      <span class="meta">{{ meta(e) }}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="tie"
+                    title="Same place as previous"
+                    [attr.data-entry]="e.id"
+                    [attr.aria-label]="'Same place as previous: ' + e.title"
+                    [attr.aria-pressed]="tied(e.id)"
+                    [disabled]="!canTie(e.id)"
+                    (click)="tie(e.id)"
+                  >
+                    =
+                  </button>
+                </div>
+              } @empty {
+                <span class="drop-hint">Drop here</span>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+  } @else if (error()) {
+    <div class="failed">
+      <p class="error" role="alert">{{ error() }}</p>
+      <button mat-stroked-button type="button" class="retry" (click)="retry.emit()">
+        Try again
+      </button>
+    </div>
+  } @else {
+    <p class="loading" role="status">Picking a round…</p>
+  }
+</mat-dialog-content>
+
+@if (!pause() && round()) {
+  @if (error(); as err) {
+    <p class="error submit-error" role="alert">{{ err }}</p>
+  }
+  <mat-dialog-actions class="actions">
+    @if (later()) {
+      <button mat-button type="button" class="later" (click)="close()">Later</button>
+    }
+    <button
+      mat-flat-button
+      type="button"
+      class="submit"
+      [disabled]="!complete() || busy()"
+      (click)="submit()"
+    >
+      Submit
+    </button>
+  </mat-dialog-actions>
+}

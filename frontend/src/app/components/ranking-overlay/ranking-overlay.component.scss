@@ -1,0 +1,260 @@
+// The ranking overlay (step 23.7): entries without a place beside (below at phone width) the five places, best first.
+// Tokens only; the focus ring is the app's (`--pmdb-focus-ring`).
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 0 0;
+}
+.heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+// Its own line under the heading, so "Rounds this session: 12" fits beside nothing at 375 px.
+.progress {
+  margin: 0;
+  padding: 0 24px 8px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-label-large);
+}
+.close {
+  flex: none;
+}
+
+.hint {
+  margin: 0 0 12px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+}
+.notice {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--pmdb-note-duplicate-border);
+  border-radius: var(--pmdb-radius-dense);
+  background: var(--pmdb-note-duplicate-bg);
+  color: var(--pmdb-note-duplicate-text);
+  font: var(--mat-sys-body-medium);
+}
+.error {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}
+.submit-error {
+  padding: 0 24px;
+}
+.loading {
+  margin: 24px 0;
+  color: var(--pmdb-text-secondary);
+}
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 16px;
+  align-items: start;
+}
+.board.busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.list {
+  display: flex;
+  gap: 8px;
+  min-height: 56px;
+}
+.pool-list {
+  flex-direction: column;
+  padding: 8px;
+  border: 1px dashed var(--pmdb-border);
+  border-radius: var(--pmdb-radius-card);
+}
+.all-placed {
+  margin: auto;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-medium);
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slot {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.place {
+  flex: none;
+  width: 24px;
+  align-self: center;
+  color: var(--pmdb-amber);
+  font: var(--mat-sys-title-medium);
+  text-align: center;
+}
+.slot-list {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 4px;
+  border: 1px dashed var(--pmdb-border);
+  border-radius: var(--pmdb-radius-card);
+  transition: border-color var(--pmdb-motion-fast) linear;
+}
+.slot.filled .slot-list {
+  border-style: solid;
+  border-color: var(--pmdb-hairline);
+}
+.slot-list.cdk-drop-list-receiving,
+.pool-list.cdk-drop-list-receiving {
+  border-color: var(--pmdb-amber);
+}
+// Tied entries side by side, wrapping at phone width.
+.slot-list .card {
+  flex: 1 1 150px;
+}
+.drop-hint {
+  align-self: center;
+  padding: 0 8px;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+}
+
+// One entry: the button that places it (click, Enter) and, once placed, "same place as previous".
+.card {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  min-width: 0;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-dense);
+  background: var(--pmdb-control);
+  cursor: grab;
+  touch-action: manipulation;
+}
+.card:hover {
+  border-color: var(--pmdb-border-warm);
+}
+.pick {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: var(--pmdb-radius-dense);
+  background: none;
+  color: var(--pmdb-text);
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+.pick:focus-visible,
+.tie:focus-visible {
+  outline: none;
+  box-shadow: var(--pmdb-focus-ring);
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.title {
+  overflow: hidden;
+  color: var(--pmdb-text-title);
+  font: var(--mat-sys-body-medium);
+  font-weight: var(--pmdb-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+}
+.tie {
+  flex: none;
+  width: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--pmdb-hairline);
+  border-radius: 0 var(--pmdb-radius-dense) var(--pmdb-radius-dense) 0;
+  background: none;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-title-medium);
+  cursor: pointer;
+}
+.tie:hover:not(:disabled) {
+  color: var(--pmdb-amber);
+}
+.tie[aria-pressed='true'] {
+  background: var(--pmdb-mark-bg);
+  color: var(--pmdb-amber);
+}
+.tie:disabled {
+  color: var(--pmdb-text-placeholder);
+  cursor: default;
+}
+
+// The CDK's drag preview (moved to the body) and the spot it left.
+.card.cdk-drag-preview {
+  box-shadow: var(--pmdb-card-hover-shadow);
+  cursor: grabbing;
+}
+.card.cdk-drag-placeholder {
+  opacity: 0.3;
+}
+
+.break {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 16px 0;
+}
+.break-text {
+  margin: 0;
+  color: var(--pmdb-text);
+  font: var(--mat-sys-body-large);
+}
+.break-actions,
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+// Phone width: the dialog is full screen (styles.scss, `ranking-dialog`), so the round fills it instead of
+// Material's 65 % of the height.
+@media (max-width: 599px) {
+  .content {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .slot-list .card {
+    flex-basis: 130px;
+  }
+}
