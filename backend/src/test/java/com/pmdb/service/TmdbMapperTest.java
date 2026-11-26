@@ -212,11 +212,11 @@ class TmdbMapperTest {
 		assertThat(bb).extracting(CastMember::order).isSortedAccordingTo(Comparator.naturalOrder());
 	}
 
-	/** Decision D3: TMDB's profile photo is read, but never for a cast member TMDB flags adult. */
+	/** Decision D3: TMDB's profile photo is read for every cast member, also one TMDB flags adult. */
 	@Test
-	void aCastMemberTmdbFlagsAdultHasNoProfilePath() {
+	void aCastMemberTmdbFlagsAdultKeepsItsProfilePath() {
 		List<CastMember> bb = mapper.series(client.series(false, 1396)).cast();
-		assertThat(member(bb, "Eric Price").profilePath()).isNull();
+		assertThat(member(bb, "Eric Price").profilePath()).isEqualTo("/ubz1x3b3osigzaaitLuGnofDE.jpg");
 		assertThat(member(bb, "Bryan Cranston").profilePath()).isEqualTo("/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg");
 	}
 
@@ -237,7 +237,7 @@ class TmdbMapperTest {
 		assertThat(cast).extracting(CastMember::name).containsExactly("Only voice", "Adult", "Later");
 		assertThat(cast.getFirst().roles()).containsExactly(new Role(null, true, null));
 		assertThat(cast.getFirst().profilePath()).isEqualTo("/ok.jpg");
-		assertThat(cast.get(1).profilePath()).isNull();
+		assertThat(cast.get(1).profilePath()).isEqualTo("/adult.jpg");
 		assertThat(cast.get(2).roles()).containsExactly(new Role(null, false, null));
 		assertThat(cast.get(2).profilePath()).as("not a path the schema accepts").isNull();
 		assertThat(mapper.movie(new TmdbMovie(5, "x", null, null, null, null, null, null, null, null,

@@ -51,7 +51,7 @@ export interface TmdbRole {
 
 /**
  * One actor of TMDB's cast with its roles (the first 20 by billing order). `profilePath` (step 18, U9): TMDB's photo
- * path, absent when TMDB has none or flags the actor adult.
+ * path, absent when TMDB has none.
  */
 export interface TmdbCastMember {
   tmdbPersonId: number;

@@ -227,12 +227,12 @@ class CastTest {
 
 	/**
 	 * Step 18 (decision U9): the preview's and the comparison screen's cast carry TMDB's profile photo path, in both
-	 * modes; none for a cast member TMDB flags adult (D3). The adult flag is set on George C. Scott in a copy of Dr.
+	 * modes, also for a cast member TMDB flags adult (D3). The adult flag is set on George C. Scott in a copy of Dr.
 	 * Strangelove served under a made-up id for this test only (no recorded title has an adult cast member in its
 	 * first 20).
 	 */
 	@Test
-	void theCastCarriesTmdbsProfilePathButNotForAnAdultFlaggedMember() throws Exception {
+	void theCastCarriesTmdbsProfilePathAlsoForAnAdultFlaggedMember() throws Exception {
 		String sellersPhoto = "/sCVIv2DGoC9U16anTjLwMxKBPZ.jpg";
 		String scottPhoto = "/iZON8v2ExgNzY943W0UDWXeRZrz.jpg";
 		UUID id = api.createId(normal, movie("Dr. Strangelove").known("tmdbId", 935));
@@ -260,8 +260,7 @@ class CastTest {
 						"/api/entries/" + adultId + "/tmdb-diff")) {
 					JsonNode cast = ok(api.get(session, url)).get("cast");
 					assertThat(member(cast, 12446).get("profilePath").asString()).as(url).isEqualTo(sellersPhoto);
-					assertThat(member(cast, 862).has("profilePath")).as(url).isFalse();
-					assertThat(cast.toString()).as(url).doesNotContain(scottPhoto);
+					assertThat(member(cast, 862).get("profilePath").asString()).as(url).isEqualTo(scottPhoto);
 				}
 			}
 		}

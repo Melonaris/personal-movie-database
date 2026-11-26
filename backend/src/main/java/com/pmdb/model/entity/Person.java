@@ -22,7 +22,7 @@ import org.hibernate.annotations.DynamicUpdate;
  * <li>{@code pictureUrl}: the picture the user chose (an http / https URL), shown in both modes; null = the
  * stand-in.</li>
  * <li>{@code tmdbProfilePath}: TMDB's profile photo (decision D3), kept for the picture input's *Use TMDB photo*; a new actor from TMDB's cast also gets it as {@code pictureUrl} (D3);
- * never stored for a cast member TMDB flags {@code adult}.</li>
+ * also stored for a cast member TMDB flags {@code adult}.</li>
  * <li>{@code hidden}: only full mode sets it; a hidden actor doesn't exist in normal mode, and neither does one that no
  * visible, live entry has a role of.</li>
  * </ul>

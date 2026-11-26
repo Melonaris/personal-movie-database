@@ -235,7 +235,7 @@ public class CastService {
 
 	/**
 	 * A new actor from TMDB's cast: TMDB's name and profile path, and (decision D3) TMDB's photo as the picture, when
-	 * the path is well-formed (the mapper gives none for a person TMDB flags {@code adult}). Only a new actor gets it.
+	 * the path is well-formed (adult-flagged people included). Only a new actor gets it.
 	 */
 	private Person newActor(CastMember member) {
 		Person person = new Person(member.tmdbPersonId(), member.name(), member.profilePath());

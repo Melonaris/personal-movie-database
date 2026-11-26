@@ -294,18 +294,19 @@ class CastServiceTest {
 			.containsExactlyInAnyOrder(tuple("Elijah Wood", "Wirt"), tuple("John Cleese", null), tuple("John Cleese", "Quincy"));
 	}
 
-	/** Decision D3: the profile path of a cast member TMDB flags adult is never stored. */
+	/** Decision D3: the profile path of a cast member TMDB flags adult is stored too, and becomes the default picture. */
 	@Test
-	void anAdultFlaggedCastMemberGetsNoProfilePath() {
+	void anAdultFlaggedCastMemberGetsItsProfilePathAndPicture() {
 		UUID id = entries.create(FULL, series("Breaking Bad").set("tmdbId", 1396)
 			.addCast(new CastPick(1063149, "Public Defender", null, false),
 					new CastPick(17419, "Walter White", null, false))
 			.build()).entry().getId();
 		assertThat(cast.list(FULL, id)).extracting(r -> r.getPerson().getName(), r -> r.getPerson().getTmdbProfilePath())
-			.containsExactly(tuple("Bryan Cranston", "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg"), tuple("Eric Price", null));
+			.containsExactly(tuple("Bryan Cranston", "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg"),
+					tuple("Eric Price", "/ubz1x3b3osigzaaitLuGnofDE.jpg"));
 		assertThat(cast.list(FULL, id)).extracting(r -> r.getPerson().getName(), r -> r.getPerson().getPictureUrl())
 			.containsExactly(tuple("Bryan Cranston", "https://image.tmdb.org/t/p/w185/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg"),
-					tuple("Eric Price", null));
+					tuple("Eric Price", "https://image.tmdb.org/t/p/w185/ubz1x3b3osigzaaitLuGnofDE.jpg"));
 	}
 
 	/** Decision D3: only a new actor gets TMDB's photo; an existing one that has none (the user's choice) stays so. */

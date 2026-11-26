@@ -6,7 +6,7 @@ All of them follow the usual rules: [architecture.md](architecture.md), hidden m
 
 ---
 
-Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6; 3. the trailer, now plan.md Feature 7; 4. director and creator, now plan.md Feature 11; 5. studio and network, now plan.md Feature 12; 6. the Actors page, now plan.md Feature 13 (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
+Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6; 3. the trailer, now plan.md Feature 7; 4. director and creator, now plan.md Feature 11; 5. studio and network, now plan.md Feature 12; 6. the Actors page, now plan.md Feature 13; 7. actor pictures, part 1 (the TMDB photo choice on the Actors page, plan.md Feature 13 and D3) (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
 
 ---
 
@@ -21,7 +21,6 @@ Grouped by kind, smallest effort first within each group. Effort is a rough gues
 ### Feature expansion
 - **S to M, Hiding tags and genres:** the backend accepts `PATCH /api/tags/{id}` and `/api/genres/{id}` with `{hidden}` in full sessions, but the detail page only shows the hide switch for studios and networks (`labelGroups`, `browse`). Add the switch for tags and genres (full build only), or decide they stay API-only. The Tags page would use the same action.
 - **M, Change the watch status on the entry page:** the status (Watchlist · Watching · Watched) can be changed right on an entry's page, without opening the edit form: from Watchlist to Watched, or to Watching (series only), or back to Watchlist. The add flow already has this control (a sliding Watchlist · Watching · Watched switch, Watching only for a series); the entry page would reuse it. Setting Watched or Watching must follow the existing rules: a movie logs a viewing, a series starts or finishes a watchthrough (see the quick actions item), so the control and those actions stay consistent.
-- **M, Actor pictures, part 1:** the TMDB picture suggestion is also offered when browsing actors (the Actors page and the actor's own page), not only in the add flow.
 - **M to L, Quick actions from the library (context menu):** a right-click on a library item opens a menu.
   - A series that is being watched gets **Update progress**: a small dialog with the season and episode inputs (the same check as the detail page's progress, so an episode must exist) and two shortcut buttons: **Next episode** (one episode on) and **First episode of next season**.
   - A movie gets **Mark as watched**, a quick button that logs a viewing for today (a watch event, the same as the detail page's "Log a viewing" without the note).

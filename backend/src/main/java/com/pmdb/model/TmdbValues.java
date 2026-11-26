@@ -124,8 +124,7 @@ public record TmdbValues(EntryType type, int tmdbId, String title, String origin
 
 	/**
 	 * One actor of TMDB's cast: TMDB's person id and name, the billing order (the lowest of the actor's credits; null
-	 * when TMDB has none), TMDB's profile photo path (null when TMDB has none or flags the person {@code adult},
-	 * decision D3) and the roles, each its own row.
+	 * when TMDB has none), TMDB's profile photo path (null when TMDB has none, decision D3) and the roles, each its own row.
 	 */
 	public record CastMember(int tmdbPersonId, String name, Integer order, String profilePath, List<Role> roles) {
 

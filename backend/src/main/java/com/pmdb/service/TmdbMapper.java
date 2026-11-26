@@ -275,9 +275,8 @@ public class TmdbMapper {
 			for (TmdbCredits.Credit c : sorted) {
 				roles.addAll(roles(c.character(), null));
 			}
-			boolean adult = sorted.stream().anyMatch(c -> Boolean.TRUE.equals(c.adult()));
 			result.add(new CastMember(first.id(), personName(first.name()), first.order(),
-					profilePath(adult, sorted.stream().map(TmdbCredits.Credit::profilePath)), distinct(roles)));
+					profilePath(sorted.stream().map(TmdbCredits.Credit::profilePath)), distinct(roles)));
 		}
 		return sortByOrder(result);
 	}
@@ -304,7 +303,7 @@ public class TmdbMapper {
 			}
 			if (!roles.isEmpty()) {
 				result.add(new CastMember(m.id(), personName(m.name()), m.order(),
-						profilePath(Boolean.TRUE.equals(m.adult()), Stream.of(m.profilePath())), distinct(roles)));
+						profilePath(Stream.of(m.profilePath())), distinct(roles)));
 			}
 		}
 		return sortByOrder(result);
@@ -356,11 +355,8 @@ public class TmdbMapper {
 			.toList();
 	}
 
-	/** TMDB's profile path (decision D3), but never for a person TMDB flags {@code adult}, and only a well-formed one. */
-	private static String profilePath(boolean adult, Stream<String> paths) {
-		if (adult) {
-			return null;
-		}
+	/** TMDB's profile path (decision D3): the first well-formed one, also for a person TMDB flags {@code adult}. */
+	private static String profilePath(Stream<String> paths) {
 		return paths.map(TmdbMapper::text).filter(PictureUrls::isTmdbProfilePath).findFirst()
 			.orElse(null);
 	}
