@@ -23,6 +23,9 @@ import org.hibernate.annotations.DynamicUpdate;
  * stand-in.</li>
  * <li>{@code tmdbProfilePath}: TMDB's profile photo (decision D3), kept for the picture input's *Use TMDB photo*; a new actor from TMDB's cast also gets it as {@code pictureUrl} (D3);
  * also stored for a cast member TMDB flags {@code adult}.</li>
+ * <li>{@code pictureUnknown}: the picture is deliberately unknown ("Leave empty" on an actor picture task, step 25,
+ * plan.md → Feature 16); only while {@code pictureUrl} is null (V12's CHECK; setting a picture clears it). One mark
+ * for both modes (residual risk 9).</li>
  * <li>{@code hidden}: only full mode sets it; a hidden actor doesn't exist in normal mode, and neither does one that no
  * visible, live entry has a role of.</li>
  * </ul>
@@ -47,6 +50,9 @@ public class Person {
 	private String pictureUrl;
 
 	private String tmdbProfilePath;
+
+	@Column(nullable = false)
+	private boolean pictureUnknown;
 
 	@Column(nullable = false)
 	private boolean hidden;
@@ -92,6 +98,14 @@ public class Person {
 
 	public String getTmdbProfilePath() {
 		return tmdbProfilePath;
+	}
+
+	public boolean isPictureUnknown() {
+		return pictureUnknown;
+	}
+
+	public void setPictureUnknown(boolean pictureUnknown) {
+		this.pictureUnknown = pictureUnknown;
 	}
 
 	public boolean isHidden() {

@@ -1,5 +1,6 @@
 package com.pmdb.service;
 
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.BrowsedPerson;
 import com.pmdb.model.EntryWithStates;
@@ -48,14 +49,32 @@ public class PersonService {
 		this.entryService = entryService;
 	}
 
-	/** Sets or changes the actor's picture; the URL rule is {@link PictureUrls} (400 {@code pictureUrl}). */
+	/**
+	 * Sets or changes the actor's picture; the URL rule is {@link PictureUrls} (400 {@code pictureUrl}). Clears the
+	 * unknown mark in the same update (step 25; V12's CHECK is the backstop).
+	 */
 	public Person setPicture(SessionContext ctx, UUID id, String pictureUrl) {
 		Person person = load(ctx, id);
 		person.setPictureUrl(PictureUrls.check(pictureUrl, "pictureUrl"));
+		person.setPictureUnknown(false);
 		return person;
 	}
 
-	/** Removes the actor's picture (the stand-in shows again). */
+	/**
+	 * Sets or clears the actor's unknown mark ("Leave empty" on an actor picture task, step 25, plan.md → Feature 16):
+	 * a marked actor is no task. Only an actor without a picture can be marked (400 {@code pictureUnknown}; closest
+	 * reading: the mark only means something without a picture); clearing is always allowed. Both modes; an actor the
+	 * session can't see is the bare 404.
+	 */
+	public void markPictureUnknown(SessionContext ctx, UUID id, boolean unknown) {
+		Person person = load(ctx, id);
+		if (unknown && person.getPictureUrl() != null) {
+			throw new FieldValidationException("pictureUnknown", "is only possible while the actor has no picture");
+		}
+		person.setPictureUnknown(unknown);
+	}
+
+	/** Removes the actor's picture (the stand-in shows again); doesn't set the unknown mark (step 25). */
 	public void removePicture(SessionContext ctx, UUID id) {
 		load(ctx, id).setPictureUrl(null);
 	}

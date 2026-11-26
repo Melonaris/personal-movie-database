@@ -377,6 +377,9 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("PUT /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			// step 25: the actor picture's unknown mark
+			Map.entry("PUT /api/people/{id}/picture-unknown", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			Map.entry("DELETE /api/people/{id}/picture-unknown", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			// step 23.4: the entry ranking
 			Map.entry("POST /api/ranking/rounds", ME + "theRankingInNormalModeNeverPicksCountsOrAcceptsAHiddenEntry," + ME
 					+ "residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry,"
@@ -1381,6 +1384,13 @@ class HiddenModeLeakTest {
 					api.send(normal, HttpMethod.PUT, "/api/people/" + none + "/picture", picture)));
 			calls.add(new Call("remove picture " + person, api.delete(normal, "/api/people/" + person + "/picture"),
 					api.delete(normal, "/api/people/" + none + "/picture")));
+			// step 25: "Leave empty" and clearing the mark
+			calls.add(new Call("mark picture unknown " + person,
+					api.send(normal, HttpMethod.PUT, "/api/people/" + person + "/picture-unknown", null),
+					api.send(normal, HttpMethod.PUT, "/api/people/" + none + "/picture-unknown", null)));
+			calls.add(new Call("clear picture unknown " + person,
+					api.delete(normal, "/api/people/" + person + "/picture-unknown"),
+					api.delete(normal, "/api/people/" + none + "/picture-unknown")));
 		}
 		// D4: adding a role to a hidden entry, or by hand with an actor normal mode can't see
 		String byName = "{\"person\":{\"name\":\"Someone\"}}";
@@ -1405,6 +1415,8 @@ class HiddenModeLeakTest {
 			.isZero();
 		assertThat(jdbc.queryForObject("select picture_url from person where id = ?", String.class, onlyOnHiddenActor))
 			.contains(SECRET);
+		assertThat(jdbc.queryForObject("select count(*) from person where picture_unknown", Integer.class))
+			.as("no mark set").isZero();
 		// a normal-mode write response never carries hidden
 		UUID visibleActor = person(null, "Visible actor", false, null);
 		UUID visibleRole = role(visibleMovie, visibleActor, "Plain");

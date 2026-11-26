@@ -37,7 +37,10 @@ import org.springframework.web.bind.annotation.RestController;
  * can see with a role of it</li>
  * <li>{@code PUT /api/people/{id}/picture} {@code {pictureUrl}}: sets or changes the picture (http / https, at most
  * 2000 characters, no user info)</li>
- * <li>{@code DELETE /api/people/{id}/picture}: removes it</li>
+ * <li>{@code DELETE /api/people/{id}/picture}: removes it (never sets the unknown mark)</li>
+ * <li>{@code PUT /api/people/{id}/picture-unknown}: "Leave empty" (step 25): marks the picture as deliberately unknown
+ * (204; 400 {@code pictureUnknown} while the actor has a picture); {@code DELETE} on the same path clears the mark
+ * (204)</li>
  * </ul>
  */
 @RestController
@@ -92,6 +95,18 @@ public class PersonController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void removePicture(SessionContext ctx, @PathVariable UUID id) {
 		people.removePicture(ctx, id);
+	}
+
+	@PutMapping("/{id}/picture-unknown")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void markPictureUnknown(SessionContext ctx, @PathVariable UUID id) {
+		people.markPictureUnknown(ctx, id, true);
+	}
+
+	@DeleteMapping("/{id}/picture-unknown")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void clearPictureUnknown(SessionContext ctx, @PathVariable UUID id) {
+		people.markPictureUnknown(ctx, id, false);
 	}
 
 }

@@ -666,7 +666,8 @@ public class ImportService {
 	 * The file's actors, by their id in the file (step 13), except those {@code onlySkipped} names (review R61; null =
 	 * none left out). One with a TMDB person id is linked to the existing actor of that id, hidden or not, like
 	 * {@code addCast} (never a duplicate; residual risks 4 and 7), or created; one without is always created (names are
-	 * not unique). A created actor takes the file's name, picture, TMDB profile path and, for a full session only,
+	 * not unique). A created actor takes the file's name, picture, unknown mark (step 25; ignored with a picture), TMDB
+	 * profile path and, for a full session only,
 	 * {@code hidden}; an existing actor is never changed. Every actor of the file was validated before.
 	 */
 	private Map<String, Person> createPeople(SessionContext ctx, List<ImportedPerson> file, Set<String> onlySkipped) {
@@ -679,6 +680,8 @@ public class ImportService {
 			if (person == null) {
 				person = new Person(p.tmdbPersonId(), p.name().strip(), p.tmdbProfilePath());
 				person.setPictureUrl(p.pictureUrl() == null ? null : PictureUrls.check(p.pictureUrl(), "pictureUrl"));
+				// step 25: the unknown mark only counts without a picture (the picture wins)
+				person.setPictureUnknown(p.pictureUnknown() && person.getPictureUrl() == null);
 				person.setHidden(ctx.fullAccess() && p.hidden());
 				person = people.save(person);
 			}
