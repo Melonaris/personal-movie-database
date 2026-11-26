@@ -6,7 +6,7 @@ All of them follow the usual rules: [architecture.md](architecture.md), hidden m
 
 ---
 
-Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6; 3. the trailer, now plan.md Feature 7; 4. director and creator, now plan.md Feature 11; 5. studio and network, now plan.md Feature 12; 6. the Actors page, now plan.md Feature 13; 7. actor pictures, part 1 (the TMDB photo choice on the Actors page, plan.md Feature 13 and D3); 8. quick actions from the library (context menu), now plan.md Feature 15 (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
+Built so far: 1. Actors list (cast), now plan.md Feature 5; 2. the composer (only the composer of feature 2's crew), now plan.md Feature 6; 3. the trailer, now plan.md Feature 7; 4. director and creator, now plan.md Feature 11; 5. studio and network, now plan.md Feature 12; 6. the Actors page, now plan.md Feature 13; 7. actor pictures, part 1 (the TMDB photo choice on the Actors page, plan.md Feature 13 and D3); 8. quick actions from the library (context menu), now plan.md Feature 15; 9. actor pictures, part 2 (actor picture tasks), now plan.md Feature 16 (sketches in [archive/future-features-built.md](archive/future-features-built.md)).
 
 ---
 
@@ -21,7 +21,7 @@ Grouped by kind, smallest effort first within each group. Effort is a rough gues
 ### Feature expansion
 - **M, Change the watch status on the entry page:** the status (Watchlist · Watching · Watched) can be changed right on an entry's page, without opening the edit form: from Watchlist to Watched, or to Watching (series only), or back to Watchlist. The add flow already has this control (a sliding Watchlist · Watching · Watched switch, Watching only for a series); the entry page would reuse it. Setting Watched or Watching must follow the existing rules: a movie logs a viewing, a series starts or finishes a watchthrough (see plan.md Feature 15, the library's quick actions), so the control and those actions stay consistent.
 - **Quick actions from the library (context menu):** built in step 24, see [archive/future-features-built.md](archive/future-features-built.md).
-- **L, Actor pictures, part 2 (design in plan.md Feature 16, step 25, waiting for the user's approval):** an actor without a picture creates a task, like any empty field: "assign a picture" or "leave empty" (which is the unknown mark). Proposed: its own section on the Tasks page, one row per actor, because the picture is shared by all the actor's entries.
+- **Actor pictures, part 2:** built in step 25, see [archive/future-features-built.md](archive/future-features-built.md) and plan.md Feature 16.
 - **L, Trailers from other sites (e.g. Dailymotion):** trailers are YouTube-only today: the database accepts only the 11-character YouTube key, TMDB's trailers are picked only when the site is YouTube, and the entry form asks for a YouTube link. Supporting other sites means storing the site with the key (a column and its check), picking TMDB's trailers for every supported site, accepting the matching links in the form, and embedding each site's player on the trailer dialog.
 
 ### New feature

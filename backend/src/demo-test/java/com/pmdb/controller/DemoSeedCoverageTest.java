@@ -531,6 +531,13 @@ class DemoSeedCoverageTest {
 		assertThat(count(shown + " and p.picture_url is null and p.tmdb_profile_path is not null"))
 			.as("TMDB profile path only")
 			.isGreaterThanOrEqualTo(1);
+		// step 25: the Tasks page's actor section shows (several actor picture tasks), and one picture is left empty
+		assertThat(count(shown + " and p.picture_url is null and not p.picture_unknown")).as("actor picture tasks")
+			.isGreaterThanOrEqualTo(3);
+		assertThat(count(shown + " and p.picture_unknown")).as("a picture left empty").isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from person p where p.hidden and p.picture_url is null and not p.picture_unknown and "
+				+ onVisible.replace(VISIBLE_LIVE, "e.deleted_at is null"))).as("a hidden actor's picture task (full mode)")
+			.isGreaterThanOrEqualTo(1);
 		String roles = "select count(*) from entry_cast r join entry e on e.id = r.entry_id where " + VISIBLE_LIVE;
 		assertThat(count(roles + " and r.character_name is null")).as("role without a character").isGreaterThanOrEqualTo(1);
 		assertThat(count(roles + " and r.character_name is not null")).as("role with a character").isGreaterThanOrEqualTo(1);

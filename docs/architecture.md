@@ -172,6 +172,7 @@ plan.md → Backup & export. The database backup is `scripts/backup.sh` / `resto
 - **Directors and creators** (step 20, file version 5): see "Director and creator (step 20)".
 - **Studios and networks** (step 21, file version 6): see "Studio and network (step 21)".
 - **Ranking rounds** (step 23, file version 7): see "Entry ranking (step 23)" → Export and import.
+- **Actor picture marks** (step 25, file version 8): every person carries `pictureUnknown`; the import reads it only for an actor it creates and only without a picture (absent = false, so version 7 files import unchanged).
 
 ### Cast (actors)
 
@@ -381,6 +382,16 @@ plan.md → Feature 11. A movie's **directors** and a series' **creators** are o
 ### Library quick actions (step 24)
 
 plan.md → Feature 15. Frontend only (existing watch endpoints). `components/library-item` (inputs `entry`, `view`, `progress`, `menuOpen`; output `menuRequested` `{x, y, source: 'button' | 'row'}`, the Actors page's pattern): right-click and a 500 ms touch long-press on rows and cards, the menu key / Shift+F10 on the link, and the ⋮ button of a row only. The list page owns the Material menu (`library-menu`, an anchor placed before it opens), reads `QuickActionsService.running(id)` (the running watchthrough and the seasons, from `GET /api/entries/{id}/watchthroughs`) before opening it for a series being watched, runs the action through `QuickActionsService` (`logViewing`, `startAndFinish`, `startWatching`, `finish`, `moveTo`), shows the message with Undo for 15 s, reloads the list and puts the focus back on the ⋮ button or the entry (the title search when it left the list). Its icons (check, edit, fast_forward, replay, play_arrow) are in `index.html`'s `icon_names`.
+
+### Actor picture tasks (step 25)
+
+plan.md → Feature 16. An actor with a live role the session can see, no `picture_url` and no `picture_unknown` mark is a task, shown in its own section on the Tasks page.
+
+- **Schema** `V12__person_picture_unknown.sql`: `person.picture_unknown BOOLEAN NOT NULL DEFAULT false` with `person_picture_unknown_check` (`picture_unknown = false OR picture_url IS NULL`). `PersonService.setPicture` clears the mark in the same update; `markPictureUnknown(ctx, id, bool)` sets it (400 `pictureUnknown` while there is a picture) or clears it; both load the actor through `PersonRepository.find(ctx, id)`, so an actor the session can't see is the bare 404.
+- **The list** `PersonAggregates.pictureTasks(ctx, page, size)`: the Actors page's Criteria query (`PersonAggregatesImpl.counted` with a `Where` per caller: role of the actor, live entry, `ownerVisibleTo(ctx, entry)`, `linkedPersonVisibleTo(ctx, person)`) plus `picture_url is null` and `not picture_unknown`, by `lower(name)` then id, with its count query. `PersonService.pictureTasks` → `model/PictureTask {person, entryCount}`; `CastMapper.toPictureTaskPage` → `PageResponse<PictureTaskResponse {person, entryCount}>` (the person in the session's shape).
+- **Endpoints** (`PersonController`, both modes): `GET /api/people/picture-tasks?page=&size=` (size 10 by default), `PUT` / `DELETE /api/people/{id}/picture-unknown` → 204. `pictureUnknown` is in the person responses only when true (`@JsonInclude(NON_DEFAULT)`).
+- **Frontend:** `components/actor-picture-tasks` (inputs `tasks`, `total`, `page`, `size`, `busyId`; outputs `assign`, `leaveEmpty`, `pageChange`; the collapsible header is a button with `aria-expanded`; collapsed is a `collapsed` class, not the `hidden` attribute, which the normal bundle may not contain); `pages/tasks` loads it (`PersonService.pictureTasks`), opens `components/picture-dialog` for Assign and marks for Leave empty (message with Undo); the rows carry `app-person-mark` (the full build's eye on a hidden actor). The top bar's badge adds `GET /api/people/picture-tasks?size=1` → `total` to the entry tasks. `components/person-item` shows "Picture left empty"; the Actors page's menu clears the mark (Ask for a picture again).
+- **Tests:** `ActorPictureTaskTest`, `HiddenModeLeakTest.theActorPictureTasksListAndCountOnlyWhatNormalModeCanSee` (and the two `WRITE_ENDPOINT_TESTS` entries), `DemoSeedCoverageTest.actorsAndRoles`; frontend `actor-picture-tasks.component.spec`, `tasks.page.spec`, `app.spec`, `person-item.component.spec`, `people.page.spec`, `person.service.spec`.
 
 ### Actors page (step 22)
 

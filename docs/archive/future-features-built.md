@@ -81,3 +81,8 @@ The original sketch:
 - A movie gets **Mark as watched**, a quick button that logs a viewing for today (a watch event, the same as the detail page "Log a viewing" without the note).
 - A series gets **Finished watching**, a quick button that finishes the series watchthrough (status Watched, the watchthrough marked finished). It does not log a movie-style viewing.
 - The menu is a context menu on the library rows and cards (a long press on touch, where there is no right-click).
+
+## 9. Actor pictures, part 2 (actor picture tasks) — built in step 25
+**Built as plan.md → Feature 16 (step 25, 2026-11-26), which replaces this sketch where they differ:** an actor with a live role, no picture and no "left empty" mark is a task in its own section on the Tasks page (one row per actor, collapsible, below the entry inbox): Assign a picture (the Actors page's picture dialog) or Leave empty (the unknown mark `person.picture_unknown`, V12, with Undo); the Tasks badge counts both kinds; the mark shows on the Actors page and can be cleared there; export file version 8.
+
+The original sketch: an actor without a picture creates a task, like any empty field: "assign a picture" or "leave empty" (which is the unknown mark); proposed as its own section on the Tasks page, one row per actor, because the picture is shared by all the actor's entries.

@@ -1,5 +1,5 @@
 {
-"version":7,
+"version":8,
 "exportedAt":"2026-11-26T00:00:00Z",
 "people":[
 {"id":"p01","name":"Amara Dorsey","hidden":false,"tmdbPersonId":52000,"pictureUrl":"https://img.example.org/people/p01.jpg"},
@@ -10,7 +10,7 @@
 {"id":"p06","name":"Fabian Montague","hidden":false,"pictureUrl":"https://img.example.org/people/p06.jpg"},
 {"id":"p07","name":"Greta Castellan","hidden":false,"tmdbPersonId":52102,"tmdbProfilePath":"/zFRYToraZB3DO7GWIQtUlmOS6EC.jpg"},
 {"id":"p08","name":"Hugo Jovanovic","hidden":false,"tmdbPersonId":52119,"pictureUrl":"https://img.example.org/people/p08.jpg","tmdbProfilePath":"/JSRO5k0A8Uci0qRhSBHpvkTSOsq.jpg"},
-{"id":"p09","name":"Ilona Quist","hidden":false},
+{"id":"p09","name":"Ilona Quist","hidden":false,"pictureUnknown":true},
 {"id":"p10","name":"Jonas Xenakis","hidden":false,"tmdbPersonId":52153,"tmdbProfilePath":"/63Hvzl8IBtPnRNbzoc51Feogdvb.jpg"},
 {"id":"p11","name":"Katya Everhart","hidden":false,"tmdbPersonId":52170,"pictureUrl":"https://img.example.org/people/p11.jpg"},
 {"id":"p12","name":"Leandro Lacroix","hidden":false,"tmdbProfilePath":"/zDp8mFmQp5zvqYMtrb1uvZwnZuD.jpg"},

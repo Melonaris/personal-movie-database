@@ -55,7 +55,7 @@ The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 
 **Done when:** every item of plan.md Feature 15 works from a row's ⋮ button, a right-click and a long-press (cards: right-click and long-press only), each action reloads the library and shows its message with Undo, no "viewed N times" / "finished" text or Watched pill shows, and the full frontend suites and the build check are green.
 
 ## Step 25: Actor picture tasks
-**Model:** opus, high · **Source:** [plan.md → Feature 16](plan.md#feature-16-actor-picture-tasks-step-25). **Status: approved by the user 2026-11-26, being built.** Backend and frontend; migration V12, export file version 8.
+**Model:** opus, high · **Source:** [plan.md → Feature 16](plan.md#feature-16-actor-picture-tasks-step-25). **Status: approved by the user 2026-11-26, built (25.1 to 25.6 done).** Backend and frontend; migration V12, export file version 8.
 
 - **25.1 Data and answers (backend):** V12 (`person.picture_unknown`, its CHECK), `PersonService` clears the mark when a picture is set, `PUT` / `DELETE /api/people/{id}/picture-unknown`, export version 8 and import (a version 7 file still imports) with tests, including the CHECK backstop and the bare 404 of a hidden actor in normal mode.
 - **25.2 Task list (backend):** `PersonAggregates` page and count, `GET /api/people/picture-tasks` with its normal-mode leak tests (hidden, only-hidden-entries and only-trashed actors seeded; full mode lists the hidden one), `HiddenModeLeakTest` discovery and `WRITE_ENDPOINT_TESTS` entries.
