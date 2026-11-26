@@ -2,26 +2,34 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   OnInit,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { catchError, EMPTY, map, of, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, map, Observable, of, Subject, switchMap } from 'rxjs';
 import { AdvancedPanelComponent } from '../../components/advanced-panel/advanced-panel.component';
-import { LibraryItemComponent } from '../../components/library-item/library-item.component';
+import { LibraryItemComponent, LibraryMenuRequest } from '../../components/library-item/library-item.component';
 import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
 import { ListOptionsComponent } from '../../components/list-options/list-options.component';
+import { ProgressDialogComponent, ProgressDialogData } from '../../components/progress-dialog/progress-dialog.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { LabelSearch } from '../../components/query-group/query-group.component';
 import { Entry } from '../../models/entry.model';
@@ -32,6 +40,7 @@ import { ContinueWatchingItem, Watchthrough } from '../../models/watch.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { PersonService } from '../../services/person.service';
+import { QuickActionsService, QuickResult, RunningWatch } from '../../services/quick-actions.service';
 import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
 import { WatchService } from '../../services/watch.service';
@@ -58,6 +67,7 @@ import {
   viewParam,
   watchingShown,
 } from '../../utils/library-query';
+import { Position, QuickAction, nextEpisode, nextSeason, quickActions } from '../../utils/quick-actions';
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { readView, writeView } from '../../utils/view-storage';
 import { START_NOTE_STATE } from '../../utils/watch-format';
@@ -69,18 +79,33 @@ export const TYPING_DELAY_MS = 300;
 /** Where the browser remembers the list / card choice (plan.md → Feature 9; the URL's `view` wins). */
 export const VIEW_STORAGE_KEY = 'pmdb.library-view';
 
+/** How long the message after a quick action (with Undo) stays: 15 s, long enough to tab to Undo. */
+export const MESSAGE_MS = 15000;
+
+/** Where the focus goes back to after the menu, the dialog or an action: an entry's ⋮ button or its link. */
+interface FocusTarget {
+  id: string;
+  source: LibraryMenuRequest['source'];
+}
+
 /**
  * The library (plan.md → Feature 8): one page for browsing and searching. Its state lives in the URL's query
  * parameters (`utils/library-query`); every change navigates (typing replaces the history entry), and the page loads
  * what the URL says through the search endpoint. Quick filters, type, title text, the list options' conditions and the
  * Advanced panel's conditions are combined with AND.
+ *
+ * The entries' context menu (plan.md → Feature 15: right-click, long-press, the row's ⋮ button, the menu key) logs
+ * watching quickly: the items per entry state (`utils/quick-actions`), the calls (`QuickActionsService`), the Update
+ * progress dialog, a message with Undo, the reload, and the focus back on the ⋮ button or the entry.
  */
 @Component({
   selector: 'app-list-page',
   imports: [
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatPaginatorModule,
     MatSelectModule,
     AdvancedPanelComponent,
@@ -103,6 +128,10 @@ export class ListPage implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
+  private readonly quick = inject(QuickActionsService);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** The state the URL describes. */
   readonly state = signal<LibraryState>(DEFAULT_STATE);
@@ -193,6 +222,28 @@ export class ListPage implements OnInit {
   }
   private opening = false;
   private destroyed = false;
+
+  /** The entry the context menu is for, its items, and where it opens (viewport coordinates). */
+  protected readonly menuEntry = signal<Entry | null>(null);
+  protected readonly menuActions = signal<QuickAction[]>([]);
+  protected readonly menuAt = signal({ x: 0, y: 0 });
+  /** The menu's accessible name. */
+  protected readonly menuLabel = computed(() => {
+    const entry = this.menuEntry();
+    return entry ? `Actions for ${entry.title}` : '';
+  });
+  protected readonly menuTrigger = viewChild.required(MatMenuTrigger);
+  /** The menu is open (the ⋮ button's `aria-expanded`). */
+  protected readonly menuIsOpen = signal(false);
+  /** The running watchthrough of the menu's series (read when the menu opens), with its seasons. */
+  private menuRunning: RunningWatch | null = null;
+  /** Where the focus goes when the menu closes without an action. */
+  private menuOrigin: FocusTarget | null = null;
+  /** A menu item was picked: its action takes care of the focus. */
+  private menuActed = false;
+  /** Where the focus goes once the next load is shown. */
+  private focusAfterLoad: FocusTarget | null = null;
+  private progressRef: MatDialogRef<ProgressDialogComponent, Position> | null = null;
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
   private advTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -208,6 +259,7 @@ export class ListPage implements OnInit {
       clearTimeout(this.typingTimer);
       clearTimeout(this.advTimer);
       this.addRef?.close(); // leaving the library (also to the new entry) takes the dialog with it
+      this.progressRef?.close();
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(params));
     this.requests
@@ -239,6 +291,9 @@ export class ListPage implements OnInit {
         this.loaded.set(true);
         this.errors.set([]);
         this.conditionErrors.set({});
+        const target = this.focusAfterLoad;
+        this.focusAfterLoad = null;
+        if (target) afterNextRender(() => this.focus(target), { injector: this.injector });
       });
     // Conditions that became complete (or were removed) filter the list after the same pause as the title.
     effect(() => {
@@ -495,6 +550,154 @@ export class ListPage implements OnInit {
     } else if (!open && this.addRef) {
       this.addRef.close();
     }
+  }
+
+  // --- the entries' context menu -----------------------------------------------------------------------------------
+
+  /**
+   * Opens the menu for an entry where the item asked (at the pointer, or below the ⋮ button or the link). A series
+   * being watched first reads its running watchthrough and seasons (which items exist depends on them).
+   */
+  openMenu(entry: Entry, request: LibraryMenuRequest): void {
+    const origin: FocusTarget = { id: entry.id, source: request.source };
+    const show = (running: RunningWatch | null) => {
+      this.menuEntry.set(entry);
+      this.menuActions.set(quickActions(entry, running));
+      this.menuAt.set({ x: request.x, y: request.y });
+      this.menuRunning = running;
+      this.menuOrigin = origin;
+      this.menuActed = false;
+      const trigger = this.menuTrigger();
+      if (trigger.menuOpen) trigger.closeMenu();
+      // the anchor moves first, so the menu opens at its new place
+      afterNextRender(() => trigger.openMenu(), { injector: this.injector });
+    };
+    if (entry.type !== 'SERIES' || entry.watchthroughStatus !== 'IN_PROGRESS') {
+      show(null);
+      return;
+    }
+    this.quick.running(entry.id).subscribe({
+      next: (running) => {
+        if (running) {
+          show(running);
+        } else {
+          // its watchthrough ended since the list was loaded: show the list as it is now
+          this.focusAfterLoad = origin;
+          this.reload();
+        }
+      },
+      error: (err: unknown) => {
+        this.errors.set([failureMessage(err, `Could not load the actions for ${entry.title}.`)]);
+        this.focus(origin);
+      },
+    });
+  }
+
+  /** The menu closed: without an action the focus goes back where the menu came from. */
+  protected menuClosed(): void {
+    this.menuIsOpen.set(false);
+    const origin = this.menuOrigin;
+    if (!this.menuActed && origin) this.focus(origin);
+  }
+
+  /** A menu item was picked. */
+  protected run(action: QuickAction): void {
+    const entry = this.menuEntry();
+    const origin = this.menuOrigin;
+    const running = this.menuRunning;
+    if (!entry || !origin) return;
+    this.menuActed = true;
+    let call: Observable<QuickResult> | null = null;
+    switch (action.id) {
+      case 'watched':
+        call =
+          entry.type === 'MOVIE'
+            ? this.quick.logViewing(entry)
+            : running
+              ? this.quick.finish(entry, running.watchthrough)
+              : this.quick.startAndFinish(entry);
+        break;
+      case 'add-viewing':
+        call = this.quick.logViewing(entry);
+        break;
+      case 'start-watching':
+        call = this.quick.startWatching(entry);
+        break;
+      case 'next-episode': {
+        const to = running && nextEpisode(running.seasons, running.at);
+        if (running && to) call = this.quick.moveTo(entry, running, to, 'episode');
+        break;
+      }
+      case 'next-season': {
+        const to = running && nextSeason(running.seasons, running.at);
+        if (running && to) call = this.quick.moveTo(entry, running, to, 'season');
+        break;
+      }
+      case 'update-progress':
+        if (running) {
+          this.openProgress(entry, running, origin);
+          return;
+        }
+        break;
+    }
+    if (call) this.perform(call, origin);
+    else this.focus(origin);
+  }
+
+  /** Update progress…: the dialog; what it returns is saved like the other progress moves. */
+  private openProgress(entry: Entry, running: RunningWatch, origin: FocusTarget): void {
+    const ref = this.dialog.open<ProgressDialogComponent, ProgressDialogData, Position>(ProgressDialogComponent, {
+      data: { title: entry.title, at: running.at, seasons: running.seasons },
+      width: '420px',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: 'first-tabbable',
+      restoreFocus: false,
+    });
+    this.progressRef = ref;
+    ref.afterClosed().subscribe((to) => {
+      this.progressRef = null;
+      if (to) this.perform(this.quick.moveTo(entry, running, to, 'set'), origin);
+      else this.focus(origin);
+    });
+  }
+
+  /** Runs an action: its message with Undo, and the library loads again; a failure is listed above the results. */
+  private perform(call: Observable<QuickResult>, origin: FocusTarget): void {
+    call.subscribe({
+      next: (result) => {
+        const ref = this.snackBar.open(result.message, result.undo ? 'Undo' : undefined, {
+          duration: MESSAGE_MS,
+          politeness: 'polite',
+        });
+        const undo = result.undo;
+        if (undo) ref.onAction().subscribe(() => this.undo(undo, origin));
+        this.focusAfterLoad = origin;
+        this.reload();
+      },
+      error: (err: unknown) => {
+        this.errors.set([failureMessage(err, 'The action could not be done.')]);
+        this.focus(origin);
+      },
+    });
+  }
+
+  private undo(undo: () => Observable<unknown>, origin: FocusTarget): void {
+    undo().subscribe({
+      next: () => {
+        this.focusAfterLoad = origin;
+        this.reload();
+      },
+      error: (err: unknown) => this.errors.set([failureMessage(err, 'The change could not be undone.')]),
+    });
+  }
+
+  /** The entry's ⋮ button or link, or the title search when the entry is not listed any more. */
+  private focus(target: FocusTarget): void {
+    const link = this.host.nativeElement.querySelector(`.entry-row[data-id="${CSS.escape(target.id)}"]`);
+    const item = link?.closest('app-library-item');
+    const el = target.source === 'button' ? item?.querySelector<HTMLElement>('.more') : (link as HTMLElement | null);
+    if (el) el.focus();
+    else this.host.nativeElement.querySelector<HTMLElement>('.title-input')?.focus();
   }
 
   // --- display -----------------------------------------------------------------------------------------------------

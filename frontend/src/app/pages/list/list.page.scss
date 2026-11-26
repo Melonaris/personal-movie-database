@@ -137,3 +137,11 @@
     flex: 1 1 140px;
   }
 }
+
+// The context menu's anchor: a point, placed by the page before the menu opens.
+.menu-anchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
