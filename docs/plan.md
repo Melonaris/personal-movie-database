@@ -961,6 +961,46 @@ A context menu on the library's entries that logs watching quickly. Frontend onl
 
 **Rules.** Rows and cards never show "viewed N times", "finished" text or a Watched pill: only the Watchlist and Watching pills exist (unchanged). Which entries the library lists is unchanged. "Cards" are the library's cards (`library-item` in card view). Logic lives in `utils/quick-actions.ts`, the calls in `services/quick-actions.service.ts`; `library-item` only emits `menuRequested`; the page owns the menu, the dialog and the message.
 
+## Feature 16: Actor picture tasks (step 25)
+**Status: design only, waiting for the user's agreement (2026-11-26). No code yet.** An actor without a picture is a task, like an empty field on the Tasks page. Its two choices are **Assign a picture** (the picture dialog of Feature 13) and **Leave empty**, which marks the picture as deliberately unknown (the unknown mark of Feature 1).
+
+### Where it shows (closest reading; the open choice)
+Tasks belong to entries, but a picture belongs to the actor and is shared by all its entries. A row per entry would ask the same question once per entry, and an answer on one entry would have to fill the others too. So an actor task is a **separate kind of task, one row per actor, in its own section on the Tasks page** below the entry inbox (own paging and count line). Entry tasks don't change. Not chosen: (a) a row on each entry the actor is in (one answer shown N times); (b) only the Actors page (the Tasks page wouldn't show the gap; the page's "No picture yet" filter already serves that job).
+
+### Which actors have a task
+- An actor with at least one live entry role the session can see (`castVisibleTo`), no `picture_url`, and `picture_unknown` false. An actor without any live role is not a task (it is not in the Actors page's full-mode list either).
+- **Normal mode:** only `personVisibleTo(ctx)` actors, so a hidden actor, or one that only hidden or trashed entries use, is neither listed nor counted.
+- **Full mode:** every such actor, hidden ones included (they carry the person-mark of Feature 13).
+
+### Answers
+- **Assign a picture:** the Feature 13 dialog (TMDB's photo when the actor has one, own URL, Save). Saving sets the picture and clears the unknown mark; the row leaves the list.
+- **Leave empty:** `PUT /api/people/{id}/picture-unknown` sets the mark; the row leaves the list. The message "Picture of <name> left empty" carries **Undo** (15 s), which calls `DELETE` on the same path.
+- Removing a picture does not set the mark, so the actor is a task again. A mark is only meaningful while there is no picture.
+- Quick fill (entry by entry) doesn't cover actors in this step.
+
+### Data model (migration V12)
+- `person.picture_unknown BOOLEAN NOT NULL DEFAULT false`, with `CHECK (picture_unknown = false OR picture_url IS NULL)` (the same "only while null" rule as `entry_unknown_field`). Setting a picture clears the mark in the same update (service, with the CHECK as backstop).
+
+### Export and import
+- Each person in the export gets `pictureUnknown`; export file version 8. Import reads a missing value as false (version 7 files still import). An imported person with a picture ignores the flag (the picture wins).
+
+### Endpoints
+- `GET /api/people/picture-tasks?page=&size=` → `PageResponse<{person, entryCount}>`, sorted by name ignoring case, then id (the Actors page's name order). The total is the count shown in the section's line and the Tasks badge (`size=1` reads it). Full mode `person` has `hidden` (`FullPersonResponse`).
+- `PUT /api/people/{id}/picture-unknown` and `DELETE /api/people/{id}/picture-unknown` → 204. 404 for an actor the session can't see (in normal mode a hidden actor's id answers the bare 404, like the picture endpoints). Both modes; no `@FullAccessOnly`.
+- **Layers:** `PersonController` (thin) → `PersonService.pictureTasks(ctx, query)` and `markPictureUnknown(ctx, id, bool)` → `PersonRepository` plus the `PersonAggregates` fragment (Criteria: the page, then its count), using `VisibilitySpecs`. No native SQL, no `boolean fullAccess`.
+
+### Hidden mode
+- Normal mode never lists, counts or marks a hidden actor, or one only hidden or trashed entries use; the section's total counts only listed actors.
+- `HiddenModeLeakTest`: `GET /api/people/picture-tasks` is discovered automatically; the seed's hidden, only-hidden-entries and only-trashed actors (without pictures) never appear and never count; `PUT` / `DELETE .../picture-unknown` are in `WRITE_ENDPOINT_TESTS` with their covering tests, and a hidden actor's id answers the bare 404.
+- **Residual risk 9** (shared state, like risk 7; to be accepted by the user): the unknown mark is one value per actor for both modes. A normal-mode user sees that a visible actor has no task after a full-mode "Leave empty" on it, which is the same kind of hint as a picture set in full mode. Nothing about hidden entries is revealed.
+
+### Build order and verification
+- Full suites, the leak tests above, the Tasks badge and section specs, the build checks; the demo seed gets a few actors without pictures, so the section shows in the demo.
+
+### Closest readings (to approve with the plan)
+- The Tasks badge counts entry tasks and actor tasks together (one number of things to do); the summary line says "3 entries need input · 4 actors need a picture".
+- Actor rows live in `components/actor-picture-tasks/` (inputs and outputs only); the dialog is the Feature 13 component, reused.
+
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
 
@@ -987,6 +1027,8 @@ A context menu on the library's entries that logs watching quickly. Frontend onl
 21. **Studio and network:** Feature 12 (migration V9, the `studio` and `network` label fields, TMDB companies and networks with only the first pre-ticked, hiding in the full build, export file version 6).
 22. **Actors page:** Feature 13 (`/people` with search, sort by name or entry count, No picture yet, list / card views, paging, the picture set through a context menu; `GET /api/people/browse`).
 23. **Entry ranking:** Feature 14 (the manual rating removed by V10; V11 with the `rank_*` values and `round_entry`; Glicko-1 rounds of 5 with the session-bound round token; the score, certainty and `score` sort in every entry response; export file version 7 with the rounds; the ranking overlay with its login, new-entry and "Rank entries" triggers; the score badge).
+24. **Quick actions from the library:** Feature 15 (step 24, the library's context menu; frontend only).
+25. **Actor picture tasks:** Feature 16 (migration V12 with `person.picture_unknown`; the actors without a picture as their own section on the Tasks page, "Assign a picture" or "Leave empty"; export file version 8; `GET /api/people/picture-tasks`, `PUT` / `DELETE /api/people/{id}/picture-unknown`). Design awaiting approval.
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.

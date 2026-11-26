@@ -32,6 +32,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 22 | Actors page | opus | high |
 | 23 | Entry ranking (replaces the manual rating) | opus | high |
 | 24 | Quick actions from the library (context menu) | opus (one session, no subagents: the coordinator's brief) | high |
+| 25 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -52,6 +53,18 @@ The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 
 - **24.6 Finish:** docs (plan.md Feature 15, architecture.md, the future idea archived), the full frontend suites and the build check.
 
 **Done when:** every item of plan.md Feature 15 works from a row's ⋮ button, a right-click and a long-press (cards: right-click and long-press only), each action reloads the library and shows its message with Undo, no "viewed N times" / "finished" text or Watched pill shows, and the full frontend suites and the build check are green.
+
+## Step 25: Actor picture tasks
+**Model:** opus, high · **Source:** [plan.md → Feature 16](plan.md#feature-16-actor-picture-tasks-step-25). **Status: waiting for the user's agreement on the design (plan.md Feature 16, "Where it shows"). Do not start until it is approved.** Backend and frontend; migration V12, export file version 8.
+
+- **25.1 Data and answers (backend):** V12 (`person.picture_unknown`, its CHECK), `PersonService` clears the mark when a picture is set, `PUT` / `DELETE /api/people/{id}/picture-unknown`, export version 8 and import (a version 7 file still imports) with tests, including the CHECK backstop and the bare 404 of a hidden actor in normal mode.
+- **25.2 Task list (backend):** `PersonAggregates` page and count, `GET /api/people/picture-tasks` with its normal-mode leak tests (hidden, only-hidden-entries and only-trashed actors seeded; full mode lists the hidden one), `HiddenModeLeakTest` discovery and `WRITE_ENDPOINT_TESTS` entries.
+- **25.3 Service (frontend):** `services/people.service.ts` gets the list and the two mark calls, with specs.
+- **25.4 Section (frontend):** `components/actor-picture-tasks/` (inputs and outputs), its place on the Tasks page below the entry inbox, Assign a picture (the Feature 13 dialog), Leave empty with Undo, paging and the empty state, with specs.
+- **25.5 Badge and marks:** the Tasks badge and the summary line count both kinds; the full build's person-mark on hidden actors in the section; the architecture and build checks.
+- **25.6 Finish:** demo seed (a few actors without pictures), docs (plan.md Feature 16 as built, architecture.md, the future idea archived), full backend and frontend suites, demo check.
+
+**Done when:** an actor with a live role, no picture and no mark is listed on the Tasks page and answered by Assign a picture or Leave empty (with Undo); a normal session never lists, counts or marks a hidden actor or one only hidden or trashed entries use; full suites, the leak tests and the build checks are green.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
