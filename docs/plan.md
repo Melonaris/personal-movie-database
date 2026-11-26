@@ -892,6 +892,7 @@ The method is specified in [ranking-spec.md](ranking-spec.md) (the user's spec, 
 - `pick_round`, the Glicko-1 update (ties as 0.5), `needs_rounds`, the score, the certainty and the likely range follow spec sections 5, 6, 8 and 13. Parameters as in spec section 4. Test vectors 1–3 are unit tests.
 - **The pool** is the session's eligible entries: visible (`VisibilitySpecs` with the `SessionContext`, so normal mode never picks or sends a hidden entry), live, with watch history.
 - **Phases** are never stored: build-up while some eligible entry has fewer than 6 rounds, maintenance otherwise (spec 14).
+- **Closest readings of step 23.3:** the spread round's rating order breaks equal ratings with the pick's random numbers (spec 5: "ties are always broken randomly"; the reference code keeps the input order, which here would be the id order); the certainty rounds half to even like the reference's Python `round` and never goes below 0.
 
 ### Where rounds are asked for (spec 14, 16)
 - **After login** (build-up only): up to 3 rounds, "1 of 3", with "Later".
