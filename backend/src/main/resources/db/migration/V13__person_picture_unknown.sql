@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------------
--- V12: the actor picture's unknown mark (step 25, plan.md -> Feature 16,
+-- V13: the actor picture's unknown mark (step 25, plan.md -> Feature 16,
 -- "Data model"). "Leave empty" on an actor picture task sets it; the actor
 -- then leaves the task list. Like entry_unknown_field it may only exist while
 -- the value is null: setting a picture clears it in the same update

@@ -141,7 +141,6 @@ class DemoControllerTest {
 	@Test
 	void resetWipesTheLibrarySeedsAgainAndKeepsTheSessionInBothModes() throws Exception {
 		assertThat(demo.seedIfEmpty(seeder.load())).isTrue();
-		int fieldDefinitions = count("field_definition");
 		int migrations = count("flyway_schema_history");
 		for (Cookie session : List.of(AuthTestSupport.full(mvc), AuthTestSupport.normal(mvc))) {
 			Cookie full = AuthTestSupport.full(mvc);
@@ -165,7 +164,6 @@ class DemoControllerTest {
 			assertThat(count("filmmaker")).isEqualTo(DemoSeedTest.FILMMAKERS);
 			assertThat(count("saved_search")).isZero();
 			// the schema's own tables stay, and the session that asked still works (its row was not touched)
-			assertThat(count("field_definition")).isEqualTo(fieldDefinitions);
 			assertThat(count("flyway_schema_history")).isEqualTo(migrations);
 			assertThat(api.get(session, "/api/auth/session").getStatus()).isEqualTo(204);
 			assertThat(api.get(full, "/api/auth/session").getStatus()).isEqualTo(204);

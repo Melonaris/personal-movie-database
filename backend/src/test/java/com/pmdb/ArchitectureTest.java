@@ -19,7 +19,6 @@ import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.repository.EntryRepository;
-import com.pmdb.repository.FieldDefinitionRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.PersonRepository;
@@ -283,11 +282,11 @@ class ArchitectureTest {
 		.notBeMetaAnnotatedWith(org.springframework.stereotype.Controller.class);
 
 	/**
-	 * Repositories that hold nothing hidden-relevant: login sessions and the field definitions (plus those a build
-	 * profile adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}).
+	 * Repositories that hold nothing hidden-relevant: login sessions (plus those a build profile adds through
+	 * {@link TestSupplement#UNGUARDED_REPOSITORIES}).
 	 */
 	static final Set<String> UNGUARDED_REPOSITORIES = Stream
-		.concat(Stream.of(AuthSessionRepository.class, FieldDefinitionRepository.class).map(Class::getName),
+		.concat(Stream.of(AuthSessionRepository.class).map(Class::getName),
 				TestSupplement.lines(TestSupplement.UNGUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 

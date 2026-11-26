@@ -6,7 +6,6 @@ import com.pmdb.model.entity.AuthSession;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Person;
-import com.pmdb.model.entity.FieldDefinition;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.Tag;
@@ -16,7 +15,6 @@ import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import com.pmdb.model.enums.WatchthroughStatus;
-import com.pmdb.model.field.AppliesTo;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -128,12 +126,7 @@ class EntityMappingTest {
 	}
 
 	@Test
-	void fieldDefinitionsAndSessionsAreMapped() {
-		FieldDefinition status = em.find(FieldDefinition.class, "status");
-		assertThat(status.getAppliesTo()).isEqualTo(AppliesTo.ALL);
-		assertThat(status.isNeedsInput()).isTrue();
-		assertThat(status.getAddedInVersion()).isEqualTo(1);
-
+	void authSessionsAreMapped() {
 		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		em.persist(new AuthSession("a".repeat(64), true, now, now.plus(8, ChronoUnit.HOURS)));
 		em.flush();

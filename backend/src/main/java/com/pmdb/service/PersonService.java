@@ -53,7 +53,7 @@ public class PersonService {
 
 	/**
 	 * Sets or changes the actor's picture; the URL rule is {@link PictureUrls} (400 {@code pictureUrl}). Clears the
-	 * unknown mark in the same update (step 25; V12's CHECK is the backstop).
+	 * unknown mark in the same update (step 25; V13's CHECK is the backstop).
 	 */
 	public Person setPicture(SessionContext ctx, UUID id, String pictureUrl) {
 		Person person = load(ctx, id);

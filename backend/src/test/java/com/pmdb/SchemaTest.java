@@ -3,6 +3,8 @@ package com.pmdb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.pmdb.model.field.FieldMetadata;
+import com.pmdb.service.FieldMetadataService;
 import java.sql.Connection;
 import java.sql.Savepoint;
 import java.util.List;
@@ -25,6 +27,9 @@ class SchemaTest {
 	@Autowired
 	JdbcTemplate jdbc;
 
+	@Autowired
+	FieldMetadataService fields;
+
 	@Test
 	void pgTrgmIsInstalled() {
 		assertThat(jdbc.queryForObject("select count(*) from pg_extension where extname = 'pg_trgm'", Integer.class))
@@ -32,11 +37,20 @@ class SchemaTest {
 	}
 
 	@Test
-	void baseFieldsAreVersionOne() {
-		List<String> keys = jdbc.queryForList(
-				"select field_key from field_definition where added_in_version = 1 order by field_key", String.class);
-		assertThat(keys).containsExactlyInAnyOrder("type", "status", "title", "originalTitle", "releaseDate",
-				"description", "posterPath", "tmdbId", "runtimeMinutes", "seriesStatus", "hidden", "genre", "tag");
+	void fieldDefinitionIsDroppedAndNeedsInputComesFromTheAnnotations() {
+		// V12 dropped the table and the foreign key that pointed at it; the code now checks marker keys
+		// (FieldStateServiceTest: marking an unknown key is a validation error)
+		assertThat(jdbc.queryForObject("select count(*) from information_schema.tables"
+				+ " where table_name = 'field_definition'", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from information_schema.table_constraints"
+				+ " where constraint_name = 'entry_unknown_field_field_key_fkey'", Integer.class)).isZero();
+		// the base fields: the ones that need input are annotated needsInput = true in Entry
+		assertThat(fields.fields(true).stream().filter(FieldMetadata::needsInput).map(FieldMetadata::key).toList())
+			.containsExactlyInAnyOrder("type", "status", "title", "originalTitle", "releaseDate", "description",
+					"runtimeMinutes", "seriesStatus");
+		assertThat(fields.find("posterPath", false).orElseThrow().needsInput()).isFalse();
+		assertThat(fields.find("tmdbId", false).orElseThrow().needsInput()).isFalse();
+		assertThat(fields.find("hidden", true).orElseThrow().needsInput()).isFalse();
 	}
 
 	@Test
@@ -97,13 +111,6 @@ class SchemaTest {
 		jdbc.update("insert into watchthrough (id, entry_id, status) values (?, ?, 'IN_PROGRESS')", UUID.randomUUID(), id);
 		assertThatThrownBy(() -> jdbc.update(
 				"insert into watchthrough (id, entry_id, status) values (?, ?, 'IN_PROGRESS')", UUID.randomUUID(), id))
-				.isInstanceOf(DataIntegrityViolationException.class);
-	}
-
-	@Test
-	void unknownMarkerNeedsAKnownField() {
-		UUID id = movie("Heat");
-		assertThatThrownBy(() -> jdbc.update("insert into entry_unknown_field values (?, 'noSuchField')", id))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
@@ -211,9 +218,7 @@ class SchemaTest {
 		assertRefused("delete", () -> jdbc.update("delete from composer where id = ?", composer));
 		jdbc.update("delete from entry where id = ?", id);
 		assertThat(jdbc.queryForObject("select count(*) from composer", Integer.class)).isEqualTo(1);
-		assertThat(jdbc.queryForObject("select needs_input from field_definition where field_key = 'composer'",
-				Boolean.class))
-			.isFalse();
+		assertThat(fields.find("composer", false).orElseThrow().needsInput()).isFalse();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -265,11 +270,8 @@ class SchemaTest {
 
 	@Test
 	void directorAndCreatorNeverCreateATask() {
-		assertThat(jdbc.queryForList(
-				"select field_key || ':' || applies_to || ':' || needs_input || ':' || added_in_version"
-						+ " from field_definition where added_in_version = 8 order by field_key",
-				String.class))
-			.containsExactly("creator:SERIES:false:8", "director:MOVIE:false:8");
+		assertThat(fields.find("director", false).orElseThrow().needsInput()).isFalse();
+		assertThat(fields.find("creator", false).orElseThrow().needsInput()).isFalse();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -330,11 +332,8 @@ class SchemaTest {
 
 	@Test
 	void studioAndNetworkNeverCreateATask() {
-		assertThat(jdbc.queryForList(
-				"select field_key || ':' || applies_to || ':' || needs_input || ':' || added_in_version"
-						+ " from field_definition where added_in_version = 9 order by field_key",
-				String.class))
-			.containsExactly("network:SERIES:false:9", "studio:ALL:false:9");
+		assertThat(fields.find("studio", false).orElseThrow().needsInput()).isFalse();
+		assertThat(fields.find("network", false).orElseThrow().needsInput()).isFalse();
 	}
 
 	private UUID companyLabel(String table, String name, boolean hidden, Integer tmdbId) {

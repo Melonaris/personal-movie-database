@@ -57,7 +57,7 @@ The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 
 ## Step 25: Actor picture tasks
 **Model:** opus, high · **Source:** [plan.md → Feature 16](plan.md#feature-16-actor-picture-tasks-step-25). **Status: approved by the user 2026-11-26, built (25.1 to 25.6 done).** Backend and frontend; migration V12, export file version 8.
 
-- **25.1 Data and answers (backend):** V12 (`person.picture_unknown`, its CHECK), `PersonService` clears the mark when a picture is set, `PUT` / `DELETE /api/people/{id}/picture-unknown`, export version 8 and import (a version 7 file still imports) with tests, including the CHECK backstop and the bare 404 of a hidden actor in normal mode.
+- **25.1 Data and answers (backend):** V13 (originally V12; renumbered when merged after main's V12) (`person.picture_unknown`, its CHECK), `PersonService` clears the mark when a picture is set, `PUT` / `DELETE /api/people/{id}/picture-unknown`, export version 8 and import (a version 7 file still imports) with tests, including the CHECK backstop and the bare 404 of a hidden actor in normal mode.
 - **25.2 Task list (backend):** `PersonAggregates` page and count, `GET /api/people/picture-tasks` with its normal-mode leak tests (hidden, only-hidden-entries and only-trashed actors seeded; full mode lists the hidden one), `HiddenModeLeakTest` discovery and `WRITE_ENDPOINT_TESTS` entries.
 - **25.3 Service (frontend):** `services/people.service.ts` gets the list and the two mark calls, with specs.
 - **25.4 Section (frontend):** `components/actor-picture-tasks/` (inputs and outputs), its place on the Tasks page below the entry inbox, Assign a picture (the Feature 13 dialog), Leave empty with Undo, paging and the empty state, with specs.

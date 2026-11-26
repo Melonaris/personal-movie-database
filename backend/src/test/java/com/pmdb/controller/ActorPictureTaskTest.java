@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * Actor picture tasks end to end (step 25, plan.md → Feature 16): the unknown mark ("Leave empty",
  * {@code PUT / DELETE /api/people/{id}/picture-unknown}), its rules (setting a picture clears it, removing one doesn't
- * set it, V12's CHECK as the backstop) and export file version 8. The normal-mode leak cases are in
+ * set it, V13's CHECK as the backstop) and export file version 8. The normal-mode leak cases are in
  * HiddenModeLeakTest.
  */
 @Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
