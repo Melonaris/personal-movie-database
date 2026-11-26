@@ -2,6 +2,9 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Genre;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.UUID;
@@ -24,6 +27,18 @@ public final class LabelSpecs {
 			return Specification.unrestricted();
 		}
 		return (root, query, cb) -> cb.like(cb.lower(root.get("name")), "%" + escapeLike(needle) + "%", '!');
+	}
+
+	/**
+	 * {@link #nameContains} for a label joined from another root (the Genres page's aggregate, where a Specification's
+	 * root is not available): the same match, ignoring case; a null or blank {@code q} matches everything.
+	 */
+	public static Predicate nameContains(CriteriaBuilder cb, From<?, ?> label, String q) {
+		String needle = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+		if (needle.isEmpty()) {
+			return cb.conjunction();
+		}
+		return cb.like(cb.lower(label.get("name")), "%" + escapeLike(needle) + "%", '!');
 	}
 
 	public static <L> Specification<L> hasId(UUID id) {

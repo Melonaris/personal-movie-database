@@ -3,6 +3,8 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.GenreBrowseQuery;
+import com.pmdb.model.GenreUsage;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.VisibleLabels;
@@ -146,6 +148,16 @@ public class LabelService {
 			case STUDIO -> studios.search(ctx, q, limit);
 			case NETWORK -> networks.search(ctx, q, limit);
 		};
+	}
+
+	/**
+	 * The Genres page (docs/drafts/genres-page.md): every genre a live entry the session can see carries, with the count
+	 * of those entries, filtered by the name and sorted as the query says. Normal mode never lists a hidden genre or one
+	 * only hidden or trashed entries carry.
+	 */
+	@Transactional(readOnly = true)
+	public List<GenreUsage> browseGenres(SessionContext ctx, GenreBrowseQuery query) {
+		return genres.browse(ctx, query);
 	}
 
 	/**

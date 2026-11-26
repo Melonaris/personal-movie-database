@@ -21,7 +21,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  * Genres. Read only through the methods that take a {@link SessionContext}; they add
  * {@code VisibilitySpecs.genreVisibleTo(ctx)}.
  */
-public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecificationExecutor<Genre> {
+public interface GenreRepository extends JpaRepository<Genre, UUID>, JpaSpecificationExecutor<Genre>,
+		GenreAggregates {
 
 	/** Genres whose name contains {@code q} (case-insensitive), sorted by name, at most {@code limit}. */
 	default List<Genre> search(SessionContext ctx, String q, int limit) {
