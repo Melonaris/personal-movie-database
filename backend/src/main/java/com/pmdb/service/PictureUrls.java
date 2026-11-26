@@ -60,6 +60,14 @@ public final class PictureUrls {
 		return path != null && TMDB_PROFILE_PATH.matcher(path).matches();
 	}
 
+	/** TMDB's image CDN with the profile size the app shows (the frontend's {@code tmdbProfileUrl} builds the same URL). */
+	private static final String TMDB_PROFILE_BASE = "https://image.tmdb.org/t/p/w185";
+
+	/** The picture URL a new actor gets from TMDB's profile path (decision D3), or null for no (or a malformed) path. */
+	public static String tmdbProfileUrl(String path) {
+		return isTmdbProfilePath(path) ? TMDB_PROFILE_BASE + path : null;
+	}
+
 	private static boolean forbidden(int c) {
 		return Character.isWhitespace(c) || Character.isSpaceChar(c) || Character.isISOControl(c);
 	}

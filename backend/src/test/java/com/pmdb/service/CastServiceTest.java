@@ -122,7 +122,8 @@ class CastServiceTest {
 			assertThat(r.getPerson().getTmdbPersonId()).isEqualTo(SELLERS);
 			assertThat(r.getPerson().getName()).isEqualTo("Peter Sellers");
 			assertThat(r.getPerson().getTmdbProfilePath()).startsWith("/");
-			assertThat(r.getPerson().getPictureUrl()).as("nothing applied without the user's choice").isNull();
+			assertThat(r.getPerson().getPictureUrl()).as("a new actor gets TMDB's photo (D3)")
+				.isEqualTo("https://image.tmdb.org/t/p/w185" + r.getPerson().getTmdbProfilePath());
 		});
 		assertThat(count("person")).as("one actor for both roles").isEqualTo(1);
 	}
@@ -302,6 +303,23 @@ class CastServiceTest {
 			.build()).entry().getId();
 		assertThat(cast.list(FULL, id)).extracting(r -> r.getPerson().getName(), r -> r.getPerson().getTmdbProfilePath())
 			.containsExactly(tuple("Bryan Cranston", "/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg"), tuple("Eric Price", null));
+		assertThat(cast.list(FULL, id)).extracting(r -> r.getPerson().getName(), r -> r.getPerson().getPictureUrl())
+			.containsExactly(tuple("Bryan Cranston", "https://image.tmdb.org/t/p/w185/7Jahy5LZX2Fo8fGJltMreAI49hC.jpg"),
+					tuple("Eric Price", null));
+	}
+
+	/** Decision D3: only a new actor gets TMDB's photo; an existing one that has none (the user's choice) stays so. */
+	@Test
+	void anExistingActorWithoutPictureDoesNotGetTmdbsPhoto() {
+		UUID first = strangelove(NORMAL, sellers(MANDRAKE, null, false));
+		UUID person = cast.list(NORMAL, first).getFirst().getPerson().getId();
+		jdbc.update("update person set picture_url = null where id = ?", person);
+		em.clear();
+
+		UUID second = strangelove(NORMAL, sellers(MUFFLEY, null, false));
+		Person linked = cast.list(NORMAL, second).getFirst().getPerson();
+		assertThat(linked.getId()).isEqualTo(person);
+		assertThat(linked.getPictureUrl()).isNull();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
