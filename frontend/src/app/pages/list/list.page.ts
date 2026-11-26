@@ -244,7 +244,7 @@ export class ListPage implements OnInit {
     const entry = this.menuEntry();
     return entry ? `Actions for ${entry.title}` : '';
   });
-  protected readonly menuTrigger = viewChild.required(MatMenuTrigger);
+  protected readonly menuTrigger = viewChild.required<MatMenuTrigger>('menuAnchor');
   /** The menu is open (the ⋮ button's `aria-expanded`). */
   protected readonly menuIsOpen = signal(false);
   /** The running watchthrough of the menu's series (read when the menu opens), with its seasons. */

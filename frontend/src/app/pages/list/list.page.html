@@ -150,6 +150,7 @@
 <!-- The entries' context menu: the anchor is placed at the pointer, or below the ⋮ button or the entry, before the menu opens. -->
 <span
   class="menu-anchor"
+  #menuAnchor="matMenuTrigger"
   aria-hidden="true"
   [style.left.px]="menuAt().x"
   [style.top.px]="menuAt().y"
