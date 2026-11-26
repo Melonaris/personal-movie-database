@@ -127,7 +127,9 @@ class DropRatingMigrationTest {
 				+ " where table_name = 'entry' and column_name = 'rating'")).isZero();
 		assertThat(count("select count(*) from information_schema.table_constraints"
 				+ " where constraint_name = 'entry_rating_check'")).isZero();
-		assertThat(count("select count(*) from field_definition where field_key = 'rating'")).isZero();
+		// the rating's row is gone with the table: V12 dropped field_definition after V10 ran
+		assertThat(count("select count(*) from information_schema.tables where table_name = 'field_definition'"))
+			.isZero();
 		assertThat(count("select count(*) from entry_unknown_field where field_key = 'rating'")).isZero();
 		// the entries and the other fields' markers stay
 		assertThat(count("select count(*) from entry")).isEqualTo(5);

@@ -51,26 +51,26 @@ public class Entry {
 	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
-	@EntryField(key = "type", label = "Type", type = FieldType.ENUM, required = true)
+	@EntryField(key = "type", label = "Type", type = FieldType.ENUM, required = true, needsInput = true)
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private EntryType type;
 
-	@EntryField(key = "status", label = "Status", type = FieldType.ENUM)
+	@EntryField(key = "status", label = "Status", type = FieldType.ENUM, needsInput = true)
 	@Enumerated(EnumType.STRING)
 	private EntryStatus status;
 
-	@EntryField(key = "title", label = "Title", type = FieldType.TEXT, required = true)
+	@EntryField(key = "title", label = "Title", type = FieldType.TEXT, required = true, needsInput = true)
 	@Column(nullable = false)
 	private String title;
 
-	@EntryField(key = "originalTitle", label = "Original title", type = FieldType.TEXT)
+	@EntryField(key = "originalTitle", label = "Original title", type = FieldType.TEXT, needsInput = true)
 	private String originalTitle;
 
-	@EntryField(key = "releaseDate", label = "Release date", type = FieldType.DATE)
+	@EntryField(key = "releaseDate", label = "Release date", type = FieldType.DATE, needsInput = true)
 	private LocalDate releaseDate;
 
-	@EntryField(key = "description", label = "Description", type = FieldType.LONG_TEXT)
+	@EntryField(key = "description", label = "Description", type = FieldType.LONG_TEXT, needsInput = true)
 	private String description;
 
 	@EntryField(key = "posterPath", label = "Poster", type = FieldType.TEXT, searchable = false)
@@ -80,10 +80,11 @@ public class Entry {
 	private Integer tmdbId;
 
 	@EntryField(key = "runtimeMinutes", label = "Runtime", type = FieldType.DURATION, appliesTo = AppliesTo.MOVIE,
-			min = 1)
+			min = 1, needsInput = true)
 	private Integer runtimeMinutes;
 
-	@EntryField(key = "seriesStatus", label = "Airing status", type = FieldType.ENUM, appliesTo = AppliesTo.SERIES)
+	@EntryField(key = "seriesStatus", label = "Airing status", type = FieldType.ENUM, appliesTo = AppliesTo.SERIES,
+			needsInput = true)
 	@Enumerated(EnumType.STRING)
 	private SeriesStatus seriesStatus;
 

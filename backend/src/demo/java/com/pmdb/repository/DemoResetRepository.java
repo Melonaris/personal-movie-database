@@ -20,7 +20,7 @@ public interface DemoResetRepository extends Repository<Entry, UUID> {
 
 	/**
 	 * Empties every library table: entries with their seasons, watch events, watchthroughs, unknown markers, labels and
-	 * roles, director and creator lists, studio and network links, the ranking rounds (step 23), the studios and networks, the actors, the composers, the filmmakers and the saved searches. Not {@code field_definition}, {@code flyway_schema_history}
+	 * roles, director and creator lists, studio and network links, the ranking rounds (step 23), the studios and networks, the actors, the composers, the filmmakers and the saved searches. Not {@code flyway_schema_history}
 	 * or {@code auth_session}, so the schema stays and the session that asked keeps working.
 	 */
 	@Modifying
