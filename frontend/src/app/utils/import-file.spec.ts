@@ -43,3 +43,21 @@ describe('parseExportFile: version 5 (step 20)', () => {
     expect(parseExportFile(JSON.stringify(file))).toEqual({ file });
   });
 });
+
+describe('parseExportFile: version 7 (step 23.6)', () => {
+  it('sends the ranking rounds back as they are', () => {
+    const file = {
+      version: 7,
+      people: [],
+      composers: [],
+      filmmakers: [],
+      entries: [{ id: 'e1' }],
+      rounds: [{ id: 'r', submittedAt: '2026-01-01T00:00:00Z', places: [{ entry: 'e1', place: 1 }] }],
+    };
+    expect(parseExportFile(JSON.stringify(file))).toEqual({ file });
+  });
+
+  it('leaves out rounds that are not a list', () => {
+    expect(parseExportFile('{"version":7,"entries":[],"rounds":"x"}')).toEqual({ file: { version: 7, entries: [] } });
+  });
+});

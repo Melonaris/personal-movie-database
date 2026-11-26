@@ -14,12 +14,13 @@ export function parseExportFile(text: string): { file: ExportFile } | { error: s
   if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { entries?: unknown }).entries)) {
     return { error: 'This file is not an export file: it has no list of entries.' };
   }
-  const { version, people, composers, filmmakers, entries } = parsed as {
+  const { version, people, composers, filmmakers, entries, rounds } = parsed as {
     version?: unknown;
     people?: unknown;
     composers?: unknown;
     filmmakers?: unknown;
     entries: unknown[];
+    rounds?: unknown;
   };
   const file: ExportFile = { entries };
   if (typeof version === 'number') {
@@ -36,6 +37,10 @@ export function parseExportFile(text: string): { file: ExportFile } | { error: s
   // the directors and creators of a version 5 file (step 20), sent back as they are
   if (Array.isArray(filmmakers)) {
     file.filmmakers = filmmakers;
+  }
+  // the ranking rounds of a version 7 file (step 23.6), sent back as they are
+  if (Array.isArray(rounds)) {
+    file.rounds = rounds;
   }
   return { file };
 }

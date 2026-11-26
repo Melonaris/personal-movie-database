@@ -14,6 +14,8 @@ export interface ExportFile {
   /** The directors and creators of a version 5 file (step 20); the entries' `directors` / `creators` refer to them. */
   filmmakers?: unknown[];
   entries: unknown[];
+  /** The ranking rounds of a version 7 file (step 23.6); they name the entries by their `id`. */
+  rounds?: unknown[];
 }
 
 /** The entry of the file at `index` and the existing entries it resembles (same TMDB id or similar title). */
