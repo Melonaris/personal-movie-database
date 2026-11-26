@@ -170,7 +170,7 @@ class CastTest {
 		assertThat(person.get("name").asString()).isEqualTo("Peter Sellers");
 		assertThat(person.get("tmdbPersonId").asInt()).isEqualTo(12446);
 		assertThat(person.get("tmdbProfilePath").asString()).startsWith("/");
-		assertThat(person.has("pictureUrl")).isFalse();
+		assertThat(person.get("pictureUrl").asString()).isEqualTo("https://image.tmdb.org/t/p/w185" + person.get("tmdbProfilePath").asString());
 		assertThat(person.has("hidden")).isFalse();
 		assertThat(roles.get(1).at("/person/id")).isEqualTo(person.get("id"));
 		// full mode's actor carries its flag

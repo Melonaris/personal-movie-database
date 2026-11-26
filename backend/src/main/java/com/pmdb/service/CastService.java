@@ -207,7 +207,7 @@ public class CastService {
 
 	/**
 	 * Attaches resolved picks to a saved entry: each actor is linked by TMDB person id, hidden or not, or created with
-	 * TMDB's name and (decision D3) profile path; an existing actor keeps its name, picture and profile path. A pick
+	 * TMDB's name, profile path and (decision D3) photo as the picture; an existing actor keeps its name, picture and profile path. A pick
 	 * the entry already has a role for, i.e. a role of the same actor with the same character ignoring case and extra
 	 * spaces ({@link CharacterNames}; checked against <i>every</i> role of the entry, also a hidden actor's), or that
 	 * repeats in the picks, is skipped silently: never a duplicate, never an "already exists" (review R60). The role
@@ -224,13 +224,23 @@ public class CastService {
 		for (ResolvedRole r : resolved) {
 			CastMember member = r.member();
 			Person person = people.findForLinking(ctx, member.tmdbPersonId())
-				.orElseGet(() -> people.save(new Person(member.tmdbPersonId(), member.name(), member.profilePath())));
+				.orElseGet(() -> newActor(member));
 			if (!pairs.add(CharacterNames.pair(person.getId(), r.character()))) {
 				continue;
 			}
 			roles.save(new CastRole(entry, person, r.character(), r.voice(), member.order(),
 					entry.getType() == EntryType.SERIES ? r.role().episodeCount() : null));
 		}
+	}
+
+	/**
+	 * A new actor from TMDB's cast: TMDB's name and profile path, and (decision D3) TMDB's photo as the picture, when
+	 * the path is well-formed (the mapper gives none for a person TMDB flags {@code adult}). Only a new actor gets it.
+	 */
+	private Person newActor(CastMember member) {
+		Person person = new Person(member.tmdbPersonId(), member.name(), member.profilePath());
+		person.setPictureUrl(PictureUrls.tmdbProfileUrl(member.profilePath()));
+		return people.save(person);
 	}
 
 	/**

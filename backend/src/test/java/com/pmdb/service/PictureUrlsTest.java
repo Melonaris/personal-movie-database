@@ -37,4 +37,14 @@ class PictureUrlsTest {
 					e -> assertThat(e.errors()).containsEntry("people[2].pictureUrl", PictureUrls.MESSAGE));
 	}
 
+	@Test
+	void tmdbProfileUrlIsTheW185PhotoOfAWellFormedPath() {
+		org.assertj.core.api.Assertions.assertThat(PictureUrls.tmdbProfileUrl("/abc.jpg"))
+			.isEqualTo("https://image.tmdb.org/t/p/w185/abc.jpg");
+		org.assertj.core.api.Assertions.assertThat(PictureUrls.valid(PictureUrls.tmdbProfileUrl("/abc.jpg"))).isTrue();
+		for (String bad : new String[] { null, "", "abc.jpg", "/a b", "/" + "x".repeat(200) }) {
+			org.assertj.core.api.Assertions.assertThat(PictureUrls.tmdbProfileUrl(bad)).as(String.valueOf(bad)).isNull();
+		}
+	}
+
 }
