@@ -50,6 +50,9 @@ import java.util.UUID;
  * <li>{@code removeCast} (review R60): ids of the entry's roles to remove (the comparison screen's unticked attached
  * roles; at most 200; update only). An id that is no role of the entry the session may see changes nothing; not a
  * field.</li>
+ * <li>{@code lastWatchedOn}: create only, with the status {@code WATCHED}: when the title was last watched; the new
+ * entry gets one watch event (movie) or one FINISHED watchthrough ending that day (series). Not a field; ignored on
+ * update.</li>
  * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
  * <li>{@code hidden}: full mode only. Kept as the raw JSON value and only interpreted for a full session (see the
  * entry mapper): a typed {@code Boolean} would turn {@code "hidden":"x"} into a 400 in normal mode and so reveal the
@@ -144,6 +147,8 @@ public class EntryRequest {
 
 	@Size(max = 200, message = "must have at most 200 items")
 	private List<@NotNull(message = "must only contain role ids") UUID> removeCast;
+
+	private LocalDate lastWatchedOn;
 
 	private Set<@NotBlank(message = "must only contain field keys") String> unknownFields;
 
@@ -417,6 +422,15 @@ public class EntryRequest {
 	/** Not a field (no field key in {@link #getPresentFields()}): ids of roles to remove, null or empty = none. */
 	public void setRemoveCast(List<UUID> removeCast) {
 		this.removeCast = removeCast;
+	}
+
+	public LocalDate getLastWatchedOn() {
+		return lastWatchedOn;
+	}
+
+	/** Not a field (no field key in {@link #getPresentFields()}): create only, see the class comment. */
+	public void setLastWatchedOn(LocalDate lastWatchedOn) {
+		this.lastWatchedOn = lastWatchedOn;
 	}
 
 	public Set<String> getUnknownFields() {

@@ -234,6 +234,33 @@ class WatchthroughTest {
 	}
 
 	@Test
+	void aSeriesCreatedAsWatchedWithALastWatchedDateGetsOneFinishedWatchthrough() throws Exception {
+		UUID lost = api.createId(normal,
+				series("Lost").known("status", "WATCHED").with("seasons", SEASONS).with("lastWatchedOn", "2000-01-01"));
+		JsonNode list = read(api.get(normal, url(lost, "")));
+		assertThat(list.get("items").size()).isEqualTo(1);
+		JsonNode w = list.at("/items/0");
+		assertThat(w.get("status").asString()).isEqualTo("FINISHED");
+		assertThat(w.get("finishedOn").asString()).isEqualTo("2000-01-01");
+		assertThat(w.has("startedOn")).isFalse();
+		assertThat(w.has("currentSeason")).isFalse();
+		assertThat(w.has("currentEpisode")).isFalse();
+		JsonNode e = entry(normal, lost);
+		assertThat(e.get("status").asString()).isEqualTo("WATCHED");
+		assertThat(e.get("watchthroughStatus").asString()).isEqualTo("FINISHED");
+		assertThat(read(api.get(normal, "/api/continue-watching")).size()).isZero();
+		// a new watchthrough can still be started (none is in progress)
+		assertThat(start(normal, lost, null).getStatus()).isEqualTo(201);
+
+		// a hidden series' watchthrough stays out of normal mode
+		UUID hidden = api.createId(full, series(SECRET + " series").known("status", "WATCHED")
+			.with("hidden", true)
+			.with("lastWatchedOn", "2000-01-01"));
+		assertThat(read(api.get(full, url(hidden, ""))).get("items").size()).isEqualTo(1);
+		assertThat(api.get(normal, url(hidden, "")).getStatus()).isEqualTo(404);
+	}
+
+	@Test
 	void watchthroughsAreForSeriesOnlyAndOnlyReachableThroughTheirOwnEntry() throws Exception {
 		UUID heat = api.createId(normal, movie("Heat").known("status", "WANT_TO_WATCH"));
 		MockHttpServletResponse r = start(normal, heat, null);

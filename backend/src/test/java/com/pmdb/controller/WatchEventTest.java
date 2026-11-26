@@ -167,6 +167,46 @@ class WatchEventTest {
 	}
 
 	@Test
+	void aMovieCreatedAsWatchedWithALastWatchedDateGetsOneViewingThatDay() throws Exception {
+		UUID heat = api.createId(normal, movie("Heat").with("lastWatchedOn", "2000-01-01"));
+		JsonNode list = events(normal, heat);
+		assertThat(list.size()).isEqualTo(1);
+		assertThat(list.get(0).get("watchedOn").asString()).isEqualTo("2000-01-01");
+		assertThat(list.get(0).has("note")).isFalse();
+		JsonNode e = entry(normal, heat);
+		assertThat(e.get("status").asString()).isEqualTo("WATCHED");
+		assertThat(e.get("lastWatched").asString()).isEqualTo("2000-01-01");
+		// without the date, a movie created as Watched has no viewing (as before)
+		UUID ronin = api.createId(normal, movie("Ronin"));
+		assertThat(events(normal, ronin).size()).isZero();
+	}
+
+	@Test
+	void aLastWatchedDateOnlyGoesWithTheStatusWatchedAndIsIgnoredOnUpdate() throws Exception {
+		MockHttpServletResponse r = api.create(normal,
+				movie("Heat").known("status", "WANT_TO_WATCH").with("lastWatchedOn", "2000-01-01"));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).at("/errors/lastWatchedOn").asString()).isNotBlank();
+		r = api.create(normal, movie("Heat").unknown("status").with("lastWatchedOn", "2000-01-01"));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).at("/errors/lastWatchedOn").asString()).isNotBlank();
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from watch_event", Integer.class)).isZero();
+
+		UUID heat = api.createId(normal, movie("Heat"));
+		assertThat(api.update(normal, heat, body().with("lastWatchedOn", "2000-01-01")).getStatus()).isEqualTo(200);
+		assertThat(events(normal, heat).size()).isZero();
+	}
+
+	@Test
+	void aHiddenMovieCreatedWithALastWatchedDateKeepsItsViewingFromNormalMode() throws Exception {
+		UUID hidden = api.createId(full, movie(SECRET + " movie").with("hidden", true).with("lastWatchedOn", "2000-01-01"));
+		assertThat(events(full, hidden).size()).isEqualTo(1);
+		assertThat(api.get(normal, "/api/entries/" + hidden + "/watch-events").getStatus()).isEqualTo(404);
+		assertThat(api.get(normal, "/api/entries").getContentAsString()).doesNotContain(SECRET).doesNotContain("2000-01-01");
+	}
+
+	@Test
 	void watchEventsAreForMoviesOnly() throws Exception {
 		UUID lost = api.createId(normal, series("Lost"));
 		MockHttpServletResponse r = log(normal, lost, "{\"watchedOn\":\"2024-03-01\"}");

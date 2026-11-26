@@ -16,6 +16,8 @@ import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.SeriesSeason;
+import com.pmdb.model.entity.WatchEvent;
+import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
@@ -23,9 +25,11 @@ import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldState;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
+import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
 import com.pmdb.repository.spec.EntrySorts;
 import com.pmdb.repository.spec.EntrySpecs;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,9 +76,13 @@ public class EntryService {
 
 	private final WatchthroughRepository watchthroughs;
 
+	private final WatchEventRepository watchEvents;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
 			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
-			ComposerService composers, FilmmakerService filmmakers, WatchthroughRepository watchthroughs) {
+			ComposerService composers, FilmmakerService filmmakers, WatchthroughRepository watchthroughs,
+			WatchEventRepository watchEvents) {
+		this.watchEvents = watchEvents;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
 		this.watchthroughs = watchthroughs;
@@ -152,12 +160,24 @@ public class EntryService {
 	 * is ignored.
 	 */
 	public EntryWithStates create(SessionContext ctx, EntryInput input) {
+		return create(ctx, input, null);
+	}
+
+	/**
+	 * Creates an entry like {@link #create(SessionContext, EntryInput)}; with {@code lastWatchedOn} (the add flow's
+	 * Watched, which needs the status WATCHED in the input) it also logs that day in the same transaction: one watch
+	 * event for a movie, one FINISHED watchthrough ending that day (no start date, no progress) for a series.
+	 */
+	public EntryWithStates create(SessionContext ctx, EntryInput input, LocalDate lastWatchedOn) {
 		boolean full = ctx.fullAccess();
 		if (input.type() == null) {
 			throw new FieldValidationException("type", "Type is required");
 		}
 		Entry entry = new Entry(input.type(), null);
 		Map<String, String> errors = new LinkedHashMap<>();
+		if (lastWatchedOn != null && input.status() != EntryStatus.WATCHED) {
+			errors.put("lastWatchedOn", "only goes with the status Watched");
+		}
 		Runnable columns = fieldStates.prepare(entry, input, full, true, errors);
 		validateSeasons(entry, input, errors);
 		// the picked roles, resolved against the TMDB title of the request (writes nothing)
@@ -183,7 +203,22 @@ public class EntryService {
 		entries.save(entry);
 		applySeasons(ctx, entry, input);
 		cast.attach(ctx, entry, roles);
+		if (lastWatchedOn != null) {
+			logLastWatched(entry, lastWatchedOn);
+		}
 		return withStates(ctx, entry);
+	}
+
+	/** The new entry's one viewing: a watch event (movie) or a FINISHED watchthrough ending that day (series). */
+	private void logLastWatched(Entry entry, LocalDate day) {
+		if (entry.getType() == EntryType.MOVIE) {
+			watchEvents.save(new WatchEvent(entry, day, null));
+			return;
+		}
+		Watchthrough w = new Watchthrough(entry, null);
+		w.setStatus(WatchthroughStatus.FINISHED);
+		w.setFinishedOn(day);
+		watchthroughs.save(w);
 	}
 
 	/**
