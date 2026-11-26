@@ -1,0 +1,28 @@
+// The Update progress dialog: the summary line, the two number inputs, the buttons 12 px apart.
+.summary {
+  margin: 0 0 16px;
+  color: var(--pmdb-text-secondary);
+}
+.inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-medium);
+}
+.number {
+  width: 72px;
+}
+.problem {
+  margin: 12px 0 0;
+  color: var(--mat-sys-error);
+}
+.actions {
+  gap: 12px;
+  padding: 8px 24px 20px;
+}
