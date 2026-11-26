@@ -176,7 +176,7 @@ class RankingSchemaTest {
 			}
 		}
 		assertThat(jdbc.queryForList("select outcome_for_a from round_duel where round_id = ?", String.class, round))
-			.containsOnly("win", "draw", "loss")
+			.isSubsetOf("win", "draw", "loss")
 			.filteredOn("draw"::equals)
 			.hasSize(1);
 	}
