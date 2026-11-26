@@ -29,8 +29,8 @@ Steps 1 to 22 (incl. 3R and R) are done; their checklists are in [progress-archi
 - [ ] 23.9 Docs, full suites, demo check, self-review
 
 ### Step 24: Quick actions from the library (context menu; branch `claude/library-quick-actions`, built beside step 23)
-- [~] 24.1 Utils (`quick-actions`, the shared `progressMiss`)
-- [ ] 24.2 Service
+- [x] 24.1 Utils (`quick-actions`, the shared `progressMiss`)
+- [x] 24.2 Service
 - [ ] 24.3 Update progress dialog
 - [ ] 24.4 Library item (⋮ button, right-click, long-press)
 - [ ] 24.5 Library page (menu, actions, Undo, focus)
