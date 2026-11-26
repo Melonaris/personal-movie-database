@@ -30,7 +30,7 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter(
-          ['', 'people', 'people/:id', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({
+          ['', 'people', 'people/:id', 'genres', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({
             path,
             component: Stub,
           })),
@@ -102,10 +102,10 @@ describe('App', () => {
   });
 
   describe('the bar once logged in', () => {
-    it('has Library, Actors (step 22), Tasks, More and Logout, and none of the old links', async () => {
+    it('has Library, Actors (step 22), Genres, Tasks, More and Logout, and none of the old links', async () => {
       await loggedIn();
       const items = [...el().querySelectorAll('nav a, nav button, button.logout')].map((e) => e.textContent?.trim());
-      expect(items).toEqual(['Library', 'Actors', 'Tasks', 'More arrow_drop_down', 'Logout']);
+      expect(items).toEqual(['Library', 'Actors', 'Genres', 'Tasks', 'More arrow_drop_down', 'Logout']);
       for (const gone of ['Continue watching', 'Search', 'Add', 'Trash', 'Export', 'Import']) {
         expect(text()).not.toContain(gone);
       }

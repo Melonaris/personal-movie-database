@@ -13,10 +13,6 @@
   <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
 </button>
 <mat-menu #moreMenu="matMenu" class="more-menu" xPosition="before" [hasBackdrop]="false">
-  <a mat-menu-item routerLink="/genres" class="more-genres" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
-    <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
-    <span>Genres</span>
-  </a>
   <a mat-menu-item routerLink="/trash" class="more-trash" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
     <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
     <span>Trash</span>
