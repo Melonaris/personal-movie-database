@@ -23,6 +23,21 @@ describe('LabelOptionsService', () => {
     http.expectNone(() => true);
   });
 
+  it.runIf(!FULL_BUILD)('the normal stand-in sends nothing for a genre either', () => {
+    let done = false;
+    service.save('genre', 'g1', { hidden: true }).subscribe(() => (done = true));
+    expect(done).toBe(true);
+    http.expectNone(() => true);
+  });
+
+  it.runIf(FULL_BUILD)('full build: patches the genre', () => {
+    service.save('genre', 'g 1', { hidden: true }).subscribe();
+    const genre = http.expectOne('/api/genres/g%201');
+    expect(genre.request.method).toBe('PATCH');
+    expect(genre.request.body).toEqual({ hidden: true });
+    genre.flush({});
+  });
+
   it.runIf(FULL_BUILD)('full build: patches the studio or network', () => {
     service.save('studio', 's 1', { x: 1 }).subscribe();
     const studio = http.expectOne('/api/studios/s%201');
