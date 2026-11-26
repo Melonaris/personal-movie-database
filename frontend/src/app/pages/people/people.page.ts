@@ -405,6 +405,37 @@ export class PeoplePage {
     });
   }
 
+  /**
+   * Ask for a picture again (step 25): clears the "left empty" mark, so the actor is a task on the Tasks page again;
+   * the message offers Undo (marks it again).
+   */
+  clearPictureUnknown(item: PersonListItem): void {
+    this.menuActed = true;
+    const origin = this.menuOrigin;
+    this.people.clearPictureUnknown(item.person.id).subscribe({
+      next: () => {
+        this.snackBar
+          .open(`${item.person.name} needs a picture again.`, 'Undo', { duration: MESSAGE_MS, politeness: 'polite' })
+          .onAction()
+          .subscribe(() =>
+            this.people.markPictureUnknown(item.person.id).subscribe({
+              next: () => {
+                this.focusAfterLoad = origin;
+                this.reload();
+              },
+              error: (err: unknown) => this.error.set(failureMessage(err, 'The change could not be undone.')),
+            }),
+          );
+        this.focusAfterLoad = origin;
+        this.reload();
+      },
+      error: (err: unknown) => {
+        this.error.set(failureMessage(err, 'The mark could not be cleared.'));
+        if (origin) this.focus(origin);
+      },
+    });
+  }
+
   /** The full build's extra item (Hidden): saved through the options service, then the page loads again. */
   saveOption(item: PersonListItem, option: PersonMenuOption): void {
     this.menuActed = true;

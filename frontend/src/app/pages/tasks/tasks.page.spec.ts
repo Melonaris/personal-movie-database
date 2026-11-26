@@ -6,7 +6,10 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { ClippedTextComponent } from '../../components/clipped-text/clipped-text.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
-import { Entry } from '../../models/entry.model';
+import { MatDialog } from '@angular/material/dialog';
+import { PictureDialogComponent } from '../../components/picture-dialog/picture-dialog.component';
+import { PictureTask } from '../../models/cast.model';
+import { Entry, Page } from '../../models/entry.model';
 import { Task, TaskInbox } from '../../models/task.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
@@ -19,6 +22,14 @@ function task(entry: Entry, missing: string[]): Task {
     fieldStates[key] = 'MISSING';
   }
   return { entry: { ...entry, fieldStates }, missingFields: missing };
+}
+
+function actors(items: PictureTask[], total = items.length, page = 0): Page<PictureTask> {
+  return { items, total, page, size: 10 };
+}
+
+function actor(id: string, name: string, extra: object = {}): PictureTask {
+  return { person: { id, name, ...extra }, entryCount: 2 };
 }
 
 function inbox(items: Task[], total = items.length): TaskInbox {
@@ -39,17 +50,22 @@ describe('TasksPage', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+  });
 
   const el = () => fixture.nativeElement as HTMLElement;
   const page = () => fixture.componentInstance;
   const tasksRequest = (): TestRequest => http.expectOne((r) => r.url === '/api/tasks');
+  const actorsRequest = (): TestRequest => http.expectOne((r) => r.url === '/api/people/picture-tasks');
 
-  async function render(fields: object[], body: TaskInbox) {
+  async function render(fields: object[], body: TaskInbox, actorPage: Page<PictureTask> = actors([])) {
     fixture = TestBed.createComponent(TasksPage);
     fixture.detectChanges();
     http.expectOne('/api/fields').flush(fields);
     tasksRequest().flush(body);
+    actorsRequest().flush(actorPage);
     await fixture.whenStable();
   }
 
@@ -129,6 +145,172 @@ describe('TasksPage', () => {
   it.runIf(FULL_BUILD)('full mode marks hidden entries with the icon', async () => {
     await render(FULL_FIELDS, inbox([task(fullEntry('3', 'Secret', true), ['description'])]));
     expect(el().querySelector('.task-row .hidden-icon')).not.toBeNull();
+  });
+
+  describe('actor picture tasks (step 25)', () => {
+    const section = () => el().querySelector('app-actor-picture-tasks');
+    const rows = () => [...el().querySelectorAll('.actor-row')] as HTMLElement[];
+    const button = (row: Element, cls: string) => row.querySelector(`.${cls}`) as HTMLButtonElement;
+    const snackText = () => document.querySelector('.mat-mdc-snack-bar-container')?.textContent ?? '';
+
+    it('lists the actors below the entry inbox and counts both kinds in the summary', async () => {
+      await render(NORMAL_FIELDS, inbox([task(heat, ['description'])], 3), actors([actor('p1', 'Ann'), actor('p2', 'Bob')], 4));
+      expect(page().actorPage()).toBe(0);
+      expect(el().querySelector('.total')?.textContent).toBe('3 entries need input · 4 actors need a picture');
+      expect(section()).not.toBeNull();
+      // below the inbox
+      const list = el().querySelector('.task-list')!;
+      expect(list.compareDocumentPosition(section()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(rows().map((r) => r.querySelector('.person-link')?.textContent)).toEqual(['Ann', 'Bob']);
+      expect(el().textContent).not.toMatch(/hidden/i);
+    });
+
+    it('asks for the first page of 10 actors', async () => {
+      fixture = TestBed.createComponent(TasksPage);
+      fixture.detectChanges();
+      http.expectOne('/api/fields').flush(NORMAL_FIELDS);
+      tasksRequest().flush(inbox([]));
+      const req = actorsRequest();
+      expect(req.request.params.get('page')).toBe('0');
+      expect(req.request.params.get('size')).toBe('10');
+      req.flush(actors([]));
+      await fixture.whenStable();
+    });
+
+    it('is hidden when no actor needs a picture', async () => {
+      await render(NORMAL_FIELDS, inbox([task(heat, ['description'])]));
+      expect(section()).toBeNull();
+      expect(el().querySelector('.total')?.textContent).toBe('1 entry needs input');
+    });
+
+    it('the summary has only the actors when no entry needs input, and no Quick fill', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann')]));
+      expect(el().querySelector('.total')?.textContent).toBe('1 actor needs a picture');
+      expect(el().querySelector('.quick-fill')).toBeNull();
+      expect(el().textContent).not.toContain('No open tasks.');
+    });
+
+    it('Leave empty marks the picture, reloads the list and offers Undo', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann'), actor('p2', 'Bob')]));
+      button(rows()[0], 'leave-empty').click();
+      fixture.detectChanges();
+      expect(button(rows()[0], 'leave-empty').disabled).toBe(true);
+      const mark = http.expectOne({ method: 'PUT', url: '/api/people/p1/picture-unknown' });
+      mark.flush(null, { status: 204, statusText: 'No Content' });
+      await fixture.whenStable();
+      expect(snackText()).toContain('Picture of Ann left empty.');
+      actorsRequest().flush(actors([actor('p2', 'Bob')]));
+      await fixture.whenStable();
+      expect(rows().map((r) => r.querySelector('.person-link')?.textContent)).toEqual(['Bob']);
+      await vi.waitFor(() => expect(document.activeElement).toBe(button(rows()[0], 'assign')));
+
+      // Undo clears the mark again, and the actor is back
+      const undo = document.querySelector('.mat-mdc-snack-bar-container button') as HTMLButtonElement;
+      expect(undo.textContent).toContain('Undo');
+      undo.click();
+      http
+        .expectOne({ method: 'DELETE', url: '/api/people/p1/picture-unknown' })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      actorsRequest().flush(actors([actor('p1', 'Ann'), actor('p2', 'Bob')]));
+      await fixture.whenStable();
+      expect(rows()).toHaveLength(2);
+    });
+
+    it('the last actor answered hides the section and the focus goes to the heading', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann')]));
+      button(rows()[0], 'leave-empty').click();
+      http.expectOne('/api/people/p1/picture-unknown').flush(null, { status: 204, statusText: 'No Content' });
+      actorsRequest().flush(actors([]));
+      await fixture.whenStable();
+      expect(section()).toBeNull();
+      expect(el().textContent).toContain('No open tasks.');
+      await vi.waitFor(() => expect(document.activeElement).toBe(el().querySelector('h2')));
+    });
+
+    it('a failed Leave empty shows the error and keeps the row', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann')]));
+      button(rows()[0], 'leave-empty').click();
+      http.expectOne('/api/people/p1/picture-unknown').flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      expect(el().querySelector('.error')?.textContent).toContain('could not be left empty');
+      expect(rows()).toHaveLength(1);
+      expect(button(rows()[0], 'leave-empty').disabled).toBe(false);
+    });
+
+    it('Assign a picture opens the Actors page picture dialog; a saved picture takes the actor off the list', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann', { tmdbProfilePath: '/a.jpg' }), actor('p2', 'Bob')]));
+      button(rows()[0], 'assign').click();
+      await fixture.whenStable();
+      const dialog = document.querySelector('app-picture-dialog');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.textContent).toContain('Picture of Ann');
+
+      const instance = TestBed.inject(MatDialog).openDialogs.find((d) => d.componentInstance instanceof PictureDialogComponent)!.componentInstance as PictureDialogComponent;
+      instance.chosen.emit('https://example.org/ann.jpg');
+      const put = http.expectOne({ method: 'PUT', url: '/api/people/p1/picture' });
+      expect(put.request.body).toEqual({ pictureUrl: 'https://example.org/ann.jpg' });
+      put.flush({ id: 'p1', name: 'Ann', pictureUrl: 'https://example.org/ann.jpg' });
+      await fixture.whenStable();
+      expect(snackText()).toContain('Picture of Ann saved.');
+      actorsRequest().flush(actors([actor('p2', 'Bob')]));
+      await fixture.whenStable();
+      expect(rows()).toHaveLength(1);
+      await vi.waitFor(() => expect(document.querySelector('app-picture-dialog')).toBeNull());
+    });
+
+    it('a refused picture stays in the dialog with the error', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann')]));
+      button(rows()[0], 'assign').click();
+      await fixture.whenStable();
+      const instance = TestBed.inject(MatDialog).openDialogs[0].componentInstance as PictureDialogComponent;
+      instance.chosen.emit('https://example.org/ann.jpg');
+      http
+        .expectOne('/api/people/p1/picture')
+        .flush(
+          { errors: { pictureUrl: 'must be an http or https URL of at most 2000 characters' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await fixture.whenStable();
+      expect(document.querySelector('app-picture-dialog')?.textContent).toContain('must be an http or https URL');
+      http.expectNone('/api/people/picture-tasks');
+    });
+
+    it('pages the actors on their own', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann')], 12));
+      page().onActorPage({ pageIndex: 1, pageSize: 10, length: 12, previousPageIndex: 0 });
+      const req = actorsRequest();
+      expect(req.request.params.get('page')).toBe('1');
+      req.flush(actors([actor('p11', 'Kim')], 12, 1));
+      await fixture.whenStable();
+      expect(page().actorPage()).toBe(1);
+      expect(el().querySelector('app-actor-picture-tasks mat-paginator')).not.toBeNull();
+    });
+
+    it('an emptied last page goes back to the page before it', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Ann')], 11));
+      page().onActorPage({ pageIndex: 1, pageSize: 10, length: 11, previousPageIndex: 0 });
+      actorsRequest().flush(actors([actor('p11', 'Kim')], 11, 1));
+      await fixture.whenStable();
+      button(rows()[0], 'leave-empty').click();
+      http.expectOne('/api/people/p11/picture-unknown').flush(null, { status: 204, statusText: 'No Content' });
+      actorsRequest().flush(actors([], 10, 1));
+      const back = actorsRequest();
+      expect(back.request.params.get('page')).toBe('0');
+      back.flush(actors([actor('p1', 'Ann')], 10));
+      await fixture.whenStable();
+      expect(page().actorPage()).toBe(0);
+    });
+
+    it.runIf(FULL_BUILD)('full mode marks a hidden actor', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Secret', { hidden: true }), actor('p2', 'Plain', { hidden: false })]));
+      expect(rows()[0].querySelector('app-person-mark .hidden-mark')).not.toBeNull();
+      expect(rows()[1].querySelector('app-person-mark .hidden-mark')).toBeNull();
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build has no mark at all', async () => {
+      await render(NORMAL_FIELDS, inbox([]), actors([actor('p1', 'Secret', { hidden: true })]));
+      expect(rows()[0].querySelector('app-person-mark')?.innerHTML.trim() ?? '').not.toContain('svg');
+    });
   });
 
   it('quick fill shows one task with only its missing fields: save goes to the next one', async () => {

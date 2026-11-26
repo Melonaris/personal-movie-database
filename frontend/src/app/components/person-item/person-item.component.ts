@@ -78,7 +78,14 @@ export class PersonItemComponent {
   protected readonly picture = computed(() => (this.broken() ? null : (this.item().person.pictureUrl ?? null)));
 
   private readonly id = `person-item-${nextId++}`;
-  protected readonly ids = { name: `${this.id}-name`, latest: `${this.id}-latest`, count: `${this.id}-count` };
+  protected readonly ids = {
+    name: `${this.id}-name`,
+    latest: `${this.id}-latest`,
+    count: `${this.id}-count`,
+    unknown: `${this.id}-unknown`,
+  };
+  /** The picture was left empty on purpose (step 25): the row says so; the menu can clear it. */
+  protected readonly unknown = computed(() => !this.item().person.pictureUrl && this.item().person.pictureUnknown === true);
 
   protected readonly countText = computed(() => entriesText(this.item().entryCount));
   /** The unit after the number ("entries", "entry"): the number itself is amber. */
@@ -87,9 +94,15 @@ export class PersonItemComponent {
     const latest = this.item().latest;
     return latest ? latestText(latest) : null;
   });
-  /** A row's link reads the name, then the newest entry and the count. */
+  /** A row's link reads the name, then the newest entry, the left-empty mark and the count. */
   protected readonly describedBy = computed(() =>
-    [this.latest() ? this.ids.latest : null, this.ids.count].filter((id) => id !== null).join(' '),
+    [this.latest() ? this.ids.latest : null, this.unknown() ? this.ids.unknown : null, this.ids.count]
+      .filter((id) => id !== null)
+      .join(' '),
+  );
+  /** A card's link reads the name, the left-empty mark and the count. */
+  protected readonly cardLabelledBy = computed(() =>
+    [this.ids.name, this.unknown() ? this.ids.unknown : null, this.ids.count].filter((id) => id !== null).join(' '),
   );
   protected readonly actionsLabel = computed(() => `Actions for ${this.item().person.name}`);
 

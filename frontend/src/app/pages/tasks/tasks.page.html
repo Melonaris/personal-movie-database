@@ -1,17 +1,19 @@
 @if (position() === null) {
-  <h2>Tasks</h2>
+  <h2 tabindex="-1">Tasks</h2>
   @if (error(); as message) {
     <p class="error" role="alert">{{ message }}</p>
   }
   @if (loaded()) {
-    @if (total()) {
+    @if (total() || actorTotal()) {
       <div class="summary">
-        <span class="total">{{ total() === 1 ? '1 entry needs input' : total() + ' entries need input' }}</span>
-        <button mat-flat-button type="button" class="quick-fill" (click)="startQuickFill()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">bolt</mat-icon>Quick fill
-        </button>
+        <span class="total">{{ summary() }}</span>
+        @if (total()) {
+          <button mat-flat-button type="button" class="quick-fill" (click)="startQuickFill()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">bolt</mat-icon>Quick fill
+          </button>
+        }
       </div>
-    } @else {
+    } @else if (actorsLoaded()) {
       <p class="empty">No open tasks.</p>
     }
   }
@@ -51,6 +53,18 @@
       [pageSize]="size()"
       [pageSizeOptions]="[25, 50, 100]"
       (page)="onPage($event)"
+    />
+  }
+  @if (actorTotal() > 0) {
+    <app-actor-picture-tasks
+      [tasks]="actorTasks()"
+      [total]="actorTotal()"
+      [page]="actorPage()"
+      [size]="actorSize()"
+      [busyId]="actorBusy()"
+      (assign)="assignPicture($event)"
+      (leaveEmpty)="leavePictureEmpty($event)"
+      (pageChange)="onActorPage($event)"
     />
   }
 } @else {
