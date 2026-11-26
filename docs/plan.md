@@ -962,9 +962,9 @@ A context menu on the library's entries that logs watching quickly. Frontend onl
 **Rules.** Rows and cards never show "viewed N times", "finished" text or a Watched pill: only the Watchlist and Watching pills exist (unchanged). Which entries the library lists is unchanged. "Cards" are the library's cards (`library-item` in card view). Logic lives in `utils/quick-actions.ts`, the calls in `services/quick-actions.service.ts`; `library-item` only emits `menuRequested`; the page owns the menu, the dialog and the message.
 
 ## Feature 16: Actor picture tasks (step 25)
-**Status: design only, waiting for the user's agreement (2026-11-26). No code yet.** An actor without a picture is a task, like an empty field on the Tasks page. Its two choices are **Assign a picture** (the picture dialog of Feature 13) and **Leave empty**, which marks the picture as deliberately unknown (the unknown mark of Feature 1).
+**Status: approved by the user 2026-11-26, being built in step 25.** An actor without a picture is a task, like an empty field on the Tasks page. Its two choices are **Assign a picture** (the picture dialog of Feature 13) and **Leave empty**, which marks the picture as deliberately unknown (the unknown mark of Feature 1).
 
-### Where it shows (closest reading; the open choice)
+### Where it shows (the user's choice, 2026-11-26)
 Tasks belong to entries, but a picture belongs to the actor and is shared by all its entries. A row per entry would ask the same question once per entry, and an answer on one entry would have to fill the others too. So an actor task is a **separate kind of task, one row per actor, in its own section on the Tasks page** below the entry inbox (own paging and count line). Entry tasks don't change. Not chosen: (a) a row on each entry the actor is in (one answer shown N times); (b) only the Actors page (the Tasks page wouldn't show the gap; the page's "No picture yet" filter already serves that job).
 
 ### Which actors have a task
@@ -993,12 +993,12 @@ Tasks belong to entries, but a picture belongs to the actor and is shared by all
 ### Hidden mode
 - Normal mode never lists, counts or marks a hidden actor, or one only hidden or trashed entries use; the section's total counts only listed actors.
 - `HiddenModeLeakTest`: `GET /api/people/picture-tasks` is discovered automatically; the seed's hidden, only-hidden-entries and only-trashed actors (without pictures) never appear and never count; `PUT` / `DELETE .../picture-unknown` are in `WRITE_ENDPOINT_TESTS` with their covering tests, and a hidden actor's id answers the bare 404.
-- **Residual risk 9** (shared state, like risk 7; to be accepted by the user): the unknown mark is one value per actor for both modes. A normal-mode user sees that a visible actor has no task after a full-mode "Leave empty" on it, which is the same kind of hint as a picture set in full mode. Nothing about hidden entries is revealed.
+- **Residual risk 9** (shared state, like risk 7; accepted by the user with the design, 2026-11-26): the unknown mark is one value per actor for both modes. A normal-mode user sees that a visible actor has no task after a full-mode "Leave empty" on it, which is the same kind of hint as a picture set in full mode. Nothing about hidden entries is revealed.
 
 ### Build order and verification
 - Full suites, the leak tests above, the Tasks badge and section specs, the build checks; the demo seed gets a few actors without pictures, so the section shows in the demo.
 
-### Closest readings (to approve with the plan)
+### Closest readings (approved with the plan)
 - The Tasks badge counts entry tasks and actor tasks together (one number of things to do); the summary line says "3 entries need input · 4 actors need a picture".
 - Actor rows live in `components/actor-picture-tasks/` (inputs and outputs only); the dialog is the Feature 13 component, reused.
 

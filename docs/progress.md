@@ -17,8 +17,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 Steps 1 to 23 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
 
-### Step 25: Actor picture tasks (design only, waiting for the user's approval)
-Not started: no application code until the design in plan.md Feature 16 is approved (the open choice: the actor tasks as their own Tasks page section, one row per actor).
+### Step 25: Actor picture tasks (approved by the user 2026-11-26, being built)
 - [ ] 25.1 Data and answers (V12, `picture-unknown`, export version 8)
 - [ ] 25.2 Task list (`GET /api/people/picture-tasks`, leak tests)
 - [ ] 25.3 Service (frontend)
