@@ -20,12 +20,11 @@
   --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
 }
 
-// The sort toggle at the left, the count at the right end of the same row.
+// The sort toggle, the full build's Only hidden chip, and the count right after them.
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
 }

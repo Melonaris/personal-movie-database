@@ -28,8 +28,8 @@
   <div class="sort-group">
     <app-segmented-control class="sort" label="Sort" [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
     <app-genre-list-options [params]="optionParams()" (changed)="setOptions($event)" />
+    <p class="count" role="status" aria-live="polite">{{ countText() }}</p>
   </div>
-  <p class="count" role="status" aria-live="polite">{{ countText() }}</p>
 </div>
 
 @if (error(); as message) {
