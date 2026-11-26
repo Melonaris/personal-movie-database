@@ -16,7 +16,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.DeleteSpecification;
+import org.springframework.data.jpa.domain.PredicateSpecification;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.domain.UpdateSpecification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -65,6 +67,22 @@ public interface EntryRepository extends JpaRepository<Entry, UUID>, JpaSpecific
 	/** How many entries {@link #findEligibleForRanking} would return (hidden ones never count in normal mode). */
 	default long countEligibleForRanking(SessionContext ctx) {
 		return countLive(ctx, EntrySpecs.hasWatchHistory());
+	}
+
+	/**
+	 * Writes one entry's new ranking values (step 23.4) with one {@code UPDATE} of the three {@code rank_*} columns
+	 * only, on a live entry the session may see. A bulk update, not dirty checking: ranking is not an edit, so
+	 * {@code Entry}'s {@code @PreUpdate} doesn't run and {@code updated_at} stays (plan.md → Feature 14 "Endpoints and
+	 * hidden mode"). An entity of this entry already loaded in the persistence context keeps its old values. Returns
+	 * whether a row was updated.
+	 */
+	default boolean updateRanking(SessionContext ctx, UUID id, double rating, double rd, int rounds) {
+		UpdateSpecification<Entry> update = UpdateSpecification.<Entry>update((root, query, cb) -> {
+			query.set(root.<Double>get("rankRating"), rating);
+			query.set(root.<Double>get("rankRd"), rd);
+			query.set(root.<Integer>get("rankRounds"), rounds);
+		}).where(PredicateSpecification.where(visibleTo(ctx)).and(notDeleted()).and(hasId(id)));
+		return update(update) > 0;
 	}
 
 	/** One row of the title duplicate check. */

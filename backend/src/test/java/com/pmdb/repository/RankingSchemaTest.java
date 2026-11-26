@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.RoundEntry;
 import com.pmdb.model.enums.EntryType;
@@ -44,6 +45,9 @@ class RankingSchemaTest {
 	@Autowired
 	RoundEntryRepository rounds;
 
+	@Autowired
+	EntryRepository entries;
+
 	@Test
 	void aNewEntryStartsUnrankedAndKeepsItsRankingValues() {
 		Entry entry = new Entry(EntryType.MOVIE, "Heat");
@@ -52,14 +56,44 @@ class RankingSchemaTest {
 		assertThat(jdbc.queryForMap("select rank_rating, rank_rd, rank_rounds from entry where id = ?", entry.getId()))
 			.isEqualTo(Map.of("rank_rating", 1500.0, "rank_rd", 500.0, "rank_rounds", 0));
 
+		// step 23.4: the columns aren't updatable, so changing a stored entity writes nothing and doesn't touch updated_at
+		Instant updatedAt = jdbc.queryForObject("select updated_at from entry where id = ?", java.sql.Timestamp.class,
+				entry.getId()).toInstant();
 		entry.setRanking(1623.4, 187.5, 3);
 		em.flush();
+		assertThat(jdbc.queryForMap("select rank_rating, rank_rd, rank_rounds from entry where id = ?", entry.getId()))
+			.isEqualTo(Map.of("rank_rating", 1500.0, "rank_rd", 500.0, "rank_rounds", 0));
+		// the repository's update writes them, and only them
+		assertThat(entries.updateRanking(SessionContext.NORMAL, entry.getId(), 1623.4, 187.5, 3)).isTrue();
 		em.clear();
 		Entry loaded = em.find(Entry.class, entry.getId());
 		assertThat(loaded.getRankRating()).isEqualTo(1623.4);
 		assertThat(loaded.getRankRd()).isEqualTo(187.5);
 		assertThat(loaded.getRankRounds()).isEqualTo(3);
+		assertThat(loaded.getUpdatedAt()).isEqualTo(updatedAt);
 		assertThatThrownBy(() -> loaded.setRanking(1500, 500, -1)).isInstanceOf(IllegalArgumentException.class);
+
+		// a new entry is inserted with the values it has (the import's replay)
+		Entry replayed = new Entry(EntryType.MOVIE, "Ronin");
+		replayed.setRanking(1400, 200, 2);
+		em.persist(replayed);
+		em.flush();
+		assertThat(jdbc.queryForMap("select rank_rating, rank_rd, rank_rounds from entry where id = ?", replayed.getId()))
+			.isEqualTo(Map.of("rank_rating", 1400.0, "rank_rd", 200.0, "rank_rounds", 2));
+	}
+
+	@Test
+	void theRankingUpdateOnlyReachesLiveEntriesTheSessionMaySee() {
+		UUID hidden = UUID.randomUUID();
+		jdbc.update("insert into entry (id, type, title, hidden) values (?, 'MOVIE', 'Secret', true)", hidden);
+		UUID trashed = UUID.randomUUID();
+		jdbc.update("insert into entry (id, type, title, deleted_at) values (?, 'MOVIE', 'Trashed', now())", trashed);
+		assertThat(entries.updateRanking(SessionContext.NORMAL, hidden, 1600, 200, 1)).isFalse();
+		assertThat(entries.updateRanking(SessionContext.FULL, trashed, 1600, 200, 1)).isFalse();
+		assertThat(entries.updateRanking(SessionContext.NORMAL, UUID.randomUUID(), 1600, 200, 1)).isFalse();
+		assertThat(jdbc.queryForObject("select count(*) from entry where rank_rounds > 0", Integer.class)).isZero();
+		assertThat(entries.updateRanking(SessionContext.FULL, hidden, 1600, 200, 1)).isTrue();
+		assertThat(jdbc.queryForObject("select rank_rounds from entry where id = ?", Integer.class, hidden)).isEqualTo(1);
 	}
 
 	@Test

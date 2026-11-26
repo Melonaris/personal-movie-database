@@ -32,6 +32,10 @@ app:
     # BCrypt hashes only, see `hash-password`. Empty default so the startup check can report a clear error.
     password-hash-normal: ${APP_PASSWORD_HASH_NORMAL:}
     password-hash-full: ${APP_PASSWORD_HASH_FULL:}
+  ranking:
+    # HMAC secret of the round tokens (step 23.4), e.g. `openssl rand -base64 32`. Empty default so the startup check
+    # (RoundTokens) can report a clear error.
+    token-secret: ${APP_RANKING_TOKEN_SECRET:}
   tmdb:
     # optional: without a key TMDB search and preview answer "TMDB is not configured" and entries are added by hand
     api-key: ${TMDB_API_KEY:}

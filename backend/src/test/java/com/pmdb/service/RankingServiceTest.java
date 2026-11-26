@@ -172,7 +172,7 @@ class RankingServiceTest {
 		for (Entry entry : round) {
 			places.put(entry, ids.indexOf(entry.getId()) + 1); // the order of creation, best first
 		}
-		ranking.applyRound(places);
+		ranking.applyRound(SessionContext.NORMAL, places);
 		entries.flush();
 
 		double[] expected = { 1957.4, 1728.7, 1500.0, 1271.3, 1042.6 };
@@ -193,9 +193,9 @@ class RankingServiceTest {
 		List<Entry> round = ranking.pickRound(SessionContext.NORMAL, null).orElseThrow();
 		Map<Entry, Integer> places = new LinkedHashMap<>();
 		round.forEach(entry -> places.put(entry, 2));
-		assertThatThrownBy(() -> ranking.applyRound(places)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ranking.applyRound(SessionContext.NORMAL, places)).isInstanceOf(IllegalArgumentException.class);
 		places.remove(round.getFirst());
-		assertThatThrownBy(() -> ranking.applyRound(places)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ranking.applyRound(SessionContext.NORMAL, places)).isInstanceOf(IllegalArgumentException.class);
 		assertThat(round).allMatch(entry -> entry.getRankRounds() == 0);
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 4, 5))).isTrue();
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 3, 4))).isFalse();

@@ -18,8 +18,9 @@ Only the database (development): `docker compose up -d db`. Data lives in the na
 - Run: `cd backend && ./mvnw spring-boot:run` (Windows cmd/PowerShell: `mvnw.cmd`); listens on 8080.
 - Needs JDK 21+. If `java` is not on PATH:
   `export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.9-hotspot"; export PATH="$JAVA_HOME/bin:$PATH"`
-- Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, two BCrypt hashes and an optional
-  TMDB key.
+- Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, two BCrypt hashes, the ranking's
+  `APP_RANKING_TOKEN_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`; step 23.4) and an optional TMDB
+  key.
 - Tests: `./mvnw test` (needs Docker for Testcontainers); one class: `./mvnw -q test -Dtest=ClassName`. Test logs go to
   `target/surefire-reports/<class>-output.txt`; the console shows only the summary and the failures. Read a log file
   only when a test fails.

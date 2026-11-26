@@ -1,15 +1,23 @@
 package com.pmdb.service;
 
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryScore;
+import com.pmdb.model.PickedRound;
 import com.pmdb.model.RankingScores;
 import com.pmdb.model.RankingState;
 import com.pmdb.model.RankingStatus;
+import com.pmdb.model.RoundPlace;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.RoundEntry;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.RoundEntryRepository;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +38,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>
  * The rating is shared by both modes (spec 15.1): {@link #applyRound} changes the entries whichever mode the round was
  * done in. The values never leave the server; callers only send {@link EntryScore}s.
+ * <p>
+ * Rounds over the API (step 23.4): {@link #pick} returns a round with its token ({@link RoundTokens}), and
+ * {@link #submit} stores a round the session was given. Ranking is not an edit: it never moves an entry's
+ * {@code updatedAt}.
  */
 @Service
 @Transactional(readOnly = true)
@@ -37,12 +50,89 @@ public class RankingService {
 	/** Entries per round; with fewer eligible entries there is no round. */
 	public static final int ROUND_SIZE = RankingMath.ROUND_SIZE;
 
+	/**
+	 * The one answer to every refused submit (400 {@code {"errors": {"round": ...}}}): a bad, expired or foreign token,
+	 * other entries, invalid places, an entry no longer in the pool, a round already stored. Never says which.
+	 */
+	public static final String INVALID_ROUND_KEY = "round";
+
+	public static final String INVALID_ROUND_MESSAGE = "can't be saved; rank a new round";
+
 	private final EntryRepository entries;
+
+	private final RoundEntryRepository roundEntries;
+
+	private final RoundTokens tokens;
+
+	private final Clock clock;
 
 	private final Random random = new Random();
 
-	public RankingService(EntryRepository entries) {
+	public RankingService(EntryRepository entries, RoundEntryRepository roundEntries, RoundTokens tokens, Clock clock) {
 		this.entries = entries;
+		this.roundEntries = roundEntries;
+		this.tokens = tokens;
+		this.clock = clock;
+	}
+
+	/**
+	 * {@link #pickRound} with a new random round id and its token for this session ({@link RoundTokens}); empty below 5
+	 * eligible entries. Stores nothing.
+	 *
+	 * @param sessionToken the session's raw token (the cookie value), which the round token is bound to
+	 */
+	public Optional<PickedRound> pick(SessionContext ctx, String sessionToken, UUID include) {
+		return pickRound(ctx, include).map(round -> {
+			RoundTokens.Round signed = new RoundTokens.Round(UUID.randomUUID(),
+					round.stream().map(Entry::getId).toList());
+			return new PickedRound(tokens.issue(signed, clock.instant(), sessionToken), round);
+		});
+	}
+
+	/**
+	 * Stores a submitted round (spec 3, 14.4): in one transaction its 5 {@code round_entry} rows and the new ratings of
+	 * its entries. Refused with the same {@link FieldValidationException} ({@link #INVALID_ROUND_KEY}) whatever the
+	 * reason: the token isn't valid for this session (signature, session, older than 24 hours), the places don't name
+	 * exactly the token's 5 entries or aren't valid places ({@link #validPlaces}), one of the entries has left the
+	 * session's pool since the pick (trashed, its last watch log removed, hidden in normal mode), or the round was
+	 * already stored.
+	 */
+	@Transactional
+	public void submit(SessionContext ctx, String sessionToken, String token, List<RoundPlace> places) {
+		RoundTokens.Round round = tokens.verify(token, sessionToken, clock.instant()).orElseThrow(RankingService::invalid);
+		if (places == null || places.size() != ROUND_SIZE
+				|| places.stream().anyMatch(p -> p == null || p.entryId() == null || p.place() == null)) {
+			throw invalid();
+		}
+		Set<UUID> submitted = places.stream().map(RoundPlace::entryId).collect(Collectors.toSet());
+		if (submitted.size() != ROUND_SIZE || !submitted.equals(Set.copyOf(round.entryIds()))
+				|| !validPlaces(places.stream().map(RoundPlace::place).toList())) {
+			throw invalid();
+		}
+		Map<UUID, Entry> pool = entries.findEligibleForRanking(ctx)
+			.stream()
+			.collect(Collectors.toMap(Entry::getId, Function.identity()));
+		if (!pool.keySet().containsAll(submitted)) {
+			throw invalid();
+		}
+		Instant submittedAt = clock.instant();
+		Map<Entry, Integer> placed = new LinkedHashMap<>();
+		for (RoundPlace place : places) {
+			placed.put(pool.get(place.entryId()), place.place());
+			roundEntries.save(new RoundEntry(round.roundId(), place.entryId(), place.place(), submittedAt));
+		}
+		try {
+			roundEntries.flush();
+		}
+		catch (DataIntegrityViolationException e) {
+			// the primary key (round_id, entry_id): this round was stored before
+			throw invalid();
+		}
+		applyRound(ctx, placed);
+	}
+
+	private static FieldValidationException invalid() {
+		return new FieldValidationException(INVALID_ROUND_KEY, INVALID_ROUND_MESSAGE);
 	}
 
 	/**
@@ -102,14 +192,17 @@ public class RankingService {
 
 	/**
 	 * Applies a submitted round to its 5 entries (spec 6: one Glicko-1 rating period from the values before the round;
-	 * ties count half), through {@link Entry#setRanking}. It only changes the entities; the caller checks that the
-	 * round is the session's, stores its {@code round_entry} rows and saves the entries in the same transaction.
+	 * ties count half). Writes the new values with {@link EntryRepository#updateRanking} (only the three
+	 * {@code rank_*} columns, so {@code updatedAt} stays: ranking is not an edit) and keeps the entities in step
+	 * ({@link Entry#setRanking}). It doesn't check that the round is the session's or store its {@code round_entry} rows;
+	 * {@link #submit} does both in the same transaction.
 	 *
 	 * @param places each entry of the round with its place ({@link #validPlaces}), in any order
-	 * @throws IllegalArgumentException if it isn't 5 different entries with valid places
+	 * @throws IllegalArgumentException if it isn't 5 different entries with valid places, or one of them isn't a live
+	 * entry the session may see
 	 */
 	@Transactional
-	public void applyRound(Map<Entry, Integer> places) {
+	public void applyRound(SessionContext ctx, Map<Entry, Integer> places) {
 		List<Entry> round = new ArrayList<>(places.keySet());
 		List<Integer> placeList = round.stream().map(places::get).toList();
 		List<RankingState> after = RankingMath.update(states(round), placeList);
@@ -117,6 +210,9 @@ public class RankingService {
 		after.forEach(state -> byId.put(state.id(), state));
 		for (Entry entry : round) {
 			RankingState state = byId.get(entry.getId());
+			if (!entries.updateRanking(ctx, entry.getId(), state.rating(), state.rd(), state.rounds())) {
+				throw new IllegalArgumentException("not a live entry the session may see");
+			}
 			entry.setRanking(state.rating(), state.rd(), state.rounds());
 		}
 	}

@@ -294,7 +294,8 @@ class HiddenModeLeakTest {
 				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
-				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers");
+				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
+				"/api/ranking/round", "/api/ranking/status");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -374,7 +375,12 @@ class HiddenModeLeakTest {
 			Map.entry("PATCH /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/entries/{id}/cast/{roleId}", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
 			Map.entry("PUT /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
-			Map.entry("DELETE /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404")),
+			Map.entry("DELETE /api/people/{id}/picture", ME + "everyOperationOnAnActorNormalModeCannotSeeIsA404"),
+			// step 23.4: the entry ranking
+			Map.entry("POST /api/ranking/rounds", ME + "theRankingInNormalModeNeverPicksCountsOrAcceptsAHiddenEntry," + ME
+					+ "residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry,"
+					+ "com.pmdb.controller.RankingApiTest#everyRefusedRoundGetsTheSameAnswerAndChangesNothing,"
+					+ "com.pmdb.controller.RankingApiTest#aRoundWhoseEntryLeftThePoolSinceThePickIsRefused")),
 			TestSupplement.WRITE_ENDPOINT_TESTS);
 
 	@Test
@@ -1531,6 +1537,119 @@ class HiddenModeLeakTest {
 			.isEqualTo(1);
 		// the hidden entry's role stays hidden
 		assertThat(read(api.get(normal, "/api/entries/" + id + "/cast"))).hasSize(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Entry ranking (step 23.4, plan.md → Feature 14 "Endpoints and hidden mode"; ranking-spec.md 15.3). The seed's
+	// hidden movie (a watch event) and hidden series (a watchthrough) are eligible in full mode only.
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Autowired
+	com.pmdb.service.RankingService ranking;
+
+	/** The visible movie plus four more visible movies, each with a watch event: normal mode's 5 eligible entries. */
+	private List<UUID> fiveVisibleEligible() throws Exception {
+		List<UUID> ids = new ArrayList<>(List.of(visibleMovie));
+		for (int i = 1; i <= 4; i++) {
+			ids.add(api.createId(normal, movie("Ranked " + i)));
+		}
+		for (UUID id : ids) {
+			jdbc.update("insert into watch_event (id, entry_id, watched_on) values (?, ?, '2000-01-01')",
+					UUID.randomUUID(), id);
+		}
+		return ids;
+	}
+
+	private MockHttpServletResponse submitRound(Cookie session, String token, List<UUID> best) throws Exception {
+		StringBuilder json = new StringBuilder("{\"token\":\"" + token + "\",\"places\":[");
+		for (int i = 0; i < best.size(); i++) {
+			json.append(i == 0 ? "" : ",").append("{\"entry\":\"").append(best.get(i)).append("\",\"place\":")
+				.append(i + 1).append('}');
+		}
+		return api.send(session, HttpMethod.POST, "/api/ranking/rounds", json.append("]}").toString());
+	}
+
+	private static List<UUID> roundIds(JsonNode round) {
+		List<UUID> ids = new ArrayList<>();
+		round.get("entries").forEach(e -> ids.add(UUID.fromString(e.get("id").asString())));
+		return ids;
+	}
+
+	@Test
+	void theRankingInNormalModeNeverPicksCountsOrAcceptsAHiddenEntry() throws Exception {
+		List<UUID> visible = fiveVisibleEligible();
+		// the visible entries are settled, the hidden ones have no round: no login rounds in normal mode (spec 15.3)
+		jdbc.update("update entry set rank_rounds = 6, rank_rd = 80 where not hidden");
+		MockHttpServletResponse status = api.get(normal, "/api/ranking/status");
+		assertNoTrace("status", status);
+		assertThat(read(status).toString()).isEqualTo("{\"needsRounds\":false,\"canRank\":true,\"unranked\":0}");
+		assertThat(read(api.get(full, "/api/ranking/status")).toString())
+			.isEqualTo("{\"needsRounds\":true,\"canRank\":true,\"unranked\":2}");
+
+		// never picked or sent, not even when asked for
+		for (UUID include : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, visibleTrashed)) {
+			for (int i = 0; i < 10; i++) {
+				MockHttpServletResponse r = api.get(normal, "/api/ranking/round?include=" + include);
+				assertNoTrace("round include " + include, r);
+				assertThat(roundIds(read(r))).containsExactlyInAnyOrderElementsOf(visible);
+			}
+		}
+
+		// a full session's round with the hidden movie, and the normal session's own round with a hidden entry swapped
+		// in, are refused exactly like garbage
+		MockHttpServletResponse garbage = submitRound(normal, "garbage", visible);
+		assertNoTrace("garbage", garbage);
+		JsonNode fullRound = read(api.get(full, "/api/ranking/round?include=" + hiddenMovie));
+		List<UUID> fullIds = roundIds(fullRound);
+		assertThat(fullIds).contains(hiddenMovie);
+		assertThat(EntryApi.whole(submitRound(normal, fullRound.get("token").asString(), fullIds)))
+			.isEqualTo(EntryApi.whole(garbage));
+		String token = read(api.get(normal, "/api/ranking/round")).get("token").asString();
+		List<UUID> swapped = new ArrayList<>(visible);
+		swapped.set(4, hiddenMovie);
+		assertThat(EntryApi.whole(submitRound(normal, token, swapped))).isEqualTo(EntryApi.whole(garbage));
+		assertThat(jdbc.queryForObject("select count(*) from round_entry", Integer.class)).isZero();
+		// the normal session's own round is accepted, and the answer is the same empty 204 a full session gets
+		MockHttpServletResponse stored = submitRound(normal, token, visible);
+		assertThat(stored.getStatus()).isEqualTo(204);
+		assertNoTrace("stored", stored);
+		assertThat(jdbc.queryForObject("select count(*) from round_entry r join entry e on e.id = r.entry_id"
+				+ " where e.hidden", Integer.class)).isZero();
+	}
+
+	/**
+	 * Residual risk 8 (plan.md Feature 3, accepted by the user 2026-11-26; ranking-spec.md 15.4): one shared rating for
+	 * both modes, so a round done in full mode that contains visible entries moves their normal-mode score. Nothing
+	 * identifies the hidden entry; normal mode's scores are still computed against the entries it sees. (The scores
+	 * reach the responses in step 23.5; until then this reads them from the service with a normal session's context.)
+	 */
+	@Test
+	void residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry() throws Exception {
+		List<UUID> visible = fiveVisibleEligible();
+		for (int i = 0; i < visible.size(); i++) {
+			jdbc.update("update entry set rank_rating = ?, rank_rd = 100, rank_rounds = 6 where id = ?", 1900 - 200 * i,
+					visible.get(i));
+		}
+		var before = ranking.scores(com.pmdb.model.SessionContext.NORMAL);
+		assertThat(before.ranked().keySet()).containsExactlyInAnyOrderElementsOf(visible);
+
+		// a full-mode round: the hidden movie best, then the others; at least three visible entries are in it
+		JsonNode round = read(api.get(full, "/api/ranking/round?include=" + hiddenMovie));
+		List<UUID> ids = roundIds(round);
+		List<UUID> best = new ArrayList<>(List.of(hiddenMovie));
+		ids.stream().filter(id -> !id.equals(hiddenMovie)).forEach(best::add);
+		assertThat(submitRound(full, round.get("token").asString(), best).getStatus()).isEqualTo(204);
+
+		var after = ranking.scores(com.pmdb.model.SessionContext.NORMAL);
+		assertThat(after.ranked().keySet()).as("normal mode still compares only against what it sees")
+			.containsExactlyInAnyOrderElementsOf(visible);
+		List<UUID> movedVisible = ids.stream().filter(visible::contains).toList();
+		assertThat(movedVisible).hasSizeGreaterThanOrEqualTo(3);
+		assertThat(movedVisible).anyMatch(id -> after.scoreOf(id).score() != before.scoreOf(id).score()
+				|| after.scoreOf(id).certainty() != before.scoreOf(id).certainty());
+		// and nothing of the round or the hidden movie shows in normal mode
+		assertNoTrace("status", api.get(normal, "/api/ranking/status"));
+		assertNoTrace("round", api.get(normal, "/api/ranking/round"));
 	}
 
 	/** Small bridge to the helper in another package. */

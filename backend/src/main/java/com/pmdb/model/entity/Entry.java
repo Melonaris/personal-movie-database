@@ -115,14 +115,19 @@ public class Entry {
 	 * (responses carry only the score computed from them). Every entry starts unranked at 1500 ± 500 with 0 rounds, and
 	 * keeps its values when it leaves the ranking (trash, last watch log removed). Changed only by the ranking service
 	 * ({@link #setRanking}).
+	 * <p>
+	 * <b>Ranking is not an edit</b> (step 23.4): the columns are {@code updatable = false}, so dirty checking never
+	 * writes them and a round never runs {@link #onUpdate} ({@code updatedAt} stays). The ranking service writes them
+	 * with {@code EntryRepository.updateRanking} (one {@code UPDATE} of the three columns) and keeps this entity in step
+	 * with {@link #setRanking}. A new entry is inserted with the values it has.
 	 */
-	@Column(name = "rank_rating", nullable = false)
+	@Column(name = "rank_rating", nullable = false, updatable = false)
 	private double rankRating = 1500;
 
-	@Column(name = "rank_rd", nullable = false)
+	@Column(name = "rank_rd", nullable = false, updatable = false)
 	private double rankRd = 500;
 
-	@Column(name = "rank_rounds", nullable = false)
+	@Column(name = "rank_rounds", nullable = false, updatable = false)
 	private int rankRounds;
 
 	/**
@@ -353,7 +358,8 @@ public class Entry {
 	}
 
 	/**
-	 * Only for the ranking service (a submitted round, or the import's replay): the new rating, RD and round count.
+	 * Only for the ranking service (a submitted round, or the import's replay): the new rating, RD and round count. On a
+	 * stored entry this only changes the entity (the columns aren't updatable); the service writes the row itself.
 	 */
 	public void setRanking(double rating, double rd, int rounds) {
 		if (rounds < 0) {

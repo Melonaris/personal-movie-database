@@ -15,7 +15,10 @@ JDK 21+, Node 20+ with npm, Docker.
    printed (the file is read as a properties file). Without a terminal (piped stdin) it reads four lines in the order
    of the prompts: normal password, normal again, full password, full again. Two different passwords matter: a
    password that matches both hashes is refused at login like a wrong one, and only the server log says why.
-3. Optionally set `TMDB_API_KEY`: TMDB's **API Read Access Token** (the long JWT from your TMDB account's API
+3. Set `APP_RANKING_TOKEN_SECRET` in `backend/.env`: a random secret of at least 32 characters that signs the
+   ranking's round tokens, e.g. the output of `openssl rand -base64 32`. Without it the backend refuses to start.
+   Changing it only makes rounds picked before the change unsubmittable.
+4. Optionally set `TMDB_API_KEY`: TMDB's **API Read Access Token** (the long JWT from your TMDB account's API
    settings, not the short "API Key"). The backend sends it as `Authorization: Bearer` and never logs it. Without it
    the app runs, and entries are added by hand.
 
