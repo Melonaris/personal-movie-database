@@ -974,7 +974,7 @@ Tasks belong to entries, but a picture belongs to the actor and is shared by all
 
 ### Answers
 - **Assign a picture:** the Feature 13 dialog (TMDB's photo when the actor has one, own URL, Save). Saving sets the picture and clears the unknown mark; the row leaves the list.
-- **Leave empty:** `PUT /api/people/{id}/picture-unknown` sets the mark; the row leaves the list. The message "Picture of <name> left empty" carries **Undo** (15 s), which calls `DELETE` on the same path.
+- **Leave empty** is the unknown mark, shown and handled like an unknown field (the "value or unknown" input of Feature 1): the row stays in the list with an **Unknown** tag and a **Clear unknown** button, and it is not a new task while marked. `PUT /api/people/{id}/picture-unknown` sets the mark; `DELETE` on the same path clears it (the actor is a task again). The Undo snack bar is replaced by that tag.
 - Removing a picture does not set the mark, so the actor is a task again. A mark is only meaningful while there is no picture.
 - Quick fill (entry by entry) doesn't cover actors in this step.
 
