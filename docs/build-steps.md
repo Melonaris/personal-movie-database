@@ -30,6 +30,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 20 | Director and creator | opus | high |
 | 21 | Studio and network | opus | high |
 | 22 | Actors page | opus | high |
+| 23 | Entry ranking (replaces the manual rating) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -38,6 +39,47 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 ---
 
 The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 and 22 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+
+## Step 23: Entry ranking (replaces the manual rating)
+**Model:** opus, high · **Source:** [plan.md → Feature 14](plan.md#feature-14-entry-ranking-step-23), the method in [ranking-spec.md](ranking-spec.md) (read only the sections a sub-task names). Feature 14 wins over the spec where they differ.
+
+- **23.0 (coordinator, before 23.1; needs the user's OK):** a read-only count on the real database of saved searches that use the rating, e.g. `docker exec pmdb-db psql -U <user> -d <db> -tc "select count(*) from saved_search where definition like '%\"rating\"%'"`. Nothing is started or migrated. Record the number in progress.md. If it is 0, 23.1 needs no saved-search migration.
+- **23.1 Remove the manual rating** (Feature 14 → "Removing the manual rating"; Feature 1 → "Removing a field"):
+  - `V10__drop_rating.sql`: delete `entry_unknown_field` rows with `field_key = 'rating'`, then the `field_definition` row, drop `entry_rating_check`, drop `entry.rating`. Never edit V3.
+  - In the **same commit** (the startup check compares annotations with rows): remove `rating` from `Entry`, the `FieldStateService` accessor table, `EntryInput` (and the positional calls in `ImportMapper.toImported` and the test helper `service/Inputs.java`), `EntryRequest`, `EntryResponse`, `FullEntryResponse`, `ExportEntry`, `FullExportEntry` and `ImportEntry`. An old export's `rating` is ignored like any unknown property (test: an old file with ratings still imports). Switch the `EntryField` Javadoc example to another field.
+  - If 23.0 found saved searches using `rating`: a Java Flyway migration (V10 is SQL, so this one is `V10_1`) that removes `rating` conditions from their definitions and drops a `rating` sort (the rank sort comes in 23.5). Test it against a definition with nested groups.
+  - Demo `seed.json`: no ratings (same file version until 23.6).
+  - Frontend: the rating row of the Check step and Add by hand, and the rating in the Preview (`tmdb-check`, `add-preview`, `entry-form` rows come from `/api/fields`); decision U8 in `utils/field-values.ts`; the rating badge of `entry-card` and `library-item`; the library's rating sort; `models/entry.model.ts`; `testing/test-fields.ts`; the specs.
+  - Docs: plan.md's rating text (data model, Feature 1's example switched to a hypothetical field, U8 marked removed in step 23, the add flow, the library and card text, Test data, Build order step 7 and Verification as history); architecture.md's "Checklist: adding a new field" example.
+  - **Done when:** no `rating` anywhere outside V3 and the history notes; the Tasks page has no rating task; the app starts on a database migrated from V9; full suites green.
+- **23.2 Data model:** `V11__ranking.sql` (the `rank_*` columns, `round_entry`, the `round_duel` view), the entity fields (no `@EntryField`), the `RoundEntry` entity and repository. The eligible-entry query (visible through `VisibilitySpecs`, live, with a watch event or watchthrough) is a repository method taking `SessionContext`. Tests: eligibility per case (movie with or without a watch event; series with an IN_PROGRESS, ABANDONED or no watchthrough; trashed; hidden in normal mode).
+- **23.3 Ranking service:** the Glicko-1 update with ties (spec 6; test vectors 1–3 as unit tests to one decimal), `pick_round` with spread, settle and `include` (spec 5, 13; tests with a seeded `Random`), `needs_rounds`, score, certainty and likely range (spec 8, 8.1; the example 1900…1100 → 9.07…0.93). Plain service code, no endpoints yet.
+- **23.4 Token and endpoints** (Feature 14 → "Endpoints and hidden mode", "Closest readings"):
+  - The session-bound HMAC token, with the secret `APP_RANKING_TOKEN_SECRET` (`backend/.env`, empty in `.env.example`, startup check) and a 24 h maximum age.
+  - `GET /api/ranking/round`, `POST /api/ranking/rounds` (one transaction: update plus 5 rows; a second submit of the same `round_id` is the plain 400) and `GET /api/ranking/status`.
+  - Normal-mode tests with hidden data seeded: a hidden entry is never picked or sent; a hidden entry below 6 rounds doesn't make `needsRounds` true; a full session's token is refused by a normal session with the same 400 as garbage.
+  - `HiddenModeLeakTest` (`SAMPLE_QUERY` if needed, the POST in `WRITE_ENDPOINT_TESTS`, `residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry`); `ArchitectureTest` green.
+- **23.5 Scores in responses:**
+  - `score`, `certainty` and `scoreRange` on entry, list and search responses, computed against the session's ranked eligible entries. Absent for unranked or ineligible entries; an `unranked` flag for eligible entries with 0 rounds.
+  - The rank sort in the search endpoint, unranked and ineligible entries last.
+  - Tests: scores differ by mode as specified; no `rank_*` values or round counts in any response.
+- **23.6 Export, import and demo:** the new file version with `rounds` (normal mode exports only whole rounds of exported entries), import with replay, older versions unranked, a 400 for a round naming a missing entry, and a round-trip test. The demo seed moves to the new version with rounds (Feature 14 → "Export, import and demo"), and the demo-profile import test stays green.
+- **23.7 Ranking overlay** (spec 16.2): a shared component (normal and full builds alike; no full-mode naming).
+  - Random display order, title and poster only.
+  - Drag and drop (Angular CDK) and click-in-order, combinable.
+  - Ties in both input methods (drop onto a taken place; "same place as previous").
+  - Keyboard ordering, Submit only when complete, Escape and close.
+  - Progress text per caller, "Later", the break reminder every 8 rounds.
+  - The service is the only `HttpClient` user. Specs for both input methods, ties and the places sent (competition numbering 1, 2, 2, 4, 5).
+- **23.8 Triggers and display:**
+  - Login rounds while `needsRounds` (up to 3, checked before each).
+  - Rounds after an entry becomes eligible: create as Watched, the first watch event or watchthrough; 1 round or up to 6.
+  - "Rank entries" in a new ⋯ menu of the library's search row, disabled below 5 eligible entries.
+  - The score badge (one decimal, "Unranked", nothing for entries without watch history) in rows, cards and on the entry page, with the certainty popover (hover and tap).
+  - The list refreshes after the overlay closes. Specs for each trigger.
+- **23.9 Finish:** plan.md "As built (step 23): closest readings", architecture.md (where the ranking code lives, the token secret), full backend and frontend suites plus the build check, the manual check on the demo (each trigger, ties, a normal session never seeing hidden entries in a round), and a self-review of hidden mode against Feature 3 and spec section 17.
+
+**Done when:** the manual rating and its tasks are gone; the spec's checklist (section 17) holds with Feature 14's differences; test vectors pass; every new endpoint has normal-mode tests with hidden data; all tests and the build check are green; and the demo check passed.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
