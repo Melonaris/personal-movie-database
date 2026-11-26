@@ -38,7 +38,8 @@ class SchemaTest {
 
 	@Test
 	void fieldDefinitionIsDroppedAndNeedsInputComesFromTheAnnotations() {
-		// V12 dropped the table and the foreign key that pointed at it
+		// V12 dropped the table and the foreign key that pointed at it; the code now checks marker keys
+		// (FieldStateServiceTest: marking an unknown key is a validation error)
 		assertThat(jdbc.queryForObject("select count(*) from information_schema.tables"
 				+ " where table_name = 'field_definition'", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from information_schema.table_constraints"
@@ -110,13 +111,6 @@ class SchemaTest {
 		jdbc.update("insert into watchthrough (id, entry_id, status) values (?, ?, 'IN_PROGRESS')", UUID.randomUUID(), id);
 		assertThatThrownBy(() -> jdbc.update(
 				"insert into watchthrough (id, entry_id, status) values (?, ?, 'IN_PROGRESS')", UUID.randomUUID(), id))
-				.isInstanceOf(DataIntegrityViolationException.class);
-	}
-
-	@Test
-	void unknownMarkerNeedsAKnownField() {
-		UUID id = movie("Heat");
-		assertThatThrownBy(() -> jdbc.update("insert into entry_unknown_field values (?, 'noSuchField')", id))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
