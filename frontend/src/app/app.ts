@@ -9,6 +9,7 @@ import { MoreMenuComponent } from './components/more-menu/more-menu.component';
 import type { MoreStart } from './components/more-menu/more-menu.component';
 import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
 import { AuthService } from './services/auth.service';
+import { PersonService } from './services/person.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
 import { ShellExtrasService } from './services/shell-extras.service';
 import { TaskService } from './services/task.service';
@@ -18,7 +19,8 @@ import { takeLoginMark } from './utils/login-mark';
 const MORE_ROUTES = ['/trash', '/export', '/import'];
 
 /**
- * The top bar (plan.md → Feature 8): Library, Actors (step 22), Tasks (with the number of entries with open tasks),
+ * The top bar (plan.md → Feature 8): Library, Actors (step 22), Tasks (with the number of open tasks: entries that need
+ * input plus actors that need a picture, step 25),
  * More (Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97):
  * until it has loaded, a stand-in button that looks the same holds its place and remembers what happened to it
  * (`moreEarly`). Right after a login (this tab's, `utils/login-mark`) it opens the ranking's login rounds (step 23.8:
@@ -43,14 +45,28 @@ export class App {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly tasks = inject(TaskService);
+  private readonly people = inject(PersonService);
   private readonly extras = inject(ShellExtrasService);
   private readonly rankingOverlay = inject(RankingOverlayService);
   /** This page load follows a login in this tab: the login rounds are still to be asked for. */
   private loginRounds = takeLoginMark();
 
   protected readonly loggedIn = this.auth.loggedIn;
-  /** The number of entries with open tasks (the same session-filtered data as the Tasks page); 0 = no badge. */
+  /** The number of entries with open tasks (the same session-filtered data as the Tasks page). */
   readonly taskCount = signal(0);
+  /** The number of actors that need a picture (step 25, the Tasks page's actor section). */
+  readonly actorTaskCount = signal(0);
+  /** The badge: both kinds of tasks together; 0 = no badge. */
+  protected readonly badgeCount = computed(() => this.taskCount() + this.actorTaskCount());
+  /** What the badge says to a screen reader: ", 3 entries need input, 4 actors need a picture". */
+  protected readonly badgeText = computed(() => {
+    const parts: string[] = [];
+    const entries = this.taskCount();
+    const actors = this.actorTaskCount();
+    if (entries) parts.push(`${entries} ${entries === 1 ? 'entry needs' : 'entries need'} input`);
+    if (actors) parts.push(`${actors} ${actors === 1 ? 'actor needs' : 'actors need'} a picture`);
+    return parts.join(', ');
+  });
   /** Counts the finished navigations to another path, so the badge is loaded again after each one. */
   private readonly navigations = signal(0);
   private readonly url = signal(this.router.url);
@@ -92,6 +108,12 @@ export class App {
         takeUntilDestroyed(),
       )
       .subscribe((inbox) => this.taskCount.set(inbox.total));
+    this.countRequests
+      .pipe(
+        switchMap(() => this.people.pictureTasks(0, 1).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((page) => this.actorTaskCount.set(page.total));
     // after login and after every navigation to another path (a quick fill, an add or an import shows up when the
     // page is left)
     // the ranking's login rounds (step 23.8)
@@ -105,7 +127,10 @@ export class App {
       if (this.loggedIn()) {
         untracked(() => this.countRequests.next());
       } else {
-        untracked(() => this.taskCount.set(0));
+        untracked(() => {
+          this.taskCount.set(0);
+          this.actorTaskCount.set(0);
+        });
       }
     });
   }

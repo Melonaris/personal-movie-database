@@ -51,18 +51,19 @@ describe('ActorPictureTasksComponent', () => {
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     const content = el().querySelector(`#${toggle().getAttribute('aria-controls')}`) as HTMLElement;
     expect(content).not.toBeNull();
-    expect(content.hidden).toBe(false);
+    expect(content.classList).not.toContain('collapsed');
   });
 
   it('collapses and opens again', async () => {
     toggle().click();
     await fixture.whenStable();
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect((el().querySelector('.content') as HTMLElement).hidden).toBe(true);
+    expect(el().querySelector('.content')?.classList).toContain('collapsed');
+    expect(getComputedStyle(el().querySelector('.content')!).display).toBe('none');
     toggle().click();
     await fixture.whenStable();
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect((el().querySelector('.content') as HTMLElement).hidden).toBe(false);
+    expect(el().querySelector('.content')?.classList).not.toContain('collapsed');
   });
 
   it('one row per actor: the name links to the person page, the entry count, the two answers', () => {

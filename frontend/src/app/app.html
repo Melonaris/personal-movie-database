@@ -15,9 +15,9 @@
         routerLinkActive="active"
         class="nav-tasks"
         >Tasks
-        @if (taskCount() > 0) {
-          <span class="task-badge" aria-hidden="true">{{ taskCount() }}</span>
-          <span class="sr-only">, {{ taskCount() }} {{ taskCount() === 1 ? 'entry needs' : 'entries need' }} input</span>
+        @if (badgeCount() > 0) {
+          <span class="task-badge" aria-hidden="true">{{ badgeCount() }}</span>
+          <span class="sr-only">, {{ badgeText() }}</span>
         }</a
       >
       <!-- the Material menu and its overlay code load after the first paint (review R97); the stand-in looks the same -->

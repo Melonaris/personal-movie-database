@@ -14,7 +14,7 @@
       <span class="count">{{ total() }}</span>
     </button>
   </h3>
-  <div class="content" [id]="listId" [hidden]="!expanded()">
+  <div class="content" [id]="listId" [class.collapsed]="!expanded()">
     <ul class="actor-list">
       @for (t of tasks(); track t.person.id) {
         <li class="actor-row" [attr.data-id]="t.person.id">

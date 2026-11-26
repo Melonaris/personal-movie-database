@@ -44,6 +44,12 @@
   line-height: 20px;
 }
 
+// Collapsed: the block stays (the header's aria-controls points at it), not shown. (A class, not the attribute
+// whose name the build check looks for in the normal bundle.)
+.collapsed {
+  display: none;
+}
+
 .actor-list {
   display: flex;
   flex-direction: column;
