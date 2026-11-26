@@ -67,3 +67,8 @@ A `/people` page in the nav: browse and search all actors by name, each row link
 - **Pictures in the list:** each picture loads from its URL's host, so a list page means many outside requests. Options: lazy-load, show on request like the actor suggestions (R55b), or only for actors with a picture.
 - **Actors without entries** (after a permanent delete) don't exist in normal mode; full mode could list them for tidying up (extra scope, `.full` files only).
 - **Maybe:** set the picture from the list; a "no picture yet" filter to work through the gaps.
+
+## 7. Actor pictures, part 1 (TMDB photo choice when browsing actors) — built
+**Built (plan.md → Feature 13 and Feature 5 D3, 2026-11-26):** the Actors page's picture dialog (`picture-dialog`, using `picture-editor`) offers TMDB's photo (greyscale preview) or your own URL, like the entry page's cast and the person page. Since 2026-11-26 TMDB profile photos are also stored and previewed for cast members TMDB flags adult.
+
+The idea was: the TMDB picture suggestion is also offered when browsing actors (the Actors page and the actor's own page), not only in the add flow.
