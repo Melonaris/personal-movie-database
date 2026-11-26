@@ -1,12 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Entry } from '../../models/entry.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { fullEntry, normalEntry } from '../../testing/test-entries';
 import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
-import { ItemProgress, LibraryItemComponent, LibraryItemView } from './library-item.component';
+import {
+  ItemProgress,
+  LONG_PRESS_MS,
+  LibraryItemComponent,
+  LibraryItemView,
+  LibraryMenuRequest,
+} from './library-item.component';
 
 describe('LibraryItemComponent', () => {
   let fixture: ComponentFixture<LibraryItemComponent>;
@@ -160,5 +166,120 @@ describe('LibraryItemComponent', () => {
     // the card's pill sits on the poster, its bar at the bottom
     expect(el().querySelector('.cover app-status-pill')).not.toBeNull();
     expect(el().querySelector('.body > .foot > [role=progressbar]')).not.toBeNull();
+  });
+
+  describe('asks for its context menu', () => {
+    let requests: LibraryMenuRequest[];
+    let navigate: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
+    const more = () => el().querySelector('button.more') as HTMLButtonElement | null;
+    async function renderWatching(view: LibraryItemView) {
+      await render(normalEntry('e1', 'Heat'), view);
+      requests = [];
+      fixture.componentInstance.menuRequested.subscribe((r) => requests.push(r));
+    }
+    const touch = (type: string, x = 50, y = 20) =>
+      el().dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerType: 'touch' }));
+
+    it('a row has the ⋮ button "Actions for <title>", outside the link; a card has none', async () => {
+      await renderWatching('row');
+      expect(more()?.getAttribute('aria-label')).toBe('Actions for Heat');
+      expect(more()?.getAttribute('aria-haspopup')).toBe('menu');
+      expect(more()?.getAttribute('aria-expanded')).toBe('false');
+      expect(link().contains(more())).toBe(false);
+      fixture.componentRef.setInput('menuOpen', true);
+      await fixture.whenStable();
+      expect(more()?.getAttribute('aria-expanded')).toBe('true');
+      await renderWatching('card');
+      expect(more()).toBeNull();
+    });
+
+    it('from the ⋮ button, below it, without opening the entry', async () => {
+      await renderWatching('row');
+      vi.spyOn(more()!, 'getBoundingClientRect').mockReturnValue({ left: 300, bottom: 40 } as DOMRect);
+      more()!.click();
+      expect(requests).toEqual([{ x: 300, y: 40, source: 'button' }]);
+    });
+
+    for (const view of ['row', 'card'] as const) {
+      it(`on a right-click on a ${view}, at the pointer, instead of the browser menu`, async () => {
+        await renderWatching(view);
+        const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 30 });
+        link().dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+        expect(requests).toEqual([{ x: 120, y: 30, source: 'row' }]);
+      });
+
+      it(`on a touch long-press on a ${view}, and the click it ends with does not open the entry`, async () => {
+        await renderWatching(view);
+        vi.useFakeTimers();
+        try {
+          touch('pointerdown');
+          vi.advanceTimersByTime(LONG_PRESS_MS - 1);
+          expect(requests).toEqual([]);
+          vi.advanceTimersByTime(1);
+          expect(requests).toEqual([{ x: 50, y: 20, source: 'row' }]);
+          const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+          link().dispatchEvent(click);
+          expect(click.defaultPrevented).toBe(true);
+          expect(navigate).not.toHaveBeenCalled();
+          // a short tap, or a touch that moves (a scroll), opens nothing, and its click goes through
+          touch('pointerdown');
+          vi.advanceTimersByTime(100);
+          touch('pointerup');
+          touch('pointerdown');
+          touch('pointermove', 50, 60);
+          vi.advanceTimersByTime(LONG_PRESS_MS);
+          expect(requests.length).toBe(1);
+          link().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+          expect(navigate).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    }
+
+    it("asks once when the browser's long-press contextmenu comes before the timer", async () => {
+      await renderWatching('card');
+      vi.useFakeTimers();
+      try {
+        touch('pointerdown');
+        vi.advanceTimersByTime(400);
+        link().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 20 }));
+        vi.advanceTimersByTime(LONG_PRESS_MS);
+        expect(requests).toEqual([{ x: 50, y: 20, source: 'row' }]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('with the menu key or Shift+F10 on the focused link, below it', async () => {
+      await renderWatching('row');
+      vi.spyOn(link(), 'getBoundingClientRect').mockReturnValue({ left: 10, bottom: 70 } as DOMRect);
+      for (const init of [{ key: 'ContextMenu' }, { key: 'F10', shiftKey: true }]) {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        link().dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }
+      link().dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', bubbles: true }));
+      expect(requests).toEqual([
+        { x: 10, y: 70, source: 'row' },
+        { x: 10, y: 70, source: 'row' },
+      ]);
+    });
+
+    it('a mouse press is no long-press', async () => {
+      await renderWatching('row');
+      vi.useFakeTimers();
+      try {
+        el().dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType: 'mouse' }));
+        vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+        expect(requests).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
