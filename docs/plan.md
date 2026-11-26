@@ -953,6 +953,23 @@ A score filter in the query builder, "Undo last round" (spec 16.4), a separate n
   - The backup scripts take the container and output directory as options (`--container`, `--out-dir`); `restore.sh` asks before it overwrites unless `--yes`.
   - `restore.sh` (review R35) replaces the whole database in **one transaction**: drop and recreate the schema `public`, then the dump (made SQL with `pg_restore` first, so a damaged file fails before anything is touched); any error rolls back and the old data stays. So a backup made before a migration restores cleanly over a migrated database: the later tables go too, `flyway_schema_history` is the dump's, and the next app start migrates again. It refuses while the app container (`pmdb-app`, `--app-container NAME`) runs. Fresh volume: `docker compose up -d db`, the restore, `docker compose up -d app`.
 
+## Feature 15: Quick actions from the library (step 24)
+A context menu on the library's entries that logs watching quickly. Frontend only: it uses the existing watch endpoints, so no new endpoint and nothing new for hidden mode.
+
+**Opening it.** Right-click on a row or a card opens it at the pointer; a touch long-press (500 ms) does too (the click that ends it doesn't open the entry). A **row** also has a visible icon-only ⋮ button ("Actions for <title>", focusable); a **card** has none. Keyboard: the menu key or Shift+F10 on the entry's link, or Enter on the ⋮ button; items are keyboard operable, Escape closes, and the focus goes back to the ⋮ button or the entry (the search when the entry left the list). The menu is a Material menu (the Actors page's pattern, `person-menu` look) with a 4 px gap between items.
+
+**Items per state** (sentence case, in this order):
+- Movie not yet watched: **Mark as watched** (check). Movie already watched: **Add a viewing**. Both log a viewing for today (`WatchService.logEvent`, the entry page's "Log a viewing" without a note).
+- Series on the watchlist: **Mark as watched** = start a watchthrough and finish it (two calls); the status becomes Watched.
+- Series being watched: 1 **Mark as watched** (finishes the running watchthrough), 2 **Next episode** (play_arrow; hidden at the very end; at a season's last episode it rolls over to episode 1 of the next season), 3 **Next season** (fast_forward; from the current position to episode 1 of the next season, the episodes between are skipped; hidden in the last season), 4 **Update progress** (opens the dialog).
+- Series already watched (status Watched, no running watchthrough): **Start watching** = a new watchthrough at S1 E1; the series then shows as Watching at S1 E1.
+
+**Update progress dialog:** title "Update progress", the line "<title> · now at S<s> E<e> · <n> seasons", Season and Episode inputs prefilled with the position, Cancel and Save. The check is the entry page's rule (an episode must exist, `watch-format.progressMiss`, season 0 = specials allowed) worded for the dialog: "Season <s> does not exist. This show has <n> seasons." and "Season <s> has <k> episodes. Enter an episode from 1 to <k>." Next episode, Next season and Update progress call `WatchService.setProgress` on the running watchthrough. The seasons and the running watchthrough come from `GET /api/entries/{id}/watchthroughs`, read when the menu opens for a series being watched (the library's progress data only has the current season's episode count).
+
+**After an action:** the library reloads and a polite message with **Undo** shows for 15 s: "Viewing of <title> added for today.", "Watchthrough of <title> finished.", "<title> moved to S2 E5", "<title> jumped from S2 E4 to S3 E1. Episodes in between are skipped.", "Progress of <title> set to S3 E2", "New watchthrough of <title> started at S1 E1.", "Started and finished a watchthrough of <title>." Undo uses existing endpoints: delete the logged viewing, delete the created watchthrough(s), set the progress back, or (a finished running watchthrough) delete it and start a new one at the same start day and position. Where the action also moved a watchlist entry to Watched, Undo puts the status back (`PATCH` status `WANT_TO_WATCH`).
+
+**Rules.** Rows and cards never show "viewed N times", "finished" text or a Watched pill: only the Watchlist and Watching pills exist (unchanged). Which entries the library lists is unchanged. Logic lives in `utils/quick-actions.ts`, the calls in `services/quick-actions.service.ts`; `library-item` only emits `menuRequested`; the page owns the menu, the dialog and the message.
+
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
 

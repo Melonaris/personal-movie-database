@@ -57,14 +57,32 @@ export function progressProblem(
   if (!Number.isInteger(season) || season < 0 || !Number.isInteger(episode) || episode < 1) {
     return PROGRESS_RANGE_PROBLEM;
   }
+  const miss = progressMiss(seasons, season, episode);
+  if (miss?.kind === 'season') {
+    return `Season ${season} doesn't exist.`;
+  }
+  return miss ? `Season ${season} has only ${miss.episodeCount} episodes.` : null;
+}
+
+/**
+ * Where a position (whole numbers, season 0 or more, episode 1 or more) does not exist in the known seasons: no such
+ * season, or an episode past the season's last one; null when it exists or no seasons are known. The one "an episode
+ * must exist" check, shared by the entry page's progress input and the library's Update progress dialog (they word
+ * the problem differently).
+ */
+export function progressMiss(
+  seasons: { seasonNumber: number; episodeCount: number }[],
+  season: number,
+  episode: number,
+): { kind: 'season' } | { kind: 'episode'; episodeCount: number } | null {
   if (seasons.length === 0) {
     return null;
   }
   const s = seasons.find((x) => x.seasonNumber === season);
   if (!s) {
-    return `Season ${season} doesn't exist.`;
+    return { kind: 'season' };
   }
-  return episode > s.episodeCount ? `Season ${season} has only ${s.episodeCount} episodes.` : null;
+  return episode > s.episodeCount ? { kind: 'episode', episodeCount: s.episodeCount } : null;
 }
 
 /** Where a new watchthrough starts (decision U7: the add flow's Watching, S1E1 unless overwritten). */
