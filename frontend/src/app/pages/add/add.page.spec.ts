@@ -31,6 +31,14 @@ describe('AddPage', () => {
 
   afterEach(() => http.verify());
 
+  /** The ranking status a create as Watched or Watching reads first (step 23.8): build-up. */
+  const BUILD_UP = { needsRounds: true, canRank: true, unranked: 2 };
+  /** The create request, after answering the ranking status read before it, if there is one. */
+  function createRequest() {
+    http.match('/api/ranking/status').forEach((r) => r.flush(BUILD_UP));
+    return http.expectOne('/api/entries');
+  }
+
   async function render(fields: FieldDef[] = TMDB_FIELDS) {
     fixture = TestBed.createComponent(AddPage);
     fixture.detectChanges();
@@ -89,7 +97,7 @@ describe('AddPage', () => {
     expect(el().querySelector('.preview-step .step-heading')?.textContent).toBe('Preview');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     (el().querySelector('app-add-preview button.create') as HTMLButtonElement).click();
-    const create = http.expectOne('/api/entries');
+    const create = createRequest();
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', tmdbId: 949, status: 'WATCHED' });
     create.flush(normalEntry('e1', 'Heat'));
@@ -110,7 +118,7 @@ describe('AddPage', () => {
     expect(el().querySelector('app-add-preview [data-summary=lastWatched]')?.textContent).toContain('1 January 2000');
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page().createChecked();
-    const create = http.expectOne('/api/entries');
+    const create = createRequest();
     expect(create.request.body).toMatchObject({ type: 'MOVIE', status: 'WATCHED', lastWatchedOn: '2000-01-01' });
     create.flush(normalEntry('e1', 'Heat'));
     http.expectNone((r) => r.url.includes('/watch-events') || r.url.includes('/watchthroughs'));
@@ -171,7 +179,7 @@ describe('AddPage', () => {
       await next();
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       page().createChecked();
-      const create = http.expectOne('/api/entries');
+      const create = createRequest();
       expect(create.request.body).toEqual(emitted[0]);
       create.flush(normalEntry('e1', 'Heat'));
     });
@@ -199,8 +207,7 @@ describe('AddPage', () => {
       await toPreview();
       await next();
       page().createChecked();
-      http
-        .expectOne('/api/entries')
+      createRequest()
         .flush({ errors: { title: 'is too long' } }, { status: 400, statusText: 'Bad Request' });
       await stable();
       expect(page().step()).toBe('preview');
@@ -264,7 +271,7 @@ describe('AddPage', () => {
       await watching();
       expect(el().querySelector('app-add-preview app-status-pill')?.textContent?.trim()).toBe('Watching');
       page().createChecked();
-      const create = http.expectOne('/api/entries');
+      const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'SERIES', title: 'Breaking Bad', status: 'WANT_TO_WATCH' });
       create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       const start = http.expectOne('/api/entries/e7/watchthroughs');
@@ -272,7 +279,8 @@ describe('AddPage', () => {
       expect(start.request.body).toEqual({ startedOn: localDate(), currentSeason: 1, currentEpisode: 1 });
       expect(ref.close).not.toHaveBeenCalled();
       start.flush({ id: 'w1', status: 'IN_PROGRESS', createdAt: '2026-11-23T08:00:00Z' });
-      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
+      // step 23.8: a started watchthrough makes the series eligible: the library opens its ranking rounds
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7', ranking: { before: BUILD_UP } });
     });
 
     it('Watched sends the Last watched date with the create; the backend logs the finished watchthrough', async () => {
@@ -284,18 +292,46 @@ describe('AddPage', () => {
       expect(check.submit()).toBe(true);
       await stable();
       page().createChecked();
-      const create = http.expectOne('/api/entries');
+      const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'SERIES', status: 'WATCHED', lastWatchedOn: '2019-09-09' });
       create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       http.expectNone((r) => r.url.includes('/watchthroughs'));
       expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
     });
 
+    it('step 23.8: Watched reads the ranking status before the create and hands the rounds to the library', async () => {
+      await toSeriesCheck();
+      component(TmdbCheckComponent).setStatus('WATCHED');
+      await stable();
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
+      await stable();
+      page().createChecked();
+      // the create waits for the status: it must describe the other entries only (spec 14.2)
+      const status = http.expectOne('/api/ranking/status');
+      http.expectNone('/api/entries');
+      const settled = { needsRounds: false, canRank: true, unranked: 0 };
+      status.flush(settled);
+      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES', unranked: true });
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7', ranking: { before: settled } });
+    });
+
+    it('step 23.8: a status that fails to load still creates (1 round later)', async () => {
+      await toSeriesCheck();
+      component(TmdbCheckComponent).setStatus('WATCHED');
+      await stable();
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
+      await stable();
+      page().createChecked();
+      http.expectOne('/api/ranking/status').flush(null, { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES', unranked: true });
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7', ranking: { before: null } });
+    });
+
     it('sends an overwritten season and episode as typed', async () => {
       await toSeriesCheck();
       await watching('2', '5');
       page().createChecked();
-      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      createRequest().flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       const start = http.expectOne('/api/entries/e7/watchthroughs');
       expect(start.request.body).toMatchObject({ currentSeason: 2, currentEpisode: 5 });
       start.flush({ id: 'w1', status: 'IN_PROGRESS', createdAt: '2026-11-23T08:00:00Z' });
@@ -305,7 +341,7 @@ describe('AddPage', () => {
       await toSeriesCheck();
       await watching();
       page().createChecked();
-      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      createRequest().flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       http
         .expectOne('/api/entries/e7/watchthroughs')
         .flush({ errors: { currentSeason: "Season 1 doesn't exist." } }, { status: 400, statusText: 'Bad Request' });
@@ -327,7 +363,7 @@ describe('AddPage', () => {
       await watching();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       page().createChecked();
-      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      createRequest().flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       http.expectOne('/api/entries/e7/watchthroughs').flush(null, { status: 500, statusText: 'Server Error' });
       expect(navigate).toHaveBeenCalledWith(['/entries', 'e7'], {
         state: {
@@ -391,7 +427,8 @@ describe('AddPage', () => {
       await manual('MOVIE');
       fillTheRest();
       await click('app-entry-form button[type=submit]');
-      const create = http.expectOne('/api/entries');
+      http.expectNone('/api/ranking/status'); // a Watchlist entry doesn't take part in the ranking (step 23.8)
+      const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', status: 'WANT_TO_WATCH' });
       create.flush(normalEntry('e1', 'Heat'));
       http.expectNone((r) => r.url.includes('/watchthroughs'));
@@ -405,7 +442,7 @@ describe('AddPage', () => {
       await click('[data-row=status] [data-value=WATCHED]');
       expect((row('status').querySelector('app-last-watched input') as HTMLInputElement).value).toBe('2000-01-01');
       await click('app-entry-form button[type=submit]');
-      const create = http.expectOne('/api/entries');
+      const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'SERIES', status: 'WATCHED', lastWatchedOn: '2000-01-01' });
       create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       http.expectNone((r) => r.url.includes('/watchthroughs') || r.url.includes('/watch-events'));
@@ -430,13 +467,14 @@ describe('AddPage', () => {
       fillTheRest();
       await click('[data-row=status] [data-value=WATCHING]');
       await click('app-entry-form button[type=submit]');
-      const create = http.expectOne('/api/entries');
+      const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'SERIES', title: 'Breaking Bad', status: 'WANT_TO_WATCH' });
       create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       const start = http.expectOne('/api/entries/e7/watchthroughs');
       expect(start.request.body).toEqual({ startedOn: localDate(), currentSeason: 1, currentEpisode: 1 });
       start.flush({ id: 'w1', status: 'IN_PROGRESS', createdAt: '2026-11-23T08:00:00Z' });
-      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7' });
+      // step 23.8: a started watchthrough makes the series eligible: the library opens its ranking rounds
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e7', ranking: { before: BUILD_UP } });
     });
 
     it('sends a typed season and episode, and a failing start opens the entry with the note', async () => {
@@ -452,7 +490,7 @@ describe('AddPage', () => {
         input.dispatchEvent(new Event('input'));
       }
       await click('app-entry-form button[type=submit]');
-      http.expectOne('/api/entries').flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
+      createRequest().flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       const start = http.expectOne('/api/entries/e7/watchthroughs');
       expect(start.request.body).toMatchObject({ currentSeason: 2, currentEpisode: 5 });
       start.flush({ errors: { currentEpisode: 'Season 2 has 3 episodes.' } }, { status: 400, statusText: 'Bad Request' });
@@ -508,7 +546,7 @@ describe('AddPage', () => {
       await stable();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       page().create({ type: 'MOVIE', title: 'Heat' });
-      http.expectOne('/api/entries').flush(normalEntry('e1', 'Heat'));
+      createRequest().flush(normalEntry('e1', 'Heat'));
       expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -677,7 +715,7 @@ describe('AddPage', () => {
     expect(el().querySelector('[data-field=title]')).not.toBeNull();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page().create({ type: 'MOVIE', title: 'Heat' });
-    const req = http.expectOne('/api/entries');
+    const req = createRequest();
     expect(req.request.body).toEqual({ type: 'MOVIE', title: 'Heat' });
     req.flush(normalEntry('e1', 'Heat'));
     expect(navigate).toHaveBeenCalledWith(['/entries', 'e1']);
@@ -688,7 +726,7 @@ describe('AddPage', () => {
     page().skipTmdb();
     await stable();
     page().create({ type: 'MOVIE' });
-    http.expectOne('/api/entries').flush({ errors: { title: 'Title is required' } }, { status: 400, statusText: 'Bad Request' });
+    createRequest().flush({ errors: { title: 'Title is required' } }, { status: 400, statusText: 'Bad Request' });
     await stable();
     expect(el().querySelector('[data-error-for=title]')?.textContent).toContain('Title is required');
   });
@@ -718,7 +756,7 @@ describe('AddPage', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     expect(preview.submit()).toBe(true);
     page().createChecked();
-    const create = http.expectOne('/api/entries');
+    const create = createRequest();
     expect(create.request.body).toMatchObject({ tmdbId: 949, hidden: true });
     create.flush(normalEntry('e1', 'Heat'));
   });

@@ -50,6 +50,8 @@ export const SORT_PRESETS: SortPreset[] = [
   { key: 'changed', label: 'Recently changed', sort: [{ field: 'updatedAt', dir: 'DESC' }] },
   { key: 'release', label: 'Release date (newest first)', sort: [{ field: 'releaseDate', dir: 'DESC' }] },
   { key: 'started', label: 'Recently started', sort: [{ field: 'watchStarted', dir: 'DESC' }] },
+  // step 23.8: the search's sort-only key `score` (step 23.5); entries without a score come last
+  { key: 'score', label: 'Score (best first)', sort: [{ field: 'score', dir: 'DESC' }] },
 ];
 
 export const DEFAULT_SIZE = 50;

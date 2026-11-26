@@ -4,11 +4,13 @@ import { RouterLink } from '@angular/router';
 import { Entry } from '../../models/entry.model';
 import { Watchthrough } from '../../models/watch.model';
 import { typeYearText } from '../../utils/field-format';
+import { isRankable } from '../../utils/score-format';
 import { episodeFraction, episodeText } from '../../utils/watch-format';
 import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
 import { ItemBadgeComponent } from '../item-badge/item-badge.component';
 import { PosterComponent } from '../poster/poster.component';
 import { ProgressTrackComponent } from '../progress-track/progress-track.component';
+import { ScoreBadgeComponent } from '../score-badge/score-badge.component';
 import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.component';
 
 /** A library entry as a row of the list or as a card of the grid. */
@@ -24,9 +26,9 @@ let nextId = 0;
 
 /**
  * One entry of the library (plan.md → Feature 9 "Library page"), a link to its page: poster, title (one line, the full
- * title in a tooltip only when it is cut, also on keyboard focus), the item badge after it, type and year,
- * the status pill (Watchlist and Watching; none for Watched) and, for a series being watched, the episode and the
- * progress bar. The link's accessible name is the title; the rest is its description. Inputs only.
+ * title in a tooltip only when it is cut, also on keyboard focus), the item badge after it, the ranking score (step
+ * 23.8: where the rating badge was; "Unranked", or nothing without watch history), type and year, the status pill
+ * (Watchlist and Watching; none for Watched) and, for a series being watched, the episode and the progress bar. The link's accessible name is the title; the rest is its description. Inputs only.
  */
 @Component({
   selector: 'app-library-item',
@@ -37,6 +39,7 @@ let nextId = 0;
     ItemBadgeComponent,
     PosterComponent,
     ProgressTrackComponent,
+    ScoreBadgeComponent,
     StatusPillComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +62,7 @@ export class LibraryItemComponent {
     meta: `${this.id}-meta`,
     episode: `${this.id}-episode`,
     pill: `${this.id}-pill`,
+    score: `${this.id}-score`,
   };
 
   protected readonly watching = computed(() => this.entry().watchthroughStatus === 'IN_PROGRESS');
@@ -67,6 +71,8 @@ export class LibraryItemComponent {
     if (this.watching()) return 'watching';
     return this.entry().status === 'WANT_TO_WATCH' ? 'watchlist' : null;
   });
+  /** The entry takes part in the ranking: it shows its score or "Unranked". */
+  protected readonly ranked = computed(() => isRankable(this.entry()));
   /** "Series · 2022". */
   protected readonly typeYear = computed(() => {
     const e = this.entry();
@@ -89,11 +95,12 @@ export class LibraryItemComponent {
     return p ? episodeFraction(p) : null;
   });
 
-  /** What is read after the title: type and year (and in a row the episode), the episode of a card, pill. */
+  /** What is read after the title: type and year (and in a row the episode), the episode of a card, pill, score. */
   protected readonly describedBy = computed(() => {
     const ids = [this.ids.meta];
     if (this.view() === 'card' && this.episode()) ids.push(this.ids.episode);
     if (this.pill()) ids.push(this.ids.pill);
+    if (this.ranked()) ids.push(this.ids.score);
     return ids.join(' ');
   });
 }

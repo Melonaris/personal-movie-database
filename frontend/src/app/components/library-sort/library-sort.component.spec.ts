@@ -48,6 +48,7 @@ describe('LibrarySortComponent', () => {
       'Recently changed',
       'Release date (newest first)',
       'Recently started',
+      'Score (best first)',
       'Title',
       'Release date',
       'Runtime (movies)',
@@ -61,7 +62,7 @@ describe('LibrarySortComponent', () => {
     (el().querySelector('.sort-select') as HTMLElement).click();
     await fixture.whenStable();
     expect(document.querySelector('mat-optgroup')).toBeNull();
-    expect(document.querySelectorAll('mat-option').length).toBe(5);
+    expect(document.querySelectorAll('mat-option').length).toBe(6);
   });
 
   it('a preset is emitted as its key and shows no direction toggle', async () => {

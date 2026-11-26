@@ -13,7 +13,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
@@ -32,6 +34,8 @@ import { ContinueWatchingItem, Watchthrough } from '../../models/watch.model';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { PersonService } from '../../services/person.service';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
+import { RankingService } from '../../services/ranking.service';
 import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
 import { WatchService } from '../../services/watch.service';
@@ -80,7 +84,9 @@ export const VIEW_STORAGE_KEY = 'pmdb.library-view';
   imports: [
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    MatMenuModule,
     MatPaginatorModule,
     MatSelectModule,
     AdvancedPanelComponent,
@@ -103,6 +109,15 @@ export class ListPage implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
+  private readonly ranking = inject(RankingService);
+  private readonly rankingOverlay = inject(RankingOverlayService);
+
+  /**
+   * Whether "Rank entries" can start (step 23.8): at least 5 eligible entries the session can see; null until the
+   * status is read (when the ⋯ menu opens) or when it could not be read (then the overlay itself finds out).
+   */
+  readonly canRank = signal<boolean | null>(null);
+  protected readonly cannotRank = computed(() => this.canRank() === false);
 
   /** The state the URL describes. */
   readonly state = signal<LibraryState>(DEFAULT_STATE);
@@ -210,6 +225,9 @@ export class ListPage implements OnInit {
       this.addRef?.close(); // leaving the library (also to the new entry) takes the dialog with it
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(params));
+    // whoever opened the ranking overlay (login, a new entry, "Rank entries"), the list shows the new scores once it
+    // closes (ranking-spec 16.3)
+    this.rankingOverlay.closed.pipe(takeUntilDestroyed()).subscribe(() => this.reload());
     this.requests
       .pipe(
         switchMap(({ request, paths, filter }) =>
@@ -487,6 +505,9 @@ export class ListPage implements OnInit {
             // can be added one after another
             this.go({ add: false }, true);
             this.reload();
+            // created as Watched or started as Watching: the new entry's ranking rounds (step 23.8, spec 14.2); the
+            // list is loaded again when they close
+            if (result.ranking) void this.rankingOverlay.openForNewEntry(result.entryId, result.ranking.before);
           } else if (this.state().add) {
             this.go({ add: false }, true);
           }
@@ -495,6 +516,22 @@ export class ListPage implements OnInit {
     } else if (!open && this.addRef) {
       this.addRef.close();
     }
+  }
+
+  // --- the ⋯ menu: ranking (step 23.8) -----------------------------------------------------------------------------
+
+  /** The ⋯ menu opened: whether ranking can start is read again (it changes with every watch log). */
+  loadRankStatus(): void {
+    this.ranking.status().subscribe({
+      next: (status) => this.canRank.set(status.canRank),
+      error: () => this.canRank.set(null),
+    });
+  }
+
+  /** "Rank entries": rounds until the person leaves (spec 14.3); the list is loaded again when the overlay closes. */
+  rankEntries(): void {
+    if (this.cannotRank()) return;
+    void this.rankingOverlay.open();
   }
 
   // --- display -----------------------------------------------------------------------------------------------------

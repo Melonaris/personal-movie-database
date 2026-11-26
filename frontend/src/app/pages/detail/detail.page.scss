@@ -74,6 +74,10 @@ app-entry-form {
     margin: 0;
   }
 }
+// the ranking score beside the title (step 23.8)
+.score-badge {
+  flex: none;
+}
 .title-actions {
   display: flex;
   align-items: center;

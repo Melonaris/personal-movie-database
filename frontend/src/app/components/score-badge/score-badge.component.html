@@ -1,0 +1,30 @@
+@if (score(); as s) {
+  @if (inLink()) {
+    <span
+      class="score"
+      #tip="matTooltip"
+      [matTooltip]="popover()"
+      matTooltipClass="score-tooltip"
+      matTooltipTouchGestures="off"
+      (pointerdown)="pressed($event)"
+      (click)="clicked($event, tip)"
+      ><span class="sr-only">{{ description() }}</span><span class="value" aria-hidden="true">{{ s }}</span></span
+    >
+  } @else {
+    <button
+      type="button"
+      class="score"
+      #tip="matTooltip"
+      [matTooltip]="popover()"
+      matTooltipClass="score-tooltip"
+      matTooltipTouchGestures="off"
+      (pointerdown)="pressed($event)"
+      (click)="clicked($event, tip)"
+    >
+      <!-- its name is "Score 7.4"; the tooltip describes it (Material's aria-describedby) -->
+      <span class="sr-only">Score </span><span class="value">{{ s }}</span>
+    </button>
+  }
+} @else if (unranked()) {
+  <span class="unranked">Unranked</span>
+}

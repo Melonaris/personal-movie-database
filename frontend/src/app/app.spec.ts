@@ -8,6 +8,8 @@ import { App } from './app';
 import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
+import { RankingOverlayService } from './services/ranking-overlay.service';
+import { markLogin } from './utils/login-mark';
 import { ShellExtrasService } from './services/shell-extras.service';
 
 @Component({ template: '' })
@@ -45,6 +47,8 @@ describe('App', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    sessionStorage.clear();
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
   });
 
@@ -57,6 +61,8 @@ describe('App', () => {
     const login = auth.login('pw');
     http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
     await login;
+    // the login rounds (step 23.8) have their own specs below
+    vi.spyOn(TestBed.inject(RankingOverlayService), 'openAfterLogin').mockResolvedValue(0);
     fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     tasksRequest().flush({ fields: [], items: [], total, page: 0, size: 1 });
@@ -317,5 +323,51 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(library()).toBe(false);
+  });
+
+  describe("the ranking's login rounds (step 23.8)", () => {
+    function spyRounds() {
+      return vi.spyOn(TestBed.inject(RankingOverlayService), 'openAfterLogin').mockResolvedValue(0);
+    }
+
+    it('a page loaded right after a login in this tab opens them once the session is confirmed', async () => {
+      const rounds = spyRounds();
+      const auth = TestBed.inject(AuthService);
+      const login = auth.login('pw');
+      http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
+      await login;
+      fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      expect(rounds).toHaveBeenCalledTimes(1);
+      // only once, also when the session state changes again
+      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(rounds).toHaveBeenCalledTimes(1);
+    });
+
+    it('a page loaded without a login in this tab (a reload, another tab) asks nothing', async () => {
+      const rounds = spyRounds();
+      fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      const check = TestBed.inject(AuthService).check().subscribe();
+      http.expectOne('/api/auth/session').flush({});
+      await fixture.whenStable();
+      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
+      expect(rounds).not.toHaveBeenCalled();
+      check.unsubscribe();
+    });
+
+    it('a mark without a session is forgotten', async () => {
+      const rounds = spyRounds();
+      markLogin();
+      fixture = TestBed.createComponent(App);
+      await fixture.whenStable();
+      const check = TestBed.inject(AuthService).check().subscribe();
+      http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
+      await fixture.whenStable();
+      expect(rounds).not.toHaveBeenCalled();
+      expect(sessionStorage.length).toBe(0);
+      check.unsubscribe();
+    });
   });
 });

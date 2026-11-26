@@ -1,14 +1,30 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Injector, inject } from '@angular/core';
 import type { MatDialogRef } from '@angular/material/dialog';
-import { Observable, Subscription, firstValueFrom, map, of, switchMap } from 'rxjs';
+import { Observable, Subject, Subscription, firstValueFrom, map, of, switchMap } from 'rxjs';
 import type { RankingOverlayComponent } from '../components/ranking-overlay/ranking-overlay.component';
-import { RankingRound, RoundPlace } from '../models/ranking.model';
+import { RankingRound, RankingStatus, RoundPlace } from '../models/ranking.model';
 import { failureMessage } from '../utils/api-error';
 import { RankingService } from './ranking.service';
 
 /** "Rank entries" suggests a break after every this many rounds (ranking-spec 14.3, `BREAK_EVERY`). */
 export const BREAK_EVERY = 8;
+
+/** The login asks for up to this many rounds while the list is in build-up (ranking-spec 14.1, `LOGIN_ROUNDS`). */
+export const LOGIN_ROUNDS = 3;
+
+/** An entry that became eligible gets up to this many rounds when every other entry is settled (spec 14.2). */
+export const NEW_ENTRY_ROUNDS = 6;
+
+/**
+ * How many rounds an entry that just became eligible gets (ranking-spec 14.2), from the status read **before** the
+ * change that made it eligible, so it describes the other entries: up to 6 when they are all settled (maintenance: at
+ * least 5 eligible entries and none below 6 rounds), else 1 (build-up, or fewer than 5 others, or the status could not
+ * be read).
+ */
+export function newEntryRounds(before: RankingStatus | null): number {
+  return before?.canRank && !before.needsRounds ? NEW_ENTRY_ROUNDS : 1;
+}
 
 /** Shown when a submit was refused (the plain 400): a new round replaces it; why is never said. */
 export const NEW_ROUND_NOTICE = "That round couldn't be saved. Here is a new one.";
@@ -42,6 +58,26 @@ export class RankingOverlayService {
   private readonly ranking = inject(RankingService);
   private readonly injector = inject(Injector);
   private running = false;
+  private readonly closedSubject = new Subject<number>();
+
+  /**
+   * Emits the number of rounds stored every time an overlay closed (also 0), so every page that shows scores can load
+   * them again, whoever opened it (spec 16.3). Nothing is emitted when no overlay opened.
+   */
+  readonly closed: Observable<number> = this.closedSubject.asObservable();
+
+  /** The login rounds (spec 14.1): up to 3, the status checked before each, with "Later". */
+  openAfterLogin(): Promise<number> {
+    return this.open({ rounds: LOGIN_ROUNDS, whileNeedsRounds: true });
+  }
+
+  /**
+   * The rounds for an entry that just became eligible (spec 14.2): every round includes it; `before` is the status read
+   * before the change (see `newEntryRounds`).
+   */
+  openForNewEntry(entryId: string, before: RankingStatus | null): Promise<number> {
+    return this.open({ include: entryId, rounds: newEntryRounds(before) });
+  }
 
   async open(options: RankingOverlayOptions = {}): Promise<number> {
     if (this.running) return 0;
@@ -61,7 +97,10 @@ export class RankingOverlayService {
         autoFocus: false, // the component focuses the first entry
         restoreFocus: true,
       });
-      return await this.run(ref, options, first);
+      const stored = await this.run(ref, options, first);
+      this.running = false; // a page that reacts to `closed` may open the next one
+      this.closedSubject.next(stored);
+      return stored;
     } finally {
       this.running = false;
     }

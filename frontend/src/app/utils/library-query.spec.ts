@@ -68,7 +68,7 @@ describe('library-query: URL parameters', () => {
   it('round-trips each quick filter, type and preset sort', () => {
     for (const filter of ['all', 'watchlist', 'watched', 'watching'] as const) {
       for (const type of [null, 'MOVIE', 'SERIES'] as const) {
-        for (const sort of [null, 'title', 'added', 'changed', 'release', 'started', 'title.asc']) {
+        for (const sort of [null, 'title', 'added', 'changed', 'release', 'started', 'score', 'title.asc']) {
           const state = { ...DEFAULT_STATE, filter, type, sort };
           expect(parseLibraryParams(params(toLibraryParams(state)))).toEqual(state);
         }
@@ -178,6 +178,8 @@ describe('library-query: sort', () => {
     expect(sortOf('changed')).toEqual([{ field: 'updatedAt', dir: 'DESC' }]);
     expect(sortOf('release')).toEqual([{ field: 'releaseDate', dir: 'DESC' }]);
     expect(sortOf('started')).toEqual([{ field: 'watchStarted', dir: 'DESC' }]);
+    // step 23.8: the score, best first
+    expect(sortOf('score')).toEqual([{ field: 'score', dir: 'DESC' }]);
     expect(sortOf('runtimeMinutes.asc')).toEqual([{ field: 'runtimeMinutes', dir: 'ASC' }]);
     expect(sortOf('seasonCount.desc')).toEqual([{ field: 'seasonCount', dir: 'DESC' }]);
     expect(sortOf('???')).toEqual([{ field: 'title', dir: 'ASC' }]);
@@ -322,5 +324,6 @@ describe('library-query: saved search sorts', () => {
     expect(sortKeyOf([{ field: 'releaseDate', dir: 'ASC' }])).toBe('releaseDate.asc');
     expect(sortKeyOf([{ field: 'title', dir: 'DESC' }])).toBe('title.desc');
     expect(sortKeyOf([{ field: 'watchStarted', dir: 'DESC' }])).toBe('started');
+    expect(sortKeyOf([{ field: 'score', dir: 'DESC' }])).toBe('score');
   });
 });

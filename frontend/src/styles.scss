@@ -255,6 +255,14 @@ select.pmdb-input.flat {
   }
 }
 
+// The ranking score's popover (step 23.8, `components/score-badge`): a Material tooltip with one line per detail.
+// Global, because the tooltip lives in the overlay outside the component.
+.score-tooltip,
+.score-tooltip .mdc-tooltip__surface {
+  white-space: pre-line;
+  text-align: left;
+}
+
 // Text for screen readers only.
 .sr-only {
   position: absolute;

@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, catchError, of, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import {
   CastListComponent,
@@ -16,16 +17,20 @@ import { EntryFormComponent, LabelSearch } from '../../components/entry-form/ent
 import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { PosterComponent } from '../../components/poster/poster.component';
+import { ScoreBadgeComponent } from '../../components/score-badge/score-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Label } from '../../models/label.model';
+import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
 import { EntryService } from '../../services/entry.service';
 import { PersonOptionsService } from '../../services/person-options.service';
 import { PersonService } from '../../services/person.service';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
+import { RankingService } from '../../services/ranking.service';
 import { FieldService } from '../../services/field.service';
 import { LabelOptionsService } from '../../services/label-options.service';
 import { LabelService } from '../../services/label.service';
@@ -39,6 +44,7 @@ import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
 import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
 import { DEFAULT_STATE, toLibraryParams } from '../../utils/library-query';
+import { isRankable } from '../../utils/score-format';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
 /**
@@ -47,7 +53,9 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
  * to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
  * change the entry too (status, last watched), so it is reloaded after every watch change. The Cast section (step 13)
  * lists the roles with the actors' pictures; every change there loads the cast again. Each studio and network has the
- * `label-options` slot beside its chip (review R113); a change there loads the entry again.
+ * `label-options` slot beside its chip (review R113); a change there loads the entry again. The ranking score (step
+ * 23.8) sits beside the title; a first watch log or watchthrough makes the entry eligible and opens its ranking rounds,
+ * and the entry is loaded again whenever a ranking overlay closed.
  */
 @Component({
   selector: 'app-detail-page',
@@ -58,6 +66,7 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
     MatMenuModule,
     RouterLink,
     PosterComponent,
+    ScoreBadgeComponent,
     CastAddComponent,
     CastListComponent,
     EntryFormComponent,
@@ -83,6 +92,8 @@ export class DetailPage implements OnInit {
   private readonly personOptions = inject(PersonOptionsService);
   private readonly labelOptions = inject(LabelOptionsService);
   private readonly trailers = inject(TrailerService);
+  private readonly ranking = inject(RankingService);
+  private readonly rankingOverlay = inject(RankingOverlayService);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -97,6 +108,11 @@ export class DetailPage implements OnInit {
   protected readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
 
   readonly entry = signal<Entry | null>(null);
+  /** The entry takes part in the ranking: it shows its score or "Unranked" (step 23.8). */
+  protected readonly ranked = computed(() => {
+    const e = this.entry();
+    return e !== null && isRankable(e);
+  });
   readonly notFound = signal(false);
   readonly editing = signal(false);
   readonly busy = signal(false);
@@ -185,6 +201,15 @@ export class DetailPage implements OnInit {
   /** The library's query parameters for "entries with this studio / network / tag" (the `adv` filter, Feature 8). */
   protected browseParams(field: 'studio' | 'network' | 'tag' | 'genre', name: string): Record<string, string> {
     return toLibraryParams({ ...DEFAULT_STATE, adv: { field, cmp: 'IN', value: [name] } });
+  }
+
+  constructor() {
+    // the rounds of any overlay (login, this entry's) may have changed the score: load the entry again (spec 16.3)
+    this.rankingOverlay.closed.pipe(takeUntilDestroyed()).subscribe(() => {
+      const e = this.entry();
+      if (!e) return;
+      this.entries.get(e.id).subscribe({ next: (fresh) => this.entry.set(fresh), error: () => undefined });
+    });
   }
 
   ngOnInit(): void {
@@ -313,8 +338,12 @@ export class DetailPage implements OnInit {
     }
   }
 
-  /** Runs one watch change, then reloads the entry and the watch data (the status and last watched may have changed). */
-  private change(call: Observable<unknown>): void {
+  /**
+   * Runs one watch change, then reloads the entry and the watch data (the status and last watched may have changed).
+   * With `rank` (a change that can give the entry its first watch history, step 23.8): if the reloaded entry takes part
+   * in the ranking now, its rounds open (ranking-spec 14.2), decided by `rank.before`, the status read before the change.
+   */
+  private change(call: Observable<unknown>, rank?: { before: RankingStatus | null }): void {
     const e = this.entry();
     if (!e) {
       return;
@@ -325,7 +354,10 @@ export class DetailPage implements OnInit {
         this.watchErrors.set({});
         this.watchBusy.set(false);
         this.entries.get(e.id).subscribe({
-          next: (fresh) => this.entry.set(fresh),
+          next: (fresh) => {
+            this.entry.set(fresh);
+            if (rank && isRankable(fresh)) void this.rankingOverlay.openForNewEntry(fresh.id, rank.before);
+          },
           error: (err: unknown) => this.watchErrors.set(errorsOf(err)),
         });
         this.loadWatchData(e);
@@ -338,7 +370,29 @@ export class DetailPage implements OnInit {
   }
 
   logViewing(request: WatchEventRequest): void {
-    this.withEntry((id) => this.change(this.watchService.logEvent(id, request)));
+    this.withEntry((id) => this.changeMayRank(this.watchService.logEvent(id, request)));
+  }
+
+  /**
+   * A watch change that may make the entry eligible for the ranking (a first viewing or watchthrough, step 23.8). If it
+   * doesn't take part yet, the ranking status is read first, while it still describes only the other entries (spec
+   * 14.2: 6 rounds when they are all settled, else 1); a failed read only means 1 round. An entry that already takes
+   * part just changes.
+   */
+  private changeMayRank(call: Observable<unknown>): void {
+    const e = this.entry();
+    if (!e) {
+      return;
+    }
+    if (isRankable(e)) {
+      this.change(call);
+      return;
+    }
+    this.watchBusy.set(true);
+    this.ranking
+      .status()
+      .pipe(catchError(() => of(null)))
+      .subscribe((before) => this.change(call, { before }));
   }
 
   removeViewing(eventId: string): void {
@@ -346,7 +400,9 @@ export class DetailPage implements OnInit {
   }
 
   startWatching(request: StartWatchthroughRequest): void {
-    this.withEntry((id) => this.change(this.watchService.start(id, request).pipe(tap(() => this.startNote.set(null)))));
+    this.withEntry((id) =>
+      this.changeMayRank(this.watchService.start(id, request).pipe(tap(() => this.startNote.set(null)))),
+    );
   }
 
   setProgress(update: ProgressUpdate): void {

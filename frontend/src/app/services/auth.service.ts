@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, firstValueFrom, map, of, tap } from 'rxjs';
+import { markLogin } from '../utils/login-mark';
 import { FieldService } from './field.service';
 import { PageLoadService } from './page-load.service';
 
@@ -74,6 +75,7 @@ export class AuthService {
     }
     this.state.set('in');
     this.tellOtherTabs();
+    markLogin(); // the new page asks for the ranking's login rounds (step 23.8)
     this.leave('/');
     return 'ok';
   }

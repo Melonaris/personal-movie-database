@@ -9,6 +9,7 @@ import {
   NEW_ROUND_NOTICE,
   RankingOverlayOptions,
   RankingOverlayService,
+  newEntryRounds,
 } from './ranking-overlay.service';
 
 /** A stand-in for the opened dialog: the component's outputs, its inputs as set, and closing. */
@@ -264,5 +265,42 @@ describe('RankingOverlayService', () => {
     expect(await service.open()).toBe(0);
     ref.close();
     expect(await first).toBe(0);
+  });
+
+  it('step 23.8: an entry that became eligible gets 6 rounds only when every other entry was settled', () => {
+    expect(newEntryRounds({ needsRounds: false, canRank: true, unranked: 0 })).toBe(6);
+    // build-up: another entry is below 6 rounds
+    expect(newEntryRounds({ needsRounds: true, canRank: true, unranked: 3 })).toBe(1);
+    // fewer than 5 others: they can't all be settled
+    expect(newEntryRounds({ needsRounds: false, canRank: false, unranked: 0 })).toBe(1);
+    // the status could not be read
+    expect(newEntryRounds(null)).toBe(1);
+  });
+
+  it('step 23.8: the login rounds and the new entry rounds are the options of open', async () => {
+    const spy = vi.spyOn(service, 'open').mockResolvedValue(0);
+    await service.openAfterLogin();
+    expect(spy).toHaveBeenLastCalledWith({ rounds: 3, whileNeedsRounds: true });
+    await service.openForNewEntry('n1', { needsRounds: false, canRank: true, unranked: 0 });
+    expect(spy).toHaveBeenLastCalledWith({ include: 'n1', rounds: 6 });
+    await service.openForNewEntry('n1', null);
+    expect(spy).toHaveBeenLastCalledWith({ include: 'n1', rounds: 1 });
+  });
+
+  it('step 23.8: tells every listener when an overlay closed, never when none opened', async () => {
+    const closed: number[] = [];
+    service.closed.subscribe((n) => closed.push(n));
+    const none = service.open();
+    http.expectOne('/api/ranking/round').flush(null, ok);
+    await none;
+    expect(closed).toEqual([]);
+
+    const { result } = await opened({ rounds: 3 });
+    ref.componentInstance.submitted.next(PLACES);
+    expectSubmit('t1').flush(null, ok);
+    flushRound('t2');
+    ref.close();
+    expect(await result).toBe(1);
+    expect(closed).toEqual([1]);
   });
 });

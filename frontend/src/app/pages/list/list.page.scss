@@ -19,6 +19,20 @@
 .error {
   color: var(--mat-sys-error);
 }
+// "Rank entries" disabled: the reason under the label (step 23.8); the menu panel is in the overlay, but the item's
+// content is this page's template
+.rank-entries {
+  .rank-label,
+  .menu-reason {
+    display: block;
+  }
+  .menu-reason {
+    color: var(--pmdb-text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: normal;
+  }
+}
 
 // The toolbar: the filters on the left, the sort, the list options and the view switch on the right (margin-left
 // auto). The quick filter stays on one line and scrolls sideways when it doesn't fit (phone width, decision Q1); the

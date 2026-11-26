@@ -30,6 +30,32 @@
     </button>
   }
   <button mat-flat-button type="button" class="add-button" (click)="openAdd()">+ Add</button>
+  <!-- the library's ⋯ menu (step 23.8): "Rank entries", disabled below 5 eligible entries with the reason -->
+  <button
+    mat-icon-button
+    type="button"
+    class="library-actions"
+    aria-label="More library actions"
+    [matMenuTriggerFor]="libraryMenu"
+    (menuOpened)="loadRankStatus()"
+  >
+    <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>
+  </button>
+  <mat-menu #libraryMenu="matMenu" xPosition="before">
+    <button
+      mat-menu-item
+      type="button"
+      class="rank-entries"
+      [disabled]="cannotRank()"
+      [disabledInteractive]="true"
+      (click)="rankEntries()"
+    >
+      <span class="rank-label">Rank entries</span>
+      @if (cannotRank()) {
+        <span class="menu-reason">Ranking starts once you have watched 5 entries</span>
+      }
+    </button>
+  </mat-menu>
 </form>
 
 @if (state().panel) {

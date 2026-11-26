@@ -16,7 +16,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AddPreviewComponent } from '../../components/add-preview/add-preview.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
@@ -24,11 +24,13 @@ import { SimilarEntriesComponent } from '../../components/similar-entries/simila
 import { CheckResult, TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { TmdbResultsComponent } from '../../components/tmdb-results/tmdb-results.component';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
+import { RankingStatus } from '../../models/ranking.model';
 import { EntryType, FieldValue } from '../../models/field.model';
 import { SimilarEntry, TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { RankingService } from '../../services/ranking.service';
 import { TmdbService } from '../../services/tmdb.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
@@ -37,6 +39,7 @@ import { localDate } from '../../utils/dates';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
 import { prefersReducedMotion } from '../../utils/motion';
+import { isRankable } from '../../utils/score-format';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 import { START_NOTE_STATE, StartProgress, startFailedNote } from '../../utils/watch-format';
 
@@ -57,11 +60,14 @@ export const TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
 
 /**
  * What the add dialog closes with after saving: the library then opens the new entry (step 17), passing `note` (the
- * watchthrough could not be started, decision U7) in the navigation state under `START_NOTE_STATE`.
+ * watchthrough could not be started, decision U7) in the navigation state under `START_NOTE_STATE`. `ranking` (step
+ * 23.8): the new entry is eligible for the ranking (created as Watched, or a series started as Watching), so the library
+ * opens its rounds; `before` is the ranking status read before the create (ranking-spec 14.2, `newEntryRounds`).
  */
 export interface AddResult {
   entryId: string;
   note?: string;
+  ranking?: { before: RankingStatus | null };
 }
 
 /**
@@ -108,6 +114,7 @@ export class AddPage implements OnInit {
   private readonly router = inject(Router);
   private readonly trailers = inject(TrailerService);
   private readonly watch = inject(WatchService);
+  private readonly ranking = inject(RankingService);
   /** The dialog this page is the content of; without one (a spec) saving navigates itself. */
   private readonly dialogRef = inject<MatDialogRef<AddPage, AddResult>>(MatDialogRef, { optional: true });
 
@@ -405,18 +412,32 @@ export class AddPage implements OnInit {
     }
     this.busy.set(true);
     this.errors.set({});
-    this.entries.create(request).subscribe({
-      next: (e) => (start ? this.startWatchthrough(e.id, start) : this.opened(e.id)),
-      error: (err: unknown) => {
-        this.busy.set(false);
-        this.errors.set(errorsOf(err));
-      },
-    });
+    // Created as Watched (with its Last watched log) or started as Watching, the entry becomes eligible for the
+    // ranking (step 23.8): the status is read first, while it still describes only the other entries (spec 14.2); a
+    // failed read only means 1 round.
+    const eligible = !!request.lastWatchedOn || start !== null;
+    const before = eligible ? this.ranking.status().pipe(catchError(() => of(null))) : of(null);
+    before
+      .pipe(switchMap((status) => this.entries.create(request).pipe(map((e) => ({ e, status })))))
+      .subscribe({
+        next: ({ e, status }) => {
+          if (start) {
+            this.startWatchthrough(e.id, start, status);
+          } else {
+            this.opened(e.id, undefined, isRankable(e) ? { before: status } : undefined);
+          }
+        },
+        error: (err: unknown) => {
+          this.busy.set(false);
+          this.errors.set(errorsOf(err));
+        },
+      });
   }
 
-  private startWatchthrough(entryId: string, start: StartProgress): void {
+  private startWatchthrough(entryId: string, start: StartProgress, before: RankingStatus | null): void {
     this.watch.start(entryId, { startedOn: localDate(), ...start }).subscribe({
-      next: () => this.opened(entryId),
+      // a watchthrough is watch history: the series takes part in the ranking now
+      next: () => this.opened(entryId, undefined, { before }),
       error: (err: unknown) => this.opened(entryId, startFailedNote(startFailureCause(err))),
     });
   }
@@ -441,11 +462,11 @@ export class AddPage implements OnInit {
 
   /**
    * The new entry is saved: the dialog closes and hands its id (and the note, if any) to the library, which opens the
-   * entry's page.
+   * entry's page; `ranking` tells the library to open the new entry's ranking rounds.
    */
-  private opened(entryId: string, note?: string): void {
+  private opened(entryId: string, note?: string, ranking?: AddResult['ranking']): void {
     if (this.dialogRef) {
-      this.dialogRef.close(note ? { entryId, note } : { entryId });
+      this.dialogRef.close({ entryId, ...(note ? { note } : {}), ...(ranking ? { ranking } : {}) });
     } else if (note) {
       void this.router.navigate(['/entries', entryId], { state: { [START_NOTE_STATE]: note } });
     } else {

@@ -1,0 +1,58 @@
+// The ranking score (step 23.8): amber and medium like the old rating badge, "Unranked" quieter; tokens only. The
+// popover's lines are kept apart by the global `.score-tooltip` rule (styles.scss: the tooltip lives in the overlay).
+:host {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  color: var(--pmdb-amber);
+  font: inherit;
+  font-weight: var(--pmdb-weight-medium);
+  cursor: default;
+}
+
+button.score {
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--pmdb-border-warm);
+  border-radius: var(--pmdb-radius-pill);
+  background: transparent;
+}
+
+.unranked {
+  color: var(--pmdb-text-secondary);
+  font-size: 12px;
+}
+
+// on a library card's poster: a small dark badge, like the status pill on the other side
+:host([data-variant='card']) {
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: var(--pmdb-badge-bg);
+  font-size: 12px;
+  line-height: 16px;
+
+  .unranked {
+    color: var(--pmdb-text);
+  }
+}
+
+:host([data-variant='row']) .score {
+  font-size: 14px;
+}
+
+:host([data-variant='page']) .score {
+  font-size: 16px;
+}
+
+@media (forced-colors: active) {
+  :host([data-variant='card']),
+  button.score {
+    border: 1px solid CanvasText;
+  }
+}

@@ -14,6 +14,7 @@ import { QueryGroup, SavedSearch } from '../../models/search.model';
 import { RELEASE_DATE, STATUS } from '../../testing/test-fields';
 import { newCondition, newGroup } from '../../utils/search-query';
 import { START_NOTE_STATE } from '../../utils/watch-format';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { ListPage, TYPING_DELAY_MS, VIEW_STORAGE_KEY } from './list.page';
 
 const SEARCH = '/api/entries/search';
@@ -1101,6 +1102,30 @@ describe('ListPage', () => {
       expect(el().querySelector('app-library-item')).not.toBeNull();
     });
 
+    it('step 23.8: an entry created as Watched opens its ranking rounds after the dialog closed', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry').mockResolvedValue(0);
+      const before = { needsRounds: false, canRank: true, unranked: 0 };
+      component().addDialog!.close({ entryId: 'e1', ranking: { before } });
+      await closed();
+      await harness.fixture.whenStable();
+      expect(rank).toHaveBeenCalledWith('e1', before);
+      expect(url()).toBe('/');
+      http.expectOne(SEARCH).flush(page([]));
+    });
+
+    it('step 23.8: an entry without watch history opens no rounds', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry');
+      component().addDialog!.close({ entryId: 'e1' });
+      await closed();
+      await harness.fixture.whenStable();
+      expect(rank).not.toHaveBeenCalled();
+      http.expectOne(SEARCH).flush(page([]));
+    });
+
     it("U7: a failed start's note goes to the entry page in the navigation state", async () => {
       await render(NORMAL_FIELDS, page([]), '/?add=1');
       await opened();
@@ -1130,6 +1155,64 @@ describe('ListPage', () => {
       await closed();
       await harness.fixture.whenStable();
       expect(url()).toBe('/entries/e9');
+    });
+  });
+
+  describe('ranking (step 23.8)', () => {
+    const menuItem = () => document.querySelector('.mat-mdc-menu-panel .rank-entries') as HTMLButtonElement | null;
+    async function openMenu(status: object | null) {
+      (el().querySelector('button.library-actions') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      const req = http.expectOne('/api/ranking/status');
+      if (status) req.flush(status);
+      else req.flush(null, { status: 500, statusText: 'Server Error' });
+      await harness.fixture.whenStable();
+    }
+
+    it('the ⋯ menu has "Rank entries", which opens the overlay without a fixed end', async () => {
+      await render(NORMAL_FIELDS, page([]));
+      const button = el().querySelector('button.library-actions') as HTMLButtonElement;
+      expect(button.getAttribute('aria-label')).toBe('More library actions');
+      expect(button.closest('.search-row')).not.toBeNull();
+      const open = vi.spyOn(TestBed.inject(RankingOverlayService), 'open').mockResolvedValue(0);
+      await openMenu({ needsRounds: true, canRank: true, unranked: 3 });
+      expect(menuItem()?.textContent?.trim()).toBe('Rank entries');
+      expect(menuItem()?.getAttribute('aria-disabled')).not.toBe('true');
+      menuItem()!.click();
+      expect(open).toHaveBeenCalledWith();
+    });
+
+    it('is disabled with the reason below 5 eligible entries, and then opens nothing', async () => {
+      await render(NORMAL_FIELDS, page([]));
+      const open = vi.spyOn(TestBed.inject(RankingOverlayService), 'open');
+      await openMenu({ needsRounds: false, canRank: false, unranked: 2 });
+      expect(menuItem()?.getAttribute('aria-disabled')).toBe('true');
+      expect(menuItem()?.textContent).toContain('Ranking starts once you have watched 5 entries');
+      menuItem()!.click();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('stays usable when the status could not be read (the overlay finds out itself)', async () => {
+      await render(NORMAL_FIELDS, page([]));
+      await openMenu(null);
+      expect(menuItem()?.getAttribute('aria-disabled')).not.toBe('true');
+      expect(menuItem()?.textContent).not.toContain('Ranking starts');
+    });
+
+    it('the list loads again whenever a ranking overlay closed, whoever opened it', async () => {
+      await render(NORMAL_FIELDS, page([normalEntry('1', 'Heat')]));
+      const overlay = TestBed.inject(RankingOverlayService);
+      (overlay as unknown as { closedSubject: { next(n: number): void } }).closedSubject.next(2);
+      const req = http.expectOne(SEARCH);
+      expect(req.request.body.sort).toEqual([{ field: 'title', dir: 'ASC' }]);
+      req.flush(page([{ ...normalEntry('1', 'Heat'), score: 6.25, certainty: 45, scoreRange: { low: 4, high: 8 } }]));
+      await harness.fixture.whenStable();
+      expect(el().querySelector('app-score-badge .value')?.textContent).toBe('6.3');
+    });
+
+    it('"Score (best first)" sorts by the score, descending', async () => {
+      const req = await render(NORMAL_FIELDS, page([]), '/?sort=score');
+      expect(req.request.body.sort).toEqual([{ field: 'score', dir: 'DESC' }]);
     });
   });
 

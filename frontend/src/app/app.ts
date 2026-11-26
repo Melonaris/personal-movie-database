@@ -9,8 +9,10 @@ import { MoreMenuComponent } from './components/more-menu/more-menu.component';
 import type { MoreStart } from './components/more-menu/more-menu.component';
 import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
 import { AuthService } from './services/auth.service';
+import { RankingOverlayService } from './services/ranking-overlay.service';
 import { ShellExtrasService } from './services/shell-extras.service';
 import { TaskService } from './services/task.service';
+import { takeLoginMark } from './utils/login-mark';
 
 /** The routes the More menu holds; the button is highlighted on them. */
 const MORE_ROUTES = ['/trash', '/export', '/import'];
@@ -19,7 +21,8 @@ const MORE_ROUTES = ['/trash', '/export', '/import'];
  * The top bar (plan.md → Feature 8): Library, Actors (step 22), Tasks (with the number of entries with open tasks),
  * More (Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97):
  * until it has loaded, a stand-in button that looks the same holds its place and remembers what happened to it
- * (`moreEarly`).
+ * (`moreEarly`). Right after a login (this tab's, `utils/login-mark`) it opens the ranking's login rounds (step 23.8:
+ * up to 3 while the list is in build-up, ranking-spec 14.1); the pages load their scores again when they close.
  */
 @Component({
   selector: 'app-root',
@@ -41,6 +44,9 @@ export class App {
   private readonly router = inject(Router);
   private readonly tasks = inject(TaskService);
   private readonly extras = inject(ShellExtrasService);
+  private readonly rankingOverlay = inject(RankingOverlayService);
+  /** This page load follows a login in this tab: the login rounds are still to be asked for. */
+  private loginRounds = takeLoginMark();
 
   protected readonly loggedIn = this.auth.loggedIn;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page); 0 = no badge. */
@@ -88,6 +94,12 @@ export class App {
       .subscribe((inbox) => this.taskCount.set(inbox.total));
     // after login and after every navigation to another path (a quick fill, an add or an import shows up when the
     // page is left)
+    // the ranking's login rounds (step 23.8)
+    effect(() => {
+      this.auth.checked();
+      this.loggedIn();
+      untracked(() => this.askLoginRounds());
+    });
     effect(() => {
       this.navigations();
       if (this.loggedIn()) {
@@ -96,6 +108,13 @@ export class App {
         untracked(() => this.taskCount.set(0));
       }
     });
+  }
+
+  /** Opens the login rounds once, as soon as the session is confirmed; a page without a session forgets them. */
+  private askLoginRounds(): void {
+    if (!this.loginRounds || !this.auth.checked()) return;
+    this.loginRounds = false;
+    if (this.loggedIn()) void this.rankingOverlay.openAfterLogin();
   }
 
   /**

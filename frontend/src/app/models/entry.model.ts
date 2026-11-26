@@ -44,6 +44,18 @@ export interface Entry {
   seasonCount?: number;
   totalEpisodes?: number;
   watchthroughStatus?: WatchthroughStatus;
+  /**
+   * The ranking (step 23.5, plan.md → Feature 14 "Display"): the score from 0 to 10, unrounded (shown with one
+   * decimal), against the ranked eligible entries the session can see; absent for an unranked entry or one without
+   * watch history.
+   */
+  score?: number;
+  /** The certainty of the score in percent (0 to 99), with `score`. */
+  certainty?: number;
+  /** The likely range of the score, unrounded, with `score`. */
+  scoreRange?: ScoreRange;
+  /** An eligible entry (it has watch history) with no ranking round yet; absent otherwise. */
+  unranked?: true;
   fieldStates: Record<string, FieldState>;
   createdAt: string;
   updatedAt: string;
@@ -103,6 +115,12 @@ export interface EntryRequest {
    */
   lastWatchedOn?: string;
   unknownFields?: string[];
+}
+
+/** The likely range of a score (the score at rating − RD and rating + RD). */
+export interface ScoreRange {
+  low: number;
+  high: number;
 }
 
 export interface Page<T> {

@@ -4,6 +4,10 @@
 } @else if (entry(); as e) {
   <div class="title-row">
     <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
+    <!-- the ranking score (step 23.8): one decimal with the certainty popover, "Unranked", or nothing -->
+    @if (ranked()) {
+      <app-score-badge class="score-badge" variant="page" [entry]="e" />
+    }
     @if (!editing()) {
       <!-- Edit in line with the title; the rarer actions sit behind the ellipsis -->
       <div class="title-actions">

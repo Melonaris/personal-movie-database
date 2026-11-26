@@ -96,6 +96,31 @@ describe('LibraryItemComponent', () => {
         expect(bar()).toBeNull();
       });
 
+      it('step 23.8: the score with one decimal, "Unranked", or nothing without watch history', async () => {
+        const score = () => el().querySelector('app-score-badge');
+        await render({ ...normalEntry('e1', 'Heat'), score: 7.46, certainty: 81, scoreRange: { low: 7.1, high: 7.8 } }, view);
+        expect(score()?.querySelector('.value')?.textContent).toBe('7.5');
+        expect(score()?.getAttribute('data-variant')).toBe(view);
+        expect(score()?.querySelector('button')).toBeNull(); // inside the link: no button of its own
+        await render({ ...normalEntry('e1', 'Heat'), unranked: true }, view);
+        expect(score()?.textContent?.trim()).toBe('Unranked');
+        await render(normalEntry('e1', 'Heat'), view);
+        expect(score()).toBeNull();
+        expect(el().textContent).not.toMatch(/unranked|score/i);
+      });
+
+      it('step 23.8: the score and its details are read after the title', async () => {
+        await render({ ...series(), score: 7.46, certainty: 81, scoreRange: { low: 7.1, high: 7.8 } }, view, progress);
+        const described = link()
+          .getAttribute('aria-describedby')!
+          .split(' ')
+          .map((id) => byId(id)?.textContent?.replace(/\s+/g, ' ').trim());
+        expect(described.join(' | ')).toContain('Score 7.5, certainty 81 % (settled), likely between 7.1 and 7.8'); // spaces normalised
+        await render({ ...series(), unranked: true }, view, progress);
+        const unranked = link().getAttribute('aria-describedby')!.split(' ').map((id) => byId(id)?.textContent?.trim());
+        expect(unranked).toContain('Unranked');
+      });
+
       it('the tooltip with the full title is on the link only while the title is cut', async () => {
         await render(normalEntry('e1', 'A very long title that does not fit'), view);
         const tooltip = fixture.debugElement.query(By.css('a.entry-row')).injector.get(MatTooltip);
@@ -160,5 +185,10 @@ describe('LibraryItemComponent', () => {
     // the card's pill sits on the poster, its bar at the bottom
     expect(el().querySelector('.cover app-status-pill')).not.toBeNull();
     expect(el().querySelector('.body > .foot > [role=progressbar]')).not.toBeNull();
+    // the score too (step 23.8); a row has it on the title's line
+    await render({ ...series(), unranked: true }, 'card', progress);
+    expect(el().querySelector('.cover app-score-badge')).not.toBeNull();
+    await render({ ...series(), unranked: true }, 'row', progress);
+    expect(el().querySelector('.line app-score-badge')).not.toBeNull();
   });
 });

@@ -16,6 +16,9 @@
       @if (pill(); as status) {
         <app-status-pill class="pill" [id]="ids.pill" [status]="status" />
       }
+      @if (ranked()) {
+        <app-score-badge class="score-badge" variant="card" [id]="ids.score" [entry]="e" [inLink]="true" />
+      }
     </div>
     <div class="body">
       <span class="name" [id]="ids.name"
@@ -44,6 +47,9 @@
         <span class="name" [id]="ids.name"
           ><app-clipped-text class="title" [text]="e.title" (cut)="cut.set($event)" /><app-item-badge [item]="e"
         /></span>
+        @if (ranked()) {
+          <app-score-badge class="score-badge" variant="row" [id]="ids.score" [entry]="e" [inLink]="true" />
+        }
       </div>
       <div class="line">
         <span class="meta" [id]="ids.meta">{{ rowMeta() }}</span>

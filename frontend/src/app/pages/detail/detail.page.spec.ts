@@ -12,6 +12,7 @@ import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testin
 import { localDate } from '../../utils/dates';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 import { TrailerService } from '../../services/trailer.service';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { TRAILER, CREATOR, DIRECTOR } from '../../testing/test-fields';
 import { DetailPage } from './detail.page';
 
@@ -33,6 +34,14 @@ describe('DetailPage', () => {
   });
 
   afterEach(() => http.verify());
+
+  /** The ranking status a first watch log reads before it is sent (step 23.8): build-up. */
+  const BUILD_UP = { needsRounds: true, canRank: true, unranked: 2 };
+  /** A watch request, after answering the ranking status read before it, if there is one. */
+  function watchRequest(url: string) {
+    http.match('/api/ranking/status').forEach((r) => r.flush(BUILD_UP));
+    return http.expectOne(url);
+  }
 
   const noWatchthroughs: Watchthroughs = { items: [], seasons: [] };
 
@@ -384,14 +393,13 @@ describe('DetailPage', () => {
       (el().querySelector('.log-date') as HTMLInputElement).value = '2024-06-01';
       (el().querySelector('.log-note') as HTMLInputElement).value = ' with friends ';
       (el().querySelector('.log-button') as HTMLButtonElement).click();
-      const post = http.expectOne('/api/entries/e1/watch-events');
+      const post = watchRequest('/api/entries/e1/watch-events');
       expect(post.request.method).toBe('POST');
       expect(post.request.body).toEqual({ watchedOn: '2024-06-01', note: 'with friends' });
       post.flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: '2024-06-01T10:00:00Z' });
       // the entry (status and last watched changed) and the log are loaded again
       http.expectOne('/api/entries/e1').flush({ ...normalEntry('e1', 'Heat'), lastWatched: '2024-06-01' });
-      http
-        .expectOne('/api/entries/e1/watch-events')
+      watchRequest('/api/entries/e1/watch-events')
         .flush([{ id: 'w1', watchedOn: '2024-06-01', createdAt: '2024-06-01T10:00:00Z' }]);
       await fixture.whenStable();
       expect(el().querySelectorAll('.event').length).toBe(1);
@@ -400,8 +408,7 @@ describe('DetailPage', () => {
     it('shows a rejected viewing as an error and changes nothing', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
       (el().querySelector('.log-button') as HTMLButtonElement).click();
-      http
-        .expectOne('/api/entries/e1/watch-events')
+      watchRequest('/api/entries/e1/watch-events')
         .flush({ errors: { note: 'must be at most 2000 characters' } }, { status: 400, statusText: 'Bad Request' });
       await fixture.whenStable();
       expect(el().querySelector('.watch-log .error')?.textContent).toContain('at most 2000');
@@ -410,9 +417,9 @@ describe('DetailPage', () => {
     it('a failing reload after a watch change shows an error', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
       (el().querySelector('.log-button') as HTMLButtonElement).click();
-      http.expectOne('/api/entries/e1/watch-events').flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: 'x' });
+      watchRequest('/api/entries/e1/watch-events').flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: 'x' });
       http.expectOne('/api/entries/e1').flush(null, { status: 500, statusText: 'Server Error' });
-      http.expectOne('/api/entries/e1/watch-events').flush([]);
+      watchRequest('/api/entries/e1/watch-events').flush([]);
       await fixture.whenStable();
       expect(el().querySelector('.watch-log .error')?.textContent).toContain('failed');
     });
@@ -426,7 +433,7 @@ describe('DetailPage', () => {
       expect(req.request.method).toBe('DELETE');
       req.flush(null);
       http.expectOne('/api/entries/e1').flush(normalEntry('e1', 'Heat'));
-      http.expectOne('/api/entries/e1/watch-events').flush([]);
+      watchRequest('/api/entries/e1/watch-events').flush([]);
     });
 
     it('a series shows the progress of its watchthrough as "S2E5 of 8 · 13/24 episodes"', async () => {
@@ -466,12 +473,12 @@ describe('DetailPage', () => {
 
       episode.value = '5';
       (el().querySelector('button.start') as HTMLButtonElement).click();
-      const post = http.expectOne('/api/entries/e1/watchthroughs');
+      const post = watchRequest('/api/entries/e1/watchthroughs');
       expect(post.request.method).toBe('POST');
       expect(post.request.body).toEqual({ startedOn: localDate(), currentSeason: 2, currentEpisode: 5 });
       post.flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
       http.expectOne('/api/entries/e1').flush({ ...lost(), status: 'WATCHED', watchthroughStatus: 'IN_PROGRESS' });
-      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
+      watchRequest('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
     });
 
     it("U7: the add flow's note when the start failed shows over the watchthrough panel until one is started", async () => {
@@ -485,9 +492,9 @@ describe('DetailPage', () => {
       expect(shown()?.textContent?.trim()).toBe(note);
       expect(shown()?.nextElementSibling?.tagName).toBe('APP-WATCHTHROUGH-PANEL');
       (el().querySelector('button.start') as HTMLButtonElement).click();
-      http.expectOne('/api/entries/e1/watchthroughs').flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
+      watchRequest('/api/entries/e1/watchthroughs').flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: '2024-01-01T10:00:00Z' });
       http.expectOne('/api/entries/e1').flush({ ...lost(), status: 'WATCHED', watchthroughStatus: 'IN_PROGRESS' });
-      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
+      watchRequest('/api/entries/e1/watchthroughs').flush({ seasons, items: [] });
       await fixture.whenStable();
       expect(shown()).toBeNull();
     });
@@ -514,7 +521,7 @@ describe('DetailPage', () => {
       expect(put.request.body).toEqual({ currentSeason: 3, currentEpisode: 1 });
       put.flush(running);
       http.expectOne('/api/entries/e1').flush(lost());
-      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [running] });
+      watchRequest('/api/entries/e1/watchthroughs').flush({ seasons, items: [running] });
       await fixture.whenStable();
 
       (el().querySelector('button.finish') as HTMLButtonElement).click();
@@ -522,7 +529,7 @@ describe('DetailPage', () => {
       expect(finish.request.method).toBe('POST');
       finish.flush({ ...running, status: 'FINISHED' });
       http.expectOne('/api/entries/e1').flush(lost());
-      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons, items: [{ ...running, status: 'FINISHED' }] });
+      watchRequest('/api/entries/e1/watchthroughs').flush({ seasons, items: [{ ...running, status: 'FINISHED' }] });
       await fixture.whenStable();
       // the finished one is listed as earlier, and a new one can start
       expect(el().querySelector('.past')?.textContent).toContain('Finished');
@@ -679,6 +686,90 @@ describe('DetailPage', () => {
         cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
       });
       expect(el().querySelector('app-person-options')?.innerHTML.trim()).toBe('');
+    });
+  });
+
+  describe('ranking (step 23.8)', () => {
+    const scored = (): Entry => ({
+      ...normalEntry('e1', 'Heat'),
+      score: 7.44,
+      certainty: 65,
+      scoreRange: { low: 6.9, high: 7.8 },
+    });
+
+    it('shows the score beside the title as a button with the details in its popover', async () => {
+      await render(NORMAL_FIELDS, scored());
+      const badge = el().querySelector('.title-row app-score-badge') as HTMLElement;
+      expect(badge.getAttribute('data-variant')).toBe('page');
+      expect(badge.querySelector('button.score')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Score 7.4');
+    });
+
+    it('"Unranked" for an eligible entry without rounds, nothing without watch history', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), unranked: true });
+      expect(el().querySelector('.title-row app-score-badge')?.textContent?.trim()).toBe('Unranked');
+      fixture.componentInstance.entry.set(normalEntry('e1', 'Heat'));
+      await fixture.whenStable();
+      expect(el().querySelector('app-score-badge')).toBeNull();
+    });
+
+    it("a movie's first viewing: the status is read before it is sent, then the rounds open with the entry", async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry').mockResolvedValue(0);
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      const status = http.expectOne('/api/ranking/status');
+      http.expectNone('/api/entries/e1/watch-events'); // not before the status is known
+      const settled = { needsRounds: false, canRank: true, unranked: 0 };
+      status.flush(settled);
+      http.expectOne('/api/entries/e1/watch-events').flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: 'x' });
+      http.expectOne('/api/entries/e1').flush({ ...normalEntry('e1', 'Heat'), unranked: true });
+      http.expectOne('/api/entries/e1/watch-events').flush([]);
+      await fixture.whenStable();
+      expect(rank).toHaveBeenCalledWith('e1', settled);
+    });
+
+    it("a series' first watchthrough opens its rounds too; a failed status read means 1 round (null)", async () => {
+      const lost: Entry = { ...normalEntry('e1', 'Lost'), type: 'SERIES', status: 'WANT_TO_WATCH' };
+      await render(NORMAL_FIELDS, lost, { watchthroughs: { seasons: [], items: [] } });
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry').mockResolvedValue(0);
+      (el().querySelector('button.start') as HTMLButtonElement).click();
+      http.expectOne('/api/ranking/status').flush(null, { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ id: 'p1', status: 'IN_PROGRESS', createdAt: 'x' });
+      http.expectOne('/api/entries/e1').flush({ ...lost, unranked: true, watchthroughStatus: 'IN_PROGRESS' });
+      http.expectOne('/api/entries/e1/watchthroughs').flush({ seasons: [], items: [] });
+      await fixture.whenStable();
+      expect(rank).toHaveBeenCalledWith('e1', null);
+    });
+
+    it('an entry that already takes part reads no status and opens nothing on another viewing', async () => {
+      await render(NORMAL_FIELDS, scored());
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry');
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      http.expectNone('/api/ranking/status');
+      http.expectOne('/api/entries/e1/watch-events').flush({ id: 'w2', watchedOn: '2024-06-01', createdAt: 'x' });
+      http.expectOne('/api/entries/e1').flush(scored());
+      http.expectOne('/api/entries/e1/watch-events').flush([]);
+      expect(rank).not.toHaveBeenCalled();
+    });
+
+    it('a viewing that leaves the entry outside the ranking opens nothing', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry');
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      http.expectOne('/api/ranking/status').flush({ needsRounds: true, canRank: true, unranked: 1 });
+      http
+        .expectOne('/api/entries/e1/watch-events')
+        .flush({ errors: { note: 'too long' } }, { status: 400, statusText: 'Bad Request' });
+      await fixture.whenStable();
+      expect(rank).not.toHaveBeenCalled();
+    });
+
+    it('the entry loads again when a ranking overlay closed', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), unranked: true });
+      const overlay = TestBed.inject(RankingOverlayService);
+      (overlay as unknown as { closedSubject: { next(n: number): void } }).closedSubject.next(1);
+      http.expectOne('/api/entries/e1').flush(scored());
+      await fixture.whenStable();
+      expect(el().querySelector('app-score-badge .value')?.textContent).toBe('7.4');
     });
   });
 });

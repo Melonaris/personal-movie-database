@@ -61,7 +61,7 @@
     min-width: 0;
   }
 
-  // the pill keeps at least 16 px from the text
+  // the score and the pill keep at least 16 px from the text
   .line {
     display: flex;
     align-items: center;
@@ -99,6 +99,14 @@
     position: absolute;
     top: 8px;
     left: 8px;
+  }
+
+  // the score on the poster like the rating badge was, but at its bottom right: "Unranked" beside "Watching" at the
+  // top would not fit a 140 px card
+  .score-badge {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
   }
 
   .body {
