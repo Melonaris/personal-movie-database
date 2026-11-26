@@ -1,0 +1,69 @@
+<div class="heading">
+  <h2>Genres</h2>
+</div>
+
+<form class="search-row" role="search" (submit)="$event.preventDefault(); searchEntered()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field">
+    <mat-label>Search by name</mat-label>
+    <input
+      #searchInput
+      matInput
+      type="search"
+      class="search-input"
+      name="q"
+      autocomplete="off"
+      [attr.maxlength]="maxText"
+      [value]="text()"
+      (input)="onSearchInput($event)"
+    />
+    @if (text()) {
+      <button mat-icon-button matSuffix type="button" class="clear-search" aria-label="Clear the search" (click)="clearSearch()">
+        <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+</form>
+
+<div class="controls">
+  <div class="sort-group">
+    <app-segmented-control class="sort" label="Sort" [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+    <app-genre-list-options [params]="optionParams()" (changed)="setOptions($event)" />
+    <p class="count" role="status" aria-live="polite">{{ countText() }}</p>
+  </div>
+</div>
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+@if (shown().length) {
+  <ul class="genres">
+    @for (item of shown(); track item.genre.id) {
+      <li>
+        <app-genre-card
+          [item]="item"
+          [menuOpen]="menuIsOpen() && menuItem()?.genre?.id === item.genre.id"
+          (menuRequested)="openMenu(item, $event)"
+        />
+      </li>
+    }
+  </ul>
+} @else if (loaded()) {
+  <p class="empty">{{ emptyText() }}</p>
+}
+
+<!-- The menu's anchor: placed at the pointer, or below the card's link or ⋮ button, before the menu opens. -->
+<span
+  class="menu-anchor"
+  aria-hidden="true"
+  [style.left.px]="menuAt().x"
+  [style.top.px]="menuAt().y"
+  [matMenuTriggerFor]="actions"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="menuIsOpen.set(true)"
+  (menuClosed)="menuClosed()"
+></span>
+<mat-menu #actions="matMenu" class="genre-menu" [overlapTrigger]="false" [aria-label]="menuLabel()">
+  @for (option of menuOptions(); track option.label) {
+    <button mat-menu-item type="button" class="menu-option" (click)="saveOption(option)">{{ option.label }}</button>
+  }
+</mat-menu>

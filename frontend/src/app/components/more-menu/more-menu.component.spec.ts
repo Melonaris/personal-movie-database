@@ -54,7 +54,11 @@ describe('MoreMenuComponent', () => {
     expect(menu()).toBeNull();
     more().click();
     await fixture.whenStable();
-    expect(menuItems().map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['deleteTrash', 'downloadExport', 'uploadImport']);
+    expect(menuItems().map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'deleteTrash',
+      'downloadExport',
+      'uploadImport',
+    ]);
     expect(menuItems().map((i) => i.getAttribute('href'))).toEqual(['/trash', '/export', '/import']);
     expect(more().getAttribute('aria-expanded')).toBe('true');
     expect(more().getAttribute('aria-haspopup')).toBe('menu');

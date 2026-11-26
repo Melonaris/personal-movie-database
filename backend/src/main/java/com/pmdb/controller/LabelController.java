@@ -1,14 +1,19 @@
 package com.pmdb.controller;
 
+import com.pmdb.controller.dto.label.GenreUsageResponse;
 import com.pmdb.controller.dto.label.LabelView;
 import com.pmdb.controller.mapper.LabelMapper;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.enums.LabelKind;
 import com.pmdb.service.LabelService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Tags, genres, studios and networks: {@code GET /api/tags|genres|studios|networks?q=&limit=} for autocomplete and filters
@@ -36,6 +41,25 @@ public class LabelController {
 	public List<LabelView> genres(SessionContext ctx, @RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "50") int limit) {
 		return mapper.toViews(ctx, labels.search(ctx, LabelKind.GENRE, q, limit));
+	}
+
+	/**
+	 * The Genres page: {@code GET /api/genres/browse?q=&sort=name|entries}, every genre the session can see that a live
+	 * entry it can see carries, with the count of those entries; a plain list (no paging). Full mode's rows carry
+	 * {@code hidden}. An unknown sort is 400 {@code sort}.
+	 * <p>
+	 * The path takes every method so that a wrong one answers like an unknown path (the bare 404 of
+	 * {@link NoResourceFoundException}) and not with a 405 that names GET: the other controllers' 405 would be the only
+	 * difference between this path and {@code PATCH /api/genres/{id}}, the full-only one. Only GET and HEAD are served.
+	 */
+	@RequestMapping("/api/genres/browse")
+	public List<GenreUsageResponse> browseGenres(HttpServletRequest request, SessionContext ctx,
+			@RequestParam(required = false) String q, @RequestParam(required = false) String sort) throws Exception {
+		if (!HttpMethod.GET.matches(request.getMethod()) && !HttpMethod.HEAD.matches(request.getMethod())) {
+			throw new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()), request.getRequestURI(),
+					request.getRequestURI());
+		}
+		return mapper.toGenreUsages(ctx, labels.browseGenres(ctx, mapper.toGenreBrowseQuery(q, sort)));
 	}
 
 	/** Step 21: studios, like {@code /api/genres}. */

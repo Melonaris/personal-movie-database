@@ -96,6 +96,22 @@
                   "with": "src/app/components/person-mark/person-mark.component.full.ts"
                 },
                 {
+                  "replace": "src/app/components/genre-mark/genre-mark.component.ts",
+                  "with": "src/app/components/genre-mark/genre-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/genre-options.ts",
+                  "with": "src/app/utils/genre-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/genre-list-options.ts",
+                  "with": "src/app/utils/genre-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/genre-list-options/genre-list-options.component.ts",
+                  "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
+                },
+                {
                   "replace": "src/app/components/people-list-options/people-list-options.component.ts",
                   "with": "src/app/components/people-list-options/people-list-options.component.full.ts"
                 },
@@ -168,6 +184,22 @@
                 {
                   "replace": "src/app/components/person-mark/person-mark.component.ts",
                   "with": "src/app/components/person-mark/person-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/genre-mark/genre-mark.component.ts",
+                  "with": "src/app/components/genre-mark/genre-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/genre-options.ts",
+                  "with": "src/app/utils/genre-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/genre-list-options.ts",
+                  "with": "src/app/utils/genre-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/genre-list-options/genre-list-options.component.ts",
+                  "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
                 },
                 {
                   "replace": "src/app/components/people-list-options/people-list-options.component.ts",

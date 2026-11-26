@@ -65,7 +65,9 @@ class HiddenModeLeakTest {
 					"type=SERIES&tmdbId=990110", "type=MOVIE&tmdbId=990101"),
 			// step 22: no required parameters, but every filter and the full-only one (ignored in normal mode) is called
 			"/api/people/browse", List.of("", "sort=entries", "noPicture=true", "q=" + SECRET, "hidden=true",
-					"hidden=true&noPicture=true&sort=entries"));
+					"hidden=true&noPicture=true&sort=entries"),
+			// the Genres page (docs/drafts/genres-page.md): the sorts and the name filter
+			"/api/genres/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET));
 
 	@Autowired
 	MockMvc mvc;
@@ -189,6 +191,23 @@ class HiddenModeLeakTest {
 		companyLabel("studio", SECRET + " only-trashed-studio", false, null, hiddenTrashed);
 		companyLabel("studio", "Regency Enterprises", false, 508, visibleMovie);
 		companyLabel("network", "HBO", false, 49, visibleMovie);
+
+		// the Genres page: a genre only hidden entries carry, one only a trashed entry carries, and Drama (visible) on
+		// the hidden movie too (its normal count is the visible movie alone, its full count both)
+		genreLabel(SECRET + " only-hidden-genre", hiddenMovie, hiddenSeries);
+		// a visible entry's genre in the trash is listed there (the trash shows visible labels), so its name is not secret
+		genreLabel("Trash-only genre", visibleTrashed);
+		jdbc.update("insert into entry_genre (entry_id, genre_id) values (?, (select id from genre where name = 'Drama'))",
+				hiddenMovie);
+	}
+
+	/** The Genres page: a genre (not hidden) carried by the given entries. */
+	private void genreLabel(String name, UUID... entries) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into genre (id, name) values (?, ?)", id, name);
+		for (UUID e : entries) {
+			jdbc.update("insert into entry_genre (entry_id, genre_id) values (?, ?)", e, id);
+		}
 	}
 
 	/** Step 21: a studio or network ({@code table}) linked to the given entries. */
@@ -263,7 +282,9 @@ class HiddenModeLeakTest {
 		List<String> checked = new ArrayList<>();
 		for (Map.Entry<RequestMappingInfo, HandlerMethod> m : mappings.getHandlerMethods().entrySet()) {
 			RequestMappingInfo info = m.getKey();
-			if (!info.getMethodsCondition().getMethods().contains(RequestMethod.GET)) {
+			// no method condition at all = every method (the Genres page's browse path, which answers GET and HEAD only)
+			boolean anyMethod = info.getMethodsCondition().getMethods().isEmpty();
+			if (!anyMethod && !info.getMethodsCondition().getMethods().contains(RequestMethod.GET)) {
 				continue;
 			}
 			for (String pattern : info.getDirectPaths().isEmpty() ? info.getPatternValues() : info.getDirectPaths()) {
@@ -295,7 +316,7 @@ class HiddenModeLeakTest {
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
 				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
-				"/api/ranking/round", "/api/ranking/status");
+				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -311,6 +332,54 @@ class HiddenModeLeakTest {
 			assertNoTrace(q, api.get(normal, "/api/tags?" + q));
 			assertNoTrace(q, api.get(normal, "/api/genres?" + q));
 		}
+	}
+
+	/**
+	 * The Genres page (docs/drafts/genres-page.md): normal mode lists only what visible live entries carry, with their
+	 * visible counts and no {@code hidden} property; full mode lists every live carried genre with its flag. Non-GET
+	 * methods on the browse path answer like an unknown path.
+	 */
+	@Test
+	void theGenresPageListsAndCountsOnlyWhatNormalModeCanSee() throws Exception {
+		MockHttpServletResponse normalPage = api.get(normal, "/api/genres/browse?sort=entries");
+		assertNoTrace("genres browse", normalPage);
+		JsonNode rows = read(normalPage);
+		assertThat(rows.toString()).doesNotContain(SECRET).doesNotContain("Trash-only genre");
+		assertThat(countOf(rows, "Drama")).isEqualTo(1);
+
+		JsonNode fullRows = read(api.get(full, "/api/genres/browse?sort=entries"));
+		assertThat(countOf(fullRows, "Drama")).isEqualTo(2);
+		assertThat(countOf(fullRows, SECRET + " only-hidden-genre")).isEqualTo(2);
+		assertThat(countOf(fullRows, SECRET + " genre")).isEqualTo(1);
+		assertThat(fullRows.toString()).doesNotContain("Trash-only genre");
+		assertThat(hiddenFlagOf(fullRows, SECRET + " genre")).isTrue();
+
+		// unknown path comparison: a wrong method on the browse path is the unknown path's answer in normal mode
+		for (HttpMethod method : List.of(HttpMethod.PATCH, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE)) {
+			for (String body : Arrays.asList(null, "{\"hidden\":true}")) {
+				assertThat(EntryApi.whole(api.send(normal, method, "/api/genres/browse", body)))
+					.as(method + " /api/genres/browse in normal mode")
+					.isEqualTo(EntryApi.whole(api.send(normal, method, "/api/genres/" + UUID.randomUUID(), body)));
+			}
+		}
+	}
+
+	private static long countOf(JsonNode rows, String genre) {
+		for (JsonNode row : rows) {
+			if (row.at("/genre/name").asString().equals(genre)) {
+				return row.get("entryCount").asLong();
+			}
+		}
+		return 0;
+	}
+
+	private static boolean hiddenFlagOf(JsonNode rows, String genre) {
+		for (JsonNode row : rows) {
+			if (row.at("/genre/name").asString().equals(genre)) {
+				return row.at("/genre/hidden").asBoolean();
+			}
+		}
+		return false;
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

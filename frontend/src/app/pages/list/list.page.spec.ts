@@ -109,7 +109,7 @@ describe('ListPage', () => {
     expect(rows[0].querySelector('.hidden-icon')).toBeNull();
     expect(rows[1].querySelector('.hidden-icon')).not.toBeNull();
 
-    (el().querySelector('.hidden-filter [role=switch]') as HTMLButtonElement).click();
+    (el().querySelector('button.hidden-filter') as HTMLButtonElement).click();
     let req = http.expectOne(SEARCH);
     expect(req.request.body.filter).toEqual({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
     expect(req.request.body.page).toBe(0);
@@ -124,7 +124,7 @@ describe('ListPage', () => {
     ]);
     req.flush(page([]));
     await harness.fixture.whenStable();
-    (el().querySelector('.hidden-filter [role=switch]') as HTMLButtonElement).click();
+    (el().querySelector('button.hidden-filter') as HTMLButtonElement).click();
     req = http.expectOne(SEARCH);
     expect(req.request.body.filter).toEqual({ op: 'AND', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] });
     req.flush(page([]));

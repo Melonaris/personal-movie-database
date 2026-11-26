@@ -31,23 +31,22 @@ describe('ListOptionsComponent', () => {
 
   it.runIf(FULL_BUILD)('full mode: the "Only hidden" filter emits the search condition, and none when off', async () => {
     await render(FULL_FIELDS);
-    const toggle = el().querySelector('.hidden-filter [role=switch]') as HTMLButtonElement;
+    const chip = el().querySelector('button.hidden-filter') as HTMLButtonElement;
     expect(el().textContent).toContain('Only hidden');
-    toggle.click();
+    chip.click();
     await fixture.whenStable();
-    toggle.click();
+    chip.click();
     expect(changes).toEqual([[{ field: 'hidden', cmp: 'EQ', value: true }], []]);
   });
 
-  it.runIf(FULL_BUILD)("full mode: the filter is the app's own switch, named by its visible text (review R99)", async () => {
+  it.runIf(FULL_BUILD)('full mode: the filter is a toggle button like the Actors and Genres pages', async () => {
     await render(FULL_FIELDS);
-    const toggle = el().querySelector('app-toggle-switch.hidden-filter [role=switch]') as HTMLButtonElement;
-    expect(el().querySelector('mat-slide-toggle')).toBeNull();
-    expect(toggle.getAttribute('aria-label')).toBe('Only hidden');
-    expect(toggle.textContent?.trim()).toBe('Only hidden');
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    toggle.click();
+    const chip = el().querySelector('button.pmdb-chip.hidden-filter') as HTMLButtonElement;
+    expect(el().querySelector('app-toggle-switch, [role=switch]')).toBeNull();
+    expect(chip.textContent?.trim()).toBe('Only hidden');
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    chip.click();
     await fixture.whenStable();
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
   });
 });
