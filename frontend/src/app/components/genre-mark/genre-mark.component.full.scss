@@ -12,14 +12,8 @@
 }
 
 .mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  flex: none;
+  width: 16px;
+  height: 16px;
   color: var(--pmdb-text-muted);
-  font-size: 13px;
-  white-space: nowrap;
-  svg {
-    width: 16px;
-    height: 16px;
-  }
 }

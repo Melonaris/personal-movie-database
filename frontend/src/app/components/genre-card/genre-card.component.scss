@@ -47,8 +47,17 @@
   }
 }
 
+// The eye (full build) sits before the name on the same line; a line of its own would make a hidden card taller.
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .name {
   display: block;
+  min-width: 0;
   overflow: hidden;
   color: var(--pmdb-text-title);
   font-size: 16px;

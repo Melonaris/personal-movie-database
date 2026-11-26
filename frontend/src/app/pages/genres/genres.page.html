@@ -25,16 +25,19 @@
 </form>
 
 <div class="controls">
-  <app-segmented-control class="sort" label="Sort" [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+  <div class="sort-group">
+    <app-segmented-control class="sort" label="Sort" [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+    <app-genre-list-options [params]="optionParams()" (changed)="setOptions($event)" />
+  </div>
   <p class="count" role="status" aria-live="polite">{{ countText() }}</p>
 </div>
 
 @if (error(); as message) {
   <p class="error" role="alert">{{ message }}</p>
 }
-@if (items().length) {
+@if (shown().length) {
   <ul class="genres">
-    @for (item of items(); track item.genre.id) {
+    @for (item of shown(); track item.genre.id) {
       <li>
         <app-genre-card
           [item]="item"

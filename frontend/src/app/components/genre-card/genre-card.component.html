@@ -7,9 +7,11 @@
     [attr.aria-labelledby]="ids.name + ' ' + ids.count"
     (keydown)="onKeydown($event)"
   >
-    <span class="name" [id]="ids.name" [title]="i.genre.name">{{ i.genre.name }}</span>
+    <span class="title-row">
+      <app-genre-mark [item]="i" />
+      <span class="name" [id]="ids.name" [title]="i.genre.name">{{ i.genre.name }}</span>
+    </span>
     <span class="count" [id]="ids.count">{{ countText() }}</span>
-    <app-genre-mark [item]="i" />
   </a>
   @if (canMenu()) {
     <button

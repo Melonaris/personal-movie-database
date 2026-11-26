@@ -19,11 +19,13 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { catchError, EMPTY, map, Subject, switchMap } from 'rxjs';
 import { GenreCardComponent, GenreMenuRequest } from '../../components/genre-card/genre-card.component';
+import { GenreListOptionsComponent } from '../../components/genre-list-options/genre-list-options.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { GenreListItem, GenreSort } from '../../models/genre.model';
 import { GenreService } from '../../services/genre.service';
 import { LabelOptionsService } from '../../services/label-options.service';
 import { failureMessage } from '../../utils/api-error';
+import { filterListOptions, listOptionParams } from '../../utils/genre-list-options';
 import { GenreMenuOption, genreMenuOptions, withGenreChange } from '../../utils/genre-options';
 import {
   DEFAULT_GENRES_STATE,
@@ -67,6 +69,7 @@ const GENRE_SORTS: SegmentedOption<GenreSort>[] = [
     MatInputModule,
     MatMenuModule,
     GenreCardComponent,
+    GenreListOptionsComponent,
     SegmentedControlComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,16 +91,20 @@ export class GenresPage {
   /** The name input's text: ahead of the URL while the user types. */
   readonly text = signal('');
   readonly items = signal<GenreListItem[]>([]);
+  /** The list options the URL carries (the full build's Only hidden); the page shows what they leave in view. */
+  protected readonly optionParams = signal<Record<string, string>>({});
+  protected readonly shown = computed(() => filterListOptions(this.items(), this.optionParams()));
   readonly loaded = signal(false);
   readonly error = signal<string | null>(null);
   /** The name text the shown results were filtered by (for the empty text). */
   private readonly shownQ = signal('');
 
   /** "23 genres" beside the sort (a polite live region). */
-  protected readonly countText = computed(() => (this.loaded() ? genreCountText(this.items().length) : ''));
+  protected readonly countText = computed(() => (this.loaded() ? genreCountText(this.shown().length) : ''));
   protected readonly emptyText = computed(() => {
     const q = this.shownQ();
-    return q ? `No genre matches "${q}".` : 'No genres yet.';
+    if (q) return `No genre matches "${q}".`;
+    return this.items().length ? 'Nothing matches these options.' : 'No genres yet.';
   });
 
   /** The genre whose menu is open, and where the menu opens (viewport coordinates). */
@@ -158,6 +165,7 @@ export class GenresPage {
   /** Takes over a state from the URL and loads it when the request changes (a change of the sort or text). */
   private applyUrl(params: ParamMap): void {
     const next = parseGenresParams(params);
+    this.optionParams.set(listOptionParams(params));
     const first = this.firstUrl;
     this.firstUrl = false;
     const previous = this.state();
@@ -177,7 +185,21 @@ export class GenresPage {
   /** Navigates to the state with changes; the URL is what the page then loads. */
   private go(patch: Partial<GenresState>, replace = false): void {
     const next = { ...this.state(), ...patch };
-    void this.router.navigate([], { relativeTo: this.route, queryParams: toGenresParams(next), replaceUrl: replace });
+    this.navigate({ ...toGenresParams(next), ...this.optionParams() }, replace);
+  }
+
+  private navigate(queryParams: Record<string, string>, replace: boolean): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: replace });
+  }
+
+  /** An option changed: the URL keeps the state and the other options, and sets or removes the changed ones. */
+  protected setOptions(change: Record<string, string | null>): void {
+    const params: Record<string, string> = { ...this.optionParams() };
+    for (const [key, value] of Object.entries(change)) {
+      if (value === null) delete params[key];
+      else params[key] = value;
+    }
+    this.navigate({ ...toGenresParams(this.state()), ...params }, false);
   }
 
   // --- the name search ---------------------------------------------------------------------------------------------
