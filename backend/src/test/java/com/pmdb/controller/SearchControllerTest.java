@@ -128,7 +128,7 @@ class SearchControllerTest {
 
 	@Test
 	void theSortOnlyKeysSortButAreNoFields() throws Exception {
-		for (String key : new String[] { "createdAt", "updatedAt", "watchStarted" }) {
+		for (String key : new String[] { "createdAt", "updatedAt", "watchStarted", "score" }) {
 			MockHttpServletResponse r = search(normal, "{\"sort\":[{\"field\":\"" + key + "\",\"dir\":\"DESC\"}]}");
 			assertThat(r.getStatus()).as(key).isEqualTo(200);
 			assertThat(read(r).get("total").asInt()).isEqualTo(3);

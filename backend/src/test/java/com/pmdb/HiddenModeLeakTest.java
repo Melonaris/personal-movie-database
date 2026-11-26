@@ -1544,9 +1544,6 @@ class HiddenModeLeakTest {
 	// hidden movie (a watch event) and hidden series (a watchthrough) are eligible in full mode only.
 	// -----------------------------------------------------------------------------------------------------------------
 
-	@Autowired
-	com.pmdb.service.RankingService ranking;
-
 	/** The visible movie plus four more visible movies, each with a watch event: normal mode's 5 eligible entries. */
 	private List<UUID> fiveVisibleEligible() throws Exception {
 		List<UUID> ids = new ArrayList<>(List.of(visibleMovie));
@@ -1620,8 +1617,8 @@ class HiddenModeLeakTest {
 	/**
 	 * Residual risk 8 (plan.md Feature 3, accepted by the user 2026-11-26; ranking-spec.md 15.4): one shared rating for
 	 * both modes, so a round done in full mode that contains visible entries moves their normal-mode score. Nothing
-	 * identifies the hidden entry; normal mode's scores are still computed against the entries it sees. (The scores
-	 * reach the responses in step 23.5; until then this reads them from the service with a normal session's context.)
+	 * identifies the hidden entry; normal mode's scores are still computed against the entries it sees. Step 23.5: the
+	 * scores are read where a client reads them, from the normal session's search (sorted by score) and entry pages.
 	 */
 	@Test
 	void residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry() throws Exception {
@@ -1630,8 +1627,8 @@ class HiddenModeLeakTest {
 			jdbc.update("update entry set rank_rating = ?, rank_rd = 100, rank_rounds = 6 where id = ?", 1900 - 200 * i,
 					visible.get(i));
 		}
-		var before = ranking.scores(com.pmdb.model.SessionContext.NORMAL);
-		assertThat(before.ranked().keySet()).containsExactlyInAnyOrderElementsOf(visible);
+		Map<UUID, JsonNode> before = normalScores();
+		assertThat(before.keySet()).containsExactlyInAnyOrderElementsOf(visible);
 
 		// a full-mode round: the hidden movie best, then the others; at least three visible entries are in it
 		JsonNode round = read(api.get(full, "/api/ranking/round?include=" + hiddenMovie));
@@ -1640,16 +1637,52 @@ class HiddenModeLeakTest {
 		ids.stream().filter(id -> !id.equals(hiddenMovie)).forEach(best::add);
 		assertThat(submitRound(full, round.get("token").asString(), best).getStatus()).isEqualTo(204);
 
-		var after = ranking.scores(com.pmdb.model.SessionContext.NORMAL);
-		assertThat(after.ranked().keySet()).as("normal mode still compares only against what it sees")
+		Map<UUID, JsonNode> after = normalScores();
+		assertThat(after.keySet()).as("normal mode still compares only against what it sees")
 			.containsExactlyInAnyOrderElementsOf(visible);
 		List<UUID> movedVisible = ids.stream().filter(visible::contains).toList();
 		assertThat(movedVisible).hasSizeGreaterThanOrEqualTo(3);
-		assertThat(movedVisible).anyMatch(id -> after.scoreOf(id).score() != before.scoreOf(id).score()
-				|| after.scoreOf(id).certainty() != before.scoreOf(id).certainty());
+		assertThat(movedVisible).anyMatch(id -> !after.get(id).equals(before.get(id)));
+		// the scores of the five still average 5.0: they are compared only with each other, never with the hidden movie
+		assertThat(after.values().stream().mapToDouble(s -> s.get("score").asDouble()).average().orElseThrow())
+			.isCloseTo(5.0, org.assertj.core.data.Offset.offset(1e-9));
+		for (UUID id : visible) {
+			MockHttpServletResponse page = api.entry(normal, id);
+			assertNoTrace("entry " + id, page);
+			JsonNode entry = read(page);
+			for (String property : List.of("score", "certainty", "scoreRange")) {
+				assertThat(entry.get(property)).as(property).isEqualTo(after.get(id).get(property));
+			}
+		}
 		// and nothing of the round or the hidden movie shows in normal mode
 		assertNoTrace("status", api.get(normal, "/api/ranking/status"));
 		assertNoTrace("round", api.get(normal, "/api/ranking/round"));
+	}
+
+	/**
+	 * Normal mode's score, certainty and likely range per entry that has a score, from its search sorted by score (best
+	 * first; every entry without a score comes after the scored ones).
+	 */
+	private Map<UUID, JsonNode> normalScores() throws Exception {
+		MockHttpServletResponse r = api.send(normal, HttpMethod.POST, "/api/entries/search",
+				"{\"sort\":[{\"field\":\"score\",\"dir\":\"DESC\"}],\"size\":200}");
+		assertNoTrace("search by score", r);
+		Map<UUID, JsonNode> scores = new java.util.LinkedHashMap<>();
+		boolean scoredPart = true;
+		for (JsonNode item : read(r).get("items")) {
+			if (!item.has("score")) {
+				scoredPart = false;
+				continue;
+			}
+			assertThat(scoredPart).as("scored entries come first").isTrue();
+			tools.jackson.databind.node.ObjectNode score = tools.jackson.databind.node.JsonNodeFactory.instance
+				.objectNode();
+			for (String property : List.of("score", "certainty", "scoreRange")) {
+				score.set(property, item.get(property));
+			}
+			scores.put(UUID.fromString(item.get("id").asString()), score);
+		}
+		return scores;
 	}
 
 	/** Small bridge to the helper in another package. */

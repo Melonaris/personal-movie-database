@@ -141,6 +141,18 @@ public class Entry {
 	private LocalDate watchStarted;
 
 	/**
+	 * The rating of a ranked eligible entry, else null (step 23.5: the search's sort-only key {@code score}, plan.md →
+	 * Feature 14 "Closest readings"). Ranked = at least one round; eligible = with watch history (a watch event or a
+	 * watchthrough of any status, as {@code EntrySpecs.hasWatchHistory()}), so unranked entries and entries that left
+	 * the ranking (they keep their values) sort last in both directions. The score rises with the rating, so this is the
+	 * score's order among the entries the session sees. Read-only and without a getter like {@link #watchStarted}: only
+	 * the search's sort reads it, by its path; two index lookups per row.
+	 */
+	@Formula("(case when rank_rounds > 0 and (exists (select 1 from watch_event v where v.entry_id = id)"
+			+ " or exists (select 1 from watchthrough t where t.entry_id = id)) then rank_rating end)")
+	private Double scoreOrder;
+
+	/**
 	 * The composer (step 15, plan.md → Feature 6): a REFERENCE field registered by hand (an {@code @EntryField} only sits
 	 * on basic columns), changed only through {@code ComposerService}.
 	 */

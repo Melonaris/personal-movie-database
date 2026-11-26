@@ -22,6 +22,7 @@ public record FullEntryResponse(UUID id, EntryType type, EntryStatus status, Str
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> creators, List<FullLabelResponse> tags,
 		List<FullLabelResponse> genres, List<FullLabelResponse> studios, List<FullLabelResponse> networks,
 		LocalDate lastWatched, Integer seasonCount, Integer totalEpisodes,
-		WatchthroughStatus watchthroughStatus, Map<String, FieldState> fieldStates, Instant createdAt,
-		Instant updatedAt, Instant deletedAt) implements EntryView {
+		WatchthroughStatus watchthroughStatus, Double score, Integer certainty, ScoreRangeResponse scoreRange,
+		Boolean unranked, Map<String, FieldState> fieldStates, Instant createdAt, Instant updatedAt,
+		Instant deletedAt) implements EntryView {
 }

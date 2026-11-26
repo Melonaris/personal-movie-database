@@ -8,6 +8,7 @@ import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.FilmmakerPick;
+import com.pmdb.model.RankingScores;
 import com.pmdb.model.ResolvedRole;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
@@ -78,10 +79,13 @@ public class EntryService {
 
 	private final WatchEventRepository watchEvents;
 
+	private final RankingService ranking;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
 			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
 			ComposerService composers, FilmmakerService filmmakers, WatchthroughRepository watchthroughs,
-			WatchEventRepository watchEvents) {
+			WatchEventRepository watchEvents, RankingService ranking) {
+		this.ranking = ranking;
 		this.watchEvents = watchEvents;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
@@ -307,17 +311,21 @@ public class EntryService {
 	}
 
 	/**
-	 * Labels filtered for the session, computed values (one query each for the whole batch) and field states. Runs
-	 * inside the transaction, so everything the response needs is loaded.
+	 * Labels filtered for the session, computed values (one query each for the whole batch), field states and the
+	 * ranking's score (step 23.5: one query of the session's pool for the whole batch, each score against the ranked
+	 * eligible entries the session can see). Runs inside the transaction, so everything the response needs is loaded.
 	 */
 	List<EntryWithStates> withStates(SessionContext ctx, List<Entry> list) {
-		Map<UUID, ComputedValues> computed = computedValues.load(ctx, list.stream().map(Entry::getId).toList());
+		List<UUID> ids = list.stream().map(Entry::getId).toList();
+		Map<UUID, ComputedValues> computed = computedValues.load(ctx, ids);
+		RankingScores scores = ranking.scores(ctx, ids);
 		return list.stream().map(e -> {
 			VisibleLabels visible = labels.visible(ctx, e);
 			ComputedValues values = computed.getOrDefault(e.getId(), ComputedValues.NONE);
 			return new EntryWithStates(e, visible.tags(), visible.genres(), visible.studios(), visible.networks(),
 					e.getComposer() == null ? null : e.getComposer().getName(), names(e.getDirectors()),
-					names(e.getCreators()), values, fieldStates.states(e, visible, values, ctx.fullAccess()));
+					names(e.getCreators()), values, fieldStates.states(e, visible, values, ctx.fullAccess()),
+					scores.scoreOf(e.getId()), scores.isUnranked(e.getId()));
 		}).toList();
 	}
 

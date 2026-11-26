@@ -25,10 +25,13 @@ import java.util.Map;
  * @param creators the series' creators' names in order (step 20; empty for a movie or none)
  * @param computed the computed fields
  * @param fieldStates KNOWN / UNKNOWN / MISSING of every field of the session's mode that applies to the entry's type
+ * @param score the entry ranking's score, certainty and likely range (step 23.5), computed against the ranked eligible
+ * entries the session can see; null when the entry is unranked or not eligible (no watch history, trashed)
+ * @param unranked eligible for the ranking with 0 rounds ("Unranked"); then {@code score} is null
  */
 public record EntryWithStates(Entry entry, List<Tag> tags, List<Genre> genres, List<Studio> studios,
 		List<Network> networks, String composer, List<String> directors, List<String> creators, ComputedValues computed,
-		Map<String, FieldState> fieldStates) {
+		Map<String, FieldState> fieldStates, EntryScore score, boolean unranked) {
 
 	public EntryWithStates {
 		tags = List.copyOf(tags);

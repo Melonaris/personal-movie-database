@@ -15,6 +15,7 @@ import com.pmdb.repository.RoundEntryRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -180,6 +181,24 @@ public class RankingService {
 			.map(RankingState::id)
 			.collect(Collectors.toSet());
 		return new RankingScores(RankingMath.scores(pool), unranked);
+	}
+
+	/**
+	 * {@link #scores(SessionContext)} of only these entries (step 23.5: what an entry response carries). Each score is
+	 * still computed against all of the session's ranked eligible entries; an id outside the session's pool (not
+	 * eligible, trashed, hidden in normal mode, unknown) is in neither part of the result.
+	 */
+	public RankingScores scores(SessionContext ctx, Collection<UUID> ids) {
+		if (ids.isEmpty()) {
+			return new RankingScores(Map.of(), Set.of());
+		}
+		Set<UUID> wanted = Set.copyOf(ids);
+		List<RankingState> pool = states(entries.findEligibleForRanking(ctx));
+		Set<UUID> unranked = pool.stream()
+			.filter(state -> !state.ranked() && wanted.contains(state.id()))
+			.map(RankingState::id)
+			.collect(Collectors.toSet());
+		return new RankingScores(RankingMath.scores(pool, wanted::contains), unranked);
 	}
 
 	/**

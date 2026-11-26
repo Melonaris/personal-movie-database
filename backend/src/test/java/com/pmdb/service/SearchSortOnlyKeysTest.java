@@ -176,7 +176,7 @@ class SearchSortOnlyKeysTest {
 				() -> search.check(SessionContext.NORMAL,
 						new SearchQuery(null, List.of(new SearchQuery.Sort("watchStart", null)), null, null)));
 		assertThat(unknown.errors()).containsEntry("sort[0].field", SearchService.UNKNOWN_FIELD);
-		for (String key : List.of("createdAt", "updatedAt", "watchStarted")) {
+		for (String key : List.of("createdAt", "updatedAt", "watchStarted", "score")) {
 			assertThat(metadata.find(key, false)).as(key + " is not a field").isEmpty();
 			assertThat(metadata.find(key, true)).as(key + " is not a field in full mode").isEmpty();
 			FieldValidationException condition = catchThrowableOfType(FieldValidationException.class,
@@ -189,7 +189,7 @@ class SearchSortOnlyKeysTest {
 
 	@Test
 	void aHiddenSeriesBeingWatchedIsNeitherListedNorCountedInNormalMode() {
-		for (String key : List.of("createdAt", "updatedAt", "watchStarted")) {
+		for (String key : List.of("createdAt", "updatedAt", "watchStarted", "score")) {
 			for (SortDirection dir : SortDirection.values()) {
 				Page<EntryWithStates> normal = page(SessionContext.NORMAL, key, dir);
 				assertThat(normal.getTotalElements()).as(key + " " + dir + " total").isEqualTo(5);

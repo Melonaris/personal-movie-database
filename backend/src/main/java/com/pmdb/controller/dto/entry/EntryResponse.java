@@ -22,6 +22,11 @@ import java.util.UUID;
  * {@code tags} / {@code genres} / {@code studios} / {@code networks}; step 21: {@code networks} is empty for a movie),
  * including the read-only computed ones. {@code directors} / {@code creators} (step 20) are the names in order, absent
  * when empty. {@code deletedAt} is only set for entries in the trash.
+ * <p>
+ * The entry ranking (step 23.5, plan.md → Feature 14 "Display"): {@code score} (0 to 10, not rounded), {@code certainty}
+ * (percent) and {@code scoreRange} for a ranked eligible entry, computed against the ranked eligible entries the session
+ * can see; {@code unranked: true} for an eligible entry with 0 rounds; none of the four for an entry without watch
+ * history or in the trash. No rating, RD or round count, ever.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EntryResponse(UUID id, EntryType type, EntryStatus status, String title, String originalTitle,
@@ -30,7 +35,8 @@ public record EntryResponse(UUID id, EntryType type, EntryStatus status, String 
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> creators, List<LabelResponse> tags, List<LabelResponse> genres,
 		List<LabelResponse> studios, List<LabelResponse> networks, LocalDate lastWatched,
-		Integer seasonCount, Integer totalEpisodes, WatchthroughStatus watchthroughStatus,
-		Map<String, FieldState> fieldStates, Instant createdAt, Instant updatedAt, Instant deletedAt)
+		Integer seasonCount, Integer totalEpisodes, WatchthroughStatus watchthroughStatus, Double score,
+		Integer certainty, ScoreRangeResponse scoreRange, Boolean unranked, Map<String, FieldState> fieldStates,
+		Instant createdAt, Instant updatedAt, Instant deletedAt)
 		implements EntryView {
 }

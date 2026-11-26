@@ -7,11 +7,13 @@ import com.pmdb.controller.dto.entry.EntryResponse;
 import com.pmdb.controller.dto.entry.EntryView;
 import com.pmdb.controller.dto.entry.FullEntryResponse;
 import com.pmdb.controller.dto.entry.FullSimilarEntryResponse;
+import com.pmdb.controller.dto.entry.ScoreRangeResponse;
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.entry.SimilarEntryResponse;
 import com.pmdb.controller.dto.entry.SimilarEntryView;
 import com.pmdb.model.CastPick;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.EntryScore;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
@@ -20,6 +22,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 import org.springframework.data.domain.Page;
 
 /**
@@ -28,7 +31,8 @@ import org.springframework.data.domain.Page;
  * The response type is chosen by mode: {@link FullEntryResponse} (with {@code hidden}) for full sessions,
  * {@link EntryResponse} (no such property at all) for normal ones. They are separate types, not one type with a
  * nullable property. The labels come already filtered for the session ({@link EntryWithStates}); the entity's own
- * label sets are never read here.
+ * label sets are never read here. The ranking's score, certainty and likely range (step 23.5) come already computed for
+ * the session ({@link EntryWithStates#score()}); the entity's {@code rank_*} values are never mapped.
  */
 @Mapper(uses = LabelMapper.class)
 public interface EntryMapper {
@@ -51,6 +55,10 @@ public interface EntryMapper {
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
 	@Mapping(target = "creators", source = "creators")
+	@Mapping(target = "score", source = "score.score")
+	@Mapping(target = "certainty", source = "score.certainty")
+	@Mapping(target = "scoreRange", source = "score")
+	@Mapping(target = "unranked", source = "unranked", qualifiedByName = "trueOrAbsent")
 	EntryResponse toNormal(EntryWithStates entry);
 
 	@Mapping(target = ".", source = "entry")
@@ -62,7 +70,20 @@ public interface EntryMapper {
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
 	@Mapping(target = "creators", source = "creators")
+	@Mapping(target = "score", source = "score.score")
+	@Mapping(target = "certainty", source = "score.certainty")
+	@Mapping(target = "scoreRange", source = "score")
+	@Mapping(target = "unranked", source = "unranked", qualifiedByName = "trueOrAbsent")
 	FullEntryResponse toFull(EntryWithStates entry);
+
+	/** The likely range of a ranked entry's score (step 23.5); null for an unranked or ineligible entry. */
+	ScoreRangeResponse toScoreRange(EntryScore score);
+
+	/** {@code unranked} is only sent when true (absent like every other empty value). */
+	@Named("trueOrAbsent")
+	default Boolean trueOrAbsent(boolean value) {
+		return value ? Boolean.TRUE : null;
+	}
 
 	/**
 	 * The service input of a create or update. {@code hidden} is only read for a full session; a normal session's

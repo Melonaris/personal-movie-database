@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
  * exactly the error of a field that doesn't exist</li>
  * <li>only the operators the field offers ({@link FieldMetadata#operators()}), and values converted to the field's
  * value type (one value, {@code [from, to]} for BETWEEN, a list for IN, none for the field-state operators)</li>
- * <li>sort orders are sortable fields or the three sort-only keys of {@link SortOnlyKey} (not fields: not in
+ * <li>sort orders are sortable fields or the sort-only keys of {@link SortOnlyKey} (not fields: not in
  * {@code /api/fields}, never a condition)</li>
  * <li>the tree is capped at {@link #MAX_DEPTH} levels and {@link #MAX_NODES} nodes; empty groups place no
  * restriction</li>

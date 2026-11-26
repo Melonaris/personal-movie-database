@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 
 /**
@@ -255,9 +256,20 @@ final class RankingMath {
 	 * the other ranked entries of the pool. Unranked entries get nothing and count for nothing.
 	 */
 	static Map<UUID, EntryScore> scores(List<RankingState> pool) {
+		return scores(pool, id -> true);
+	}
+
+	/**
+	 * {@link #scores(List)} of only the ranked entries {@code wanted} accepts (a page of the list needs a few, each still
+	 * compared against every other ranked entry of the pool).
+	 */
+	static Map<UUID, EntryScore> scores(List<RankingState> pool, Predicate<UUID> wanted) {
 		List<RankingState> ranked = pool.stream().filter(RankingState::ranked).toList();
 		Map<UUID, EntryScore> scores = new LinkedHashMap<>();
 		for (RankingState entry : ranked) {
+			if (!wanted.test(entry.id())) {
+				continue;
+			}
 			List<RankingState> others = ranked.stream().filter(other -> !other.id().equals(entry.id())).toList();
 			scores.put(entry.id(),
 					new EntryScore(scoreAt(entry.rating(), others), certainty(entry.rd()),

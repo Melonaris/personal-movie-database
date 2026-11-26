@@ -11,27 +11,38 @@ import java.util.Optional;
 public enum SortOnlyKey {
 
 	/** When the entry was added. */
-	CREATED_AT("createdAt"),
+	CREATED_AT("createdAt", "createdAt"),
 
 	/** When the entry last changed. */
-	UPDATED_AT("updatedAt"),
+	UPDATED_AT("updatedAt", "updatedAt"),
 
 	/** The start day of the entry's IN_PROGRESS watchthrough (a read-only formula on the entry); none = no value. */
-	WATCH_STARTED("watchStarted");
+	WATCH_STARTED("watchStarted", "watchStarted"),
+
+	/**
+	 * The entry ranking's score (step 23.5, plan.md → Feature 14): sortable, never filterable (it depends on every other
+	 * entry the session sees). Sorts by the rating of a ranked eligible entry (a read-only formula on the entry), which
+	 * is the score's order; unranked entries and entries without watch history have no value, so they come last.
+	 */
+	SCORE("score", "scoreOrder");
 
 	private final String key;
 
-	SortOnlyKey(String key) {
+	private final String path;
+
+	SortOnlyKey(String key, String path) {
 		this.key = key;
+		this.path = path;
 	}
 
-	/** The key as sent in a sort order; also the attribute of {@code Entry} the order uses. */
+	/** The key as sent in a sort order. */
 	public String key() {
 		return key;
 	}
 
+	/** The attribute of {@code Entry} the order uses. */
 	public String path() {
-		return key;
+		return path;
 	}
 
 	public static Optional<SortOnlyKey> find(String key) {
