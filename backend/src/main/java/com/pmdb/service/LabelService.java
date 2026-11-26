@@ -7,6 +7,8 @@ import com.pmdb.model.GenreBrowseQuery;
 import com.pmdb.model.GenreUsage;
 import com.pmdb.model.ImportedEntry;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.TagBrowseQuery;
+import com.pmdb.model.TagUsage;
 import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CompanyRef;
@@ -158,6 +160,16 @@ public class LabelService {
 	@Transactional(readOnly = true)
 	public List<GenreUsage> browseGenres(SessionContext ctx, GenreBrowseQuery query) {
 		return genres.browse(ctx, query);
+	}
+
+	/**
+	 * The Tags page (docs/drafts/tags-page.md): every tag a live entry the session can see carries, with the count of
+	 * those entries, filtered by the name and sorted as the query says. Normal mode never lists a hidden tag or one only
+	 * hidden or trashed entries carry.
+	 */
+	@Transactional(readOnly = true)
+	public List<TagUsage> browseTags(SessionContext ctx, TagBrowseQuery query) {
+		return tags.browse(ctx, query);
 	}
 
 	/**

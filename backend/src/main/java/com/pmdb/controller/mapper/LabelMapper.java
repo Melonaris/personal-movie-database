@@ -5,12 +5,16 @@ import com.pmdb.controller.dto.label.GenreUsageResponse;
 import com.pmdb.controller.dto.label.LabelResponse;
 import com.pmdb.controller.dto.label.LabelUpdateRequest;
 import com.pmdb.controller.dto.label.LabelView;
+import com.pmdb.controller.dto.label.TagUsageResponse;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.GenreBrowseQuery;
 import com.pmdb.model.GenreUsage;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.TagBrowseQuery;
+import com.pmdb.model.TagUsage;
 import com.pmdb.model.entity.Label;
 import com.pmdb.model.enums.GenreSort;
+import com.pmdb.model.enums.TagSort;
 import java.util.List;
 import java.util.Locale;
 import org.mapstruct.Mapper;
@@ -53,6 +57,27 @@ public interface LabelMapper {
 	/** The Genres page's rows in the session's shape (the genre's view follows {@link #toView}). */
 	default List<GenreUsageResponse> toGenreUsages(SessionContext ctx, List<GenreUsage> usages) {
 		return usages.stream().map(u -> new GenreUsageResponse(toView(ctx, u.genre()), u.entryCount())).toList();
+	}
+
+	/** The Tags page's query: {@code sort} {@code name} (default) or {@code entries}, anything else 400 {@code sort}. */
+	default TagBrowseQuery toTagBrowseQuery(String q, String sort) {
+		return new TagBrowseQuery(q, tagSortOf(sort));
+	}
+
+	private static TagSort tagSortOf(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return TagSort.NAME;
+		}
+		return switch (raw.strip().toLowerCase(Locale.ROOT)) {
+			case "name" -> TagSort.NAME;
+			case "entries" -> TagSort.ENTRIES;
+			default -> throw new FieldValidationException("sort", "must be name or entries");
+		};
+	}
+
+	/** The Tags page's rows in the session's shape (the tag's view follows {@link #toView}). */
+	default List<TagUsageResponse> toTagUsages(SessionContext ctx, List<TagUsage> usages) {
+		return usages.stream().map(u -> new TagUsageResponse(toView(ctx, u.tag()), u.entryCount())).toList();
 	}
 
 	/**

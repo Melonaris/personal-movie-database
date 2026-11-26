@@ -67,7 +67,9 @@ class HiddenModeLeakTest {
 			"/api/people/browse", List.of("", "sort=entries", "noPicture=true", "q=" + SECRET, "hidden=true",
 					"hidden=true&noPicture=true&sort=entries"),
 			// the Genres page (docs/drafts/genres-page.md): the sorts and the name filter
-			"/api/genres/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET));
+			"/api/genres/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET),
+			// the Tags page (docs/drafts/tags-page.md): the same
+			"/api/tags/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET));
 
 	@Autowired
 	MockMvc mvc;
@@ -199,6 +201,21 @@ class HiddenModeLeakTest {
 		genreLabel("Trash-only genre", visibleTrashed);
 		jdbc.update("insert into entry_genre (entry_id, genre_id) values (?, (select id from genre where name = 'Drama'))",
 				hiddenMovie);
+
+		// the Tags page: a tag only a visible trashed entry carries (not secret, the trash lists visible labels), and
+		// "crime" (visible) on the hidden movie too (its normal count is the visible movie alone, its full count both)
+		tagLabel("Trash-only tag", visibleTrashed);
+		jdbc.update("insert into entry_tag (entry_id, tag_id) values (?, (select id from tag where name = 'crime'))",
+				hiddenMovie);
+	}
+
+	/** The Tags page: a tag (not hidden) carried by the given entries. */
+	private void tagLabel(String name, UUID... entries) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("insert into tag (id, name) values (?, ?)", id, name);
+		for (UUID e : entries) {
+			jdbc.update("insert into entry_tag (entry_id, tag_id) values (?, ?)", e, id);
+		}
 	}
 
 	/** The Genres page: a genre (not hidden) carried by the given entries. */
@@ -316,7 +333,7 @@ class HiddenModeLeakTest {
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
 				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
-				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse");
+				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse", "/api/tags/browse");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -362,6 +379,58 @@ class HiddenModeLeakTest {
 					.isEqualTo(EntryApi.whole(api.send(normal, method, "/api/genres/" + UUID.randomUUID(), body)));
 			}
 		}
+	}
+
+	/**
+	 * The Tags page (docs/drafts/tags-page.md): the same rules as the Genres page. Normal mode lists only what visible
+	 * live entries carry, with visible counts and no {@code hidden} property; a wrong method on the browse path answers
+	 * like an unknown path, and hiding a tag stays full mode only.
+	 */
+	@Test
+	void theTagsPageListsAndCountsOnlyWhatNormalModeCanSee() throws Exception {
+		MockHttpServletResponse normalPage = api.get(normal, "/api/tags/browse?sort=entries");
+		assertNoTrace("tags browse", normalPage);
+		JsonNode rows = read(normalPage);
+		assertThat(rows.toString()).doesNotContain(SECRET).doesNotContain("Trash-only tag");
+		assertThat(rows.toString()).doesNotContain("hidden");
+		assertThat(tagCountOf(rows, "crime")).isEqualTo(1);
+
+		JsonNode fullRows = read(api.get(full, "/api/tags/browse?sort=entries"));
+		assertThat(tagCountOf(fullRows, "crime")).isEqualTo(2);
+		assertThat(tagCountOf(fullRows, SECRET + " only-hidden-entry")).isEqualTo(1);
+		assertThat(tagCountOf(fullRows, SECRET + " tag")).isEqualTo(1);
+		assertThat(fullRows.toString()).doesNotContain("Trash-only tag");
+		assertThat(tagHiddenFlagOf(fullRows, SECRET + " tag")).isTrue();
+
+		for (HttpMethod method : List.of(HttpMethod.PATCH, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE)) {
+			for (String body : Arrays.asList(null, "{\"hidden\":true}")) {
+				assertThat(EntryApi.whole(api.send(normal, method, "/api/tags/browse", body)))
+					.as(method + " /api/tags/browse in normal mode")
+					.isEqualTo(EntryApi.whole(api.send(normal, method, "/api/tags/" + UUID.randomUUID(), body)));
+			}
+		}
+		// hiding a tag stays full mode only: a normal session's PATCH is the unknown path's answer, for a real tag too
+		assertThat(EntryApi.whole(api.send(normal, HttpMethod.PATCH, "/api/tags/" + hiddenTag, "{\"hidden\":false}")))
+			.isEqualTo(EntryApi.whole(api.send(normal, HttpMethod.PATCH, "/api/tags/" + UUID.randomUUID(),
+					"{\"hidden\":false}")));
+	}
+
+	private static long tagCountOf(JsonNode rows, String tag) {
+		for (JsonNode row : rows) {
+			if (row.at("/tag/name").asString().equals(tag)) {
+				return row.get("entryCount").asLong();
+			}
+		}
+		return 0;
+	}
+
+	private static boolean tagHiddenFlagOf(JsonNode rows, String tag) {
+		for (JsonNode row : rows) {
+			if (row.at("/tag/name").asString().equals(tag)) {
+				return row.at("/tag/hidden").asBoolean();
+			}
+		}
+		return false;
 	}
 
 	private static long countOf(JsonNode rows, String genre) {

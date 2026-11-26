@@ -18,7 +18,7 @@ import org.springframework.data.jpa.repository.Query;
  * Tags. Read only through the methods that take a {@link SessionContext}; they add
  * {@code VisibilitySpecs.tagVisibleTo(ctx)}.
  */
-public interface TagRepository extends JpaRepository<Tag, UUID>, JpaSpecificationExecutor<Tag> {
+public interface TagRepository extends JpaRepository<Tag, UUID>, JpaSpecificationExecutor<Tag>, TagAggregates {
 
 	/** Tags whose name contains {@code q} (case-insensitive), sorted by name, at most {@code limit}. */
 	default List<Tag> search(SessionContext ctx, String q, int limit) {

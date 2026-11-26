@@ -2,6 +2,7 @@ package com.pmdb.controller;
 
 import com.pmdb.controller.dto.label.GenreUsageResponse;
 import com.pmdb.controller.dto.label.LabelView;
+import com.pmdb.controller.dto.label.TagUsageResponse;
 import com.pmdb.controller.mapper.LabelMapper;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.enums.LabelKind;
@@ -60,6 +61,21 @@ public class LabelController {
 					request.getRequestURI());
 		}
 		return mapper.toGenreUsages(ctx, labels.browseGenres(ctx, mapper.toGenreBrowseQuery(q, sort)));
+	}
+
+	/**
+	 * The Tags page: {@code GET /api/tags/browse?q=&sort=name|entries}, like {@link #browseGenres} for tags (same
+	 * method handling: any method but GET and HEAD answers the bare 404 of an unknown path, like
+	 * {@code PATCH /api/tags/{id}}, the full-only one).
+	 */
+	@RequestMapping("/api/tags/browse")
+	public List<TagUsageResponse> browseTags(HttpServletRequest request, SessionContext ctx,
+			@RequestParam(required = false) String q, @RequestParam(required = false) String sort) throws Exception {
+		if (!HttpMethod.GET.matches(request.getMethod()) && !HttpMethod.HEAD.matches(request.getMethod())) {
+			throw new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()), request.getRequestURI(),
+					request.getRequestURI());
+		}
+		return mapper.toTagUsages(ctx, labels.browseTags(ctx, mapper.toTagBrowseQuery(q, sort)));
 	}
 
 	/** Step 21: studios, like {@code /api/genres}. */
