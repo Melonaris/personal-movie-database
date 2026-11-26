@@ -1,0 +1,56 @@
+// The Genres page (docs/drafts/genres-page.md): the Actors page's look, tokens only.
+.heading {
+  h2 {
+    margin-bottom: 8px;
+  }
+}
+
+.search-row {
+  display: flex;
+  margin-bottom: 12px;
+}
+.search-field {
+  flex: 1 1 280px;
+  max-width: 640px;
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-control);
+  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
+  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
+  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
+  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
+}
+
+// The sort toggle at the left, the count at the right end of the same row.
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.count {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+// A responsive grid of horizontal cards.
+.genres {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-anchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}

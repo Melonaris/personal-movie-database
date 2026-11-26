@@ -1,0 +1,94 @@
+// A genre card of the Genres page: a quarter shorter than an actor's card, one line of name and one of count.
+// Tokens only; the look of the library's cards.
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.genre {
+  position: relative;
+  height: 100%;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-raised);
+  transition:
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    box-shadow var(--pmdb-motion-base) var(--pmdb-ease-out);
+
+  &:hover {
+    border-color: var(--pmdb-border-warm);
+  }
+
+  // the focus ring is drawn on the whole card (the link is the card's content)
+  &:has(> .genre-link:focus-visible) {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+// The link covers the card; its own stacking context keeps the full build's shade behind its text.
+.genre-link {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+  padding: 8px 40px 8px 12px;
+  border-radius: inherit;
+  color: var(--pmdb-text);
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  color: var(--pmdb-text-title);
+  font-size: 16px;
+  font-weight: var(--pmdb-weight-medium);
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.count {
+  display: block;
+  overflow: hidden;
+  color: var(--pmdb-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// Above the link, so its click is the button's (a button can't be inside a link).
+.more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--pmdb-amber);
+  }
+}
