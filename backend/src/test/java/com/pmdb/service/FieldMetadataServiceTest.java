@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.exception.FieldMappingException;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.model.entity.FieldDefinition;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.AppliesTo;
 import com.pmdb.model.field.EntryField;
@@ -14,32 +13,13 @@ import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldType;
 import com.pmdb.model.field.Operator;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** FieldMetadataService without Spring: scanning, operators, mode filtering and the startup check logic. */
+/** FieldMetadataService without Spring: scanning, operators, mode filtering and the annotation-driven needsInput. */
 class FieldMetadataServiceTest {
 
-	/** The rows the migrations leave (V1__init.sql and the later field migrations; V10 removed the rating). */
-	static List<FieldDefinition> migrationRows() {
-		return new ArrayList<>(List.of(row("type", AppliesTo.ALL, true), row("status", AppliesTo.ALL, true),
-				row("title", AppliesTo.ALL, true), row("originalTitle", AppliesTo.ALL, true),
-				row("releaseDate", AppliesTo.ALL, true), row("description", AppliesTo.ALL, true),
-				row("posterPath", AppliesTo.ALL, false), row("tmdbId", AppliesTo.ALL, false),
-				row("runtimeMinutes", AppliesTo.MOVIE, true), row("seriesStatus", AppliesTo.SERIES, true),
-				row("trailer", AppliesTo.ALL, false),
-				row("hidden", AppliesTo.ALL, false), row("genre", AppliesTo.ALL, false),
-				row("tag", AppliesTo.ALL, false), row("studio", AppliesTo.ALL, false),
-				row("network", AppliesTo.SERIES, false), row("composer", AppliesTo.ALL, false),
-				row("director", AppliesTo.MOVIE, false), row("creator", AppliesTo.SERIES, false)));
-	}
-
-	static FieldDefinition row(String key, AppliesTo appliesTo, boolean needsInput) {
-		return new FieldDefinition(key, appliesTo, needsInput, 1);
-	}
-
-	private final FieldMetadataService registry = new FieldMetadataService(Entry.class, migrationRows());
+	private final FieldMetadataService registry = new FieldMetadataService(Entry.class);
 
 	@Test
 	void registersColumnJoinAndComputedFields() {
@@ -106,12 +86,16 @@ class FieldMetadataServiceTest {
 	}
 
 	@Test
-	void needsInputComesFromFieldDefinition() {
-		assertThat(registry.find("status", false).orElseThrow().needsInput()).isTrue();
+	void needsInputComesFromTheAnnotations() {
+		// the columns annotated with needsInput; the hand-registered fields are all false
+		assertThat(registry.fields(true).stream().filter(FieldMetadata::needsInput).map(FieldMetadata::key).toList())
+			.containsExactlyInAnyOrder("type", "status", "title", "originalTitle", "releaseDate", "description",
+					"runtimeMinutes", "seriesStatus");
 		assertThat(registry.find("posterPath", false).orElseThrow().needsInput()).isFalse();
 		assertThat(registry.find("tag", false).orElseThrow().needsInput()).isFalse();
 		assertThat(registry.find("lastWatched", false).orElseThrow().needsInput()).isFalse();
 	}
+
 
 	@Test
 	void operatorsFollowTypeAndState() {
@@ -168,62 +152,26 @@ class FieldMetadataServiceTest {
 				.doesNotContain("runtimeMinutes", "lastWatched");
 	}
 
-	// --- startup check -----------------------------------------------------------------------------------------
+	// --- annotations and the task rule -------------------------------------------------------------------------
 
 	@Test
-	void missingRowFailsStartup() {
-		List<FieldDefinition> rows = migrationRows();
-		rows.removeIf(r -> r.getFieldKey().equals("releaseDate"));
-		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows)).isInstanceOf(FieldMappingException.class)
-				.hasMessageContaining("'releaseDate' is declared in code but has no field_definition row");
+	void flippingNeedsInputInTheCodeChangesTheTaskRuleWithoutAMigration() {
+		// the same field, annotated in two versions of the code: only needsInput differs, so only the task rule does
+		FieldMetadata off = registry.find("posterPath", false).orElseThrow();
+		FieldMetadata on = new FieldMetadataService(EntryWithPosterNeedsInput.class).find("posterPath", false)
+			.orElseThrow();
+		assertThat(off.createsTask()).isFalse();
+		assertThat(on.createsTask()).isTrue();
+		assertThat(on.stored()).isEqualTo(off.stored());
 	}
 
 	@Test
-	void rowWithoutAnnotationFailsStartup() {
-		List<FieldDefinition> rows = migrationRows();
-		rows.add(row("favorite", AppliesTo.ALL, true));
-		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows)).isInstanceOf(FieldMappingException.class)
-				.hasMessageContaining("'favorite' has a field_definition row but no field in code");
-	}
-
-	@Test
-	void missingRowForJoinFieldFailsStartup() {
-		List<FieldDefinition> rows = migrationRows();
-		rows.removeIf(r -> r.getFieldKey().equals("tag"));
-		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
-				.hasMessageContaining("'tag' is declared in code but has no field_definition row");
-	}
-
-	@Test
-	void appliesToMismatchFailsStartup() {
-		List<FieldDefinition> rows = migrationRows();
-		rows.removeIf(r -> r.getFieldKey().equals("runtimeMinutes"));
-		rows.add(row("runtimeMinutes", AppliesTo.SERIES, true));
-		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
-				.hasMessageContaining("'runtimeMinutes' applies to MOVIE in code but to SERIES in field_definition");
-	}
-
-	@Test
-	void rowForComputedFieldFailsStartup() {
-		List<FieldDefinition> rows = migrationRows();
-		rows.add(row("lastWatched", AppliesTo.MOVIE, false));
-		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, rows))
-				.hasMessageContaining("'lastWatched' is a computed or search-only field but has a field_definition row");
-		List<FieldDefinition> withActor = migrationRows();
-		withActor.add(row("actor", AppliesTo.ALL, false));
-		assertThatThrownBy(() -> new FieldMetadataService(Entry.class, withActor))
-				.hasMessageContaining("'actor' is a computed or search-only field but has a field_definition row");
-	}
-
-	@Test
-	void newFieldWithAnnotationAndRowIsAccepted() {
-		List<FieldDefinition> rows = migrationRows();
-		rows.add(new FieldDefinition("favorite", AppliesTo.MOVIE, true, 4));
-		FieldMetadataService withFavorite = new FieldMetadataService(EntryWithFavorite.class, rows);
-		FieldMetadata favorite = withFavorite.find("favorite", false).orElseThrow();
+	void newFieldWithAnnotationIsAccepted() {
+		FieldMetadata favorite = new FieldMetadataService(EntryWithFavorite.class).find("favorite", false).orElseThrow();
 		assertThat(favorite.needsInput()).isTrue();
 		assertThat(favorite.appliesTo()).isEqualTo(AppliesTo.MOVIE);
 		assertThat(favorite.type()).isEqualTo(FieldType.BOOLEAN);
+		assertThat(favorite.createsTask()).isTrue();
 	}
 
 	@Test
@@ -237,8 +185,7 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void duplicateKeyFailsStartup() {
-		assertThatThrownBy(() -> new FieldMetadataService(DuplicateKey.class, List.of(row("title", AppliesTo.ALL, true),
-				row("genre", AppliesTo.ALL, false), row("tag", AppliesTo.ALL, false))))
+		assertThatThrownBy(() -> new FieldMetadataService(DuplicateKey.class)).isInstanceOf(FieldMappingException.class)
 				.hasMessageContaining("'title' is declared twice");
 	}
 
@@ -283,7 +230,7 @@ class FieldMetadataServiceTest {
 		@EntryField(key = "trailer", label = "Trailer", type = FieldType.TRAILER, searchable = false)
 		private String trailer;
 
-		@EntryField(key = "favorite", label = "Favorite", type = FieldType.BOOLEAN, appliesTo = AppliesTo.MOVIE)
+		@EntryField(key = "favorite", label = "Favorite", type = FieldType.BOOLEAN, appliesTo = AppliesTo.MOVIE, needsInput = true)
 		private Boolean favorite;
 
 	}
@@ -313,6 +260,14 @@ class FieldMetadataServiceTest {
 
 		@EntryField(key = "title", label = "Title again", type = FieldType.TEXT)
 		private String title2;
+
+	}
+
+	@SuppressWarnings("unused")
+	static class EntryWithPosterNeedsInput {
+
+		@EntryField(key = "posterPath", label = "Poster", type = FieldType.TEXT, searchable = false, needsInput = true)
+		private String posterPath;
 
 	}
 

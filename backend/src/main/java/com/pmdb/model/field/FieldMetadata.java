@@ -19,7 +19,8 @@ import java.util.Objects;
  * @param min inclusive minimum for NUMBER / DURATION, or null
  * @param max inclusive maximum for NUMBER / DURATION, or null
  * @param enumValues the allowed values for ENUM (or computed ENUM) fields, otherwise empty
- * @param needsInput from {@code field_definition}: whether an empty value creates a task (false for computed fields)
+ * @param needsInput whether an empty value creates a task: the {@code needsInput} of {@code @EntryField}, or set by hand
+ * in {@code FieldMetadataService.handRegistered} (false for computed fields)
  * @param path JPA attribute path, e.g. {@code releaseDate} or {@code tags.name}; null for computed fields
  */
 public record FieldMetadata(String key, String label, FieldType type, FieldType valueType, FieldKind kind,
@@ -31,7 +32,7 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 		enumValues = List.copyOf(enumValues);
 	}
 
-	/** Whether the field is stored, i.e. has a {@code field_definition} row and a state of its own. */
+	/** Whether the field is stored, i.e. has a value of its own in the database and a state. */
 	public boolean stored() {
 		return kind == FieldKind.COLUMN || kind == FieldKind.JOIN || kind == FieldKind.REFERENCE
 				|| kind == FieldKind.REFERENCE_LIST;
@@ -124,11 +125,6 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 
 	public String unknownDisplay() {
 		return valueType.unknownDisplay();
-	}
-
-	public FieldMetadata withNeedsInput(boolean value) {
-		return new FieldMetadata(key, label, type, valueType, kind, appliesTo, searchable, required, fullAccessOnly, min,
-				max, enumValues, value, path);
 	}
 
 }

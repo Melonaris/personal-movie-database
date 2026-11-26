@@ -7,12 +7,14 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Declares a user-facing field on {@code Entry}. This is the one place a stored column field is declared.
- * Every annotated field needs a {@code field_definition} row (same key and appliesTo), or the app refuses to
- * start. For everything else a new field needs, see docs/architecture.md, "Checklist: adding a new field".
+ * Declares a user-facing field on {@code Entry}. This is the one place a stored column field is declared, and the
+ * place its configuration lives: {@link #needsInput()} decides whether an empty value creates a task, and takes effect
+ * on the next start, with no migration. For everything else a new field needs, see docs/architecture.md, "Checklist:
+ * adding a new field".
  *
  * <pre>
- * &#64;EntryField(key = "budget", label = "Budget", type = FieldType.NUMBER, appliesTo = AppliesTo.MOVIE, min = 0)
+ * &#64;EntryField(key = "budget", label = "Budget", type = FieldType.NUMBER, appliesTo = AppliesTo.MOVIE, min = 0,
+ * 		needsInput = true)
  * private Integer budget;
  * </pre>
  */
@@ -21,15 +23,22 @@ import java.lang.annotation.Target;
 @Target(ElementType.FIELD)
 public @interface EntryField {
 
-	/** API and search key, e.g. {@code releaseDate}. Must equal {@code field_definition.field_key}. */
+	/** API and search key, e.g. {@code releaseDate}. Unique across all fields. */
 	String key();
 
 	String label();
 
 	FieldType type();
 
-	/** Must equal {@code field_definition.applies_to}. */
+	/** The entry types the field applies to. */
 	AppliesTo appliesTo() default AppliesTo.ALL;
+
+	/**
+	 * Whether an empty value is an open task ("needs input"): the field is missing on an entry until it has a value or
+	 * an unknown marker. Default false, since an empty value is normal for most fields (poster, TMDB id, trailer,
+	 * hidden). Required columns never create a task, whatever this says.
+	 */
+	boolean needsInput() default false;
 
 	/** Offered in the query builder. */
 	boolean searchable() default true;

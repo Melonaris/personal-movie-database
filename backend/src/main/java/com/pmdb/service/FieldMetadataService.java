@@ -2,7 +2,6 @@ package com.pmdb.service;
 
 import com.pmdb.exception.FieldMappingException;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.model.entity.FieldDefinition;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.AppliesTo;
@@ -10,20 +9,14 @@ import com.pmdb.model.field.EntryField;
 import com.pmdb.model.field.FieldKind;
 import com.pmdb.model.field.FieldMetadata;
 import com.pmdb.model.field.FieldType;
-import com.pmdb.repository.FieldDefinitionRepository;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeSet;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,9 +24,9 @@ import org.springframework.stereotype.Service;
  * annotations at startup), plus the join fields (tags, genres) and the read-only computed fields, registered by hand
  * below. Used by {@code GET /api/fields}, validation, search and tasks. It never reads or writes entity values.
  * <p>
- * <b>Startup check:</b> the stored fields in code must match the {@code field_definition} rows exactly (same keys,
- * same appliesTo), otherwise the app refuses to start. That catches a forgotten migration INSERT or a forgotten
- * annotation immediately.
+ * Whether a field needs input (creates a task when empty) is configured in the annotation ({@code needsInput}), or in
+ * {@link #handRegistered()} for the hand-registered fields. There is no table to keep in step with it: a change takes
+ * effect on the next start.
  * <p>
  * Fields marked {@code fullAccessOnly} (the {@code hidden} flag) only exist in full mode: the
  * {@code fullAccess=false} lookups behave exactly as if the field did not exist.
@@ -43,16 +36,15 @@ public class FieldMetadataService {
 
 	private final Map<String, FieldMetadata> fields;
 
-	@Autowired
-	public FieldMetadataService(FieldDefinitionRepository definitions) {
-		this(Entry.class, definitions.findAll());
+	public FieldMetadataService() {
+		this(Entry.class);
 	}
 
-	/** Reads the annotations of {@code entityClass} and checks them against {@code definitions}. */
-	FieldMetadataService(Class<?> entityClass, Collection<FieldDefinition> definitions) {
+	/** Reads the annotations of {@code entityClass} and adds the hand-registered fields. */
+	FieldMetadataService(Class<?> entityClass) {
 		List<FieldMetadata> declared = new ArrayList<>(scan(entityClass));
 		declared.addAll(handRegistered());
-		this.fields = check(declared, definitions);
+		this.fields = index(declared);
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
@@ -85,6 +77,8 @@ public class FieldMetadataService {
 	/**
 	 * Join, reference and computed fields. They have no basic column on {@code entry}, so there is no annotation to read
 	 * ({@code composer} is a foreign key, step 15; {@code director} / {@code creator} are ordered link tables, step 20).
+	 * Their {@code needsInput} is false: an empty label, reference or computed value is normal (the {@code false} in
+	 * each constructor call below).
 	 */
 	static List<FieldMetadata> handRegistered() {
 		return List.of(join("genre", "Genres", AppliesTo.ALL, "genres.name"), join("tag", "Tags", AppliesTo.ALL, "tags.name"),
@@ -167,7 +161,7 @@ public class FieldMetadataService {
 			List<String> enumValues = javaType.isEnum() ? enumNames(javaType) : List.of();
 			result.add(new FieldMetadata(a.key(), a.label(), a.type(), a.type(), FieldKind.COLUMN, a.appliesTo(),
 					a.searchable(), a.required(), a.fullAccessOnly(), a.min() == Long.MIN_VALUE ? null : a.min(),
-					a.max() == Long.MAX_VALUE ? null : a.max(), enumValues, false, field.getName()));
+					a.max() == Long.MAX_VALUE ? null : a.max(), enumValues, a.needsInput(), field.getName()));
 		}
 		if (!errors.isEmpty()) {
 			throw new FieldMappingException("Invalid @EntryField declarations:\n  - " + String.join("\n  - ", errors));
@@ -180,52 +174,20 @@ public class FieldMetadataService {
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
-	// Startup check
+	// Checks
 	// ---------------------------------------------------------------------------------------------------------------
 
-	/**
-	 * Compares the fields in code with the {@code field_definition} rows and returns the field map with
-	 * {@code needsInput} taken from the rows. Throws {@link FieldMappingException} listing every mismatch.
-	 */
-	static Map<String, FieldMetadata> check(List<FieldMetadata> declared, Collection<FieldDefinition> definitions) {
+	/** Keys must be unique, so a field can't be declared twice. Throws {@link FieldMappingException} listing every clash. */
+	static Map<String, FieldMetadata> index(List<FieldMetadata> declared) {
 		List<String> errors = new ArrayList<>();
-		Map<String, FieldDefinition> rows = definitions.stream()
-			.collect(Collectors.toMap(FieldDefinition::getFieldKey, Function.identity()));
 		Map<String, FieldMetadata> result = new LinkedHashMap<>();
 		for (FieldMetadata f : declared) {
-			if (result.containsKey(f.key())) {
+			if (result.put(f.key(), f) != null) {
 				errors.add("'" + f.key() + "' is declared twice");
-				continue;
 			}
-			FieldDefinition row = rows.get(f.key());
-			if (!f.stored()) {
-				if (row != null) {
-					errors.add("'" + f.key() + "' is a computed or search-only field but has a field_definition row;"
-							+ " such fields hold no value of their own and must not have one");
-				}
-				result.put(f.key(), f);
-				continue;
-			}
-			if (row == null) {
-				errors.add("'" + f.key() + "' is declared in code but has no field_definition row"
-						+ " (forgot the INSERT in the migration?)");
-				continue;
-			}
-			if (row.getAppliesTo() != f.appliesTo()) {
-				errors.add("'" + f.key() + "' applies to " + f.appliesTo() + " in code but to " + row.getAppliesTo()
-						+ " in field_definition");
-			}
-			result.put(f.key(), f.withNeedsInput(row.isNeedsInput()));
-		}
-		TreeSet<String> onlyInDb = new TreeSet<>(rows.keySet());
-		declared.forEach(f -> onlyInDb.remove(f.key()));
-		for (String key : onlyInDb) {
-			errors.add("'" + key + "' has a field_definition row but no field in code"
-					+ " (forgot the @EntryField annotation, or the migration that removes the row?)");
 		}
 		if (!errors.isEmpty()) {
-			throw new FieldMappingException("Entry fields in code do not match the field_definition table:\n  - "
-					+ String.join("\n  - ", errors));
+			throw new FieldMappingException("Entry fields in code are invalid:\n  - " + String.join("\n  - ", errors));
 		}
 		return result;
 	}
