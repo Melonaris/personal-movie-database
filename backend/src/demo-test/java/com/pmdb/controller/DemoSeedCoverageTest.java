@@ -673,4 +673,41 @@ class DemoSeedCoverageTest {
 		assertThat(total(normal, "/api/trash?size=1")).as("visible trashed entries").isGreaterThanOrEqualTo(1);
 	}
 
+	// ---------------------------------------------------------------------------------------------------------------
+	// Ranking (step 23.6, plan.md → Feature 14 "Export, import and demo"): ranked entries, unranked ones, some below 6
+	// rounds, hidden ones, and entries without watch history
+	// ---------------------------------------------------------------------------------------------------------------
+
+	private static final String ELIGIBLE = "(exists (select 1 from watch_event w where w.entry_id = e.id)"
+			+ " or exists (select 1 from watchthrough t where t.entry_id = e.id))";
+
+	private int eligible(String where) {
+		return count("select count(*) from entry e where " + ELIGIBLE + " and " + where);
+	}
+
+	@Test
+	void ranking() throws Exception {
+		assertThat(eligible(VISIBLE_LIVE + " and e.rank_rounds >= 6")).as("settled visible").isGreaterThanOrEqualTo(15);
+		assertThat(eligible(VISIBLE_LIVE + " and e.rank_rounds between 1 and 5")).as("visible below 6 rounds")
+			.isGreaterThanOrEqualTo(5);
+		assertThat(eligible(VISIBLE_LIVE + " and e.rank_rounds = 0")).as("visible unranked").isGreaterThanOrEqualTo(5);
+		assertThat(eligible(HIDDEN_LIVE + " and e.rank_rounds > 0")).as("hidden ranked").isGreaterThanOrEqualTo(3);
+		assertThat(eligible(HIDDEN_LIVE + " and e.rank_rounds = 0")).as("hidden unranked").isGreaterThanOrEqualTo(1);
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE + " and not " + ELIGIBLE))
+			.as("visible entries without watch history").isGreaterThanOrEqualTo(10);
+		// rounds of visible entries only, and full-mode rounds mixing hidden and visible entries
+		assertThat(count("select count(*) from (select round_id from round_entry r join entry e on e.id = r.entry_id"
+				+ " group by round_id having bool_and(not e.hidden)) x")).isGreaterThanOrEqualTo(20);
+		assertThat(count("select count(*) from (select round_id from round_entry r join entry e on e.id = r.entry_id"
+				+ " group by round_id having bool_or(e.hidden) and bool_or(not e.hidden)) x")).isGreaterThanOrEqualTo(3);
+		// the library shows every kind in normal mode: scores, "Unranked", and nothing for entries without watch history
+		JsonNode list = EntryApi.ok(api.get(normal, "/api/entries?size=200"));
+		List<JsonNode> items = StreamSupport.stream(list.get("items").spliterator(), false).toList();
+		assertThat(items.stream().filter(i -> i.has("score"))).hasSizeGreaterThanOrEqualTo(20);
+		assertThat(items.stream().filter(i -> i.has("unranked"))).hasSizeGreaterThanOrEqualTo(5);
+		assertThat(items.stream().filter(i -> !i.has("score") && !i.has("unranked"))).hasSizeGreaterThanOrEqualTo(10);
+		// login rounds are due in both modes (build-up: some eligible entries are below 6 rounds)
+		assertThat(EntryApi.ok(api.get(normal, "/api/ranking/status")).get("needsRounds").asBoolean()).isTrue();
+	}
+
 }

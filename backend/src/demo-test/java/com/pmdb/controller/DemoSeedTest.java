@@ -84,6 +84,14 @@ class DemoSeedTest {
 
 	static final int NETWORKS_HIDDEN_ONLY = 1;
 
+	/**
+	 * Step 23.6: the seed's ranking rounds (file version 7) / those with a hidden entry, which normal mode doesn't
+	 * export. No round has a trashed entry.
+	 */
+	static final int ROUNDS = 58;
+
+	static final int ROUNDS_WITH_HIDDEN = 24;
+
 	@Autowired
 	MockMvc mvc;
 
@@ -175,6 +183,12 @@ class DemoSeedTest {
 		assertThat(jdbc.queryForObject("select count(*) from watchthrough", Integer.class)).isPositive();
 		assertThat(jdbc.queryForObject("select count(*) from entry_unknown_field", Integer.class)).isPositive();
 		assertThat(jdbc.queryForObject("select count(*) from saved_search", Integer.class)).isZero();
+		// step 23.6: every round stored whole and replayed (the ratings follow from the rounds)
+		assertThat(jdbc.queryForObject("select count(distinct round_id) from round_entry", Integer.class))
+			.isEqualTo(ROUNDS);
+		assertThat(jdbc.queryForObject("select count(*) from round_entry", Integer.class)).isEqualTo(5 * ROUNDS);
+		assertThat(jdbc.queryForObject("select sum(rank_rounds) from entry", Integer.class)).isEqualTo(5 * ROUNDS);
+		assertThat(EntryApi.ok(api.get(full, "/api/export")).get("rounds")).hasSize(ROUNDS);
 	}
 
 	@Test
@@ -184,6 +198,7 @@ class DemoSeedTest {
 
 		assertThat(total(normal, "/api/entries?size=1")).isEqualTo(LIVE - LIVE_HIDDEN);
 		assertThat(total(normal, "/api/trash?size=1")).isEqualTo(TRASHED - TRASHED_HIDDEN);
+		assertThat(EntryApi.ok(api.get(normal, "/api/export")).get("rounds")).hasSize(ROUNDS - ROUNDS_WITH_HIDDEN);
 		assertThat(total(normal, "/api/tasks?size=1")).isEqualTo(TASKS - TASKS_HIDDEN);
 		assertThat(size(normal, "/api/tags?limit=500")).isEqualTo(TAGS - TAGS_HIDDEN_ONLY);
 		assertThat(size(normal, "/api/genres?limit=500")).isEqualTo(GENRES - GENRES_HIDDEN_ONLY);
