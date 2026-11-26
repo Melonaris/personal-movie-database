@@ -31,9 +31,10 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   height: 100%;
   min-width: 0;
   padding: 8px 40px 8px 12px;
@@ -53,6 +54,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .name {
@@ -68,13 +70,11 @@
 }
 
 .count {
-  display: block;
-  overflow: hidden;
+  flex: none;
   color: var(--pmdb-text-secondary);
   font-size: 13px;
   line-height: 18px;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 // Above the link, so its click is the button's (a button can't be inside a link).
