@@ -82,7 +82,6 @@
           <app-value-or-unknown
             [field]="f"
             [inline]="true"
-            [emptyIsUnknown]="isUnknownWhenEmpty(f.key)"
             [value]="valueOf(f.key)"
             (valueChange)="set(f.key, $event)"
           />

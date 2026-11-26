@@ -1,5 +1,5 @@
 import { normalEntry } from '../testing/test-entries';
-import { MISSING, UNKNOWN, UNKNOWN_WHEN_EMPTY, fieldValueOf, fieldValuesOf, known, requestProperty, toEntryRequest, unknownWhenEmpty } from './field-values';
+import { MISSING, UNKNOWN, fieldValueOf, fieldValuesOf, known, requestProperty, toEntryRequest } from './field-values';
 
 describe('field values', () => {
   it('reads typed properties and field states as form values', () => {
@@ -18,16 +18,6 @@ describe('field values', () => {
       toEntryRequest({ title: known('Heat'), description: MISSING, releaseDate: UNKNOWN, tag: known(['crime']) }),
     ).toEqual({ title: 'Heat', description: null, tags: ['crime'], unknownFields: ['releaseDate'] });
     expect(toEntryRequest({})).toEqual({});
-  });
-});
-
-describe('unknownWhenEmpty (decision U8)', () => {
-  it('is the rating only', () => {
-    expect(UNKNOWN_WHEN_EMPTY).toEqual(['rating']);
-    expect(unknownWhenEmpty('rating')).toBe(true);
-    for (const key of ['tag', 'composer', 'description', 'trailer']) {
-      expect(unknownWhenEmpty(key)).toBe(false);
-    }
   });
 });
 

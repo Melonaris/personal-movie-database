@@ -179,7 +179,7 @@ describe('library-query: sort', () => {
     expect(sortOf('release')).toEqual([{ field: 'releaseDate', dir: 'DESC' }]);
     expect(sortOf('started')).toEqual([{ field: 'watchStarted', dir: 'DESC' }]);
     expect(sortOf('runtimeMinutes.asc')).toEqual([{ field: 'runtimeMinutes', dir: 'ASC' }]);
-    expect(sortOf('rating.desc')).toEqual([{ field: 'rating', dir: 'DESC' }]);
+    expect(sortOf('seasonCount.desc')).toEqual([{ field: 'seasonCount', dir: 'DESC' }]);
     expect(sortOf('???')).toEqual([{ field: 'title', dir: 'ASC' }]);
   });
 
@@ -192,9 +192,9 @@ describe('library-query: sort', () => {
   });
 
   it('builds and reads field sort keys', () => {
-    expect(fieldSortKey('rating', 'DESC')).toBe('rating.desc');
-    expect(fieldSortOf('rating.desc')).toEqual({ field: 'rating', dir: 'DESC' });
-    expect(fieldSortOf('rating.asc')).toEqual({ field: 'rating', dir: 'ASC' });
+    expect(fieldSortKey('seasonCount', 'DESC')).toBe('seasonCount.desc');
+    expect(fieldSortOf('seasonCount.desc')).toEqual({ field: 'seasonCount', dir: 'DESC' });
+    expect(fieldSortOf('seasonCount.asc')).toEqual({ field: 'seasonCount', dir: 'ASC' });
     expect(fieldSortOf('added')).toBeNull();
   });
 });
@@ -233,7 +233,7 @@ describe('library-query: the search request', () => {
       adv: ADV,
       page: 1,
       size: 25,
-      sort: 'rating.desc',
+      sort: 'seasonCount.desc',
     };
     const option = { field: 'extra', cmp: 'EQ' as const, value: true };
     expect(libraryRequest(state, [option])).toEqual({
@@ -247,7 +247,7 @@ describe('library-query: the search request', () => {
           option,
         ],
       },
-      sort: [{ field: 'rating', dir: 'DESC' }],
+      sort: [{ field: 'seasonCount', dir: 'DESC' }],
       page: 1,
       size: 25,
     });

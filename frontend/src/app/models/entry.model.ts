@@ -26,8 +26,6 @@ export interface Entry {
   tmdbId?: number;
   runtimeMinutes?: number;
   seriesStatus?: SeriesStatus;
-  /** 1 to 10 (added by the V3 migration). */
-  rating?: number;
   /** The composer's name (step 15), absent when the entry has none. */
   composer?: string;
   /** The trailer's YouTube video key (step 16), absent when the entry has none. */
@@ -69,7 +67,6 @@ export interface EntryRequest {
   tmdbId?: number | null;
   runtimeMinutes?: number | null;
   seriesStatus?: SeriesStatus | null;
-  rating?: number | null;
   /** Step 16: a YouTube link or video key (stored as the key); null or blank clears it. */
   trailer?: string | null;
   /** Step 15: a composer name (linked ignoring case, or created); null or blank clears it. */

@@ -81,7 +81,6 @@ class ExportImportTest {
 		UUID heat = api.createId(full, movie("Heat").known("tmdbId", 949)
 			.known("releaseDate", "1995-12-15")
 			.known("runtimeMinutes", 170)
-			.known("rating", 9)
 			.known("trailer", "https://www.youtube.com/watch?v=14oNcFxiVaQ")
 			.known("posterPath", "/heat.jpg")
 			.known("description", "A crew of thieves.")
@@ -111,7 +110,7 @@ class ExportImportTest {
 				+ "'2022-02-02')", UUID.randomUUID(), secretSeries);
 
 		UUID ronin = api.createId(full, movie("Ronin").known("originalTitle", "Ronin (orig)").known("description", "x").known("runtimeMinutes", 121));
-		assertThat(api.update(full, ronin, body().missing("rating")).getStatus()).isEqualTo(200);
+		assertThat(api.update(full, ronin, body().missing("description")).getStatus()).isEqualTo(200);
 		UUID trashed = api.createId(full, movie("Gone"));
 		assertThat(api.delete(full, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
 
@@ -283,7 +282,6 @@ class ExportImportTest {
 		assertThat(heat.get("type").asString()).isEqualTo("MOVIE");
 		assertThat(heat.get("tmdbId").asInt()).isEqualTo(949);
 		assertThat(heat.get("releaseDate").asString()).isEqualTo("1995-12-15");
-		assertThat(heat.get("rating").asInt()).isEqualTo(9);
 		assertThat(heat.get("trailer").asString()).as("step 16: the key").isEqualTo("14oNcFxiVaQ");
 		assertThat(heat.get("hidden").asBoolean()).isFalse();
 		assertThat(heat.get("tags").toString()).contains("\"comfort watch\"", "{\"name\":\"" + SECRET + " tag\",\"hidden\":true}");
@@ -299,7 +297,7 @@ class ExportImportTest {
 		assertThat(lost.get("watchthroughs").get(1).get("currentSeason").asInt()).isEqualTo(2);
 		assertThat(entryOf(export, SECRET + " movie").get("hidden").asBoolean()).isTrue();
 		// a field the entry has no value for is left out; it is MISSING (a task) again after an import
-		assertThat(entryOf(export, "Ronin").has("rating")).isFalse();
+		assertThat(entryOf(export, "Ronin").has("description")).isFalse();
 
 		// step 13: every actor (also roleless and only-trashed ones) with its flag, and every role of the exported entries
 		JsonNode people = export.get("people");
@@ -631,19 +629,18 @@ class ExportImportTest {
 	@Test
 	void anInvalidEntryRejectsTheWholeImportKeyedByPosition() throws Exception {
 		JsonNode file = fileOf("{\"type\":\"MOVIE\",\"title\":\"Fine\"}",
-				"{\"type\":\"SERIES\",\"title\":\"Bad\",\"runtimeMinutes\":90,\"rating\":11,"
+				"{\"type\":\"SERIES\",\"title\":\"Bad\",\"runtimeMinutes\":90,"
 						+ "\"watchEvents\":[{\"watchedOn\":\"2020-01-01\"}],\"seasons\":[{\"seasonNumber\":1,\"episodeCount\":2},"
 						+ "{\"seasonNumber\":1,\"episodeCount\":3}],"
 						+ "\"watchthroughs\":[{\"status\":\"IN_PROGRESS\",\"currentSeason\":1,\"currentEpisode\":9}]}",
 				"{\"type\":\"MOVIE\"}", "{\"title\":\"No type\"}",
-				"{\"type\":\"MOVIE\",\"title\":\"Two\",\"watchthroughs\":[{\"status\":\"FINISHED\"}],\"genres\":[{\"name\":\" \"}]}");
+				"{\"type\":\"MOVIE\",\"title\":\"Two\",\"runtimeMinutes\":0,\"watchthroughs\":[{\"status\":\"FINISHED\"}],\"genres\":[{\"name\":\" \"}]}");
 		for (String url : List.of("/api/import/preview", "/api/import")) {
 			MockHttpServletResponse r = post(normal, url, file);
 			assertThat(r.getStatus()).as(url).isEqualTo(400);
 			JsonNode errors = read(r).get("errors");
 			assertThat(errors.has("entries[0].title")).isFalse();
 			assertThat(errors.get("entries[1].runtimeMinutes").asString()).contains("does not apply");
-			assertThat(errors.get("entries[1].rating").asString()).contains("at most 10");
 			assertThat(errors.get("entries[1].watchEvents").asString()).contains("movies only");
 			assertThat(errors.get("entries[1].seasons").asString()).contains("listed twice");
 			assertThat(errors.get("entries[1].watchthroughs[0].currentEpisode").asString()).contains("has only");
@@ -651,6 +648,7 @@ class ExportImportTest {
 			assertThat(errors.get("entries[3].type").asString()).contains("required");
 			assertThat(errors.get("entries[4].watchthroughs").asString()).contains("series only");
 			assertThat(errors.get("entries[4].genres").asString()).contains("names");
+			assertThat(errors.get("entries[4].runtimeMinutes").asString()).contains("at least 1");
 		}
 		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).as("all or nothing").isZero();
 	}
@@ -993,6 +991,31 @@ class ExportImportTest {
 		assertThat(v3.get("unknownFields").toString()).doesNotContain("trailer");
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// The removed manual rating (step 23.1)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** An older export still carries ratings and "rating" in unknownFields: both are ignored, in both modes. */
+	@Test
+	void anOlderFileWithRatingsStillImports() throws Exception {
+		JsonNode file = JSON.readTree("{\"version\":6,\"entries\":["
+				+ "{\"type\":\"MOVIE\",\"title\":\"Rated\",\"rating\":8,\"unknownFields\":[\"originalTitle\"]},"
+				+ "{\"type\":\"SERIES\",\"title\":\"Unrated\",\"unknownFields\":[\"rating\",\"description\"]},"
+				+ "{\"type\":\"MOVIE\",\"title\":\"Out of range\",\"rating\":11}]}");
+		for (Cookie session : List.of(normal, full)) {
+			assertThat(read(post(session, "/api/import/preview", file)).get("entries").asInt()).isEqualTo(3);
+		}
+		MockHttpServletResponse r = post(normal, "/api/import", file);
+		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+		assertThat(read(r).toString()).isEqualTo("{\"imported\":3,\"skipped\":0}");
+		JsonNode export = export(normal);
+		assertThat(export.toString()).doesNotContain("rating");
+		assertThat(entryOf(export, "Rated").get("unknownFields").toString()).isEqualTo("[\"originalTitle\"]");
+		assertThat(entryOf(export, "Unrated").get("unknownFields").toString()).isEqualTo("[\"description\"]");
+		assertThat(jdbc.queryForObject("select count(*) from entry_unknown_field where field_key = 'rating'",
+				Integer.class)).isZero();
+		assertThat(read(api.get(normal, "/api/tasks")).toString()).doesNotContain("rating");
+	}
 
 	// -----------------------------------------------------------------------------------------------------------------
 	// Directors and creators (file version 5, step 20)

@@ -15,7 +15,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FullExportEntry(EntryType type, EntryStatus status, String title, boolean hidden,
 		String originalTitle, LocalDate releaseDate, String description, String posterPath, Integer tmdbId,
-		Integer runtimeMinutes, SeriesStatus seriesStatus, Integer rating, String trailer, UUID composer,
+		Integer runtimeMinutes, SeriesStatus seriesStatus, String trailer, UUID composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> creators, Instant createdAt,
 		List<FullExportLabel> tags, List<FullExportLabel> genres, List<FullExportCompany> studios,

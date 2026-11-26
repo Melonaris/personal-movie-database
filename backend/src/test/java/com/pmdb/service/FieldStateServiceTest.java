@@ -73,7 +73,7 @@ class FieldStateServiceTest {
 	void statesListEveryFieldOfTheModeThatApplies() {
 		Entry movie = persistedMovie();
 		assertThat(states(movie, false).keySet()).containsExactly("type", "status", "title", "originalTitle",
-				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "rating", "trailer", "genre",
+				"releaseDate", "description", "posterPath", "tmdbId", "runtimeMinutes", "trailer", "genre",
 				"tag", "studio", "composer", "director", "lastWatched");
 		assertThat(states(movie, true)).containsEntry("hidden", FieldState.KNOWN);
 		Entry series = new Entry(EntryType.SERIES, "Lost");
@@ -215,12 +215,11 @@ class FieldStateServiceTest {
 	void missingInputListsTheOpenTaskFields() {
 		Entry movie = persistedMovie();
 		assertThat(missing(movie)).containsExactly("status", "originalTitle", "releaseDate", "description",
-				"runtimeMinutes", "rating");
+				"runtimeMinutes");
 		apply(movie, input().set("status", EntryStatus.WATCHED)
 			.unknown("originalTitle")
 			.set("releaseDate", LocalDate.of(1995, 12, 15))
-			.unknown("description")
-			.unknown("rating"));
+			.unknown("description"));
 		// tags, genres, poster and TMDB id have needs_input = false; seriesStatus doesn't apply to movies
 		assertThat(missing(movie)).containsExactly("runtimeMinutes");
 	}

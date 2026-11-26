@@ -46,7 +46,7 @@ class DemoSeedTest {
 	static final int LIVE_HIDDEN = 24;
 
 	/** Entries with an open task (a MISSING field that needs input) in full mode / the hidden ones among them. */
-	static final int TASKS = 23;
+	static final int TASKS = 21; // 23 until step 23.1: two visible entries only missed the rating
 
 	static final int TASKS_HIDDEN = 5;
 

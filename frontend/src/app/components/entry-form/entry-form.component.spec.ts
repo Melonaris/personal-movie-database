@@ -7,7 +7,7 @@ import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry } from '../../testing/test-entries';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import { CreatedEntry, EntryFormComponent, LabelSearch } from './entry-form.component';
-import { COMPOSER, CREATOR, DIRECTOR, NETWORK, RATING, STUDIO, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, COPIES, CREATOR, DIRECTOR, NETWORK, STUDIO, TRAILER } from '../../testing/test-fields';
 
 @Component({
   imports: [EntryFormComponent],
@@ -74,9 +74,8 @@ describe('EntryFormComponent', () => {
     await fixture.whenStable();
     const errors = [...el().querySelectorAll('[data-error-for]')].map((e) => e.getAttribute('data-error-for'));
     expect(errors).toEqual(expect.arrayContaining(['title', 'originalTitle', 'releaseDate', 'runtimeMinutes']));
-    // Watchlist and an Unknown rating are the start values; the poster never needs input
+    // Watchlist is the start value; the poster never needs input
     expect(errors).not.toContain('status');
-    expect(errors).not.toContain('rating');
     expect(errors).not.toContain('posterPath');
     expect(host.created()).toBeNull();
 
@@ -340,7 +339,7 @@ describe('EntryFormComponent: the trailer (step 16)', () => {
     await render({}, true);
     form().set('title', known('Heat'));
     form().set('status', known('WATCHED'));
-    for (const key of ['originalTitle', 'releaseDate', 'description', 'runtimeMinutes', 'rating']) {
+    for (const key of ['originalTitle', 'releaseDate', 'description', 'runtimeMinutes']) {
       form().set(key, UNKNOWN);
     }
     expect(form().submit()).toBe(true);
@@ -355,7 +354,7 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
   async function render(type: EntryType = 'MOVIE', creating = true) {
     fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
-    host.fields.set([...NORMAL_FIELDS, RATING, TRAILER]);
+    host.fields.set([...NORMAL_FIELDS, COPIES, TRAILER]);
     host.type.set(type);
     host.creating.set(creating);
     host.initial.set({ title: known('Heat') });
@@ -378,7 +377,7 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     await fixture.whenStable();
   };
   const fillTheRest = () => {
-    for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'seriesStatus']) {
+    for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'seriesStatus', 'copies']) {
       form().set(key, UNKNOWN);
     }
     form().set('tag', known(['crime']));
@@ -386,7 +385,7 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
 
   it('every field is a row: its label, the input and, where the field can be unknown, the Unknown tick', async () => {
     await render();
-    const keys = ['title', 'originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'rating'];
+    const keys = ['title', 'originalTitle', 'description', 'releaseDate', 'runtimeMinutes'];
     for (const f of NORMAL_FIELDS.filter((x) => keys.includes(x.key))) {
       expect(row(f.key).querySelector('.row-label')?.textContent).toBe(f.label);
       const tick = row(f.key).querySelector('input[type=checkbox]');
@@ -400,37 +399,6 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
   it('the description is the four-line text area', async () => {
     await render();
     expect(row('description').querySelector('textarea')?.getAttribute('rows')).toBe('4');
-  });
-
-  it('the rating starts as Unknown, an empty rating stays Unknown, a typed one is sent', async () => {
-    await render();
-    const tick = () => row('rating').querySelector('input[type=checkbox]') as HTMLInputElement;
-    expect(tick().checked).toBe(true);
-    fillTheRest();
-    expect(form().submit()).toBe(true);
-    expect(host.created()?.request.unknownFields).toContain('rating');
-    expect(host.created()?.request.rating).toBeUndefined();
-
-    await type('[data-row=rating] input[type=number]', '8');
-    expect(tick().checked).toBe(false);
-    expect(form().submit()).toBe(true);
-    expect(host.created()?.request.rating).toBe(8);
-    expect(host.created()?.request.unknownFields).not.toContain('rating');
-
-    await type('[data-row=rating] input[type=number]', '');
-    expect(tick().checked).toBe(true);
-    expect(form().submit()).toBe(true);
-    expect(host.created()?.request.unknownFields).toContain('rating');
-  });
-
-  it('editing keeps an emptied rating missing (a task), not Unknown, and emits saved', async () => {
-    await render('MOVIE', false);
-    host.initial.set({ title: known('Heat'), rating: known(8) });
-    await fixture.whenStable();
-    form().set('rating', MISSING);
-    expect(form().submit()).toBe(true);
-    expect(host.saved()).toEqual({ rating: null });
-    expect(host.created()).toBeNull();
   });
 
   it('a movie has no Watching in the DOM, a series has Watchlist, Watching and Watched', async () => {
@@ -474,17 +442,17 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     expect(host.created()?.start).toEqual({ currentSeason: 0, currentEpisode: 3 });
   });
 
-  it("a rating or episode out of range reaches the form's own message under the row, not the browser's (R81)", async () => {
+  it("a number or episode out of range reaches the form's own message under the row, not the browser's (R81)", async () => {
     await render('SERIES');
     const create = () => (el().querySelector('button[type=submit]') as HTMLButtonElement).click();
     fillTheRest();
-    await type('[data-row=rating] input[type=number]', '11');
+    await type('[data-row=copies] input[type=number]', '11');
     create();
     fixture.detectChanges();
-    expect(row('rating').querySelector('[data-error-for=rating]')?.textContent).toContain('at most 10');
+    expect(row('copies').querySelector('[data-error-for=copies]')?.textContent).toContain('at most 10');
     expect(host.created()).toBeNull();
 
-    await type('[data-row=rating] input[type=number]', '8');
+    await type('[data-row=copies] input[type=number]', '8');
     await pick('WATCHING');
     await type('[data-row=status] input[name=currentEpisode]', '0');
     create();
@@ -497,13 +465,13 @@ describe('EntryFormComponent: Add by hand (step 18.11)', () => {
     await render('SERIES');
     const create = el().querySelector('button[type=submit]') as HTMLButtonElement;
     fillTheRest();
-    await type('[data-row=rating] input[type=number]', '11');
+    await type('[data-row=copies] input[type=number]', '11');
     create.focus();
     create.click();
     await fixture.whenStable();
-    expect(document.activeElement).toBe(row('rating').querySelector('input[type=number]'));
+    expect(document.activeElement).toBe(row('copies').querySelector('input[type=number]'));
 
-    await type('[data-row=rating] input[type=number]', '8');
+    await type('[data-row=copies] input[type=number]', '8');
     await pick('WATCHING');
     await type('[data-row=status] input[name=currentEpisode]', '0');
     create.focus();

@@ -122,7 +122,7 @@ class FilmmakerTest {
 		assertThat(filmmakers()).isEqualTo(3);
 
 		// a PATCH without directors leaves them alone
-		assertThat(names(read(api.update(normal, id, body().known("rating", 8))), "directors"))
+		assertThat(names(read(api.update(normal, id, body().known("title", "The Matrix"))), "directors"))
 			.containsExactly("Someone Else", "Lana Wachowski");
 
 		// clear: null and [] both make it MISSING, absent from the response

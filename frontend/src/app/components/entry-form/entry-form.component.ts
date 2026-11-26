@@ -20,7 +20,7 @@ import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
 import { validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
-import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
+import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { CheckStatus, LAST_WATCHED_DEFAULT, lastWatchedProblem, statusOptionsFor } from '../../utils/add-status';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
@@ -57,8 +57,7 @@ export interface LabelSearch {
  * without a frontend change.
  *
  * - create (Add by hand, step 18.11, plan.md → Feature 9 "Add dialog" 5): every applicable field that needs input must
- *   be filled or marked unknown before saving; the rating starts as Unknown and an empty one stays Unknown (decision
- *   U8); the status is the sliding Watchlist · Watching · Watched control (Watchlist by default, Watching only for a
+ *   be filled or marked unknown before saving; the status is the sliding Watchlist · Watching · Watched control (Watchlist by default, Watching only for a
  *   series, with Season and Episode inputs, S1E1 by default, decision U7; Watched with the required Last watched date,
  *   1 January 2000 by default, sent as `lastWatchedOn`) and the result is emitted as `created`
  *   (the request plus where the watchthrough starts), not as `saved`
@@ -198,21 +197,9 @@ export class EntryFormComponent {
     return this.values()[key] ?? this.startValue(key);
   }
 
-  /** What a field holds before anything is typed: when creating, Watchlist and an Unknown rating (decision U8). */
+  /** What a field holds before anything is typed: when creating, Watchlist. */
   private startValue(key: string): FieldValue {
-    if (this.creating()) {
-      if (key === 'status') {
-        return known('WANT_TO_WATCH');
-      }
-      if (unknownWhenEmpty(key)) {
-        return UNKNOWN;
-      }
-    }
-    return MISSING;
-  }
-
-  protected isUnknownWhenEmpty(key: string): boolean {
-    return this.creating() && unknownWhenEmpty(key);
+    return this.creating() && key === 'status' ? known('WANT_TO_WATCH') : MISSING;
   }
 
   protected setStatus(status: CheckStatus): void {

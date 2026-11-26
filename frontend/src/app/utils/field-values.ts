@@ -112,15 +112,3 @@ export function toEntryRequest(values: Record<string, FieldValue>): EntryRequest
 export function errorsOf(err: unknown, fallback = 'Saving failed.'): FieldErrors {
   return fieldErrorsOf(err) ?? { request: failureMessage(err, fallback) };
 }
-
-/**
- * The fields whose empty value the add flow saves as Unknown (decision U8: only the rating; not tags, the composer or
- * a description TMDB lacks). Their input starts as Unknown, a typed value replaces it and clearing the input makes it
- * Unknown again, so a new entry never starts with a task for them.
- */
-export const UNKNOWN_WHEN_EMPTY: readonly string[] = ['rating'];
-
-/** Whether the add flow saves an empty value of this field as Unknown (decision U8). */
-export function unknownWhenEmpty(key: string): boolean {
-  return UNKNOWN_WHEN_EMPTY.includes(key);
-}

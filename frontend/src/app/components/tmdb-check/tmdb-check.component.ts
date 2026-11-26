@@ -31,7 +31,7 @@ import {
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
-import { MISSING, UNKNOWN, appliesTo, known, toEntryRequest, unknownWhenEmpty } from '../../utils/field-values';
+import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { candidatesOf, checkedOf, firstTwo, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
 import {
@@ -93,7 +93,7 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  * empty where TMDB has no value). On (the default where TMDB has a value), TMDB's value is shown flat and read-only;
  * off, the same input is editable, starts empty (a date or select from TMDB's value) and shows TMDB's value as its
  * placeholder, so nothing is taken from it. Each field that needs input must have a value or be marked unknown before
- * saving, as with every create; an empty rating is Unknown (decision U8).
+ * saving, as with every create.
  *
  * The status is the sliding Watchlist · Watching · Watched control (Watchlist by default). Genres have no switch:
  * chips prefilled with TMDB's, suggestions from the page (the session's genres) plus TMDB's not chosen yet; TMDB's go
@@ -260,7 +260,6 @@ export class TmdbCheckComponent {
       year: year !== undefined && Number.isFinite(year) ? year : undefined,
       pill: STATUS_PILL[this.status()],
       lastWatched: this.watched() && !lastWatchedProblem(this.lastWatched()) ? fullDate(this.lastWatched()) : undefined,
-      rating: text('rating'),
       releaseDate: release ? fullDate(release) : undefined,
       runtime: text('runtimeMinutes'),
       seasons: this.seasons().length && this.applySeasons() ? this.seasonsText() : undefined,
@@ -280,7 +279,7 @@ export class TmdbCheckComponent {
   });
 
   constructor() {
-    // a new TMDB title starts over: every switch on, TMDB's genres chosen, the rating Unknown (U8), Watchlist
+    // a new TMDB title starts over: every switch on, TMDB's genres chosen, Watchlist
     // (the entry options start over by themselves)
     effect(() => {
       const tmdb = this.tmdb();
@@ -318,7 +317,7 @@ export class TmdbCheckComponent {
     });
   }
 
-  /** The value a row stands for: TMDB's while its switch is on, else one's own (an empty rating is Unknown, U8). */
+  /** The value a row stands for: TMDB's while its switch is on, else one's own. */
   protected valueFor(row: CheckRow): FieldValue {
     if (row.kind === 'status') {
       const status = this.status();
@@ -336,11 +335,7 @@ export class TmdbCheckComponent {
     if (row.applied) {
       return row.tmdb!;
     }
-    return this.own()[row.field.key] ?? (unknownWhenEmpty(row.field.key) ? UNKNOWN : MISSING);
-  }
-
-  protected isUnknownWhenEmpty(field: FieldDef): boolean {
-    return unknownWhenEmpty(field.key);
+    return this.own()[row.field.key] ?? MISSING;
   }
 
   protected tmdbPoster(row: CheckRow): string | null {

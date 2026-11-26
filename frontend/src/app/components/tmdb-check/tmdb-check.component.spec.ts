@@ -4,7 +4,7 @@ import { FieldDef } from '../../models/field.model';
 import { TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { HIDDEN_FIELD } from '../../testing/test-entries';
-import { COMPOSER, CREATOR, DIRECTOR, NETWORK, RATING, STUDIO, TRAILER } from '../../testing/test-fields';
+import { COMPOSER, COPIES, CREATOR, DIRECTOR, NETWORK, STUDIO, TRAILER } from '../../testing/test-fields';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { CheckResult, TmdbCheckComponent } from './tmdb-check.component';
@@ -228,14 +228,13 @@ describe('TmdbCheckComponent', () => {
   });
 
   it("Next emits the Preview card with the Check step's current values", async () => {
-    await t.render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' }, [...TMDB_FIELDS, RATING, TRAILER]);
+    await t.render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' }, [...TMDB_FIELDS, TRAILER]);
     expect(cmp().submit()).toBe(true);
     expect(t.ctx.results[0].card).toEqual({
       type: 'MOVIE',
       title: 'Heat',
       year: 1995,
       pill: 'watchlist',
-      rating: undefined,
       releaseDate: '15 December 1995',
       runtime: '2 h 50 min',
       seasons: undefined,
@@ -252,10 +251,9 @@ describe('TmdbCheckComponent', () => {
     toggle('trailer')!.click();
     await stable();
     cmp().setOwn('title', known('Heat (1995)'));
-    cmp().setOwn('rating', known(8));
     cmp().setStatus('WATCHED');
     expect(cmp().submit()).toBe(true);
-    expect(t.ctx.results[1].card).toMatchObject({ title: 'Heat (1995)', rating: '8', pill: 'watched', trailer: undefined });
+    expect(t.ctx.results[1].card).toMatchObject({ title: 'Heat (1995)', pill: 'watched', trailer: undefined });
   });
 
   it('a series takes its seasons and airing status from TMDB, and the seasons can be left out', async () => {
@@ -315,27 +313,6 @@ describe('TmdbCheckComponent', () => {
       await stable();
       expect(rowEl('genre').querySelector('[role=listbox]')).toBeNull();
     });
-  });
-
-  it('the rating (U8) starts as Unknown and is sent as UNKNOWN when left empty', async () => {
-    await t.render(HEAT_PREVIEW, [...TMDB_FIELDS, RATING]);
-    expect(toggle('rating')).toBeNull();
-    expect(tick('rating')!.checked).toBe(true);
-    expect(control('rating').disabled).toBe(false);
-    expect(control('rating').placeholder).toBe('Unknown');
-    expect(cmp().submit()).toBe(true);
-    expect(t.ctx.emitted[0]).not.toHaveProperty('rating');
-    expect(t.ctx.emitted[0].unknownFields).toEqual(['rating']);
-    control('rating').value = '8';
-    control('rating').dispatchEvent(new Event('input'));
-    await stable();
-    expect(tick('rating')!.checked).toBe(false);
-    expect(cmp().submit()).toBe(true);
-    expect(t.ctx.emitted[1].rating).toBe(8);
-    control('rating').value = '';
-    control('rating').dispatchEvent(new Event('input'));
-    await stable();
-    expect(tick('rating')!.checked).toBe(true);
   });
 
   it('normal mode has no hide toggle', async () => {
@@ -812,15 +789,15 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
     expect(t.ctx.results[0].start).toEqual({ currentSeason: 9, currentEpisode: 30 });
   });
 
-  it("a rating of 11 or an episode 0 gets the form's own message under the row through Next (review R81)", async () => {
-    await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, RATING]);
+  it("a number of 11 or an episode 0 gets the form's own message under the row through Next (review R81)", async () => {
+    await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, COPIES]);
     const next = () => (t.el().querySelector('button.next') as HTMLButtonElement).click();
-    const rating = rowEl('rating').querySelector('input:not([type=checkbox])') as HTMLInputElement;
-    await type(rating, '11');
+    const copies = rowEl('copies').querySelector('input:not([type=checkbox])') as HTMLInputElement;
+    await type(copies, '11');
     next();
     await stable();
-    expect(rowEl('rating').querySelector('[data-error-for=rating]')?.textContent).toContain('at most 10');
-    await type(rating, '8');
+    expect(rowEl('copies').querySelector('[data-error-for=copies]')?.textContent).toContain('at most 10');
+    await type(copies, '8');
     cmp().setStatus('WATCHING');
     await stable();
     await type(inputs()[1], '0');
@@ -833,15 +810,15 @@ describe('TmdbCheckComponent: Watching for a series (U7)', () => {
   });
 
   it('a refused Next moves the focus to the first row with an error (review R86)', async () => {
-    await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, RATING]);
+    await t.render(BREAKING_BAD_PREVIEW, [...TMDB_FIELDS, COPIES]);
     const next = t.el().querySelector('button.next') as HTMLButtonElement;
-    const rating = rowEl('rating').querySelector('input:not([type=checkbox])') as HTMLInputElement;
-    await type(rating, '11');
+    const copies = rowEl('copies').querySelector('input:not([type=checkbox])') as HTMLInputElement;
+    await type(copies, '11');
     next.focus();
     next.click();
     await stable();
-    expect(document.activeElement).toBe(rating);
-    await type(rating, '8');
+    expect(document.activeElement).toBe(copies);
+    await type(copies, '8');
     cmp().setStatus('WATCHING');
     await stable();
     await type(inputs()[1], '0');

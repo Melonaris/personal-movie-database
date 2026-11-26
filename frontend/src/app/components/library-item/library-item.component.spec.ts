@@ -63,15 +63,6 @@ describe('LibraryItemComponent', () => {
         expect(pill()?.textContent?.trim()).toBe('Watching');
       });
 
-      it('shows the rating with a star, and nothing without one', async () => {
-        await render({ ...normalEntry('e1', 'Heat'), rating: 8 }, view);
-        const rating = el().querySelector('.rating');
-        expect(rating?.textContent).toContain('8');
-        expect(rating?.querySelector('mat-icon')?.textContent?.trim()).toBe('star');
-        await render(normalEntry('e1', 'Heat'), view);
-        expect(el().querySelector('.rating')).toBeNull();
-      });
-
       it('a series being watched shows the episode and the progress bar', async () => {
         await render(series(), view, progress);
         expect(el().textContent).toContain('S2E5 of 10');
@@ -130,8 +121,8 @@ describe('LibraryItemComponent', () => {
         client.mockRestore();
       });
 
-      it('its accessible name is the title; type and year, episode, pill and rating are read after it', async () => {
-        await render(series({ rating: 9 }), view, progress);
+      it('its accessible name is the title; type and year, episode and pill are read after it', async () => {
+        await render(series(), view, progress);
         const name = byId(link().getAttribute('aria-labelledby')!);
         expect(name?.textContent?.trim()).toBe('Severance');
         const described = link()
@@ -141,7 +132,6 @@ describe('LibraryItemComponent', () => {
         expect(described.join(' | ')).toContain('Series · 2022');
         expect(described.join(' | ')).toContain('S2E5 of 10');
         expect(described).toContain('Watching');
-        expect(described.join(' | ')).toContain('Rating 9');
       });
 
       it.runIf(FULL_BUILD)('the item badge marks a hidden entry after the title', async () => {
@@ -167,10 +157,8 @@ describe('LibraryItemComponent', () => {
     await render(series(), 'card', progress);
     expect(el().querySelector('.meta')?.textContent).toBe('Series · 2022');
     expect(el().querySelector('.episode')?.textContent).toBe('S2E5 of 10');
-    // the card's pill and rating sit on the poster, its bar at the bottom
-    await render(series({ rating: 7 }), 'card', progress);
+    // the card's pill sits on the poster, its bar at the bottom
     expect(el().querySelector('.cover app-status-pill')).not.toBeNull();
-    expect(el().querySelector('.cover .rating')).not.toBeNull();
     expect(el().querySelector('.body > .foot > [role=progressbar]')).not.toBeNull();
   });
 });

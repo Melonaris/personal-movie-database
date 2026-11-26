@@ -36,9 +36,15 @@ import org.springframework.beans.factory.annotation.Autowired;
  * <p>
  * Which values the file gave is recorded in the input's {@code present} set (a value that is absent or null leaves the
  * field MISSING), so the field rules treat a key the file didn't give like one a create request didn't mention.
+ * <p>
+ * A field removed by a later migration is ignored in an older file: its property like any unknown one, and its key in
+ * {@code unknownFields} is dropped ({@link #REMOVED_FIELDS}), so an older export still imports.
  */
 @Mapper
 public abstract class ImportMapper {
+
+	/** Field keys of removed fields an older file may still name in {@code unknownFields} (V10: the manual rating). */
+	static final Set<String> REMOVED_FIELDS = Set.of("rating");
 
 	@Autowired
 	protected EntryMapper entryMapper;
@@ -120,7 +126,6 @@ public abstract class ImportMapper {
 		addIfGiven(present, "tmdbId", e.tmdbId());
 		addIfGiven(present, "runtimeMinutes", e.runtimeMinutes());
 		addIfGiven(present, "seriesStatus", e.seriesStatus());
-		addIfGiven(present, "rating", e.rating());
 		addIfGiven(present, "trailer", e.trailer());
 		// step 20: a list the file gives puts its field into present, so a series' directors are "does not apply"
 		if (e.directors() != null && !e.directors().isEmpty()) {
@@ -141,8 +146,8 @@ public abstract class ImportMapper {
 			present.add(EntryInput.SEASONS);
 		}
 		EntryInput input = new EntryInput(e.type(), e.status(), e.title(), e.originalTitle(), e.releaseDate(),
-				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.rating(), e.trailer(), null, null,
-				null, null, null, null, null, null, null, null, null, null, null, seasons, null, null, e.unknownFields(), full ? hiddenAt(position, e.hidden(), errors) : null, present);
+				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.trailer(), null, null,
+				null, null, null, null, null, null, null, null, null, null, null, seasons, null, null, withoutRemovedFields(e.unknownFields()), full ? hiddenAt(position, e.hidden(), errors) : null, present);
 		return new ImportedEntry(input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
 				labels(full, position + ".genres", e.genres(), errors),
 				companies(full, position + ".studios", e.studios(), errors),
@@ -156,6 +161,15 @@ public abstract class ImportMapper {
 									r.order(), r.episodeCount()))
 							.toList(),
 				e.composer(), e.directors(), e.creators());
+	}
+
+	private static Set<String> withoutRemovedFields(Set<String> unknownFields) {
+		if (unknownFields == null) {
+			return null;
+		}
+		Set<String> kept = new LinkedHashSet<>(unknownFields);
+		kept.removeAll(REMOVED_FIELDS);
+		return kept;
 	}
 
 	private static void addIfGiven(Set<String> present, String key, Object value) {

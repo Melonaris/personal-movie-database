@@ -1,7 +1,7 @@
 import { FieldDef } from '../models/field.model';
 import { FilterNode } from '../models/search.model';
 import { HIDDEN_FIELD } from '../testing/test-entries';
-import { DESCRIPTION, LAST_WATCHED, RATING, RELEASE_DATE, RUNTIME, STATUS, TAGS, TITLE } from '../testing/test-fields';
+import { COPIES, DESCRIPTION, LAST_WATCHED, RELEASE_DATE, RUNTIME, STATUS, TAGS, TITLE } from '../testing/test-fields';
 import {
   buildFilter,
   convertValue,
@@ -21,7 +21,7 @@ import {
 import { COMPOSER, DIRECTOR } from '../testing/test-fields';
 
 const FIELDS = new Map<string, FieldDef>(
-  [TITLE, DESCRIPTION, RELEASE_DATE, RUNTIME, RATING, STATUS, TAGS, LAST_WATCHED].map((f) => [f.key, f]),
+  [TITLE, DESCRIPTION, RELEASE_DATE, RUNTIME, COPIES, STATUS, TAGS, LAST_WATCHED].map((f) => [f.key, f]),
 );
 
 describe('search-query', () => {
@@ -56,8 +56,8 @@ describe('search-query', () => {
       cmp: 'BETWEEN',
       value: [90, 120],
     });
-    expect(toFilter(newCondition(RATING, 'IN', ['7', '8']), FIELDS)).toEqual({
-      field: 'rating',
+    expect(toFilter(newCondition(COPIES, 'IN', ['7', '8']), FIELDS)).toEqual({
+      field: 'copies',
       cmp: 'IN',
       value: [7, 8],
     });
@@ -175,7 +175,7 @@ describe('search-query', () => {
         children: [
           { field: 'releaseDate', cmp: 'BETWEEN', value: ['2000-01-01', '2010-12-31'] },
           { field: 'tag', cmp: 'IN', value: ['a', 'b'] },
-          { op: 'AND', children: [{ field: 'rating', cmp: 'GTE', value: 7 }, { field: 'description', cmp: 'IS_UNKNOWN' }] },
+          { op: 'AND', children: [{ field: 'copies', cmp: 'GTE', value: 7 }, { field: 'description', cmp: 'IS_UNKNOWN' }] },
         ],
       };
       const query = fromFilter(filter);

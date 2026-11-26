@@ -112,7 +112,7 @@ class ComposerTest {
 		assertThat(composers()).isEqualTo(2);
 
 		// a PATCH without composer leaves it alone
-		assertThat(read(api.update(normal, heatId, body().known("rating", 8))).get("composer").asString())
+		assertThat(read(api.update(normal, heatId, body().known("title", "Heat"))).get("composer").asString())
 			.isEqualTo("Hans Zimmer");
 
 		// clear: null and blank both make it MISSING; the composer row stays

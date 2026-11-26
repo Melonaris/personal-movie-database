@@ -100,7 +100,7 @@ class TrailerTest {
 			.isEqualTo("AbCdEfGhIjK");
 
 		// a PATCH without the property leaves it
-		assertThat(read(api.update(normal, id, body().known("rating", 8))).get("trailer").asString())
+		assertThat(read(api.update(normal, id, body().known("title", "Heat"))).get("trailer").asString())
 			.isEqualTo("AbCdEfGhIjK");
 
 		// blank and null clear it: MISSING, but never a task
@@ -129,12 +129,12 @@ class TrailerTest {
 		for (String bad : new String[] { "https://vimeo.com/123456789",
 				"https://youtube.com.example.org/watch?v=dQw4w9WgXcQ", "javascript:alert(1)", "dQw4w9WgXc",
 				"https://www.youtube.com/playlist?list=PL1" }) {
-			MockHttpServletResponse r = api.update(normal, id, body().known("trailer", bad).known("rating", 5));
+			MockHttpServletResponse r = api.update(normal, id, body().known("trailer", bad).known("title", "Changed"));
 			assertThat(r.getStatus()).as(bad).isEqualTo(400);
 			assertThat(read(r).get("errors").get("trailer").asString()).isEqualTo("Trailer must be a YouTube video link");
 		}
 		assertThat(stored(id)).isEqualTo("dQw4w9WgXcQ");
-		assertThat(jdbc.queryForObject("select rating from entry where id = ?", Integer.class, id)).isNull();
+		assertThat(jdbc.queryForObject("select title from entry where id = ?", String.class, id)).isEqualTo("Heat");
 
 		// only characters up to U+0020 count as blank (like the frontend): an em space is no link, not a clear
 		String emSpace = String.valueOf((char) 0x2003);

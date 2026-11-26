@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, input, model, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, NEEDS_INPUT, parseInput, validateFieldValue } from '../../utils/field-format';
@@ -15,9 +15,9 @@ let nextId = 0;
  * the entry form share one row style.
  *
  * - typing a value gives {state:'KNOWN', value} (converted to the field's type)
- * - emptying the input gives {state:'MISSING'} (with `emptyIsUnknown`, decision U8: {state:'UNKNOWN'})
+ * - emptying the input gives {state:'MISSING'}
  * - ticking "Unknown" gives {state:'UNKNOWN'}, clears and disables the input, which shows "Unknown"; unticking gives
- *   MISSING (with `emptyIsUnknown` the input stays usable: typing a number unticks it, clearing it ticks it again)
+ *   MISSING
  *
  * The Check step's rows (`inline`) have their label in the row, so the input is named by `aria-label`; the Unknown
  * tick then always has its reserved slot at the right end (empty for a field that can't be unknown). `taken` shows a
@@ -43,18 +43,15 @@ export class ValueOrUnknownComponent {
   readonly taken = input(false);
   /** Shown in the empty input (the Check step: TMDB's value while its switch is off). */
   readonly placeholder = input('');
-  /** Decision U8: an empty input is Unknown, and the input stays usable while Unknown. */
-  readonly emptyIsUnknown = input(false);
 
   protected readonly id = `value-${nextId++}`;
   protected readonly needsInputText = NEEDS_INPUT;
   protected readonly unknownText = UNKNOWN_TEXT;
-  private readonly control = viewChild<ElementRef<HTMLElement>>('control');
 
   protected readonly isSelect = computed(() => ['select', 'boolean'].includes(this.field().widget));
   protected readonly isUnknown = computed(() => this.value()?.state === 'UNKNOWN');
   protected readonly inputDisabled = computed(
-    () => this.disabled() || (this.isUnknown() && !this.emptyIsUnknown()) || (this.taken() && this.isSelect()),
+    () => this.disabled() || this.isUnknown() || (this.taken() && this.isSelect()),
   );
   protected readonly text = computed(() => {
     const f = this.field();
@@ -89,14 +86,10 @@ export class ValueOrUnknownComponent {
 
   protected onInput(event: Event): void {
     const raw = (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
-    const parsed = parseInput(this.field(), raw);
-    this.value.set(parsed.state === 'MISSING' && this.emptyIsUnknown() ? UNKNOWN : parsed);
+    this.value.set(parseInput(this.field(), raw));
   }
 
   protected onUnknownChange(checked: boolean): void {
     this.value.set(checked ? UNKNOWN : MISSING);
-    if (!checked && this.emptyIsUnknown()) {
-      this.control()?.nativeElement.focus();
-    }
   }
 }

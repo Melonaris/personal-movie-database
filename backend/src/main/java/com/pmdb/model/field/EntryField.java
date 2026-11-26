@@ -12,8 +12,8 @@ import java.lang.annotation.Target;
  * start. For everything else a new field needs, see docs/architecture.md, "Checklist: adding a new field".
  *
  * <pre>
- * &#64;EntryField(key = "rating", label = "Rating", type = FieldType.NUMBER, appliesTo = AppliesTo.ALL, min = 1, max = 10)
- * private Integer rating;
+ * &#64;EntryField(key = "budget", label = "Budget", type = FieldType.NUMBER, appliesTo = AppliesTo.MOVIE, min = 0)
+ * private Integer budget;
  * </pre>
  */
 @Documented

@@ -43,8 +43,7 @@ public class EntryApi {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("runtimeMinutes")
-			.unknown("rating");
+			.unknown("runtimeMinutes");
 	}
 
 	/** A series body with every field that needs input answered. */
@@ -55,8 +54,7 @@ public class EntryApi {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("seriesStatus")
-			.unknown("rating");
+			.unknown("seriesStatus");
 	}
 
 	/**
@@ -195,9 +193,8 @@ public class EntryApi {
 	/**
 	 * The add flow end to end: the preview of a TMDB title (as {@code session} sees it) becomes a create request (genres
 	 * as {@code tmdbGenreIds}, the first studio and network as {@code tmdbStudioIds} / {@code tmdbNetworkIds}, the
-	 * computed counts dropped, status {@code WANT_TO_WATCH}, {@code rating} unknown); the
-	 * overrides (e.g. {@code status}, {@code hidden}) replace properties of it. Returns the created entry; fails unless
-	 * the create answers 201.
+	 * computed counts dropped, status {@code WANT_TO_WATCH}); the overrides (e.g. {@code status}, {@code hidden})
+	 * replace properties of it. Returns the created entry; fails unless the create answers 201.
 	 */
 	public JsonNode createFromPreview(Cookie session, String type, int tmdbId, Map<String, Object> overrides)
 			throws Exception {
@@ -232,7 +229,6 @@ public class EntryApi {
 		}
 		request.set("tmdbGenreIds", ids);
 		request.put("status", "WANT_TO_WATCH");
-		request.set("unknownFields", JsonNodeFactory.instance.arrayNode().add("rating"));
 		overrides.forEach((key, value) -> request.set(key, JSON.valueToTree(value)));
 		MockHttpServletResponse created = mvc
 			.perform(MockMvcRequestBuilders.post("/api/entries")

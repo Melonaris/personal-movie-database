@@ -13,7 +13,6 @@ describe('AddPreviewComponent', () => {
     title: 'Heat',
     year: 1995,
     pill: 'watched',
-    rating: '8',
     releaseDate: '15 December 1995',
     runtime: '2 h 50 min',
     trailer: '14oNcFxiVaQ',
@@ -43,11 +42,10 @@ describe('AddPreviewComponent', () => {
     await render(HEAT);
     expect(el().querySelector('app-entry-card .title')?.textContent).toBe('Heat');
     expect(el().querySelector('app-entry-card app-status-pill')?.textContent?.trim()).toBe('Watched');
-    expect(labels()).toEqual(['Title', 'Release date', 'Runtime', 'Rating', 'Trailer', 'Studio', 'Cast']);
+    expect(labels()).toEqual(['Title', 'Release date', 'Runtime', 'Trailer', 'Studio', 'Cast']);
     expect(line('title').textContent?.trim()).toBe('Heat');
     expect(line('releaseDate').textContent?.trim()).toBe('15 December 1995');
     expect(line('runtime').textContent?.trim()).toBe('2 h 50 min');
-    expect(line('rating').textContent?.trim()).toBe('8');
     expect(line('cast').textContent?.trim()).toBe('3 roles');
   });
 
@@ -71,7 +69,7 @@ describe('AddPreviewComponent', () => {
   it('"Unknown" for a missing or unknown trailer and every other empty value; "None" without cast', async () => {
     await render({ type: 'MOVIE', title: '', castCount: 0, genres: [] });
     expect(line('trailer').querySelector('button')).toBeNull();
-    for (const key of ['title', 'releaseDate', 'runtime', 'rating', 'trailer']) {
+    for (const key of ['title', 'releaseDate', 'runtime', 'trailer']) {
       expect(line(key).textContent?.trim()).toBe('Unknown');
     }
     expect(line('cast').textContent?.trim()).toBe('None');
@@ -79,7 +77,7 @@ describe('AddPreviewComponent', () => {
 
   it('a series shows its seasons instead of the runtime; one role is "1 role"', async () => {
     await render({ type: 'SERIES', title: 'Breaking Bad', seasons: '2 seasons · 20 episodes', castCount: 1, genres: [] });
-    expect(labels()).toEqual(['Title', 'Release date', 'Seasons', 'Rating', 'Trailer', 'Studio', 'Network', 'Cast']);
+    expect(labels()).toEqual(['Title', 'Release date', 'Seasons', 'Trailer', 'Studio', 'Network', 'Cast']);
     expect(line('seasons').textContent?.trim()).toBe('2 seasons · 20 episodes');
     expect(line('cast').textContent?.trim()).toBe('1 role');
   });

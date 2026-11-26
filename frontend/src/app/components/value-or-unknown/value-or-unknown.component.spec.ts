@@ -3,10 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FieldDef, FieldValue } from '../../models/field.model';
 import { MISSING, UNKNOWN, known } from '../../utils/field-values';
 import {
+  COPIES,
   DESCRIPTION,
   FAVORITE,
   LAST_WATCHED,
-  RATING,
   RELEASE_DATE,
   RUNTIME,
   STATUS,
@@ -24,7 +24,6 @@ import { ValueOrUnknownComponent } from './value-or-unknown.component';
     [inline]="inline()"
     [taken]="taken()"
     [placeholder]="placeholder()"
-    [emptyIsUnknown]="emptyIsUnknown()"
   />`,
 })
 class Host {
@@ -34,7 +33,6 @@ class Host {
   readonly inline = signal(false);
   readonly taken = signal(false);
   readonly placeholder = signal('');
-  readonly emptyIsUnknown = signal(false);
 }
 
 describe('ValueOrUnknownComponent', () => {
@@ -73,7 +71,7 @@ describe('ValueOrUnknownComponent', () => {
   it('renders the typed input for each widget', async () => {
     await render(RELEASE_DATE);
     expect(control().getAttribute('type')).toBe('date');
-    await render(RATING);
+    await render(COPIES);
     expect(control().getAttribute('type')).toBe('number');
     expect(control().getAttribute('min')).toBe('1');
     expect(control().getAttribute('max')).toBe('10');
@@ -97,7 +95,7 @@ describe('ValueOrUnknownComponent', () => {
     await type('1998-05-01');
     expect(host.value()).toEqual(known('1998-05-01'));
 
-    await render(RATING);
+    await render(COPIES);
     await type('7');
     expect(host.value()).toEqual(known(7));
   });
@@ -143,13 +141,13 @@ describe('ValueOrUnknownComponent', () => {
   });
 
   it('gives instant feedback from the field rules', async () => {
-    await render(RATING);
+    await render(COPIES);
     await type('11');
-    expect(error()).toBe('Rating must be at most 10');
+    expect(error()).toBe('Copies must be at most 10');
     await type('0');
-    expect(error()).toBe('Rating must be at least 1');
+    expect(error()).toBe('Copies must be at least 1');
     await type('7.5');
-    expect(error()).toBe('Rating must be a whole number');
+    expect(error()).toBe('Copies must be a whole number');
     await type('8');
     expect(error()).toBeNull();
   });
@@ -200,11 +198,11 @@ describe('ValueOrUnknownComponent', () => {
     const slot = () => el().querySelector('.unknown-toggle') as HTMLElement;
 
     it('is a plain input with a visible label, no Material form field', async () => {
-      await render(RATING);
+      await render(COPIES);
       expect(el().querySelector('mat-form-field')).toBeNull();
       expect(control().classList).toContain('pmdb-input');
       const label = el().querySelector('label.field-label') as HTMLLabelElement;
-      expect(label.textContent?.trim()).toBe('Rating');
+      expect(label.textContent?.trim()).toBe('Copies');
       expect(label.htmlFor).toBe(control().id);
     });
 
@@ -254,21 +252,6 @@ describe('ValueOrUnknownComponent', () => {
       expect(control().value).toBe('');
       await toggleUnknown();
       expect(control().getAttribute('placeholder')).toBe('Unknown');
-    });
-
-    it('empty is unknown (U8): the tick starts ticked, unticks on a number, ticks again when cleared', async () => {
-      await render(RATING, UNKNOWN);
-      host.emptyIsUnknown.set(true);
-      await fixture.whenStable();
-      expect(checkbox()!.checked).toBe(true);
-      expect(control().disabled).toBe(false);
-      expect(control().getAttribute('placeholder')).toBe('Unknown');
-      await type('8');
-      expect(host.value()).toEqual(known(8));
-      expect(checkbox()!.checked).toBe(false);
-      await type('');
-      expect(host.value()).toEqual(UNKNOWN);
-      expect(checkbox()!.checked).toBe(true);
     });
   });
 

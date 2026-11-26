@@ -26,7 +26,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EntryResponse(UUID id, EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, String trailer, String composer,
+		SeriesStatus seriesStatus, String trailer, String composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> creators, List<LabelResponse> tags, List<LabelResponse> genres,
 		List<LabelResponse> studios, List<LabelResponse> networks, LocalDate lastWatched,

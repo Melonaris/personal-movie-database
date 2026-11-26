@@ -19,7 +19,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, String trailer, UUID composer,
+		SeriesStatus seriesStatus, String trailer, UUID composer,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> directors,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> creators, Instant createdAt, List<ExportLabel> tags,
 		List<ExportLabel> genres, List<ExportCompany> studios, List<ExportCompany> networks,

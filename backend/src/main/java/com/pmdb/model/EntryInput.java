@@ -36,7 +36,7 @@ import java.util.UUID;
  */
 public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
 		String description, String posterPath, Integer tmdbId, Integer runtimeMinutes, SeriesStatus seriesStatus,
-		Integer rating, String trailer, String composer, Integer tmdbComposerId, List<String> directors,
+		String trailer, String composer, Integer tmdbComposerId, List<String> directors,
 		List<Integer> tmdbDirectorIds, List<String> creators, List<Integer> tmdbCreatorIds, List<String> tags,
 		List<String> genres, List<Integer> tmdbGenreIds, List<String> studios, List<Integer> tmdbStudioIds,
 		List<String> networks, List<Integer> tmdbNetworkIds,

@@ -14,7 +14,7 @@ interface SummaryLine {
 /**
  * The add flow's Preview step (step 18.10, plan.md → Feature 9 "Add dialog" 4): nothing to edit. The larger
  * `app-entry-card` and a summary list of what will be saved: title, release date in full, runtime (seasons for a
- * series), rating, trailer ("Watch trailer" opens the overlay, else "Unknown"), cast (the number of picked roles,
+ * series), trailer ("Watch trailer" opens the overlay, else "Unknown"), cast (the number of picked roles,
  * "None" without), studios and (series) networks (step 21, the names, "None" without), and with Watched the Last watched
  * date; any other empty value reads
  * "Unknown". A failed create's errors show as lines. "Create" (primary)
@@ -51,7 +51,6 @@ export class AddPreviewComponent {
       c.type === 'SERIES'
         ? { key: 'seasons', label: 'Seasons', text: or(c.seasons) }
         : { key: 'runtime', label: 'Runtime', text: or(c.runtime) },
-      { key: 'rating', label: 'Rating', text: or(c.rating) },
       { key: 'trailer', label: 'Trailer', text: or(c.trailer) },
       // step 21: the studios, and a series' networks ("None" without, like the cast)
       { key: 'studio', label: 'Studio', text: list(c.studios) },

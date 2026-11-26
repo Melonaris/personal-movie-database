@@ -40,8 +40,7 @@ final class Inputs {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("runtimeMinutes")
-			.unknown("rating");
+			.unknown("runtimeMinutes");
 	}
 
 	/** A series with every field that needs input answered. */
@@ -52,8 +51,7 @@ final class Inputs {
 			.unknown("originalTitle")
 			.unknown("releaseDate")
 			.unknown("description")
-			.unknown("seriesStatus")
-			.unknown("rating");
+			.unknown("seriesStatus");
 	}
 
 	/** A present field with this value; null clears it. */
@@ -80,7 +78,7 @@ final class Inputs {
 				(LocalDate) values.get("releaseDate"), (String) values.get("description"),
 				(String) values.get("posterPath"), (Integer) values.get("tmdbId"),
 				(Integer) values.get("runtimeMinutes"), (SeriesStatus) values.get("seriesStatus"),
-				(Integer) values.get("rating"), (String) values.get("trailer"), (String) values.get("composer"), (Integer) values.get("tmdbComposerId"),
+				(String) values.get("trailer"), (String) values.get("composer"), (Integer) values.get("tmdbComposerId"),
 				(List<String>) values.get("director"), (List<Integer>) values.get("tmdbDirectorIds"),
 				(List<String>) values.get("creator"), (List<Integer>) values.get("tmdbCreatorIds"),
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),

@@ -10,7 +10,7 @@ import { FieldDef } from '../../models/field.model';
 import { TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, HIDDEN_FIELD, NORMAL_FIELDS, normalEntry } from '../../testing/test-entries';
-import { RATING, TRAILER } from '../../testing/test-fields';
+import { TRAILER } from '../../testing/test-fields';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, HEAT_RESULT, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { localDate } from '../../utils/dates';
 import { UNKNOWN, known } from '../../utils/field-values';
@@ -125,16 +125,15 @@ describe('AddPage', () => {
     };
 
     it('the Check step stays mounted (offstage and inert) while Preview shows; Back finds it as it was', async () => {
-      await render([...TMDB_FIELDS, RATING]);
+      await render([...TMDB_FIELDS]);
       await toPreview({ ...HEAT_PREVIEW, cast: TEST_CAST });
       const check = component(TmdbCheckComponent);
-      // own values: the title switched off and retyped, a rating, a cast role ticked
+      // own values: the title switched off and retyped, a cast role ticked
       (checkPane().querySelector('[data-row=title] [role=switch]') as HTMLButtonElement).click();
       await stable();
       const title = checkPane().querySelector('[data-row=title] input') as HTMLInputElement;
       title.value = 'Heat (1995)';
       title.dispatchEvent(new Event('input'));
-      check.setOwn('rating', known(8));
       (checkPane().querySelector('[data-row=cast] .attach input') as HTMLInputElement).click();
       await stable();
       await next();
@@ -143,7 +142,6 @@ describe('AddPage', () => {
       expect(checkPane().hasAttribute('inert')).toBe(true);
       expect(component(TmdbCheckComponent)).toBe(check);
       expect(line('title').textContent?.trim()).toBe('Heat (1995)');
-      expect(line('rating').textContent?.trim()).toBe('8');
       expect(line('cast').textContent?.trim()).toBe('1 role');
       (el().querySelector('app-add-preview button.back') as HTMLButtonElement).click();
       await stable();
@@ -158,10 +156,10 @@ describe('AddPage', () => {
       expect((checkPane().querySelector('[data-row=cast] .attach input') as HTMLInputElement).checked).toBe(true);
       expect(document.activeElement).toBe(checkPane().querySelector('.step-heading'));
       // the summary follows a change made after Back
-      check.setOwn('rating', known(6));
+      check.setOwn('title', known('Heat (Mann)'));
       await stable();
       await next();
-      expect(line('rating').textContent?.trim()).toBe('6');
+      expect(line('title').textContent?.trim()).toBe('Heat (Mann)');
       expect(document.activeElement).toBe(el().querySelector('.preview-step .step-heading'));
     });
 
@@ -361,7 +359,7 @@ describe('AddPage', () => {
     const form = () => component(EntryFormComponent);
     const row = (key: string) => el().querySelector(`[data-row=${key}]`) as HTMLElement;
     const manual = async (type: 'MOVIE' | 'SERIES', title = 'Heat') => {
-      await render([...NORMAL_FIELDS, RATING, TRAILER]);
+      await render([...NORMAL_FIELDS, TRAILER]);
       page().setType(type);
       page().setTitle(title);
       page().skipTmdb();
@@ -389,13 +387,12 @@ describe('AddPage', () => {
       expect(el().querySelector('app-entry-form app-toggle-switch')).toBeNull();
     });
 
-    it('creates a movie with an Unknown rating and no watchthrough', async () => {
+    it('creates a movie and no watchthrough', async () => {
       await manual('MOVIE');
       fillTheRest();
       await click('app-entry-form button[type=submit]');
       const create = http.expectOne('/api/entries');
       expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', status: 'WANT_TO_WATCH' });
-      expect(create.request.body.unknownFields).toContain('rating');
       create.flush(normalEntry('e1', 'Heat'));
       http.expectNone((r) => r.url.includes('/watchthroughs'));
       expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });

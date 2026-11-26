@@ -59,9 +59,10 @@ export const RUNTIME = def({
   operators: [...DATE_OPS, ...STATE_OPS],
   sortable: true,
 });
-export const RATING = def({
-  key: 'rating',
-  label: 'Rating',
+/** A hypothetical NUMBER field with a minimum and a maximum (like FAVORITE, not a real field); not in ALL_FIELDS. */
+export const COPIES = def({
+  key: 'copies',
+  label: 'Copies',
   type: 'NUMBER',
   widget: 'number',
   min: 1,

@@ -85,7 +85,7 @@ class EntryControllerTest {
 		assertThat(loaded.get("releaseDate")).isEqualTo(e.get("releaseDate"));
 		assertThat(loaded.has("description")).isFalse();
 		assertThat(jdbc.queryForList("select field_key from entry_unknown_field where entry_id = ?", String.class, id))
-			.containsExactlyInAnyOrder("originalTitle", "description", "rating");
+			.containsExactlyInAnyOrder("originalTitle", "description");
 	}
 
 	@Test
@@ -95,7 +95,7 @@ class EntryControllerTest {
 		JsonNode errors = read(r).get("errors");
 		List<String> keys = new ArrayList<>(errors.propertyNames());
 		assertThat(keys).containsExactlyInAnyOrder("status", "originalTitle", "releaseDate", "description",
-				"runtimeMinutes", "rating");
+				"runtimeMinutes");
 		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
 	}
 

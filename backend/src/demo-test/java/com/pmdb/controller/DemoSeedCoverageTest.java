@@ -49,10 +49,10 @@ class DemoSeedCoverageTest {
 
 	/** The fields that need input, per type, as field keys. */
 	static final List<String> MOVIE_FIELDS = List.of("status", "originalTitle", "releaseDate", "description",
-			"runtimeMinutes", "rating");
+			"runtimeMinutes");
 
 	static final List<String> SERIES_FIELDS = List.of("status", "originalTitle", "releaseDate", "description",
-			"seriesStatus", "rating");
+			"seriesStatus");
 
 	static final String VISIBLE_LIVE = "not e.hidden and e.deleted_at is null";
 
@@ -129,11 +129,11 @@ class DemoSeedCoverageTest {
 		rows = jdbc.query("""
 				select id, type, hidden, deleted_at is not null as trashed, tmdb_id, status as "status",
 				       original_title as "originalTitle", release_date as "releaseDate", description as "description",
-				       runtime_minutes as "runtimeMinutes", series_status as "seriesStatus", rating as "rating"
+				       runtime_minutes as "runtimeMinutes", series_status as "seriesStatus"
 				from entry""", (rs, i) -> {
 			Map<String, Object> values = new LinkedHashMap<>();
 			for (String key : List.of("status", "originalTitle", "releaseDate", "description", "runtimeMinutes",
-					"seriesStatus", "rating")) {
+					"seriesStatus")) {
 				values.put(key, rs.getObject(key));
 			}
 			UUID id = rs.getObject("id", UUID.class);
@@ -196,17 +196,12 @@ class DemoSeedCoverageTest {
 	@Test
 	void everyFieldThatNeedsInputIsKnownOnMostEntriesMissingOnThreeAndUnknownOnTwo() {
 		for (String key : List.of("status", "originalTitle", "releaseDate", "description", "runtimeMinutes",
-				"seriesStatus", "rating")) {
+				"seriesStatus")) {
 			List<Row> applicable = visibleLive().stream().filter(r -> r.needsInput().contains(key)).toList();
 			Map<String, Long> states = applicable.stream().collect(Collectors.groupingBy(r -> r.state(key), Collectors.counting()));
 			assertThat(states.getOrDefault("MISSING", 0L)).as(key + " MISSING").isGreaterThanOrEqualTo(3);
 			assertThat(states.getOrDefault("UNKNOWN", 0L)).as(key + " UNKNOWN").isGreaterThanOrEqualTo(2);
-			if (!key.equals("rating")) { // a watchlist entry has no rating yet, so "unknown" is its normal state
-				assertThat(states.getOrDefault("KNOWN", 0L)).as(key + " KNOWN").isGreaterThan(applicable.size() / 2);
-			}
-			else {
-				assertThat(states.getOrDefault("KNOWN", 0L)).as("rating KNOWN").isGreaterThanOrEqualTo(30);
-			}
+			assertThat(states.getOrDefault("KNOWN", 0L)).as(key + " KNOWN").isGreaterThan(applicable.size() / 2);
 		}
 	}
 
@@ -356,9 +351,6 @@ class DemoSeedCoverageTest {
 		assertThat(count("select count(*) from (select 1 " + live
 				+ " and e.release_date is not null group by e.release_date having count(*) >= 2) d")).as("same-day releases")
 			.isGreaterThanOrEqualTo(2);
-		assertThat(jdbc.queryForList("select distinct rating " + live + " and e.rating is not null", Integer.class))
-			.as("ratings")
-			.containsAll(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
 		assertThat(count("select min(runtime_minutes) " + live)).as("shortest runtime").isLessThan(90);
 		assertThat(count("select max(runtime_minutes) " + live)).as("longest runtime").isGreaterThan(180);
 		assertThat(count("select count(*) " + live + " and e.original_title <> e.title")).as("different original title")
@@ -582,7 +574,6 @@ class DemoSeedCoverageTest {
 		assertThat(count("select count(*) " + hidden + " and exists (select 1 from watchthrough w where w.entry_id = e.id"
 				+ " and w.status = 'IN_PROGRESS')")).as("hidden watching").isPositive();
 		assertThat(hiddenLive().stream().filter(Row::hasTask).count()).as("hidden tasks").isGreaterThanOrEqualTo(4);
-		assertThat(count("select count(*) " + hidden + " and e.rating is not null")).as("hidden ratings").isPositive();
 		assertThat(count("select count(*) " + hidden + " and exists (select 1 from entry_tag t where t.entry_id = e.id)"))
 			.as("hidden with tags")
 			.isPositive();

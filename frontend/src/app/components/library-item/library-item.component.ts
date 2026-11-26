@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Entry } from '../../models/entry.model';
@@ -25,7 +24,7 @@ let nextId = 0;
 
 /**
  * One entry of the library (plan.md → Feature 9 "Library page"), a link to its page: poster, title (one line, the full
- * title in a tooltip only when it is cut, also on keyboard focus), the item badge after it, the rating, type and year,
+ * title in a tooltip only when it is cut, also on keyboard focus), the item badge after it, type and year,
  * the status pill (Watchlist and Watching; none for Watched) and, for a series being watched, the episode and the
  * progress bar. The link's accessible name is the title; the rest is its description. Inputs only.
  */
@@ -33,7 +32,6 @@ let nextId = 0;
   selector: 'app-library-item',
   imports: [
     RouterLink,
-    MatIconModule,
     MatTooltipModule,
     ClippedTextComponent,
     ItemBadgeComponent,
@@ -61,7 +59,6 @@ export class LibraryItemComponent {
     meta: `${this.id}-meta`,
     episode: `${this.id}-episode`,
     pill: `${this.id}-pill`,
-    rating: `${this.id}-rating`,
   };
 
   protected readonly watching = computed(() => this.entry().watchthroughStatus === 'IN_PROGRESS');
@@ -70,7 +67,6 @@ export class LibraryItemComponent {
     if (this.watching()) return 'watching';
     return this.entry().status === 'WANT_TO_WATCH' ? 'watchlist' : null;
   });
-  protected readonly rating = computed(() => this.entry().rating ?? null);
   /** "Series · 2022". */
   protected readonly typeYear = computed(() => {
     const e = this.entry();
@@ -93,12 +89,11 @@ export class LibraryItemComponent {
     return p ? episodeFraction(p) : null;
   });
 
-  /** What is read after the title: type and year (and in a row the episode), the episode of a card, pill, rating. */
+  /** What is read after the title: type and year (and in a row the episode), the episode of a card, pill. */
   protected readonly describedBy = computed(() => {
     const ids = [this.ids.meta];
     if (this.view() === 'card' && this.episode()) ids.push(this.ids.episode);
     if (this.pill()) ids.push(this.ids.pill);
-    if (this.rating() !== null) ids.push(this.ids.rating);
     return ids.join(' ');
   });
 }

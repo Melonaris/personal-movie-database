@@ -9,12 +9,12 @@ import {
 } from './field-format';
 import { MISSING, UNKNOWN, known } from './field-values';
 import {
+  COPIES,
   DIRECTOR,
   DESCRIPTION,
   FAVORITE,
   LAST_WATCHED,
   POSTER,
-  RATING,
   RELEASE_DATE,
   RUNTIME,
   STATUS,
@@ -56,12 +56,12 @@ describe('formatFieldValue', () => {
 describe('parseInput / inputText', () => {
   it('turns empty input into MISSING', () => {
     expect(parseInput(DESCRIPTION, '')).toEqual(MISSING);
-    expect(parseInput(RATING, '   ')).toEqual(MISSING);
+    expect(parseInput(COPIES, '   ')).toEqual(MISSING);
   });
 
   it('converts to the field type', () => {
-    expect(parseInput(RATING, '7')).toEqual(known(7));
-    expect(parseInput(RATING, '7.5')).toEqual(known('7.5'));
+    expect(parseInput(COPIES, '7')).toEqual(known(7));
+    expect(parseInput(COPIES, '7.5')).toEqual(known('7.5'));
     expect(parseInput(FAVORITE, 'true')).toEqual(known(true));
     expect(parseInput(FAVORITE, 'false')).toEqual(known(false));
     expect(parseInput(TAGS, 'a, b ,,c')).toEqual(known(['a', 'b', 'c']));
@@ -69,19 +69,19 @@ describe('parseInput / inputText', () => {
   });
 
   it('round-trips through inputText', () => {
-    expect(inputText(RATING, known(7))).toBe('7');
+    expect(inputText(COPIES, known(7))).toBe('7');
     expect(inputText(TAGS, known(['a', 'b']))).toBe('a, b');
-    expect(inputText(RATING, UNKNOWN)).toBe('');
-    expect(inputText(RATING, MISSING)).toBe('');
+    expect(inputText(COPIES, UNKNOWN)).toBe('');
+    expect(inputText(COPIES, MISSING)).toBe('');
   });
 });
 
 describe('validateFieldValue', () => {
   it('checks min and max', () => {
-    expect(validateFieldValue(RATING, known(0))).toBe('Rating must be at least 1');
-    expect(validateFieldValue(RATING, known(11))).toBe('Rating must be at most 10');
-    expect(validateFieldValue(RATING, known(10))).toBeNull();
-    expect(validateFieldValue(RATING, known('7.5'))).toBe('Rating must be a whole number');
+    expect(validateFieldValue(COPIES, known(0))).toBe('Copies must be at least 1');
+    expect(validateFieldValue(COPIES, known(11))).toBe('Copies must be at most 10');
+    expect(validateFieldValue(COPIES, known(10))).toBeNull();
+    expect(validateFieldValue(COPIES, known('7.5'))).toBe('Copies must be a whole number');
   });
 
   it('checks dates and allowed enum values', () => {

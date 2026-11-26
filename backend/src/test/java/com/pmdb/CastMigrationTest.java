@@ -41,7 +41,7 @@ class CastMigrationTest {
 		UUID movie = UUID.randomUUID();
 		UUID series = UUID.randomUUID();
 		UUID tag = UUID.randomUUID();
-		jdbc.update("insert into entry (id, type, title, status, rating, hidden) values (?, 'MOVIE', 'Heat', 'WATCHED', 8,"
+		jdbc.update("insert into entry (id, type, title, status, hidden) values (?, 'MOVIE', 'Heat', 'WATCHED',"
 				+ " true)", movie);
 		jdbc.update("insert into entry (id, type, title) values (?, 'SERIES', 'Lost')", series);
 		jdbc.update("insert into tag (id, name) values (?, 'crime')", tag);

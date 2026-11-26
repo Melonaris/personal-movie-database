@@ -24,7 +24,7 @@ import java.util.Set;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ImportEntry(EntryType type, EntryStatus status, String title, String originalTitle,
 		LocalDate releaseDate, String description, String posterPath, Integer tmdbId, Integer runtimeMinutes,
-		SeriesStatus seriesStatus, Integer rating, String trailer, String composer, List<String> directors,
+		SeriesStatus seriesStatus, String trailer, String composer, List<String> directors,
 		List<String> creators, Instant createdAt, Object hidden,
 		List<@NotNull(message = "must not be null") @Valid ImportLabel> tags, List<@NotNull(message = "must not be null") @Valid ImportLabel> genres,
 		List<@NotNull(message = "must not be null") @Valid ImportCompany> studios,
