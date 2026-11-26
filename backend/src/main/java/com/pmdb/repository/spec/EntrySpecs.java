@@ -6,6 +6,7 @@ import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Person;
+import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryListFilter;
 import com.pmdb.model.enums.EntryStatus;
@@ -89,6 +90,24 @@ public final class EntrySpecs {
 			running.select(cb.literal(1))
 				.where(cb.equal(w.get("entry"), root), cb.equal(w.get("status"), WatchthroughStatus.IN_PROGRESS));
 			return cb.exists(running);
+		};
+	}
+
+	/**
+	 * Entries with watch history (step 23, the ranking's eligibility, plan.md → Feature 14 "Decisions"): at least one
+	 * watch event (movie) or at least one watchthrough of any status, IN_PROGRESS, FINISHED or ABANDONED (series). Two
+	 * {@code EXISTS} subqueries, so no duplicate rows. The {@code status} field plays no part. The watch rows belong to
+	 * the entry itself, so the caller's entry filter covers them.
+	 */
+	public static Specification<Entry> hasWatchHistory() {
+		return (root, query, cb) -> {
+			Subquery<Integer> events = query.subquery(Integer.class);
+			Root<WatchEvent> e = events.from(WatchEvent.class);
+			events.select(cb.literal(1)).where(cb.equal(e.get("entry"), root));
+			Subquery<Integer> passes = query.subquery(Integer.class);
+			Root<Watchthrough> w = passes.from(Watchthrough.class);
+			passes.select(cb.literal(1)).where(cb.equal(w.get("entry"), root));
+			return cb.or(cb.exists(events), cb.exists(passes));
 		};
 	}
 

@@ -7,6 +7,7 @@ import static com.pmdb.repository.spec.VisibilitySpecs.visibleTo;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.repository.spec.EntrySpecs;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -49,6 +50,21 @@ public interface EntryRepository extends JpaRepository<Entry, UUID>, JpaSpecific
 	/** All live entries the session may see that match {@code filter}, in {@code sort} order. */
 	default List<Entry> findAllLive(SessionContext ctx, Specification<Entry> filter, Sort sort) {
 		return findAll(Specification.where(visibleTo(ctx)).and(notDeleted()).and(filter), sort);
+	}
+
+	/**
+	 * The ranking's pool (step 23, plan.md → Feature 14): the entries eligible for ranking that the session may see,
+	 * i.e. live, visible ({@code VisibilitySpecs.visibleTo}, so normal mode never gets a hidden one) and with watch
+	 * history ({@link EntrySpecs#hasWatchHistory}), ranked or not, by id (a stable order for
+	 * the picking). Each carries its {@code rank_*} values.
+	 */
+	default List<Entry> findEligibleForRanking(SessionContext ctx) {
+		return findAllLive(ctx, EntrySpecs.hasWatchHistory(), Sort.by("id"));
+	}
+
+	/** How many entries {@link #findEligibleForRanking} would return (hidden ones never count in normal mode). */
+	default long countEligibleForRanking(SessionContext ctx) {
+		return countLive(ctx, EntrySpecs.hasWatchHistory());
 	}
 
 	/** One row of the title duplicate check. */

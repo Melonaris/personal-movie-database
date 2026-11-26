@@ -23,6 +23,7 @@ import com.pmdb.repository.FieldDefinitionRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.PersonRepository;
+import com.pmdb.repository.RoundEntryRepository;
 import com.pmdb.repository.SavedSearchRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.StudioRepository;
@@ -214,7 +215,8 @@ class ArchitectureTest {
 			.of(EntryRepository.class, TagRepository.class, GenreRepository.class, WatchEventRepository.class,
 					WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class,
 					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class,
-					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class)
+					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class,
+					RoundEntryRepository.class)
 			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 

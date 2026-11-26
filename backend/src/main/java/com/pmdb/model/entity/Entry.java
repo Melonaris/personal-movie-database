@@ -109,6 +109,23 @@ public class Entry {
 	private Instant updatedAt;
 
 	/**
+	 * The entry ranking (step 23, plan.md → Feature 14, {@code V11__ranking.sql}): the Glicko-1 rating, its deviation
+	 * (RD) and the number of submitted rounds the entry was part of; one shared value for both modes. <b>No
+	 * {@code @EntryField}s</b>: they create no tasks, aren't in {@code /api/fields} and are never sent to the client
+	 * (responses carry only the score computed from them). Every entry starts unranked at 1500 ± 500 with 0 rounds, and
+	 * keeps its values when it leaves the ranking (trash, last watch log removed). Changed only by the ranking service
+	 * ({@link #setRanking}).
+	 */
+	@Column(name = "rank_rating", nullable = false)
+	private double rankRating = 1500;
+
+	@Column(name = "rank_rd", nullable = false)
+	private double rankRd = 500;
+
+	@Column(name = "rank_rounds", nullable = false)
+	private int rankRounds;
+
+	/**
 	 * The start day of the IN_PROGRESS watchthrough, if the entry has one (step 17: the search's sort-only key
 	 * {@code watchStarted}, plan.md → Feature 8). Read-only; never part of a response, a field or a filter. It has no
 	 * getter: only the search's sort reads it, by its path (review R77). A {@code @Formula} is part of every select of
@@ -318,6 +335,33 @@ public class Entry {
 
 	public Instant getUpdatedAt() {
 		return updatedAt;
+	}
+
+	/** The Glicko-1 rating of the ranking (1500 for an unranked entry); never sent to the client. */
+	public double getRankRating() {
+		return rankRating;
+	}
+
+	/** The rating deviation (RD) of the ranking (500 for an unranked entry); never sent to the client. */
+	public double getRankRd() {
+		return rankRd;
+	}
+
+	/** How many submitted rounds the entry was part of (0 = unranked); never sent to the client. */
+	public int getRankRounds() {
+		return rankRounds;
+	}
+
+	/**
+	 * Only for the ranking service (a submitted round, or the import's replay): the new rating, RD and round count.
+	 */
+	public void setRanking(double rating, double rd, int rounds) {
+		if (rounds < 0) {
+			throw new IllegalArgumentException("rounds must not be negative");
+		}
+		this.rankRating = rating;
+		this.rankRd = rd;
+		this.rankRounds = rounds;
 	}
 
 	/** Marks the entry as changed, e.g. when only an unknown marker changed. */

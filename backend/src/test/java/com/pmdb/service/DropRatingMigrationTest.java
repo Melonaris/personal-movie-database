@@ -121,8 +121,8 @@ class DropRatingMigrationTest {
 	void theAppStartsOnAV9DatabaseAndTheRatingIsGoneWithItsTasks() {
 		TaskService tasks = startApp();
 
-		assertThat(jdbc.queryForObject("select version from flyway_schema_history where success"
-				+ " order by installed_rank desc limit 1", String.class)).isEqualTo("10");
+		// V10 ran (and every later migration, e.g. V11 of step 23.2)
+		assertThat(count("select count(*) from flyway_schema_history where success and version = '10'")).isEqualTo(1);
 		assertThat(count("select count(*) from information_schema.columns"
 				+ " where table_name = 'entry' and column_name = 'rating'")).isZero();
 		assertThat(count("select count(*) from information_schema.table_constraints"
