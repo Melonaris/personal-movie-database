@@ -41,19 +41,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 and 25 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
-
-## Step 24: Quick actions from the library (context menu)
-**Model:** opus, high · **Source:** [plan.md → Feature 15](plan.md#feature-15-quick-actions-from-the-library-step-24). Frontend only: no backend change and no new endpoint (so `HiddenModeLeakTest` needs no change).
-
-- **24.1 Utils:** `utils/quick-actions.ts` (the menu items per state, next episode and next season, the Update progress check and its wording) with specs. The "an episode must exist" check becomes one shared `progressMiss` in `utils/watch-format.ts`, which the entry page's `progressProblem` uses too (its specs stay green).
-- **24.2 Service:** `services/quick-actions.service.ts` (the calls of each action, its message and its Undo, existing endpoints only) with specs.
-- **24.3 Update progress dialog:** `components/progress-dialog` (season and episode inputs prefilled, the check, Cancel and Save) with specs.
-- **24.4 Library item:** the ⋮ button on rows, right-click and long-press on rows and cards (`menuRequested` output) with specs.
-- **24.5 Library page:** the Material menu, the actions, the snackbar with Undo, the reload and the focus, with specs.
-- **24.6 Finish:** docs (plan.md Feature 15, architecture.md, the future idea archived), the full frontend suites and the build check.
-
-**Done when:** every item of plan.md Feature 15 works from a row's ⋮ button, a right-click and a long-press (cards: right-click and long-press only), each action reloads the library and shows its message with Undo, no "viewed N times" / "finished" text or Watched pill shows, and the full frontend suites and the build check are green.
+The descriptions of the finished steps 1 to 10, 3R and 12 to 26 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
@@ -81,14 +69,3 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - R47 (wave 6) is replaced by step 12 (build-time variant instead of a lazy chunk).
 
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
-
-## Step 26: Entry page as hero and tabs
-**Model:** opus, high · **Source:** [plan.md → Feature 18](plan.md#feature-18-entry-page-as-hero-and-tabs-step-26). Frontend only: no backend change and no new endpoint. Built on branch `claude/entry-hero-tabs-17d23d` beside other work; never pushed.
-
-- **26.1 Hero:** `components/entry-hero/` (poster, title and badges, meta line, genre chips, clamped overview, action bar with the primary action following the state, the more menu; the full-build `entry-options` slot becomes a menu item) with specs.
-- **26.2 Tabs:** the tab strip (accessible, arrow keys, the approved look) and the page's tab selection (defaults, `?tab=` with `replaceUrl`, the Cast count, the needs-input dot); Overview, Cast and Watching panels; `detail.page.spec.ts` selectors updated.
-- **26.3 Tags:** the "+ Tag" adder with the fuzzy dropdown and the × to remove, with specs (fuzzy matching, add, remove, hidden-mode rules).
-- **26.4 Edit sheet:** `entry-form` as a side sheet (desktop) / full-screen dialog (phone).
-- **26.5 Finish:** docs (plan.md, architecture.md component list, progress.md, archive per CLAUDE.md), full frontend suites and the build check.
-
-**Done when:** every item of plan.md Feature 18 works, the old two-column layout is gone, and `npm test -- --watch=false` (both spec variants, both builds, build check) is green.

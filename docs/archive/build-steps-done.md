@@ -1,6 +1,6 @@
 # Finished build steps (archive)
 
-Moved out of [build-steps.md](../build-steps.md) on 2026-11-21: the step descriptions of steps 1 to 10, 3R and 12, all done (steps 13 to 17 added on 2026-11-22, steps 18 and 19 on 2026-11-23, later steps when they finished, step 23 on 2026-11-26). Their checklists and session notes are in [progress-archive.md](progress-archive.md). Read only when the history of a step matters.
+Moved out of [build-steps.md](../build-steps.md) on 2026-11-21: the step descriptions of steps 1 to 10, 3R and 12, all done (steps 13 to 17 added on 2026-11-22, steps 18 and 19 on 2026-11-23, later steps when they finished, step 23 on 2026-11-26, steps 24 and 26 on 2026-11-27). Their checklists and session notes are in [progress-archive.md](progress-archive.md). Read only when the history of a step matters.
 
 ## Step 1: Scaffold
 **Model:** sonnet · **Effort:** medium · **Plan sections:** Stack & repo layout, Configuration & secrets
@@ -437,6 +437,18 @@ Mainly frontend; the backend change is 18.2. Every feature and behaviour stays u
 
 **Done when:** the manual rating and its tasks are gone; the spec's checklist (section 17) holds with Feature 14's differences; test vectors pass; every new endpoint has normal-mode tests with hidden data; all tests and the build check are green; and the demo check passed.
 
+## Step 24: Quick actions from the library (context menu)
+**Model:** opus, high · **Source:** [plan.md → Feature 15](../plan.md#feature-15-quick-actions-from-the-library-step-24). Frontend only: no backend change and no new endpoint (so `HiddenModeLeakTest` needs no change).
+
+- **24.1 Utils:** `utils/quick-actions.ts` (the menu items per state, next episode and next season, the Update progress check and its wording) with specs. The "an episode must exist" check becomes one shared `progressMiss` in `utils/watch-format.ts`, which the entry page's `progressProblem` uses too (its specs stay green).
+- **24.2 Service:** `services/quick-actions.service.ts` (the calls of each action, its message and its Undo, existing endpoints only) with specs.
+- **24.3 Update progress dialog:** `components/progress-dialog` (season and episode inputs prefilled, the check, Cancel and Save) with specs.
+- **24.4 Library item:** the ⋮ button on rows, right-click and long-press on rows and cards (`menuRequested` output) with specs.
+- **24.5 Library page:** the Material menu, the actions, the snackbar with Undo, the reload and the focus, with specs.
+- **24.6 Finish:** docs (plan.md Feature 15, architecture.md, the future idea archived), the full frontend suites and the build check.
+
+**Done when:** every item of plan.md Feature 15 works from a row's ⋮ button, a right-click and a long-press (cards: right-click and long-press only), each action reloads the library and shows its message with Undo, no "viewed N times" / "finished" text or Watched pill shows, and the full frontend suites and the build check are green.
+
 ## Step 25: Genres page
 **Source:** [plan.md → Feature 16](../plan.md#feature-16-genres-page-step-25); design draft and "As built" notes in [genres-page-design.md](genres-page-design.md). Built on `claude/genres-page-design-9c0418` (2026-11-26 and 27): a design session drafted it, one opus subagent built the backend and the page, and the same session applied the user's review on screen.
 
@@ -447,3 +459,14 @@ Mainly frontend; the backend change is 18.2. Every feature and behaviour stays u
 - **25.5 Docs.**
 
 **Done when:** normal mode lists and counts only what it can see (leak test), the full build hides and shows a genre in place, both frontend builds and the demo build pass their suites and build checks, and the backend suite is green.
+
+## Step 26: Entry page as hero and tabs
+**Model:** opus, high · **Source:** [plan.md → Feature 18](../plan.md#feature-18-entry-page-as-hero-and-tabs-step-26). Frontend only: no backend change and no new endpoint. Built on branch `claude/entry-hero-tabs-17d23d` beside other work; never pushed.
+
+- **26.1 Hero:** `components/entry-hero/` (poster, title and badges, meta line, genre chips, clamped overview, action bar with the primary action following the state, the more menu; the full-build `entry-options` slot becomes a menu item) with specs.
+- **26.2 Tabs:** the tab strip (accessible, arrow keys, the approved look) and the page's tab selection (defaults, `?tab=` with `replaceUrl`, the Cast count, the needs-input dot); Overview, Cast and Watching panels; `detail.page.spec.ts` selectors updated.
+- **26.3 Tags:** the "+ Tag" adder with the fuzzy dropdown and the × to remove, with specs (fuzzy matching, add, remove, hidden-mode rules).
+- **26.4 Edit sheet:** `entry-form` as a side sheet (desktop) / full-screen dialog (phone).
+- **26.5 Finish:** docs (plan.md, architecture.md component list, progress.md, archive per CLAUDE.md), full frontend suites and the build check.
+
+**Done when:** every item of plan.md Feature 18 works, the old two-column layout is gone, and `npm test -- --watch=false` (both spec variants, both builds, build check) is green.
