@@ -10,6 +10,10 @@
   display: flex;
   flex: 0 0 auto;
   align-items: stretch;
+  // exactly as wide as the select and the button: no free room after the button, so the gap to the view switch is the
+  // row's gap alone
+  width: fit-content;
+  max-width: 100%;
 }
 
 mat-form-field {
