@@ -3,10 +3,44 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  margin-bottom: 16px;
 }
 
-.person-head h2 {
+.person-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.person-name h2 {
   margin: 0;
+}
+
+.counts {
+  color: var(--pmdb-text-secondary);
+  font-size: 14px;
+}
+
+// the Type dropdown at the row's left end (the shared dropdown pushes itself to the right by default)
+.controls {
+  display: flex;
+  margin-bottom: 12px;
+
+  app-sort-select {
+    margin-left: 0;
+  }
+}
+
+// the library's card grid
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .page-error {

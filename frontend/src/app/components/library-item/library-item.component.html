@@ -29,6 +29,9 @@
       @if (episode(); as ep) {
         <span class="episode" [id]="ids.episode">{{ ep }}</span>
       }
+      @if (note(); as text) {
+        <span class="note" [id]="ids.note">{{ text }}</span>
+      }
       @if (fraction(); as f) {
         <div class="foot">
           <app-progress-track
