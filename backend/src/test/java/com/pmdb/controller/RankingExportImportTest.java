@@ -235,7 +235,7 @@ class RankingExportImportTest {
 			.doesNotContain(hiddenRound.toString())
 			.doesNotContainIgnoringCase("hidden");
 		JsonNode normalExport = read(normalResponse);
-		assertThat(normalExport.get("version").asInt()).isEqualTo(8);
+		assertThat(normalExport.get("version").asInt()).isEqualTo(9);
 		JsonNode normalRounds = normalExport.get("rounds");
 		assertThat(normalRounds).hasSize(2);
 		assertThat(normalRounds.get(0).toString()).isEqualTo("{\"id\":\"" + earlierRound

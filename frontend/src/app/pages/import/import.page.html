@@ -33,7 +33,8 @@
     <h3>{{ filename() }}</h3>
     <p class="counts">
       {{ p.entries }} {{ p.entries === 1 ? 'entry' : 'entries' }} ({{ p.movies }} movies, {{ p.series }} series),
-      {{ p.watchEvents }} viewings, {{ p.watchthroughs }} watchthroughs.
+      {{ p.watchEvents }} viewings, {{ p.watchthroughs }}
+      watchthroughs{{ p.collections ? ', ' + p.collections + (p.collections === 1 ? ' collection' : ' collections') : '' }}.
     </p>
 
     @if (p.duplicates.length) {

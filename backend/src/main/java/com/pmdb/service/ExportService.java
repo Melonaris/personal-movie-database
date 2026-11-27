@@ -1,5 +1,6 @@
 package com.pmdb.service;
 
+import com.pmdb.model.ExportedCollection;
 import com.pmdb.model.ExportedData;
 import com.pmdb.model.ExportedEntry;
 import com.pmdb.model.ExportedRound;
@@ -7,12 +8,17 @@ import com.pmdb.model.RoundPlace;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionChild;
+import com.pmdb.model.entity.CollectionMember;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.RoundEntry;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.repository.CastRoleRepository;
+import com.pmdb.repository.CollectionChildRepository;
+import com.pmdb.repository.CollectionMemberRepository;
+import com.pmdb.repository.CollectionRepository;
 import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.model.entity.Filmmaker;
@@ -38,7 +44,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The JSON export (plan.md: Backup &amp; export): every live entry the session may see with its watch events,
  * watchthroughs, seasons, tags, genres and unknown markers. Normal mode gets no hidden entry, no hidden tag or genre
  * and nothing that was read through a hidden entry; full mode gets everything. Trashed entries are not exported.
- * Step 23.6 (file version 7): the ranking rounds, whole, of exported entries only.
+ * Step 23.6 (file version 7): the ranking rounds, whole, of exported entries only. Step 28 (file version 9): the
+ * collections that exist for the session, with their parents and live members.
  */
 @Service
 @Transactional(readOnly = true)
@@ -64,10 +71,20 @@ public class ExportService {
 
 	private final RoundEntryRepository roundEntries;
 
+	private final CollectionRepository collections;
+
+	private final CollectionChildRepository collectionLinks;
+
+	private final CollectionMemberRepository collectionMembers;
+
 	public ExportService(EntryRepository entries, LabelService labels, SeriesSeasonRepository seasons,
 			WatchEventRepository watchEvents, WatchthroughRepository watchthroughs, PersonRepository people,
 			CastRoleRepository roles, ComposerRepository composers, FilmmakerRepository filmmakers,
-			RoundEntryRepository roundEntries) {
+			RoundEntryRepository roundEntries, CollectionRepository collections,
+			CollectionChildRepository collectionLinks, CollectionMemberRepository collectionMembers) {
+		this.collections = collections;
+		this.collectionLinks = collectionLinks;
+		this.collectionMembers = collectionMembers;
 		this.roundEntries = roundEntries;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
@@ -103,7 +120,29 @@ public class ExportService {
 		// step 15: normal mode exactly the composers of the exported entries, full mode every composer (also unused);
 		// step 20: the same for the directors and creators
 		return new ExportedData(people.findAllVisible(ctx), composers.findAllVisible(ctx),
-				filmmakers.findAllVisible(ctx), exported, rounds(ctx));
+				filmmakers.findAllVisible(ctx), exported, rounds(ctx), collections(ctx));
+	}
+
+	/**
+	 * The collections of the export (step 28, plan.md → Feature 20 "Export and import"): every collection that exists
+	 * for the session, by name ignoring case, then id, with its parents (all exist too) and its live direct member
+	 * entries the session sees (all exported). So a file from the app never has an empty collection, and normal mode
+	 * gets only normal collections (a normal collection has no hidden parent, child or entry; the reads filter anyway).
+	 */
+	private List<ExportedCollection> collections(SessionContext ctx) {
+		Map<UUID, List<UUID>> parents = new LinkedHashMap<>();
+		for (CollectionChild link : collectionLinks.findAllVisible(ctx)) {
+			parents.computeIfAbsent(link.getChildId(), id -> new ArrayList<>()).add(link.getParentId());
+		}
+		Map<UUID, List<UUID>> members = new LinkedHashMap<>();
+		for (CollectionMember member : collectionMembers.findAllVisible(ctx)) {
+			members.computeIfAbsent(member.getCollectionId(), id -> new ArrayList<>()).add(member.getEntryId());
+		}
+		return collections.findAllVisible(ctx)
+			.stream()
+			.map(c -> new ExportedCollection(c, parents.getOrDefault(c.getId(), List.of()),
+					members.getOrDefault(c.getId(), List.of())))
+			.toList();
 	}
 
 	/**

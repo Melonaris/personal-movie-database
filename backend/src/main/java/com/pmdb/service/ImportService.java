@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportFile;
+import com.pmdb.model.ImportedCollection;
 import com.pmdb.model.ImportedComposer;
 import com.pmdb.model.ImportedFilmmaker;
 import com.pmdb.model.ImportPreview;
@@ -15,6 +16,9 @@ import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionChild;
+import com.pmdb.model.entity.CollectionMember;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.CompanyLabel;
@@ -26,6 +30,10 @@ import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.repository.CastRoleRepository;
+import com.pmdb.repository.CollectionChildRepository;
+import com.pmdb.repository.CollectionMemberRepository;
+import com.pmdb.repository.CollectionReachRepository;
+import com.pmdb.repository.CollectionRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
@@ -33,13 +41,18 @@ import com.pmdb.repository.WatchEventRepository;
 import com.pmdb.repository.WatchthroughRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +73,15 @@ import org.springframework.transaction.annotation.Transactional;
  * round naming an entry that isn't in the file is a 400 ({@code rounds[2].places[0].entry}); a round naming a skipped
  * entry is left out whole (rounds stay whole, spec 15.5). An older file has no rounds: its entries come in unranked.
  * <p>
- * <b>Hidden mode:</b> {@code hidden} (of an entry or a label) only counts for a full session; the service ignores it for
+ * <b>Collections</b> (step 28, file version 9; plan.md → Feature 20 "Export and import"): always created new, never
+ * matched by name, and checked with the rest of the file (all or nothing): ids required and unique, every parent a
+ * collection of the file, no loop, every entry an entry of the file, and in a full import the kept-apart rules (no link
+ * between a hidden and a not-hidden collection, no hidden entry in a not-hidden collection; a normal import makes
+ * everything not hidden, which always fits). A collection that ends up without a member (none in the file, or only
+ * skipped entries; recursively, one whose only members are such collections) is left out silently with its links, like
+ * a skipped entry. The reach table is rebuilt once afterwards, under the collections' lock.
+ * <p>
+ * <b>Hidden mode:</b> {@code hidden} (of an entry, a label or a collection) only counts for a full session; the service ignores it for
  * a normal one, so everything imported in normal mode is visible. The duplicate check only sees what the session may
  * see ({@link EntryService#similar}), so a duplicate of a hidden entry is never reported in normal mode and creating it
  * works normally.
@@ -93,10 +114,24 @@ public class ImportService {
 
 	private final RankingService ranking;
 
+	private final CollectionRepository collections;
+
+	private final CollectionChildRepository collectionLinks;
+
+	private final CollectionMemberRepository collectionMembers;
+
+	private final CollectionReachRepository collectionMaintenance;
+
 	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
 			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
 			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles,
-			ComposerService composers, FilmmakerService filmmakers, RankingService ranking) {
+			ComposerService composers, FilmmakerService filmmakers, RankingService ranking,
+			CollectionRepository collections, CollectionChildRepository collectionLinks,
+			CollectionMemberRepository collectionMembers, CollectionReachRepository collectionMaintenance) {
+		this.collections = collections;
+		this.collectionLinks = collectionLinks;
+		this.collectionMembers = collectionMembers;
+		this.collectionMaintenance = collectionMaintenance;
 		this.ranking = ranking;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
@@ -125,9 +160,13 @@ public class ImportService {
 			}
 		}
 		int movies = (int) file.stream().filter(e -> e.input().type() == EntryType.MOVIE).count();
+		// step 28: the collections the import would create (nothing skipped: every entry with an id is created)
+		Set<String> entryIds = new HashSet<>();
+		file.stream().map(ImportedEntry::id).filter(Objects::nonNull).forEach(entryIds::add);
 		return new ImportPreview(file.size(), movies, file.size() - movies,
 				file.stream().mapToInt(e -> e.watchEvents().size()).sum(),
-				file.stream().mapToInt(e -> e.watchthroughs().size()).sum(), duplicates);
+				file.stream().mapToInt(e -> e.watchthroughs().size()).sum(),
+				keptCollections(importFile.collections(), entryIds).size(), duplicates);
 	}
 
 	/**
@@ -157,6 +196,7 @@ public class ImportService {
 			}
 		}
 		ranking.storeAndReplay(ctx, placedRounds(importFile.rounds(), byFileId));
+		createCollections(importFile.collections(), byFileId);
 		return new ImportResult(imported, file.size() - imported);
 	}
 
@@ -191,6 +231,7 @@ public class ImportService {
 			}
 		}
 		validateRounds(importFile.rounds(), validateEntryIds(file, errors), errors);
+		validateCollections(ctx, importFile.collections(), entryHiddenFlags(ctx, file), errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
@@ -291,6 +332,136 @@ public class ImportService {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * The hidden flag each entry of the file with an id gets from the import (step 28): its {@code hidden} for a full
+	 * session, never for a normal one. The first entry of an id counts (a second one is an error of its own).
+	 */
+	private static Map<String, Boolean> entryHiddenFlags(SessionContext ctx, List<ImportedEntry> file) {
+		Map<String, Boolean> flags = new HashMap<>();
+		for (ImportedEntry e : file) {
+			if (e.id() != null) {
+				flags.putIfAbsent(e.id(), ctx.fullAccess() && Boolean.TRUE.equals(e.input().hidden()));
+			}
+		}
+		return flags;
+	}
+
+	/**
+	 * The file's collections (step 28, plan.md → Feature 20 "Export and import"), keyed by position
+	 * ({@code collections[2].parents[0]}): each has an id not used by another collection, a name (1 to 100 characters)
+	 * and a description of at most 2000; every parent is a collection of the file ("is not a collection of the file"),
+	 * every entry an entry of the file by its id ("is not an entry of the file"; a skipped one included: it is in the
+	 * file). In a full import a parent of the other flag is the kept-apart refusal ({@link CollectionService#MIXED}), and
+	 * a hidden entry in a collection that is not hidden {@link CollectionService#HIDDEN_ENTRY}; a normal import makes
+	 * everything not hidden, so neither can happen. A parent link that would close a loop (the collection already
+	 * reaches the parent through the file's links before it, in file order; itself included) is
+	 * {@link CollectionService#LOOP}; the mixed answer wins over the loop's (as in {@code CollectionService}). A parent
+	 * or entry named twice counts once.
+	 */
+	private static void validateCollections(SessionContext ctx, List<ImportedCollection> list,
+			Map<String, Boolean> entryHidden, Map<String, String> errors) {
+		Map<String, ImportedCollection> byId = new HashMap<>();
+		for (int i = 0; i < list.size(); i++) {
+			ImportedCollection c = list.get(i);
+			String prefix = "collections[" + i + "]";
+			if (c == null) {
+				errors.put(prefix, "must not be null");
+				continue;
+			}
+			if (c.id() == null || c.id().isBlank()) {
+				errors.put(prefix + ".id", "is required");
+			}
+			else if (byId.putIfAbsent(c.id(), c) != null) {
+				errors.put(prefix + ".id", "is used by another collection of the file");
+			}
+			Map<String, String> own = new LinkedHashMap<>();
+			CollectionService.name(c.name(), own);
+			CollectionService.description(c.description(), own);
+			own.forEach((key, message) -> errors.put(prefix + "." + key, message));
+		}
+		// the file's links so far (parent id -> child ids), for the loop check in file order
+		Map<String, Set<String>> children = new HashMap<>();
+		for (int i = 0; i < list.size(); i++) {
+			ImportedCollection c = list.get(i);
+			if (c == null) {
+				continue;
+			}
+			String prefix = "collections[" + i + "]";
+			// only the collection that owns its id takes part in the graph (a second one with that id is an error)
+			boolean owner = c.id() != null && byId.get(c.id()) == c;
+			for (int j = 0; j < c.parents().size(); j++) {
+				String parentId = c.parents().get(j);
+				String at = prefix + ".parents[" + j + "]";
+				ImportedCollection parent = parentId == null ? null : byId.get(parentId);
+				if (parent == null) {
+					errors.put(at, "is not a collection of the file");
+				}
+				else if (ctx.fullAccess() && parent.hidden() != c.hidden()) {
+					errors.put(at, CollectionService.MIXED);
+				}
+				else if (owner && !children.getOrDefault(parentId, Set.of()).contains(c.id())) {
+					if (reaches(children, c.id(), parentId)) {
+						errors.put(at, CollectionService.LOOP);
+					}
+					else {
+						children.computeIfAbsent(parentId, id -> new HashSet<>()).add(c.id());
+					}
+				}
+			}
+			for (int j = 0; j < c.entries().size(); j++) {
+				String entryId = c.entries().get(j);
+				String at = prefix + ".entries[" + j + "]";
+				if (entryId == null || !entryHidden.containsKey(entryId)) {
+					errors.put(at, "is not an entry of the file");
+				}
+				else if (ctx.fullAccess() && entryHidden.get(entryId) && !c.hidden()) {
+					errors.put(at, CollectionService.HIDDEN_ENTRY);
+				}
+			}
+		}
+	}
+
+	/** Whether {@code from} reaches {@code to} through the links in {@code children} (itself included). */
+	private static boolean reaches(Map<String, Set<String>> children, String from, String to) {
+		Deque<String> todo = new ArrayDeque<>(List.of(from));
+		Set<String> seen = new HashSet<>();
+		while (!todo.isEmpty()) {
+			String next = todo.pop();
+			if (next.equals(to)) {
+				return true;
+			}
+			if (seen.add(next)) {
+				todo.addAll(children.getOrDefault(next, Set.of()));
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The ids of the file's collections the import creates (step 28): those with a member, that is one of
+	 * {@code createdEntryIds} directly or a sub-collection that has one (so every parent of a kept collection is kept
+	 * too). A collection without any (none in the file, or only skipped entries; recursively, one whose only members are
+	 * such collections) is left out with its links. The collections were validated before.
+	 */
+	private static Set<String> keptCollections(List<ImportedCollection> list, Set<String> createdEntryIds) {
+		Map<String, ImportedCollection> byId = new HashMap<>();
+		list.forEach(c -> byId.putIfAbsent(c.id(), c));
+		Set<String> kept = new HashSet<>();
+		Deque<String> todo = new ArrayDeque<>();
+		for (ImportedCollection c : byId.values()) {
+			if (c.entries().stream().anyMatch(createdEntryIds::contains)) {
+				todo.push(c.id());
+			}
+		}
+		while (!todo.isEmpty()) {
+			String id = todo.pop();
+			if (kept.add(id)) {
+				todo.addAll(byId.get(id).parents());
+			}
+		}
+		return kept;
 	}
 
 	private Map<String, String> validate(SessionContext ctx, ImportedEntry e, Set<String> actorIds) {
@@ -557,6 +728,43 @@ public class ImportService {
 			}
 		}
 		return entry;
+	}
+
+	/**
+	 * Creates the file's collections that have a member among the created entries (step 28, {@link #keptCollections}),
+	 * in file order, as new collections, with their links to the other created ones and their created member entries,
+	 * each once; then rebuilds the reach table once. Under the collections' lock, like every collection write. The
+	 * collections were validated before, so every link joins two collections of the same flag (in a normal import none
+	 * is hidden) and a not-hidden collection gets no hidden entry.
+	 */
+	private void createCollections(List<ImportedCollection> list, Map<String, Entry> byFileId) {
+		Set<String> kept = keptCollections(list, byFileId.keySet());
+		if (kept.isEmpty()) {
+			return;
+		}
+		collectionMaintenance.lock();
+		Map<String, ImportedCollection> fileCollections = new LinkedHashMap<>();
+		Map<String, EntryCollection> created = new HashMap<>();
+		for (ImportedCollection c : list) {
+			if (kept.contains(c.id()) && !created.containsKey(c.id())) {
+				Map<String, String> checked = new HashMap<>();
+				fileCollections.put(c.id(), c);
+				created.put(c.id(), collections.save(new EntryCollection(CollectionService.name(c.name(), checked),
+						CollectionService.description(c.description(), checked), c.hidden())));
+			}
+		}
+		for (ImportedCollection c : fileCollections.values()) {
+			EntryCollection child = created.get(c.id());
+			for (String parentId : new LinkedHashSet<>(c.parents())) {
+				collectionLinks.save(CollectionChild.between(created.get(parentId), child));
+			}
+			Set<UUID> members = new LinkedHashSet<>();
+			c.entries().stream().filter(byFileId::containsKey).forEach(id -> members.add(byFileId.get(id).getId()));
+			for (UUID entryId : members) {
+				collectionMembers.save(new CollectionMember(child.getId(), entryId));
+			}
+		}
+		collectionMaintenance.rebuild();
 	}
 
 	private static List<Filmmaker> distinct(List<String> refs, Map<String, Filmmaker> fileFilmmakers) {

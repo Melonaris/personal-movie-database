@@ -41,6 +41,22 @@ public interface CollectionMemberRepository
 		return findAll(live, BY_ENTRY_TITLE).stream().map(CollectionMember::getEntryId).toList();
 	}
 
+	/**
+	 * Every membership of a live entry the session sees ({@link VisibilitySpecs#ownerVisibleTo}) in a collection that
+	 * exists for the session ({@link VisibilitySpecs#collectionExists}), by the entry's title: the export's members
+	 * (step 28, file version 9; every such entry is exported).
+	 */
+	default List<CollectionMember> findAllVisible(SessionContext ctx) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		Specification<CollectionMember> visible = (root, query, cb) -> {
+			Join<CollectionMember, Entry> entry = root.join("entry");
+			Join<CollectionMember, EntryCollection> collection = root.join("collection");
+			return cb.and(cb.isNull(entry.get("deletedAt")), VisibilitySpecs.ownerVisibleTo(ctx, entry, cb),
+					VisibilitySpecs.collectionExists(ctx, collection, query, cb));
+		};
+		return findAll(visible, BY_ENTRY_TITLE);
+	}
+
 	/** Whether {@code entry} is a direct member of {@code collection} (both got through a {@code ctx} method). */
 	default boolean linked(SessionContext ctx, EntryCollection collection, Entry entry) {
 		Objects.requireNonNull(ctx, "SessionContext is required");

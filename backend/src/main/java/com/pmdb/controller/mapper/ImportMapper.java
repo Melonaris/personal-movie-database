@@ -2,6 +2,7 @@ package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.export.ExportResponse;
+import com.pmdb.controller.dto.export.ImportCollection;
 import com.pmdb.controller.dto.export.ImportCompany;
 import com.pmdb.controller.dto.export.ImportEntry;
 import com.pmdb.controller.dto.export.ImportLabel;
@@ -14,6 +15,7 @@ import com.pmdb.controller.dto.export.ImportWatchthrough;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.ImportFile;
+import com.pmdb.model.ImportedCollection;
 import com.pmdb.model.ImportedComposer;
 import com.pmdb.model.ImportedFilmmaker;
 import com.pmdb.model.ImportPreview;
@@ -54,7 +56,8 @@ public abstract class ImportMapper {
 	/**
 	 * The file's actors and entries, in order (their positions are what the errors, the preview's duplicates and
 	 * {@code skip} refer to). An actor's {@code hidden} is only read for a full session; every malformed one of the
-	 * file is reported together, keyed by its position (e.g. {@code people[1].hidden}, {@code entries[0].tags[0].hidden}).
+	 * file is reported together, keyed by its position (e.g. {@code people[1].hidden}, {@code entries[0].tags[0].hidden},
+	 * step 28: {@code collections[2].hidden}).
 	 */
 	public ImportFile toImported(SessionContext ctx, ImportRequest request) {
 		checkVersion(request);
@@ -71,7 +74,6 @@ public abstract class ImportMapper {
 		for (int i = 0; i < request.entries().size(); i++) {
 			entries.add(toImported(ctx, "entries[" + i + "]", request.entries().get(i), errors));
 		}
-		throwIfAny(errors);
 		List<ImportedComposer> composers = request.composers() == null ? List.of()
 				: request.composers()
 					.stream()
@@ -85,13 +87,24 @@ public abstract class ImportMapper {
 		// step 23.6: the rounds as they are (the service checks them); none in an older file
 		List<ImportedRound> rounds = request.rounds() == null ? List.of()
 				: request.rounds().stream().map(ImportMapper::toRound).toList();
-		return new ImportFile(people, composers, filmmakers, entries, rounds);
+		// step 28: the collections, hidden only for a full session (a malformed flag keyed collections[i].hidden)
+		List<ImportedCollection> collections = new ArrayList<>();
+		List<ImportCollection> fileCollections = request.collections() == null ? List.of() : request.collections();
+		for (int i = 0; i < fileCollections.size(); i++) {
+			ImportCollection c = fileCollections.get(i);
+			collections.add(c == null ? null
+					: new ImportedCollection(c.id(), c.name(), c.description(),
+							full && Boolean.TRUE.equals(hiddenAt("collections[" + i + "]", c.hidden(), errors)),
+							c.parents(), c.entries()));
+		}
+		throwIfAny(errors);
+		return new ImportFile(people, composers, filmmakers, entries, rounds, collections);
 	}
 
 	/** The preview in the session's shape: the duplicates carry no {@code hidden} property in normal mode. */
 	public ImportPreviewResponse toResponse(SessionContext ctx, ImportPreview preview) {
 		return new ImportPreviewResponse(preview.entries(), preview.movies(), preview.series(), preview.watchEvents(),
-				preview.watchthroughs(),
+				preview.watchthroughs(), preview.collections(),
 				preview.duplicates()
 					.stream()
 					.map(d -> new ImportPreviewResponse.Duplicate(d.index(), d.title(),

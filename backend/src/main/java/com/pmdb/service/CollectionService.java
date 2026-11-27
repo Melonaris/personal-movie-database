@@ -502,8 +502,8 @@ public class CollectionService {
 		return collections.summarize(ctx, List.of(collection)).getFirst();
 	}
 
-	/** The name trimmed, 1 to 100 characters. */
-	private static String name(String raw, Map<String, String> errors) {
+	/** The name trimmed, 1 to 100 characters (errors keyed {@code name}; also the import's check). */
+	static String name(String raw, Map<String, String> errors) {
 		String name = raw == null ? "" : raw.strip();
 		if (name.isEmpty()) {
 			errors.put("name", "is required");
@@ -514,8 +514,11 @@ public class CollectionService {
 		return name;
 	}
 
-	/** The description trimmed, blank = none, at most 2000 characters. */
-	private static String description(String raw, Map<String, String> errors) {
+	/**
+	 * The description trimmed, blank = none, at most 2000 characters (errors keyed {@code description}; also the
+	 * import's check).
+	 */
+	static String description(String raw, Map<String, String> errors) {
 		String description = raw == null ? null : raw.strip();
 		if (description != null && description.isEmpty()) {
 			return null;

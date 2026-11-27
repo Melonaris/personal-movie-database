@@ -16,6 +16,8 @@ export interface ExportFile {
   entries: unknown[];
   /** The ranking rounds of a version 7 file (step 23.6); they name the entries by their `id`. */
   rounds?: unknown[];
+  /** The collections of a version 9 file (step 28); they name each other and the entries by their `id`. */
+  collections?: unknown[];
 }
 
 /** The entry of the file at `index` and the existing entries it resembles (same TMDB id or similar title). */
@@ -32,6 +34,8 @@ export interface ImportPreview {
   series: number;
   watchEvents: number;
   watchthroughs: number;
+  /** How many collections the import creates (step 28; those left without a member are not counted). */
+  collections: number;
   duplicates: ImportDuplicate[];
 }
 

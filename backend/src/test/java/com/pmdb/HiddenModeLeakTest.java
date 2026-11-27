@@ -2016,6 +2016,46 @@ class HiddenModeLeakTest {
 	}
 
 	/**
+	 * Step 28 (plan.md → Feature 20 "Export and import"; checklist: "the JSON export only contains visible entries"):
+	 * normal mode exports only the collections that exist for it (normal ones with a live visible entry within), with
+	 * their parents and live visible members; no hidden collection, no link to one and no hidden member, not even the
+	 * visible movie's memberships in hidden collections. A collection whose only entry is in the trash is in neither
+	 * export. Full mode exports the hidden tree with its link and members.
+	 */
+	@Test
+	void theNormalModeExportHasNoHiddenCollectionLinkOrMember() throws Exception {
+		MockHttpServletResponse r = api.get(normal, "/api/export");
+		assertNoTrace("export", r);
+		String json = r.getContentAsString();
+		for (UUID absent : absentCollections()) {
+			assertThat(json).doesNotContain(absent.toString());
+		}
+		assertThat(json).doesNotContain(hiddenMovie.toString(), hiddenSeries.toString(), visibleTrashed.toString());
+		JsonNode exported = read(r).get("collections");
+		assertThat(exported.findValuesAsString("id")).containsExactly(phase.toString(), saga.toString(),
+				shared.toString());
+		for (JsonNode c : exported) {
+			assertThat(c.has("hidden")).isFalse();
+			assertThat(c.get("entries").toString()).isEqualTo("[\"" + visibleMovie + "\"]");
+			String parents = c.get("id").asString().equals(saga.toString()) ? "null" : "[\"" + saga + "\"]";
+			assertThat(String.valueOf(c.get("parents"))).as(c.get("name").asString()).isEqualTo(parents);
+		}
+
+		JsonNode fullCollections = read(api.get(full, "/api/export")).get("collections");
+		assertThat(fullCollections.findValuesAsString("id")).containsExactlyInAnyOrder(phase.toString(),
+				saga.toString(), shared.toString(), hiddenTop.toString(), hiddenChild.toString(), hiddenLeaf.toString());
+		for (JsonNode c : fullCollections) {
+			if (c.get("id").asString().equals(hiddenTop.toString())) {
+				assertThat(c.get("hidden").asBoolean()).isTrue();
+				assertThat(c.get("entries").toString()).contains(visibleMovie.toString(), hiddenMovie.toString());
+			}
+			if (c.get("id").asString().equals(hiddenChild.toString())) {
+				assertThat(c.get("parents").toString()).isEqualTo("[\"" + hiddenTop + "\"]");
+			}
+		}
+	}
+
+	/**
 	 * Normal mode's score, certainty and likely range per entry that has a score, from its search sorted by score (best
 	 * first; every entry without a score comes after the scored ones).
 	 */
