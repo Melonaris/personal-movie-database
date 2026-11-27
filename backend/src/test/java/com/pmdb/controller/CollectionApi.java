@@ -83,6 +83,51 @@ public class CollectionApi {
 		return api.send(session, HttpMethod.DELETE, "/api/collections/" + parent + "/children/" + child, null);
 	}
 
+	public MockHttpServletResponse delete(Cookie session, UUID id) throws Exception {
+		return api.send(session, HttpMethod.DELETE, "/api/collections/" + id, null);
+	}
+
+	public MockHttpServletResponse addEntry(Cookie session, UUID collection, UUID entry) throws Exception {
+		return api.send(session, HttpMethod.PUT, "/api/collections/" + collection + "/entries/" + entry, null);
+	}
+
+	public MockHttpServletResponse removeEntry(Cookie session, UUID collection, UUID entry) throws Exception {
+		return api.send(session, HttpMethod.DELETE, "/api/collections/" + collection + "/entries/" + entry, null);
+	}
+
+	/** {@code POST .../entries} with {@code {"entryIds": [...]}} (a null list sends {@code {}}). */
+	public MockHttpServletResponse addEntries(Cookie session, UUID collection, List<?> entryIds) throws Exception {
+		Body body = body();
+		if (entryIds != null) {
+			body.with("entryIds", entryIds);
+		}
+		return api.send(session, HttpMethod.POST, "/api/collections/" + collection + "/entries", body.json());
+	}
+
+	/** {@code GET .../entries} with an optional query string ({@code "type=MOVIE&size=2"}). */
+	public MockHttpServletResponse entries(Cookie session, UUID collection, String query) throws Exception {
+		return api.get(session, "/api/collections/" + collection + "/entries" + (query.isEmpty() ? "" : "?" + query));
+	}
+
+	/** The titles of {@code GET .../entries}' page (must answer 200). */
+	public List<String> entryTitles(Cookie session, UUID collection, String query) throws Exception {
+		List<String> titles = new ArrayList<>();
+		EntryApi.ok(entries(session, collection, query)).get("items").forEach(i -> titles.add(i.get("title").asString()));
+		return titles;
+	}
+
+	/** {@code GET /api/entries/{id}/collections}. */
+	public MockHttpServletResponse ofEntry(Cookie session, UUID entry) throws Exception {
+		return api.get(session, "/api/entries/" + entry + "/collections");
+	}
+
+	/** The names of an entry's collections (must answer 200). */
+	public List<String> namesOfEntry(Cookie session, UUID entry) throws Exception {
+		List<String> names = new ArrayList<>();
+		EntryApi.ok(ofEntry(session, entry)).forEach(c -> names.add(c.get("name").asString()));
+		return names;
+	}
+
 	public MockHttpServletResponse get(Cookie session, UUID id) throws Exception {
 		return api.get(session, "/api/collections/" + id);
 	}

@@ -2,6 +2,7 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionMember;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
@@ -79,6 +80,22 @@ public final class EntrySpecs {
 			case WATCHED -> Specification.where(hasStatus(EntryStatus.WATCHED));
 			case STATUS_NEEDS_INPUT -> Specification.where(statusIsMissing());
 			case WATCHING -> currentlyWatching();
+		};
+	}
+
+	/**
+	 * Direct members of the collection {@code collectionId} (step 28, the collection page's entry list; EXISTS a
+	 * {@code collection_entry} row, so no duplicate rows). No session needed: the membership belongs to the entry, which
+	 * the caller filters, and the caller checked that the collection exists for the session.
+	 */
+	public static Specification<Entry> inCollection(UUID collectionId) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<CollectionMember> member = sq.from(CollectionMember.class);
+			sq.select(cb.literal(1))
+				.where(cb.equal(member.get("collectionId"), collectionId),
+						cb.equal(member.get("entryId"), root.get("id")));
+			return cb.exists(sq);
 		};
 	}
 

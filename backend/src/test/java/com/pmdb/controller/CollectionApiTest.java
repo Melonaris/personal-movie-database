@@ -7,6 +7,7 @@ import static com.pmdb.controller.CollectionApi.strings;
 import static com.pmdb.controller.EntryApi.movie;
 import static com.pmdb.controller.EntryApi.ok;
 import static com.pmdb.controller.EntryApi.read;
+import static com.pmdb.controller.EntryApi.series;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
@@ -15,6 +16,7 @@ import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +37,10 @@ import tools.jackson.databind.JsonNode;
 /**
  * Collections end to end (step 28, plan.md → Feature 20): the list and one collection's page, create with the first
  * members, the edit of the own fields and parents, the child links, loops, the top level and the rescue, the removal
- * rule for a parent left empty, counts and collage, validation, and the full response. The entry members, delete and
- * the entry list come with step 28.3; the normal-mode leak cases are in HiddenModeLeakTest.
+ * rule for a parent left empty, counts and collage, validation, and the full response; since step 28.3 the entry
+ * members (one, bulk, removing), delete, the removal rule after a permanent delete and Empty trash, trash and restore,
+ * the entry list, an entry's collections and {@code collectionIds} on the entry create. The normal-mode leak cases are
+ * in HiddenModeLeakTest.
  */
 @Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
 @SpringBootTest
@@ -454,6 +458,289 @@ class CollectionApiTest {
 
 		assertThat(api.post(normal, "/api/trash/" + zodiac + "/restore").getStatus()).isEqualTo(200);
 		assertThat(collections.listed(normal, only).get("entryCount").asInt()).isEqualTo(1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Member entries (step 28.3)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void entriesArePutInOneByOneOrInBulkAndAddingTwiceChangesNothing() throws Exception {
+		UUID marvel = collections.createId(normal, named("Marvel", heat));
+		assertThat(collections.addEntry(normal, marvel, alien).getStatus()).isEqualTo(204);
+		assertThat(collections.addEntry(normal, marvel, alien).getStatus()).isEqualTo(204);
+		assertThat(collections.addEntries(normal, marvel, List.of(dune, heat, dune)).getStatus()).isEqualTo(204);
+		assertThat(collections.listed(normal, marvel).get("entryCount").asInt()).isEqualTo(3);
+		assertThat(jdbc.queryForObject("select count(*) from collection_entry where collection_id = ?", Integer.class,
+				marvel)).isEqualTo(3);
+		// updated_at changes only on the collection's own fields, never on members
+		Timestamp before = updatedAt(marvel);
+		assertThat(collections.addEntry(normal, marvel, zodiac).getStatus()).isEqualTo(204);
+		assertThat(updatedAt(marvel)).isEqualTo(before);
+
+		// the bulk add checks its list: none, too many, ids the session can't use; nothing is added then
+		UUID trashed = api.createId(normal, movie("Trashed"));
+		assertThat(api.delete(normal, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+		UUID other = collections.createId(normal, named("Other", heat));
+		assertThat(errors(collections.addEntries(normal, other, List.of()))).containsEntry("entryIds",
+				"add at least one entry");
+		assertThat(errors(collections.addEntries(normal, other, null))).containsEntry("entryIds",
+				"add at least one entry");
+		assertThat(errors(collections.addEntries(normal, other, Collections.nCopies(201, alien))))
+			.containsEntry("entryIds", "must have at most 200 entries");
+		assertThat(errors(collections.addEntries(normal, other,
+				Arrays.asList(alien, UUID.randomUUID(), trashed, null))))
+			.containsExactlyInAnyOrderEntriesOf(Map.of("entryIds[1]", "is not an entry", "entryIds[2]",
+					"is not an entry", "entryIds[3]", "is not an entry"));
+		assertThat(collections.listed(normal, other).get("entryCount").asInt()).isEqualTo(1);
+
+		// unknown collections and entries in the path are a bare 404
+		UUID unknown = UUID.randomUUID();
+		for (MockHttpServletResponse r : List.of(collections.addEntry(normal, unknown, alien),
+				collections.addEntry(normal, marvel, unknown), collections.addEntry(normal, marvel, trashed),
+				collections.removeEntry(normal, unknown, alien), collections.removeEntry(normal, marvel, unknown),
+				collections.addEntries(normal, unknown, List.of(alien)))) {
+			assertThat(r.getStatus()).isEqualTo(404);
+			assertThat(r.getContentAsString()).isEmpty();
+		}
+	}
+
+	@Test
+	void removingAnEntryIsIdempotentAndTheLastOneDeletesTheCollectionUpward() throws Exception {
+		UUID phase = collections.createId(normal, named("Phase One", heat, alien));
+		UUID saga = collections.createId(normal, named("Saga").children(phase));
+		UUID shelf = collections.createId(normal, named("Shelf", zodiac).children(saga));
+
+		assertThat(collections.removeEntry(normal, phase, alien).getStatus()).isEqualTo(204);
+		assertThat(collections.removeEntry(normal, phase, alien).getStatus()).isEqualTo(204);
+		assertThat(collections.removeEntry(normal, phase, dune).getStatus()).isEqualTo(204);
+		assertThat(collections.listed(normal, phase).get("entryCount").asInt()).isEqualTo(1);
+
+		// Heat was Phase One's last member: it goes, Saga (only Phase One) with it; Shelf keeps Zodiac
+		assertThat(collections.removeEntry(normal, phase, heat).getStatus()).isEqualTo(204);
+		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?)", Integer.class, phase,
+				saga)).isZero();
+		assertThat(collections.names(normal)).containsExactly("Shelf");
+		assertThat(collections.listed(normal, shelf).get("memberCount").asInt()).isEqualTo(1);
+		assertThat(api.entry(normal, heat).getStatus()).isEqualTo(200);
+		assertTopLevelInvariant();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Delete (step 28.3)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void deletingACollectionKeepsItsEntriesAndMovesItsOnlyChildrenToTheTopLevel() throws Exception {
+		UUID kept = collections.createId(normal, named("Kept", dune));
+		UUID moved = collections.createId(normal, named("Moved", zodiac));
+		UUID marvel = collections.createId(normal, named("Marvel", heat).children(kept, moved));
+		UUID elsewhere = collections.createId(normal, named("Elsewhere", alien).children(kept));
+		UUID wrapper = collections.createId(normal, named("Wrapper").children(marvel));
+		UUID shelf = collections.createId(normal, named("Shelf", alien).children(marvel));
+
+		MockHttpServletResponse deleted = collections.delete(normal, marvel);
+		assertThat(deleted.getStatus()).isEqualTo(204);
+		assertThat(deleted.getContentAsString()).isEmpty();
+		assertThat(collections.get(normal, marvel).getStatus()).isEqualTo(404);
+		assertThat(collections.delete(normal, marvel).getStatus()).isEqualTo(404);
+		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, marvel)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from collection_child where parent_id = ? or child_id = ?",
+				Integer.class, marvel, marvel)).isZero();
+
+		// entries stay; Kept stays in Elsewhere, Moved goes to the top level; Wrapper held only Marvel, Shelf keeps Alien
+		assertThat(api.entry(normal, heat).getStatus()).isEqualTo(200);
+		JsonNode keptView = collections.listed(normal, kept);
+		assertThat(keptView.get("topLevel").asBoolean()).isFalse();
+		assertThat(ids(keptView.get("parentIds"))).containsExactly(elsewhere.toString());
+		assertThat(collections.listed(normal, moved).get("topLevel").asBoolean()).isTrue();
+		assertThat(collections.get(normal, wrapper).getStatus()).isEqualTo(404);
+		assertThat(collections.listed(normal, shelf).get("memberCount").asInt()).isEqualTo(1);
+		assertThat(collections.names(normal)).containsExactly("Elsewhere", "Kept", "Moved", "Shelf");
+		assertThat(collections.delete(normal, UUID.randomUUID()).getStatus()).isEqualTo(404);
+		assertTopLevelInvariant();
+	}
+
+	@Test
+	void aFullModeDeleteIsAlwaysAHardDeleteAndANormalOneWithHiddenContentStripsAndHides() throws Exception {
+		UUID secret = api.createId(full, movie("Secret").with("hidden", true));
+		UUID hiddenChild = collections.createId(full, named("Hidden child", heat).with("hidden", true));
+		UUID visibleChild = collections.createId(normal, named("Visible child", dune));
+		UUID mixed = collections.createId(full, named("Mixed", heat, secret).children(hiddenChild, visibleChild));
+		UUID twin = collections.createId(full, named("Twin", heat, secret).children(hiddenChild, visibleChild));
+
+		// full mode: gone with everything
+		assertThat(collections.delete(full, twin).getStatus()).isEqualTo(204);
+		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, twin)).isZero();
+
+		// normal mode: Mixed keeps only its hidden part, hidden; the visible child moves to the top level
+		assertThat(collections.delete(normal, mixed).getStatus()).isEqualTo(204);
+		assertThat(collections.get(normal, mixed).getStatus()).isEqualTo(404);
+		JsonNode mixedFull = collections.listed(full, mixed);
+		assertThat(mixedFull.get("hidden").asBoolean()).isTrue();
+		assertThat(mixedFull.get("entryCount").asInt()).isEqualTo(1);
+		assertThat(mixedFull.get("childCount").asInt()).isEqualTo(1);
+		assertThat(ok(collections.get(full, mixed)).get("children").findValuesAsString("name"))
+			.containsExactly("Hidden child");
+		assertThat(collections.listed(full, visibleChild).get("topLevel").asBoolean()).isTrue();
+		assertThat(collections.listed(full, visibleChild).get("parentIds")).isEmpty();
+		assertThat(collections.names(normal)).containsExactly("Visible child");
+		assertTopLevelInvariant();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Trash and the removal rule after a permanent delete (step 28.3)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void trashAndRestoreKeepTheMemberships() throws Exception {
+		UUID marvel = collections.createId(normal, named("Marvel", heat, alien));
+		assertThat(api.delete(normal, "/api/entries/" + heat).getStatus()).isEqualTo(204);
+		assertThat(collections.entryTitles(normal, marvel, "")).containsExactly("Alien");
+		assertThat(collections.listed(normal, marvel).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from collection_entry where collection_id = ?", Integer.class,
+				marvel)).isEqualTo(2);
+		assertThat(api.post(normal, "/api/trash/" + heat + "/restore").getStatus()).isEqualTo(200);
+		assertThat(collections.entryTitles(normal, marvel, "")).containsExactly("Alien", "Heat");
+		assertThat(collections.namesOfEntry(normal, heat)).containsExactly("Marvel");
+	}
+
+	@Test
+	void aPermanentDeleteAppliesTheRemovalRuleUpward() throws Exception {
+		UUID only = collections.createId(normal, named("Only Heat", heat));
+		UUID outer = collections.createId(normal, named("Outer").children(only));
+		UUID withOthers = collections.createId(normal, named("With others", heat, alien));
+		UUID allTrashed = collections.createId(normal, named("All trashed", heat, zodiac));
+		assertThat(api.delete(normal, "/api/entries/" + heat).getStatus()).isEqualTo(204);
+		assertThat(api.delete(normal, "/api/entries/" + zodiac).getStatus()).isEqualTo(204);
+
+		assertThat(api.delete(normal, "/api/trash/" + heat).getStatus()).isEqualTo(204);
+
+		// Only Heat and Outer are gone; With others keeps Alien; All trashed is gone, and the restore of Zodiac brings
+		// it back without the collection
+		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?, ?)", Integer.class, only,
+				outer, allTrashed)).isZero();
+		assertThat(collections.names(normal)).containsExactly("With others");
+		assertThat(collections.listed(normal, withOthers).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(api.post(normal, "/api/trash/" + zodiac + "/restore").getStatus()).isEqualTo(200);
+		assertThat(collections.namesOfEntry(normal, zodiac)).isEmpty();
+		assertThat(api.delete(normal, "/api/trash/" + heat).getStatus()).isEqualTo(404);
+		assertTopLevelInvariant();
+	}
+
+	@Test
+	void emptyingTheTrashAppliesTheRemovalRule() throws Exception {
+		UUID gone = collections.createId(normal, named("Gone", heat, zodiac));
+		UUID stays = collections.createId(normal, named("Stays", heat, alien));
+		UUID untouched = collections.createId(normal, named("Untouched", dune));
+		assertThat(api.delete(normal, "/api/entries/" + heat).getStatus()).isEqualTo(204);
+		assertThat(api.delete(normal, "/api/entries/" + zodiac).getStatus()).isEqualTo(204);
+
+		assertThat(api.delete(normal, "/api/trash").getStatus()).isEqualTo(204);
+
+		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, gone)).isZero();
+		assertThat(collections.names(normal)).containsExactly("Stays", "Untouched");
+		assertThat(collections.listed(normal, stays).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(collections.listed(normal, untouched).get("entryCount").asInt()).isEqualTo(1);
+		assertTopLevelInvariant();
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// The entry list and an entry's collections (step 28.3)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void theEntryListPagesTheLiveDirectEntriesByTitleWithTheTypeFilter() throws Exception {
+		UUID lost = api.createId(normal, series("Lost"));
+		UUID trashed = api.createId(normal, movie("Brazil"));
+		UUID child = collections.createId(normal, named("Child", zodiac));
+		UUID marvel = collections.createId(normal, named("Marvel", heat, alien, dune, lost, trashed).children(child));
+		assertThat(api.delete(normal, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+
+		JsonNode page = ok(collections.entries(normal, marvel, ""));
+		assertThat(page.get("total").asLong()).isEqualTo(4);
+		assertThat(page.get("size").asInt()).isEqualTo(25);
+		assertThat(page.get("page").asInt()).isZero();
+		// by title ignoring case; the sub-collection's entries and the trashed one are not in it
+		assertThat(collections.entryTitles(normal, marvel, "")).containsExactly("Alien", "dune", "Heat", "Lost");
+		assertThat(collections.entryTitles(normal, marvel, "type=MOVIE")).containsExactly("Alien", "dune", "Heat");
+		assertThat(collections.entryTitles(normal, marvel, "type=SERIES")).containsExactly("Lost");
+		assertThat(collections.entryTitles(normal, marvel, "size=2&page=1")).containsExactly("Heat", "Lost");
+		assertThat(ok(collections.entries(normal, marvel, "size=1000")).get("size").asInt()).isEqualTo(200);
+		assertThat(ok(collections.entries(normal, marvel, "size=0")).get("size").asInt()).isEqualTo(1);
+		// the items are the library's entry responses
+		JsonNode first = page.get("items").get(0);
+		assertThat(first.get("id").asString()).isEqualTo(alien.toString());
+		assertThat(first.get("type").asString()).isEqualTo("MOVIE");
+		assertThat(first.has("hidden")).isFalse();
+		assertThat(ok(collections.entries(full, marvel, "")).get("items").get(0).has("hidden")).isTrue();
+
+		assertThat(collections.entries(normal, UUID.randomUUID(), "").getStatus()).isEqualTo(404);
+		assertThat(collections.entries(normal, marvel, "type=BOOK").getStatus()).isEqualTo(400);
+	}
+
+	@Test
+	void anEntrysCollectionsAreTheDirectOnesByName() throws Exception {
+		UUID inner = collections.createId(normal, named("inner", heat));
+		collections.createId(normal, named("Outer", heat).children(inner));
+		collections.createId(normal, named("Middle", alien).children(inner));
+		JsonNode tab = ok(collections.ofEntry(normal, heat));
+		assertThat(tab.findValuesAsString("name")).containsExactly("inner", "Outer");
+		assertThat(tab.get(0).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(tab.get(0).has("hidden")).isFalse();
+		assertThat(ok(collections.ofEntry(full, heat)).get(0).has("hidden")).isTrue();
+		assertThat(collections.namesOfEntry(normal, dune)).isEmpty();
+
+		// a trashed or unknown entry is a bare 404
+		assertThat(api.delete(normal, "/api/entries/" + heat).getStatus()).isEqualTo(204);
+		assertThat(collections.ofEntry(normal, heat).getStatus()).isEqualTo(404);
+		assertThat(collections.ofEntry(normal, UUID.randomUUID()).getStatus()).isEqualTo(404);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// collectionIds on the entry create (step 28.3)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void collectionIdsOnCreatePutTheNewEntryIntoThemInOneTransaction() throws Exception {
+		UUID marvel = collections.createId(normal, named("Marvel", heat));
+		UUID phase = collections.createId(normal, named("Phase One", alien).parents(marvel));
+		MockHttpServletResponse created = api.create(normal,
+				movie("Thor").with("collectionIds", List.of(phase.toString(), marvel.toString(), phase.toString())));
+		assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+		UUID thor = UUID.fromString(read(created).get("id").asString());
+		assertThat(read(created).has("collectionIds")).isFalse();
+		assertThat(collections.namesOfEntry(normal, thor)).containsExactly("Marvel", "Phase One");
+		assertThat(collections.listed(normal, marvel).get("entryCount").asInt()).isEqualTo(2);
+		// an empty list is fine
+		assertThat(api.create(normal, movie("Loki").with("collectionIds", List.of())).getStatus()).isEqualTo(201);
+
+		// an id the session can't use is collectionIds[n], beside the other errors, and nothing is created
+		UUID trashedOnly = collections.createId(normal, named("Trashed only", zodiac));
+		assertThat(api.delete(normal, "/api/entries/" + zodiac).getStatus()).isEqualTo(204);
+		int entriesBefore = jdbc.queryForObject("select count(*) from entry", Integer.class);
+		Map<String, String> bad = errors(api.create(normal, movie("Bad").known("status", "WANT_TO_WATCH")
+			.with("lastWatchedOn", "2024-01-01")
+			.with("collectionIds",
+					Arrays.asList(marvel.toString(), UUID.randomUUID().toString(), trashedOnly.toString(), null))));
+		assertThat(bad).containsEntry("collectionIds[1]", "is not a collection")
+			.containsEntry("collectionIds[2]", "is not a collection")
+			.containsEntry("collectionIds[3]", "is not a collection")
+			.containsKey("lastWatchedOn")
+			.doesNotContainKey("collectionIds[0]");
+		assertThat(errors(api.create(normal, movie("Bad").with("collectionIds", List.of(UUID.randomUUID().toString())))))
+			.containsOnlyKeys("collectionIds[0]");
+		assertThat(errors(api.create(normal, movie("Bad").with("collectionIds", Collections.nCopies(21,
+				marvel.toString()))))).containsEntry("collectionIds", "must have at most 20 collections");
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isEqualTo(entriesBefore);
+		assertThat(collections.listed(normal, marvel).get("entryCount").asInt()).isEqualTo(2);
+		// a mistyped id is a 400 of the property
+		assertThat(errors(api.create(normal, movie("Bad").with("collectionIds", List.of("x")))))
+			.containsKey("collectionIds");
+		// the update ignores it
+		assertThat(api.update(normal, thor, EntryApi.body().with("collectionIds", List.of(marvel.toString())))
+			.getStatus()).isEqualTo(200);
+		assertThat(collections.namesOfEntry(normal, thor)).containsExactly("Marvel", "Phase One");
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

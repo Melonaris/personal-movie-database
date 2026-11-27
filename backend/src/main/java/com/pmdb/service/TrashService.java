@@ -27,12 +27,18 @@ public class TrashService {
 
 	private final EntryService entryService;
 
-	public TrashService(EntryRepository entries, EntryService entryService) {
+	private final CollectionService collections;
+
+	public TrashService(EntryRepository entries, EntryService entryService, CollectionService collections) {
 		this.entries = entries;
 		this.entryService = entryService;
+		this.collections = collections;
 	}
 
-	/** Soft delete: the entry moves to the trash and disappears from lists, search, tasks and counts. */
+	/**
+	 * Soft delete: the entry moves to the trash and disappears from lists, search, tasks and counts. It keeps its
+	 * collection memberships (step 28), like its tags; a restore brings them back.
+	 */
 	public void moveToTrash(SessionContext ctx, UUID id) {
 		entryService.load(ctx, id).setDeletedAt(Instant.now());
 	}
@@ -52,16 +58,24 @@ public class TrashService {
 		return entryService.withStates(ctx, entry);
 	}
 
-	/** Deletes an entry in the trash for good, with everything attached to it. */
+	/**
+	 * Deletes an entry in the trash for good, with everything attached to it; a collection it leaves without a member
+	 * the session sees is deleted by the removal rule (step 28, plan.md → Feature 20).
+	 */
 	public void deletePermanently(SessionContext ctx, UUID id) {
-		if (!entries.deletePermanently(ctx, id)) {
-			throw new NotFoundException();
-		}
+		collections.deleteFromTrash(ctx, id, () -> {
+			if (!entries.deletePermanently(ctx, id)) {
+				throw new NotFoundException();
+			}
+		});
 	}
 
-	/** Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. */
+	/**
+	 * Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. Collections
+	 * left without a member the session sees go by the removal rule.
+	 */
 	public void empty(SessionContext ctx) {
-		entries.emptyTrash(ctx);
+		collections.deleteFromTrash(ctx, null, () -> entries.emptyTrash(ctx));
 	}
 
 }

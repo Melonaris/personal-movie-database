@@ -41,6 +41,18 @@ public interface CollectionMemberRepository
 		return findAll(live, BY_ENTRY_TITLE).stream().map(CollectionMember::getEntryId).toList();
 	}
 
+	/** Whether {@code entry} is a direct member of {@code collection} (both got through a {@code ctx} method). */
+	default boolean linked(SessionContext ctx, EntryCollection collection, Entry entry) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		return existsById(new CollectionMember.Key(collection.getId(), entry.getId()));
+	}
+
+	/** Removes {@code entry} from {@code collection} if it is a member (both got through a {@code ctx} method). */
+	default void unlink(SessionContext ctx, EntryCollection collection, Entry entry) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		findById(new CollectionMember.Key(collection.getId(), entry.getId())).ifPresent(this::delete);
+	}
+
 	/**
 	 * The strip of a normal-mode delete: removes the memberships of {@code collection} (got through a {@code ctx}
 	 * method) whose entry the session sees, live or in the trash; the hidden members stay (plan.md → Feature 20,

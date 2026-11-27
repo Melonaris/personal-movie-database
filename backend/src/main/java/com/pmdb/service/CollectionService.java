@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -69,6 +70,9 @@ public class CollectionService {
 	static final int MAX_PARENTS = 50;
 
 	static final int MAX_MEMBERS = 200;
+
+	/** {@code collectionIds} on an entry create (plan.md → Feature 20, "Endpoints"). */
+	static final int MAX_ENTRY_COLLECTIONS = 20;
 
 	static final String LOOP = "would put the collection inside itself";
 
@@ -259,6 +263,139 @@ public class CollectionService {
 		settle(ctx, List.of(parent), List.of(child));
 	}
 
+	/**
+	 * Deletes the collection (it must exist for the session, else a bare 404) by the delete rules (plan.md → Feature
+	 * 20, "Deleting"): a hard delete, or in normal mode with hidden content the strip and hide. Its entries stay in the
+	 * library, its sub-collections in their other parents or at the top level; a parent it leaves without a member the
+	 * session sees goes by the removal rule, upward.
+	 */
+	public void delete(SessionContext ctx, UUID id) {
+		maintenance.lock();
+		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
+		settle(ctx, deleteByRules(ctx, collection), List.of());
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Member entries
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Puts the entry into the collection: both must exist for the session (a live entry it sees, hidden ones only in
+	 * full mode), else a bare 404. An entry that is already in it changes nothing.
+	 */
+	public void addEntry(SessionContext ctx, UUID id, UUID entryId) {
+		maintenance.lock();
+		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
+		Entry entry = entries.findLive(ctx, entryId).orElseThrow(NotFoundException::new);
+		if (!members.linked(ctx, collection, entry)) {
+			members.save(new CollectionMember(collection.getId(), entry.getId()));
+		}
+	}
+
+	/**
+	 * Puts several entries into the collection (it must exist for the session, else a bare 404): 1 to 200 live entries
+	 * the session sees; an id it can't use is 400 {@code entryIds[n]} "is not an entry" and nothing is added. Entries
+	 * already in it, and the same id twice, change nothing.
+	 */
+	public void addEntries(SessionContext ctx, UUID id, List<UUID> entryIds) {
+		maintenance.lock();
+		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
+		Map<String, String> errors = new LinkedHashMap<>();
+		if (isEmpty(entryIds)) {
+			errors.put("entryIds", "add at least one entry");
+		}
+		List<Indexed<Entry>> found = resolve("entryIds", entryIds, MAX_MEMBERS, "entries",
+				entryId -> entries.findLive(ctx, entryId), NOT_AN_ENTRY, errors);
+		if (!errors.isEmpty()) {
+			throw new FieldValidationException(errors);
+		}
+		for (Indexed<Entry> entry : found) {
+			if (!members.linked(ctx, collection, entry.value())) {
+				members.save(new CollectionMember(collection.getId(), entry.value().getId()));
+			}
+		}
+	}
+
+	/**
+	 * Takes the entry out of the collection: both must exist for the session, else a bare 404; an entry that is not in
+	 * it changes nothing. The collection is deleted by the removal rule when it is left without a member the session
+	 * sees (in normal mode with hidden content left: the strip and hide), and so on upward.
+	 */
+	public void removeEntry(SessionContext ctx, UUID id, UUID entryId) {
+		maintenance.lock();
+		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
+		Entry entry = entries.findLive(ctx, entryId).orElseThrow(NotFoundException::new);
+		if (!members.linked(ctx, collection, entry)) {
+			return;
+		}
+		members.unlink(ctx, collection, entry);
+		settle(ctx, List.of(collection), List.of());
+	}
+
+	/**
+	 * The collections that exist for the session and directly hold the entry, by name (the entry page's Collections
+	 * tab): the entry must be a live entry the session sees, else a bare 404. Empty alike for no collections and only
+	 * ones the session can't see.
+	 */
+	@Transactional(readOnly = true)
+	public List<CollectionInfo> ofEntry(SessionContext ctx, UUID entryId) {
+		entries.findLive(ctx, entryId).orElseThrow(NotFoundException::new);
+		return collections.summarize(ctx, collections.collectionsOfEntry(ctx, entryId));
+	}
+
+	/**
+	 * Checks that the collection exists for the session (before {@code EntryService} pages its entries like the
+	 * library), else a bare 404.
+	 */
+	@Transactional(readOnly = true)
+	public void requireExisting(SessionContext ctx, UUID id) {
+		collections.find(ctx, id).orElseThrow(NotFoundException::new);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// For the entry services: collectionIds on create, permanent deletes
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * The new entry's {@code collectionIds} (create only, at most 20), resolved before the entry is written: an id the
+	 * session can't use (unknown, or not existing for it) is {@code collectionIds[n]} "is not a collection" in
+	 * {@code errors}, beside the entry's other field errors. Takes the collections' lock when there are any, so they
+	 * can't go away before {@link #addNewEntry} links them in the same transaction.
+	 */
+	public List<EntryCollection> resolveForNewEntry(SessionContext ctx, List<UUID> collectionIds,
+			Map<String, String> errors) {
+		if (isEmpty(collectionIds)) {
+			return List.of();
+		}
+		maintenance.lock();
+		return resolve("collectionIds", collectionIds, MAX_ENTRY_COLLECTIONS, "collections",
+				cid -> collections.find(ctx, cid), NOT_A_COLLECTION, errors)
+			.stream()
+			.map(Indexed::value)
+			.toList();
+	}
+
+	/** Links the just-saved {@code entry} into the collections {@link #resolveForNewEntry} returned. */
+	public void addNewEntry(SessionContext ctx, Entry entry, List<EntryCollection> into) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		for (EntryCollection collection : into) {
+			members.save(new CollectionMember(collection.getId(), entry.getId()));
+		}
+	}
+
+	/**
+	 * Runs a permanent delete of entries in the trash ({@code delete}: the entry {@code entryId}, or with null Empty
+	 * trash) and then applies the removal rule to the collections the session can reach that held one of them (their
+	 * memberships go with the entries by the cascade): a collection left without a member the session sees is deleted
+	 * by the delete rules, upward. Moving to the trash and restoring keep memberships and are not removals.
+	 */
+	public void deleteFromTrash(SessionContext ctx, UUID entryId, Runnable delete) {
+		maintenance.lock();
+		List<EntryCollection> held = collections.reachableHoldersOfTrashed(ctx, entryId);
+		delete.run();
+		settle(ctx, held, List.of());
+	}
+
 	// -----------------------------------------------------------------------------------------------------------------
 	// After every write
 	// -----------------------------------------------------------------------------------------------------------------
@@ -303,7 +440,7 @@ public class CollectionService {
 			if (deleted.contains(collection.getId()) || collections.find(ctx, collection.getId()).isPresent()) {
 				continue;
 			}
-			check.addAll(delete(ctx, collection));
+			check.addAll(deleteByRules(ctx, collection));
 			deleted.add(collection.getId());
 		}
 	}
@@ -317,7 +454,7 @@ public class CollectionService {
 	 * and to the parents the session can reach are removed and it is hidden; the hidden members, the links to hidden children and to invisible
 	 * parents stay, so normal mode sees exactly a delete. The rescue runs for its children that existed for the session.
 	 */
-	private List<EntryCollection> delete(SessionContext ctx, EntryCollection collection) {
+	private List<EntryCollection> deleteByRules(SessionContext ctx, EntryCollection collection) {
 		List<EntryCollection> parents = collections.reachableParentsOf(ctx, collection.getId());
 		List<EntryCollection> children = collections.childrenOf(ctx, collection.getId());
 		if (collections.hasContentHiddenFrom(ctx, collection)) {

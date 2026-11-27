@@ -64,6 +64,21 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	}
 
 	/**
+	 * <b>For the removal rule only:</b> the collections the session can reach ({@code VisibilitySpecs.collectionReachable})
+	 * that directly hold an entry in the trash the session sees: {@code entryId}, or any when it is null. Read before a
+	 * permanent delete or Empty trash takes those memberships away (by the cascade), so the removal rule can check them
+	 * afterwards; a collection normal mode can't reach is never one of them, so normal mode never deletes it. Never
+	 * returned to a client; only {@code CollectionService} calls it (ArchitectureTest, {@code LINK_ONLY_CALLERS}).
+	 */
+	default List<EntryCollection> reachableHoldersOfTrashed(SessionContext ctx, UUID entryId) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		Specification<EntryCollection> reachable = (root, query, cb) -> VisibilitySpecs.collectionReachable(ctx, root,
+				query, cb);
+		return findAll(Specification.where(reachable).and(CollectionSpecs.holdsTrashedEntry(ctx, entryId)),
+				CollectionSpecs.BY_NAME);
+	}
+
+	/**
 	 * The collections that exist for the session and directly hold the entry, when it is a live entry the session sees
 	 * (the entry page's Collections tab); none for a trashed entry or, in normal mode, a hidden one.
 	 */

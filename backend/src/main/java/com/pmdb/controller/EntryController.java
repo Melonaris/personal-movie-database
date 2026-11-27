@@ -81,7 +81,8 @@ public class EntryController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public EntryView create(SessionContext ctx, @Valid @RequestBody EntryRequest request) {
-		return mapper.toView(ctx, entries.create(ctx, mapper.toInput(ctx, request), request.getLastWatchedOn()));
+		return mapper.toView(ctx, entries.create(ctx, mapper.toInput(ctx, request), request.getLastWatchedOn(),
+				request.getCollectionIds()));
 	}
 
 	@PatchMapping("/{id}")

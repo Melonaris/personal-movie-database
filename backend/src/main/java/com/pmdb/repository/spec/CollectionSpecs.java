@@ -68,6 +68,25 @@ public final class CollectionSpecs {
 	}
 
 	/**
+	 * The collection directly holds an entry in the trash that the session may see
+	 * ({@link VisibilitySpecs#ownerVisibleTo}): the entry {@code entryId}, or any such entry when it is null. Only for the
+	 * removal rule after a permanent delete or Empty trash ({@code CollectionRepository.reachableHoldersOfTrashed});
+	 * never a filter of what a session sees.
+	 */
+	public static Specification<EntryCollection> holdsTrashedEntry(SessionContext ctx, UUID entryId) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<CollectionMember> member = sq.from(CollectionMember.class);
+			Join<CollectionMember, Entry> entry = member.join("entry");
+			sq.select(cb.literal(1))
+				.where(cb.equal(member.get("collectionId"), root.get("id")),
+						entryId == null ? cb.conjunction() : cb.equal(entry.get("id"), entryId),
+						cb.isNotNull(entry.get("deletedAt")), VisibilitySpecs.ownerVisibleTo(ctx, entry, cb));
+			return cb.exists(sq);
+		};
+	}
+
+	/**
 	 * The collection reaches {@code descendantId} through child links, itself included (a {@code collection_reach} row,
 	 * on the full graph: hidden collections on the way count). Only for the loop check
 	 * ({@code CollectionRepository.reaches}); never a filter of what a session sees.

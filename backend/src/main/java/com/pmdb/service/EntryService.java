@@ -15,6 +15,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
@@ -81,11 +82,14 @@ public class EntryService {
 
 	private final RankingService ranking;
 
+	private final CollectionService collections;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
 			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
 			ComposerService composers, FilmmakerService filmmakers, WatchthroughRepository watchthroughs,
-			WatchEventRepository watchEvents, RankingService ranking) {
+			WatchEventRepository watchEvents, RankingService ranking, CollectionService collections) {
 		this.ranking = ranking;
+		this.collections = collections;
 		this.watchEvents = watchEvents;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
@@ -113,6 +117,22 @@ public class EntryService {
 		Page<Entry> page = entries.findLive(ctx, filter,
 				PageRequest.of(query.page(), query.size(), EntrySorts.of(query.sort())));
 		return withStates(ctx, page);
+	}
+
+	/**
+	 * One page of a collection's entries (step 28, plan.md → Feature 20, "Endpoints"): its live direct members the
+	 * session sees, movies or series only with {@code type}, by title ignoring case, then id; 25 per page by default, 1
+	 * to 200. A collection that doesn't exist for the session is a bare 404.
+	 */
+	@Transactional(readOnly = true)
+	public Page<EntryWithStates> listInCollection(SessionContext ctx, UUID collectionId, EntryType type, int page,
+			int size) {
+		collections.requireExisting(ctx, collectionId);
+		Specification<Entry> filter = Specification.where(EntrySpecs.ofType(type))
+			.and(EntrySpecs.inCollection(collectionId));
+		Page<Entry> found = entries.findLive(ctx, filter, PageRequest.of(Math.max(0, page),
+				Math.clamp(size, 1, EntryListQuery.MAX_SIZE), EntrySorts.BY_TITLE));
+		return withStates(ctx, found);
 	}
 
 	/**
@@ -173,6 +193,17 @@ public class EntryService {
 	 * event for a movie, one FINISHED watchthrough ending that day (no start date, no progress) for a series.
 	 */
 	public EntryWithStates create(SessionContext ctx, EntryInput input, LocalDate lastWatchedOn) {
+		return create(ctx, input, lastWatchedOn, List.of());
+	}
+
+	/**
+	 * Creates an entry like {@link #create(SessionContext, EntryInput, LocalDate)} and puts it into the collections
+	 * {@code collectionIds} (step 28, plan.md → Feature 20; create only, at most 20) in the same transaction: an id the
+	 * session can't use is 400 {@code collectionIds[n]} "is not a collection" with the other field errors, and nothing
+	 * is written.
+	 */
+	public EntryWithStates create(SessionContext ctx, EntryInput input, LocalDate lastWatchedOn,
+			List<UUID> collectionIds) {
 		boolean full = ctx.fullAccess();
 		if (input.type() == null) {
 			throw new FieldValidationException("type", "Type is required");
@@ -188,6 +219,7 @@ public class EntryService {
 		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
 		Optional<ComposerPick> composer = composers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
 		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
+		List<EntryCollection> into = collections.resolveForNewEntry(ctx, collectionIds, errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
@@ -207,6 +239,7 @@ public class EntryService {
 		entries.save(entry);
 		applySeasons(ctx, entry, input);
 		cast.attach(ctx, entry, roles);
+		collections.addNewEntry(ctx, entry, into);
 		if (lastWatchedOn != null) {
 			logLastWatched(entry, lastWatchedOn);
 		}

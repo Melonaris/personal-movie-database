@@ -358,7 +358,8 @@ class ArchitectureTest {
 			"StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
 			"NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
 			"CollectionRepository.reaches", Set.of("com.pmdb.service.CollectionService"),
-			"CollectionRepository.reachableParentsOf", Set.of("com.pmdb.service.CollectionService"));
+			"CollectionRepository.reachableParentsOf", Set.of("com.pmdb.service.CollectionService"),
+			"CollectionRepository.reachableHoldersOfTrashed", Set.of("com.pmdb.service.CollectionService"));
 
 	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = onlyCalledFrom(LINK_ONLY_CALLERS,
 			"call the link-only repository methods only from the services that link");

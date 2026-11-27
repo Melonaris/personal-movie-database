@@ -52,6 +52,8 @@ import java.util.UUID;
  * <li>{@code lastWatchedOn}: create only, with the status {@code WATCHED}: when the title was last watched; the new
  * entry gets one watch event (movie) or one FINISHED watchthrough ending that day (series). Not a field; ignored on
  * update.</li>
+ * <li>{@code collectionIds} (step 28): create only, the collections the new entry joins (at most 20; one the session
+ * can't use is 400 {@code collectionIds[n]} "is not a collection"). Not a field; ignored on update.</li>
  * <li>{@code unknownFields}: field keys to mark as deliberately unknown</li>
  * <li>{@code hidden}: full mode only. Kept as the raw JSON value and only interpreted for a full session (see the
  * entry mapper): a typed {@code Boolean} would turn {@code "hidden":"x"} into a 400 in normal mode and so reveal the
@@ -144,6 +146,9 @@ public class EntryRequest {
 	private List<@NotNull(message = "must only contain role ids") UUID> removeCast;
 
 	private LocalDate lastWatchedOn;
+
+	/** step 28: create only, the collections the new entry joins (the service checks them) */
+	private List<UUID> collectionIds;
 
 	private Set<@NotBlank(message = "must only contain field keys") String> unknownFields;
 
@@ -417,6 +422,18 @@ public class EntryRequest {
 	/** Not a field (no field key in {@link #getPresentFields()}): create only, see the class comment. */
 	public void setLastWatchedOn(LocalDate lastWatchedOn) {
 		this.lastWatchedOn = lastWatchedOn;
+	}
+
+	public List<UUID> getCollectionIds() {
+		return collectionIds;
+	}
+
+	/**
+	 * Not a field (no field key in {@link #getPresentFields()}): create only, the ids of the collections the new entry
+	 * joins in the create's transaction (step 28); ignored on update.
+	 */
+	public void setCollectionIds(List<UUID> collectionIds) {
+		this.collectionIds = collectionIds;
 	}
 
 	public Set<String> getUnknownFields() {
