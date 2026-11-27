@@ -23,9 +23,34 @@ dd {
   }
 }
 // Overview: the facts as two columns (label, value), then the label rows.
-.overview .fields {
+// One grid for facts and label rows (subgrid), so the studio, network and tag chips start in the facts' value column.
+.overview {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
   max-width: 720px;
+  box-sizing: content-box;
+}
+.overview .fields,
+.overview .labels,
+.overview .label-group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.overview .fields {
   margin: 0 0 8px;
+}
+.overview .label-group {
+  align-items: center;
+}
+.overview .label-group > :not(.label-title) {
+  grid-column: 2;
+  min-width: 0;
+}
+.overview .label-group > .label-title {
+  grid-column: 1;
+  color: var(--pmdb-text-muted);
 }
 
 // The edit sheet (step 26): the title and the close button on top, the form below, scrolling within the full-height
@@ -49,6 +74,12 @@ app-entry-form {
 .needs-input {
   color: var(--mat-sys-tertiary);
   font-style: italic;
+}
+.label-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .label-group {
   display: flex;

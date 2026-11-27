@@ -57,6 +57,7 @@
           <!-- step 26: the tags, each opening the library filtered by it, with a × to remove it, then the tag adder -->
           <div class="label-group tags">
             <span class="label-title">Tags</span>
+            <div class="label-values">
             @if (e.tags.length) {
               <mat-chip-set>
                 @for (l of e.tags; track l.id) {
@@ -76,6 +77,7 @@
               </mat-chip-set>
             }
             <app-tag-adder [tags]="allTags.list()" [taken]="e.tags" (opened)="loadAllTags()" (added)="addTag($event)" />
+            </div>
           </div>
         </div>
       </section>
