@@ -62,7 +62,10 @@
 </form>
 
 @if (state().panel) {
+  <!-- grows and fades in on open, collapses on close (the classes are styled in the panel's own stylesheet) -->
   <app-advanced-panel
+    animate.enter="panel-enter"
+    animate.leave="panel-leave"
     [(query)]="query"
     [fields]="searchableFields()"
     [saved]="saved()"
@@ -80,7 +83,7 @@
 <div class="toolbar">
   <div class="filters">
     @if (!state().panel) {
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="type-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="type-field" animate.enter="filter-enter">
         <mat-label>Type</mat-label>
         <!-- "ALL" stands for no type: a null option value would show nothing in the field -->
         <mat-select class="type-select" [value]="state().type ?? 'ALL'" (selectionChange)="setType($event.value === 'ALL' ? null : $event.value)">
@@ -89,7 +92,7 @@
           <mat-option value="SERIES">Series</mat-option>
         </mat-select>
       </mat-form-field>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="status-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="status-field" animate.enter="filter-enter">
         <mat-label>Status</mat-label>
         <mat-select class="status-select" aria-label="Quick filter" [value]="state().filter" (selectionChange)="setFilter($event.value)">
           @for (f of quickFilters(); track f.value) {
@@ -99,7 +102,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
+      <app-list-options animate.enter="filter-enter" [fields]="fields()" (changed)="setOptions($event)" />
     }
   </div>
   <div class="view">

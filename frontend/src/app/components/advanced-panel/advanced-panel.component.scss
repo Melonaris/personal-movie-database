@@ -1,7 +1,6 @@
 :host {
   display: block;
-}
-.advanced-panel {
+  // the space below the panel is on the host, so it grows and collapses with it (see the keyframes below)
   margin-bottom: 12px;
 }
 .builder {
@@ -10,4 +9,52 @@
 .incomplete-count {
   margin: 0 12px 8px;
   color: var(--mat-sys-tertiary);
+}
+
+// Opening and closing (animate.enter / animate.leave on the host in the library page): the height grows from 0 (a
+// one-row grid going from 0fr to 1fr, so no fixed height is needed) while the panel fades and drops in from above;
+// closing runs the same backwards, a little quicker (its own keyframes: the same name in reverse would not restart the
+// animation). The clip is only on while it moves, so focus rings stay whole afterwards. Under reduced motion the
+// tokens make both instant.
+:host(.panel-enter),
+:host(.panel-leave) {
+  display: grid;
+  overflow: hidden;
+  .advanced-panel {
+    min-height: 0;
+  }
+}
+:host(.panel-enter) {
+  animation: panel-open var(--pmdb-motion-slow) var(--pmdb-ease-out);
+}
+:host(.panel-leave) {
+  animation: panel-close var(--pmdb-motion-base) ease forwards;
+}
+@keyframes panel-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+    opacity: 0;
+    transform: var(--pmdb-move-panel);
+  }
+  to {
+    grid-template-rows: 1fr;
+    margin-bottom: 12px;
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes panel-close {
+  from {
+    grid-template-rows: 1fr;
+    margin-bottom: 12px;
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+    opacity: 0;
+    transform: var(--pmdb-move-panel);
+  }
 }
