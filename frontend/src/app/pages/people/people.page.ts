@@ -18,6 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { catchError, EMPTY, map, Observable, Subject, switchMap } from 'rxjs';
@@ -111,6 +112,7 @@ interface Load {
     MatInputModule,
     MatMenuModule,
     MatPaginatorModule,
+    MatSelectModule,
     PeopleListOptionsComponent,
     PersonItemComponent,
     PersonMenuOptionsComponent,
@@ -134,7 +136,7 @@ export class PeoplePage {
   readonly state = signal<PeopleState>(DEFAULT_PEOPLE_STATE);
   /** The list options' own URL parameters in effect. */
   readonly extra = signal<Readonly<Record<string, string>>>({});
-  protected readonly sortOptions: SegmentedOption<PeopleSort>[] = PEOPLE_SORTS;
+  protected readonly sortOptions: { value: PeopleSort; label: string }[] = PEOPLE_SORTS;
   protected readonly viewOptions: SegmentedOption<LibraryView>[] = PEOPLE_VIEWS;
   protected readonly pageSizes = PEOPLE_PAGE_SIZES;
   protected readonly maxText = MAX_NAME_TEXT;

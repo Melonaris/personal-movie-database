@@ -14,7 +14,7 @@ export type PeopleSort = 'name' | 'entries';
 
 /** The sort control's options in their order. */
 export const PEOPLE_SORTS: { value: PeopleSort; label: string }[] = [
-  { value: 'name', label: 'Name' },
+  { value: 'name', label: 'By name' },
   { value: 'entries', label: 'Most entries' },
 ];
 
