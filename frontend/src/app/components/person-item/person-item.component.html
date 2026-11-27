@@ -16,7 +16,7 @@
     <a
       class="person-link"
       [routerLink]="['/people', p.id]"
-      [attr.aria-labelledby]="ids.name + ' ' + ids.count"
+      [attr.aria-labelledby]="cardLabelledBy()"
       [matTooltip]="p.name"
       [matTooltipDisabled]="!cut()"
       (keydown)="onKeydown($event)"
@@ -25,7 +25,11 @@
         @if (picture(); as url) {
           <img class="picture" [src]="url" alt="" referrerpolicy="no-referrer" loading="lazy" (error)="failed()" />
         } @else {
-          <span class="stand-in"><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">person</mat-icon></span>
+          <span class="stand-in"
+            ><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+              unknown() ? 'hide_image' : 'person'
+            }}</mat-icon></span
+          >
         }
         <span class="badge" aria-hidden="true">{{ i.entryCount }}</span>
       </span>
@@ -34,6 +38,9 @@
           ><app-clipped-text class="title" [text]="p.name" [highlight]="highlight()" (cut)="cut.set($event)" /><app-person-mark
             [item]="i"
         /></span>
+        @if (unknown()) {
+          <span class="unknown" [id]="ids.unknown">Picture left empty</span>
+        }
         <span class="count" [id]="ids.count">{{ countText() }}</span>
       </span>
     </a>
@@ -60,7 +67,11 @@
             (error)="failed()"
           />
         } @else {
-          <span class="stand-in"><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">person</mat-icon></span>
+          <span class="stand-in"
+            ><mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+              unknown() ? 'hide_image' : 'person'
+            }}</mat-icon></span
+          >
         }
       </span>
       <span class="body">
@@ -70,6 +81,9 @@
         /></span>
         @if (latest(); as text) {
           <span class="latest" [id]="ids.latest">{{ text }}</span>
+        }
+        @if (unknown()) {
+          <span class="unknown" [id]="ids.unknown">Picture left empty</span>
         }
       </span>
       <span class="count" [id]="ids.count"><span class="number">{{ i.entryCount }}</span> {{ countUnit() }}</span>

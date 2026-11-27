@@ -1,0 +1,67 @@
+<section class="actor-tasks">
+  <h3 class="heading">
+    <button
+      type="button"
+      class="toggle"
+      [attr.aria-expanded]="expanded()"
+      [attr.aria-controls]="listId"
+      (click)="toggle()"
+    >
+      <mat-icon class="chevron" [class.open]="expanded()" fontSet="material-symbols-outlined" aria-hidden="true"
+        >chevron_right</mat-icon
+      >
+      <span class="label">Actors without a picture</span>
+      <span class="count">{{ total() }}</span>
+    </button>
+  </h3>
+  <div class="content" [id]="listId" [class.collapsed]="!expanded()">
+    <ul class="actor-list">
+      @for (t of tasks(); track t.person.id) {
+        <li class="actor-row" [attr.data-id]="t.person.id">
+          <span class="stand-in" aria-hidden="true"
+            ><mat-icon fontSet="material-symbols-outlined">person</mat-icon></span
+          >
+          <div class="body">
+            <span class="name"
+              ><a class="person-link" [routerLink]="['/people', t.person.id]">{{ t.person.name }}</a
+              ><app-person-mark [item]="t"
+            /></span>
+            <span class="entries">{{ countText(t) }}</span>
+          </div>
+          <div class="actions">
+            <button
+              mat-stroked-button
+              type="button"
+              class="assign"
+              [attr.aria-label]="'Assign a picture to ' + t.person.name"
+              [disabled]="busyId() === t.person.id"
+              (click)="assign.emit(t)"
+            >
+              Assign a picture
+            </button>
+            <button
+              mat-button
+              type="button"
+              class="leave-empty"
+              [attr.aria-label]="'Leave the picture of ' + t.person.name + ' empty'"
+              [disabled]="busyId() === t.person.id"
+              (click)="leaveEmpty.emit(t)"
+            >
+              Leave empty
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+    @if (total() > size()) {
+      <mat-paginator
+        [length]="total()"
+        [pageIndex]="page()"
+        [pageSize]="size()"
+        [hidePageSize]="true"
+        aria-label="Pages of actors without a picture"
+        (page)="pageChange.emit($event)"
+      />
+    }
+  </div>
+</section>

@@ -1,10 +1,13 @@
 package com.pmdb.service;
 
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.BrowsedPerson;
+import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.PersonBrowseQuery;
 import com.pmdb.model.PersonEntries;
+import com.pmdb.model.PictureTask;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
@@ -48,14 +51,32 @@ public class PersonService {
 		this.entryService = entryService;
 	}
 
-	/** Sets or changes the actor's picture; the URL rule is {@link PictureUrls} (400 {@code pictureUrl}). */
+	/**
+	 * Sets or changes the actor's picture; the URL rule is {@link PictureUrls} (400 {@code pictureUrl}). Clears the
+	 * unknown mark in the same update (step 25; V13's CHECK is the backstop).
+	 */
 	public Person setPicture(SessionContext ctx, UUID id, String pictureUrl) {
 		Person person = load(ctx, id);
 		person.setPictureUrl(PictureUrls.check(pictureUrl, "pictureUrl"));
+		person.setPictureUnknown(false);
 		return person;
 	}
 
-	/** Removes the actor's picture (the stand-in shows again). */
+	/**
+	 * Sets or clears the actor's unknown mark ("Leave empty" on an actor picture task, step 25, plan.md → Feature 16):
+	 * a marked actor is no task. Only an actor without a picture can be marked (400 {@code pictureUnknown}; closest
+	 * reading: the mark only means something without a picture); clearing is always allowed. Both modes; an actor the
+	 * session can't see is the bare 404.
+	 */
+	public void markPictureUnknown(SessionContext ctx, UUID id, boolean unknown) {
+		Person person = load(ctx, id);
+		if (unknown && person.getPictureUrl() != null) {
+			throw new FieldValidationException("pictureUnknown", "is only possible while the actor has no picture");
+		}
+		person.setPictureUnknown(unknown);
+	}
+
+	/** Removes the actor's picture (the stand-in shows again); doesn't set the unknown mark (step 25). */
 	public void removePicture(SessionContext ctx, UUID id) {
 		load(ctx, id).setPictureUrl(null);
 	}
@@ -130,6 +151,18 @@ public class PersonService {
 		return Comparator.comparing(releaseDate, Comparator.nullsLast(Comparator.<LocalDate>reverseOrder()))
 			.thenComparing(title, String.CASE_INSENSITIVE_ORDER)
 			.thenComparing(id);
+	}
+
+	/**
+	 * One page of the actor picture tasks (step 25, plan.md → Feature 16): the actors with a role on a live entry the
+	 * session can see, without a picture and without the unknown mark, by name ignoring case then id. In normal mode a
+	 * hidden actor, or one only hidden or trashed entries use, is neither listed nor counted. {@code page} below 0 is 0,
+	 * {@code size} is clamped to 1 … {@link EntryListQuery#MAX_SIZE}.
+	 */
+	@Transactional(readOnly = true)
+	public Page<PictureTask> pictureTasks(SessionContext ctx, int page, int size) {
+		return people.pictureTasks(ctx, Math.max(0, page), Math.clamp(size, 1, EntryListQuery.MAX_SIZE))
+			.map(c -> new PictureTask(c.person(), c.entryCount()));
 	}
 
 	/** Actors the session can see whose name contains {@code q} (the actor suggestions, decision D2), by name. */

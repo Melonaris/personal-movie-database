@@ -46,6 +46,26 @@ describe('PersonItemComponent', () => {
     await fixture.whenStable();
   }
 
+  it('a picture left empty (step 25) is said in the row and the card, and read with the link', async () => {
+    expect(el().querySelector('.unknown')).toBeNull();
+    await set((h) => h.item.set({ ...h.item(), person: { id: 'p1', name: 'Val Kilmer', pictureUnknown: true } }));
+    const mark = el().querySelector('.unknown') as HTMLElement;
+    expect(mark.textContent).toBe('Picture left empty');
+    expect(link().getAttribute('aria-describedby')?.split(' ')).toContain(mark.id);
+    expect(el().querySelector('.stand-in mat-icon')?.textContent?.trim()).toBe('hide_image');
+    await set((h) => h.view.set('card'));
+    const cardMark = el().querySelector('.unknown') as HTMLElement;
+    expect(link().getAttribute('aria-labelledby')?.split(' ')).toContain(cardMark.id);
+    // a picture wins (the server never sends both)
+    await set((h) =>
+      h.item.set({
+        ...h.item(),
+        person: { id: 'p1', name: 'Val Kilmer', pictureUnknown: true, pictureUrl: 'https://example.org/v.jpg' },
+      }),
+    );
+    expect(el().querySelector('.unknown')).toBeNull();
+  });
+
   it('a row links to the person page with the name, the latest line and the count', () => {
     expect(link().getAttribute('href')).toBe('/people/p1');
     expect(el().querySelector('.name')?.textContent).toBe('Val Kilmer');

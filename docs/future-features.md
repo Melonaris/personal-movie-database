@@ -22,7 +22,8 @@ Grouped by kind, smallest effort first within each group. Effort is a rough gues
 
 ### Feature expansion
 - **M, Change the watch status on the entry page:** the status (Watchlist · Watching · Watched) can be changed right on an entry's page, without opening the edit form: from Watchlist to Watched, or to Watching (series only), or back to Watchlist. The add flow already has this control (a sliding Watchlist · Watching · Watched switch, Watching only for a series); the entry page would reuse it. Setting Watched or Watching must follow the existing rules: a movie logs a viewing, a series starts or finishes a watchthrough (see plan.md Feature 15, the library's quick actions), so the control and those actions stay consistent.
-- **L, Actor pictures, part 2:** an actor without a picture creates a task, like any empty field: "assign a picture" or "leave empty" (which is the unknown mark). Open question: tasks are listed per entry, and an actor is not an entry, so the task would have to show on each movie that actor is in, or on the Actors page. Decide which; it changes how tasks work.
+- **Quick actions from the library (context menu):** built in step 24, see [archive/future-features-built.md](archive/future-features-built.md).
+- **Actor pictures, part 2:** built in step 25, see [archive/future-features-built.md](archive/future-features-built.md) and plan.md Feature 19.
 - **L, Trailers from other sites (e.g. Dailymotion):** trailers are YouTube-only today: the database accepts only the 11-character YouTube key, TMDB's trailers are picked only when the site is YouTube, and the entry form asks for a YouTube link. Supporting other sites means storing the site with the key (a column and its check), picking TMDB's trailers for every supported site, accepting the matching links in the form, and embedding each site's player on the trailer dialog.
 
 ### New feature

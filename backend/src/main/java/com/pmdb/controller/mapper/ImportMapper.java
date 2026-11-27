@@ -65,7 +65,7 @@ public abstract class ImportMapper {
 		for (int i = 0; i < filePeople.size(); i++) {
 			ImportPerson p = filePeople.get(i);
 			people.add(new ImportedPerson(p.id(), p.tmdbPersonId(), p.name(), p.pictureUrl(), p.tmdbProfilePath(),
-					full && Boolean.TRUE.equals(hiddenAt("people[" + i + "]", p.hidden(), errors))));
+					Boolean.TRUE.equals(p.pictureUnknown()), full && Boolean.TRUE.equals(hiddenAt("people[" + i + "]", p.hidden(), errors))));
 		}
 		List<ImportedEntry> entries = new ArrayList<>();
 		for (int i = 0; i < request.entries().size(); i++) {

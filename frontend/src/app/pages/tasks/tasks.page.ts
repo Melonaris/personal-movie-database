@@ -1,22 +1,47 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { catchError, EMPTY, map, Subject, switchMap } from 'rxjs';
+import { ActorPictureTasksComponent } from '../../components/actor-picture-tasks/actor-picture-tasks.component';
 import { ClippedTextComponent } from '../../components/clipped-text/clipped-text.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import {
+  PictureDialogComponent,
+  PictureDialogData,
+  pictureDialogHeading,
+} from '../../components/picture-dialog/picture-dialog.component';
 import { PosterComponent } from '../../components/poster/poster.component';
 import { ProgressTrackComponent } from '../../components/progress-track/progress-track.component';
+import { PictureTask } from '../../models/cast.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Task, TaskQuery } from '../../models/task.model';
 import { FieldService } from '../../services/field.service';
+import { PersonService } from '../../services/person.service';
 import { TaskService } from '../../services/task.service';
-import { failureMessage } from '../../utils/api-error';
+import { failureMessage, readableErrors } from '../../utils/api-error';
 import { errorsOf, fieldValuesOf } from '../../utils/field-values';
+
+/** Actor picture tasks per page (step 25). */
+export const ACTOR_PAGE_SIZE = 10;
+/** How long the message after an actor answer (with Undo) stays, in ms (the Actors page's 15 s). */
+export const ACTOR_MESSAGE_MS = 15000;
 
 /**
  * The task inbox: the tasks with their missing fields as chips (the per-field filter bar is gone since step 18; the
@@ -31,6 +56,10 @@ import { errorsOf, fieldValuesOf } from '../../utils/field-values';
  * "Task n of m" counts this run: n = the tasks handled (saved or skipped) + 1, m = handled + the open tasks from the
  * position on. Saving a task that leaves the list or skipping one keeps m; the track fills with the handled tasks, so
  * it starts empty and is full only at the end (review R79).
+ *
+ * Below the inbox, the actor picture tasks (step 25, plan.md → Feature 16; `components/actor-picture-tasks`): one row
+ * per actor without a picture, answered by Assign a picture (the Actors page's picture dialog, reused) or Leave empty
+ * (the unknown mark, with Undo); the answered actor leaves the list. The summary line counts both kinds.
  */
 @Component({
   selector: 'app-tasks-page',
@@ -40,6 +69,7 @@ import { errorsOf, fieldValuesOf } from '../../utils/field-values';
     MatIconModule,
     MatPaginatorModule,
     MatTooltipModule,
+    ActorPictureTasksComponent,
     ClippedTextComponent,
     EntryFormComponent,
     ItemBadgeComponent,
@@ -53,6 +83,11 @@ import { errorsOf, fieldValuesOf } from '../../utils/field-values';
 export class TasksPage implements OnInit {
   private readonly taskService = inject(TaskService);
   private readonly fieldService = inject(FieldService);
+  private readonly people = inject(PersonService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly fields = this.fieldService.fields;
 
@@ -80,11 +115,57 @@ export class TasksPage implements OnInit {
     return task ? fieldValuesOf(task.entry) : {};
   });
 
+  /** The actor picture tasks (step 25). */
+  readonly actorTasks = signal<PictureTask[]>([]);
+  readonly actorTotal = signal(0);
+  readonly actorPage = signal(0);
+  readonly actorSize = signal(ACTOR_PAGE_SIZE);
+  readonly actorsLoaded = signal(false);
+  /** The actor whose answer is being saved. */
+  readonly actorBusy = signal<string | null>(null);
+  /** After an answer: the row position whose next actor gets the focus once the list has loaded again. */
+  private focusActorAt: number | null = null;
+  /** The summary line: "3 entries need input · 4 actors need a picture" (only the kinds with tasks). */
+  protected readonly summary = computed(() => {
+    const parts: string[] = [];
+    if (this.total()) parts.push(this.total() === 1 ? '1 entry needs input' : `${this.total()} entries need input`);
+    if (this.actorTotal()) {
+      parts.push(this.actorTotal() === 1 ? '1 actor needs a picture' : `${this.actorTotal()} actors need a picture`);
+    }
+    return parts.join(' · ');
+  });
+
   /** Inbox and quick-fill loads; `switchMap` drops an older request, so the last one always wins. */
   private readonly inboxRequests = new Subject<TaskQuery>();
   private readonly fillRequests = new Subject<{ position: number; handled: number }>();
+  private readonly actorRequests = new Subject<{ page: number; size: number }>();
 
   constructor() {
+    this.actorRequests
+      .pipe(
+        switchMap(({ page, size }) =>
+          this.people.pictureTasks(page, size).pipe(
+            catchError((err: unknown) => {
+              this.actorsLoaded.set(true);
+              this.error.set(failureMessage(err, 'Could not load the actors without a picture.'));
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((result) => {
+        // the last row of the last page was answered: show the page before it
+        if (result.items.length === 0 && result.total > 0 && this.actorPage() > 0) {
+          this.actorPage.set(Math.max(0, Math.ceil(result.total / this.actorSize()) - 1));
+          this.loadActors();
+          return;
+        }
+        this.actorTasks.set(result.items);
+        this.actorTotal.set(result.total);
+        this.actorsLoaded.set(true);
+        this.focusAfterActorLoad();
+      });
     this.inboxRequests
       .pipe(
         switchMap((query) => this.load(query)),
@@ -125,6 +206,114 @@ export class TasksPage implements OnInit {
   ngOnInit(): void {
     this.fieldService.load().subscribe({ error: () => undefined });
     this.reload();
+    this.loadActors();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Actor picture tasks (step 25)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  loadActors(): void {
+    this.actorRequests.next({ page: this.actorPage(), size: this.actorSize() });
+  }
+
+  onActorPage(event: PageEvent): void {
+    this.actorPage.set(event.pageIndex);
+    this.actorSize.set(event.pageSize);
+    this.loadActors();
+  }
+
+  /** Assign a picture: the Actors page's picture dialog; a saved picture takes the actor off the list. */
+  assignPicture(task: PictureTask): void {
+    const position = this.positionOf(task);
+    const ref = this.dialog.open<PictureDialogComponent, PictureDialogData>(PictureDialogComponent, {
+      data: { person: task.person },
+      width: '560px',
+      maxWidth: 'calc(100vw - 32px)',
+      ariaLabel: pictureDialogHeading(task.person),
+      autoFocus: 'first-tabbable',
+      restoreFocus: false,
+    });
+    let saved = false;
+    ref.componentInstance.chosen.subscribe((url) => {
+      ref.componentRef?.setInput('busy', true);
+      ref.componentRef?.setInput('error', null);
+      this.people.setPicture(task.person.id, url).subscribe({
+        next: () => {
+          saved = true;
+          ref.close();
+          this.snackBar.open(`Picture of ${task.person.name} saved.`, undefined, {
+            duration: ACTOR_MESSAGE_MS,
+            politeness: 'polite',
+          });
+          this.focusActorAt = position;
+          this.loadActors();
+        },
+        error: (err: unknown) => {
+          ref.componentRef?.setInput('busy', false);
+          ref.componentRef?.setInput('error', readableErrors(errorsOf(err), () => 'Picture URL').join(' '));
+        },
+      });
+    });
+    ref.afterClosed().subscribe(() => {
+      if (!saved) this.focusActorButton(task.person.id, '.assign');
+    });
+  }
+
+  /** Leave empty: the unknown mark; the actor leaves the list, the message offers Undo (clears the mark again). */
+  leavePictureEmpty(task: PictureTask): void {
+    const position = this.positionOf(task);
+    this.actorBusy.set(task.person.id);
+    this.people.markPictureUnknown(task.person.id).subscribe({
+      next: () => {
+        this.actorBusy.set(null);
+        this.snackBar
+          .open(`Picture of ${task.person.name} left empty.`, 'Undo', {
+            duration: ACTOR_MESSAGE_MS,
+            politeness: 'polite',
+          })
+          .onAction()
+          .subscribe(() => this.undoLeaveEmpty(task));
+        this.focusActorAt = position;
+        this.loadActors();
+      },
+      error: (err: unknown) => {
+        this.actorBusy.set(null);
+        this.error.set(failureMessage(err, `The picture of ${task.person.name} could not be left empty.`));
+      },
+    });
+  }
+
+  private undoLeaveEmpty(task: PictureTask): void {
+    this.people.clearPictureUnknown(task.person.id).subscribe({
+      next: () => this.loadActors(),
+      error: (err: unknown) => this.error.set(failureMessage(err, 'The change could not be undone.')),
+    });
+  }
+
+  private positionOf(task: PictureTask): number {
+    return Math.max(0, this.actorTasks().findIndex((t) => t.person.id === task.person.id));
+  }
+
+  /** After an answer: the row now at the answered one's place (or the last one), else the page heading. */
+  private focusAfterActorLoad(): void {
+    const position = this.focusActorAt;
+    if (position === null) return;
+    this.focusActorAt = null;
+    afterNextRender(
+      () => {
+        const rows = this.host.nativeElement.querySelectorAll<HTMLElement>('.actor-row');
+        const row = rows[Math.min(position, rows.length - 1)];
+        const target = row?.querySelector<HTMLElement>('.assign') ?? this.host.nativeElement.querySelector('h2');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private focusActorButton(personId: string, selector: string): void {
+    const row = this.host.nativeElement.querySelector(`.actor-row[data-id="${CSS.escape(personId)}"]`);
+    row?.querySelector<HTMLElement>(selector)?.focus();
   }
 
   reload(): void {

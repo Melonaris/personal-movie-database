@@ -30,7 +30,11 @@ describe.runIf(EXTRAS_BUILD)('LoginPage with the demo buttons', () => {
     await fixture.whenStable();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    // a login leaves the ranking's login mark (step 23.8); it must not reach login-mark.spec in the same worker
+    sessionStorage.clear();
+  });
 
   const el = () => fixture.nativeElement as HTMLElement;
 

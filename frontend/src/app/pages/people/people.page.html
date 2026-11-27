@@ -103,6 +103,10 @@
     </button>
     @if (m.person.pictureUrl) {
       <button mat-menu-item type="button" class="remove-picture" (click)="removePicture(m)">Remove picture</button>
+    } @else if (m.person.pictureUnknown) {
+      <button mat-menu-item type="button" class="clear-unknown" (click)="clearPictureUnknown(m)">
+        Ask for a picture again
+      </button>
     }
     @for (option of menuOptions(); track option.label) {
       <button

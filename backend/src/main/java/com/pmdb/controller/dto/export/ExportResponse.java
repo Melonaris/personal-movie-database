@@ -11,16 +11,17 @@ import java.util.Set;
  * (the YouTube key). Version 5 (step 20): the directors and creators ({@code filmmakers}) and a movie's
  * {@code directors} / a series' {@code creators} (references to them, in order). 6 since step 21, with the entries' {@code studios} / {@code networks}. 7 since step 23.6, with
  * every entry's {@code id} and the ranking {@code rounds} (each naming its 5 entries by that id); an older file imports
- * unranked. The import reads versions 1 to 7.
+ * unranked. 8 since step 25, with every actor's {@code pictureUnknown} (an older file's actors have no mark). The
+ * import reads versions 1 to 8.
  */
 public record ExportResponse(int version, Instant exportedAt, List<ExportPersonView> people,
 		List<ExportComposer> composers, List<ExportFilmmaker> filmmakers,
 		List<ExportEntryView> entries, List<ExportRound> rounds) {
 
 	/** The file format version the export writes. */
-	public static final int VERSION = 7;
+	public static final int VERSION = 8;
 
 	/** The file format versions the import accepts. */
-	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7);
+	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8);
 
 }

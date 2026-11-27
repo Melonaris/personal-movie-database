@@ -148,6 +148,28 @@ describe('App', () => {
       expect(absent()).toBe(false);
     });
 
+    it('counts the actors that need a picture too (step 25), and says both to a screen reader', async () => {
+      await loggedIn(3);
+      const actors = http.expectOne((r) => r.url === '/api/people/picture-tasks');
+      expect(actors.request.params.get('size')).toBe('1');
+      actors.flush({ items: [], total: 4, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(badge()?.textContent?.trim()).toBe('7');
+      expect(el().querySelector('.nav-tasks .sr-only')?.textContent?.trim()).toBe(
+        ', 3 entries need input, 4 actors need a picture',
+      );
+    });
+
+    it('shows the badge for actor tasks alone', async () => {
+      await loggedIn(0);
+      http
+        .expectOne((r) => r.url === '/api/people/picture-tasks')
+        .flush({ items: [], total: 1, page: 0, size: 1 });
+      await fixture.whenStable();
+      expect(badge()?.textContent?.trim()).toBe('1');
+      expect(el().querySelector('.nav-tasks .sr-only')?.textContent?.trim()).toBe(', 1 actor needs a picture');
+    });
+
     it('has no badge at 0', async () => {
       await loggedIn(0);
       expect(absent()).toBe(true);

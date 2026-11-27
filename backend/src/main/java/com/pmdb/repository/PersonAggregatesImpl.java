@@ -30,6 +30,7 @@ import org.springframework.data.domain.PageRequest;
 /**
  * {@link PersonAggregates}: the actors joined to their roles on live entries, grouped by actor, with the visibility of
  * the role queries ({@code VisibilitySpecs.ownerVisibleTo} on the entry, {@code linkedPersonVisibleTo} on the actor).
+ * The Actors page ({@link #browse}) and the actor picture tasks ({@link #pictureTasks}, step 25) share the query.
  */
 class PersonAggregatesImpl implements PersonAggregates {
 
@@ -39,9 +40,37 @@ class PersonAggregatesImpl implements PersonAggregates {
 		this.em = em;
 	}
 
+	/** The conditions of one counted actor query, built once for the page and once for its total. */
+	@FunctionalInterface
+	private interface Where {
+
+		Predicate[] of(CriteriaQuery<?> criteria, CriteriaBuilder cb, Root<Person> person, Root<CastRole> role,
+				Join<CastRole, Entry> entry);
+
+	}
+
 	@Override
 	public Page<Counted> browse(SessionContext ctx, PersonBrowseQuery query) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
+		return counted((criteria, cb, person, role, entry) -> filter(ctx, query, criteria, cb, person, role, entry),
+				query.sort(), query.page(), query.size());
+	}
+
+	@Override
+	public Page<Counted> pictureTasks(SessionContext ctx, int page, int size) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		return counted((criteria, cb, person, role, entry) -> new Predicate[] {
+				cb.equal(role.get("person").get("id"), person.get("id")), cb.isNull(entry.get("deletedAt")),
+				VisibilitySpecs.ownerVisibleTo(ctx, entry, cb), VisibilitySpecs.linkedPersonVisibleTo(ctx, person, cb),
+				cb.isNull(person.get("pictureUrl")), cb.isFalse(person.get("pictureUnknown")) }, PersonSort.NAME,
+				page, size);
+	}
+
+	/**
+	 * One page of actors joined to their roles and those roles' entries, grouped by actor, with the count of distinct
+	 * entries, whether one of them is hidden, and the total of the same actors.
+	 */
+	private Page<Counted> counted(Where where, PersonSort sort, int pageNumber, int size) {
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 
 		CriteriaQuery<Tuple> page = cb.createTupleQuery();
@@ -52,14 +81,14 @@ class PersonAggregatesImpl implements PersonAggregates {
 		Expression<Integer> onHidden = cb
 			.max(cb.<Integer>selectCase().when(cb.isTrue(entry.get("hidden")), 1).otherwise(0));
 		page.multiselect(person, count, onHidden)
-			.where(filter(ctx, query, page, cb, person, role, entry))
+			.where(where.of(page, cb, person, role, entry))
 			.groupBy(person.get("id"))
-			.orderBy(order(query.sort(), cb, person, count));
-		long offset = (long) query.page() * query.size();
+			.orderBy(order(sort, cb, person, count));
+		long offset = (long) pageNumber * size;
 		List<Counted> items = offset > Integer.MAX_VALUE ? List.of()
 				: em.createQuery(page)
 					.setFirstResult((int) offset)
-					.setMaxResults(query.size())
+					.setMaxResults(size)
 					.getResultList()
 					.stream()
 					.map(t -> new Counted(t.get(0, Person.class), t.get(1, Long.class), t.get(2, Integer.class) > 0))
@@ -70,9 +99,8 @@ class PersonAggregatesImpl implements PersonAggregates {
 		Root<CastRole> countedRole = total.from(CastRole.class);
 		Join<CastRole, Entry> countedEntry = countedRole.join("entry");
 		total.select(cb.countDistinct(countedPerson.get("id")))
-			.where(filter(ctx, query, total, cb, countedPerson, countedRole, countedEntry));
-		return new PageImpl<>(items, PageRequest.of(query.page(), query.size()),
-				em.createQuery(total).getSingleResult());
+			.where(where.of(total, cb, countedPerson, countedRole, countedEntry));
+		return new PageImpl<>(items, PageRequest.of(pageNumber, size), em.createQuery(total).getSingleResult());
 	}
 
 	/**

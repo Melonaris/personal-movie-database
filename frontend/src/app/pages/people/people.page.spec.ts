@@ -294,6 +294,27 @@ describe('PeoplePage', () => {
       expect(menuTexts()).toEqual(['Change picture…', 'Remove picture']);
     });
 
+    it('a picture left empty (step 25): Ask for a picture again clears the mark, with Undo', async () => {
+      const marked = item('p1', 'Val Kilmer', 3, { person: { id: 'p1', name: 'Val Kilmer', pictureUnknown: true } });
+      await render(page([marked]));
+      expect(el().querySelector('.person[data-id="p1"] .unknown')?.textContent).toBe('Picture left empty');
+      await openMenu();
+      expect(menuTexts()).toEqual(['Set picture…', 'Ask for a picture again']);
+      menuItems()[1].click();
+      http
+        .expectOne((r) => r.url === '/api/people/p1/picture-unknown' && r.method === 'DELETE')
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(snack()).toBe('Val Kilmer needs a picture again.');
+      await answer(page([val()]));
+      expect(el().querySelector('.unknown')).toBeNull();
+      undoButton()!.click();
+      http
+        .expectOne((r) => r.url === '/api/people/p1/picture-unknown' && r.method === 'PUT')
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await answer(page([marked]));
+    });
+
     it('a right-click on the row opens it too', async () => {
       await render(page([val()]));
       el()

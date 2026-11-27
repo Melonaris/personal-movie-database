@@ -5,9 +5,11 @@ import com.pmdb.controller.dto.cast.PersonEntriesResponse;
 import com.pmdb.controller.dto.cast.PersonListItemView;
 import com.pmdb.controller.dto.cast.PersonView;
 import com.pmdb.controller.dto.cast.PictureRequest;
+import com.pmdb.controller.dto.cast.PictureTaskResponse;
 import com.pmdb.controller.mapper.CastMapper;
 import com.pmdb.controller.mapper.EntryMapper;
 import com.pmdb.model.PersonBrowseQuery;
+import com.pmdb.model.PictureTask;
 import com.pmdb.model.SessionContext;
 import com.pmdb.service.PersonService;
 import jakarta.validation.Valid;
@@ -33,11 +35,16 @@ import org.springframework.web.bind.annotation.RestController;
  * <li>{@code GET /api/people?q=&limit=}: actor suggestions (decision D2), the actors the session can see</li>
  * <li>{@code GET /api/people/browse?q=&sort=name|entries&noPicture=&page=&size=}: the Actors page (step 22); full mode
  * also {@code &hidden=true}</li>
+ * <li>{@code GET /api/people/picture-tasks?page=&size=}: the actor picture tasks (step 25), the Tasks page's
+ * section and (with {@code size=1}) its count</li>
  * <li>{@code GET /api/people/{id}/entries}: the person page (decision D1): the actor and every live entry the session
  * can see with a role of it</li>
  * <li>{@code PUT /api/people/{id}/picture} {@code {pictureUrl}}: sets or changes the picture (http / https, at most
  * 2000 characters, no user info)</li>
- * <li>{@code DELETE /api/people/{id}/picture}: removes it</li>
+ * <li>{@code DELETE /api/people/{id}/picture}: removes it (never sets the unknown mark)</li>
+ * <li>{@code PUT /api/people/{id}/picture-unknown}: "Leave empty" (step 25): marks the picture as deliberately unknown
+ * (204; 400 {@code pictureUnknown} while the actor has a picture); {@code DELETE} on the same path clears the mark
+ * (204)</li>
  * </ul>
  */
 @RestController
@@ -78,6 +85,17 @@ public class PersonController {
 				people.browse(ctx, mapper.toBrowseQuery(ctx, q, sort, noPicture, page, size, hidden)));
 	}
 
+	/**
+	 * The actor picture tasks (step 25, plan.md → Feature 16): actors the session can see with a role on a live entry,
+	 * without a picture and without the unknown mark, by name; {@code total} is the Tasks badge's actor count.
+	 */
+	@GetMapping("/picture-tasks")
+	public PageResponse<PictureTaskResponse> pictureTasks(SessionContext ctx,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "" + PictureTask.DEFAULT_SIZE) int size) {
+		return mapper.toPictureTaskPage(ctx, people.pictureTasks(ctx, page, size));
+	}
+
 	@GetMapping("/{id}/entries")
 	public PersonEntriesResponse entries(SessionContext ctx, @PathVariable UUID id) {
 		return mapper.toPersonEntries(ctx, people.entries(ctx, id), e -> entries.toView(ctx, e));
@@ -92,6 +110,18 @@ public class PersonController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void removePicture(SessionContext ctx, @PathVariable UUID id) {
 		people.removePicture(ctx, id);
+	}
+
+	@PutMapping("/{id}/picture-unknown")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void markPictureUnknown(SessionContext ctx, @PathVariable UUID id) {
+		people.markPictureUnknown(ctx, id, true);
+	}
+
+	@DeleteMapping("/{id}/picture-unknown")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void clearPictureUnknown(SessionContext ctx, @PathVariable UUID id) {
+		people.markPictureUnknown(ctx, id, false);
 	}
 
 }

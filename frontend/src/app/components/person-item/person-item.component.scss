@@ -55,6 +55,7 @@
 }
 
 .latest,
+.unknown,
 .card .count {
   min-width: 0;
   overflow: hidden;
@@ -62,6 +63,11 @@
   font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+// Step 25: the picture was left empty on purpose.
+.unknown {
+  font-style: italic;
 }
 
 .picture {

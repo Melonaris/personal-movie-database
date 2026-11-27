@@ -47,6 +47,8 @@ describe('AuthService', () => {
     http.verify();
     channel.close();
     otherTab.close();
+    // a login leaves the ranking's login mark (step 23.8); it must not reach login-mark.spec in the same worker
+    sessionStorage.clear();
   });
 
   async function login(status: number): Promise<string> {
