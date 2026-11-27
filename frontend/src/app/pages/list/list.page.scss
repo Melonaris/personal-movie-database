@@ -1,3 +1,8 @@
+// The title sits 20 px above the search row, as on the Actors and Genres pages.
+h2 {
+  margin-bottom: 20px;
+}
+
 .search-row {
   display: flex;
   flex-wrap: wrap;
