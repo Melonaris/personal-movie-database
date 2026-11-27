@@ -37,6 +37,7 @@
 // The Actors page's Sort dropdown: as high as the library's Sort (40 px, 14 px text).
 .sort-field {
   flex: 0 0 150px;
+  margin-left: auto; // the right edge of the page, like the Actors page
   --mat-form-field-container-height: 40px;
   --mat-form-field-container-vertical-padding: 8px;
   --mat-form-field-container-text-line-height: 20px;

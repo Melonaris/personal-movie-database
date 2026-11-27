@@ -26,17 +26,17 @@
 
 <div class="controls">
   <div class="sort-group">
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="sort-field">
-      <mat-label>Sort</mat-label>
-      <mat-select class="sort-select" aria-label="Sort" [value]="state().sort" (selectionChange)="setSort($event.value)">
-        @for (o of sortOptions; track o.value) {
-          <mat-option [value]="o.value">{{ o.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
     <app-tag-list-options [params]="optionParams()" (changed)="setOptions($event)" />
     <p class="count" role="status" aria-live="polite">{{ countText() }}</p>
   </div>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="sort-field">
+    <mat-label>Sort</mat-label>
+    <mat-select class="sort-select" aria-label="Sort" [value]="state().sort" (selectionChange)="setSort($event.value)">
+      @for (o of sortOptions; track o.value) {
+        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
 </div>
 
 @if (error(); as message) {
