@@ -1,6 +1,7 @@
 // The Actors page (plan.md → Feature 13); the library's look, tokens only.
 .search-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
