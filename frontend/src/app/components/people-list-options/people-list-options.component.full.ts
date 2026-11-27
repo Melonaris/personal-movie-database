@@ -52,3 +52,10 @@ export function listOptionRequest(params: Readonly<Record<string, string>>): Rec
 export function listOptionWord(params: Readonly<Record<string, string>>): string | null {
   return params[PARAM] === ON ? 'hidden' : null;
 }
+
+/** Whether the Only hidden chip is drawn now: while it is on, or once the answers have the full shape. */
+export function listOptionsOffered(params: Readonly<Record<string, string>>, items: readonly unknown[]): boolean {
+  return (
+    params[PARAM] === ON || items.some((i) => typeof (i as { hasHiddenEntries?: unknown })?.hasHiddenEntries === 'boolean')
+  );
+}

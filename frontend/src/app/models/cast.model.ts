@@ -114,11 +114,10 @@ export interface PersonListItem {
   latest?: LatestEntry;
 }
 
-/** The Actors page's request (GET /api/people/browse): name filter, sort, the No picture yet filter, paging. */
+/** The Actors page's request (GET /api/people/browse): name filter, sort, paging. */
 export interface PeopleRequest {
   q?: string;
   sort?: 'name' | 'entries';
-  noPicture?: boolean;
   page: number;
   size: number;
 }

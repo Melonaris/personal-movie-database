@@ -282,6 +282,37 @@ select.pmdb-input.flat {
   white-space: nowrap;
 }
 
+// The heading of the list pages (Library, Actors, Genres, Tags): the title, the count of what the current filters find
+// in small grey text behind it, and the same 20 px gap to the search below.
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+
+  h2 {
+    margin: 0;
+  }
+  .page-count {
+    margin: 0;
+    color: var(--pmdb-text-secondary);
+    font-size: 14px;
+  }
+}
+
+// The search field of the list pages: grows, but stops at 640 px on a wide screen.
+.pmdb-search-field {
+  flex: 1 1 280px;
+  max-width: 640px;
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-control);
+  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
+  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
+  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
+  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
+}
+
 // A toggle chip (step 22, the Actors page's filters; `aria-pressed`): outlined, amber while on. Global, because the
 // page's chips and the list options' chips (another component) look the same.
 .pmdb-chip {

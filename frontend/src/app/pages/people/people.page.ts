@@ -18,13 +18,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { catchError, EMPTY, map, Observable, Subject, switchMap } from 'rxjs';
 import {
   PeopleListOptionsComponent,
   listOptionParams,
+  listOptionsOffered,
   listOptionRequest,
   listOptionWord,
 } from '../../components/people-list-options/people-list-options.component';
@@ -40,13 +40,13 @@ import {
   pictureDialogHeading,
 } from '../../components/picture-dialog/picture-dialog.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
+import { SortSelectComponent } from '../../components/sort-select/sort-select.component';
 import { PeopleRequest, PersonListItem } from '../../models/cast.model';
 import { PersonOptionsService } from '../../services/person-options.service';
 import { PersonService } from '../../services/person.service';
 import { failureMessage, readableErrors } from '../../utils/api-error';
 import { errorsOf } from '../../utils/field-values';
 import { LibraryView } from '../../utils/library-query';
-import { prefersReducedMotion } from '../../utils/motion';
 import { readView, writeView } from '../../utils/view-storage';
 import {
   DEFAULT_PEOPLE_STATE,
@@ -68,12 +68,6 @@ export const SEARCH_DELAY_MS = 300;
 
 /** Where the browser remembers the list / card choice of this page (plan.md → Feature 13; the URL's `view` wins). */
 export const ACTORS_VIEW_STORAGE_KEY = 'pmdb.actors-view';
-
-/**
- * How long a row that got a picture slides out of the No picture yet list before the page loads again: the same
- * time as `--pmdb-motion-slow`, which the `.leaving-row` animation takes (both 0 under reduced motion).
- */
-export const LEAVE_MS = 300;
 
 /** How long the message after a picture change (with Undo) stays: 15 s, long enough to tab to Undo (review R122). */
 export const MESSAGE_MS = 15000;
@@ -100,8 +94,7 @@ interface Load {
  *
  * The context menu (right-click, long-press, the ⋮ button, the menu key or Shift+F10 on a row) sets, changes or
  * removes the picture: the dialog with the picture input (`components/picture-dialog`), the existing picture
- * endpoints, a message with Undo, a row that leaves the No picture yet list sliding out, and the focus back on the ⋮
- * button or the row (the search when the row is gone).
+ * endpoints, a message with Undo, and the focus back on the ⋮ button or the row.
  */
 @Component({
   selector: 'app-people-page',
@@ -112,11 +105,11 @@ interface Load {
     MatInputModule,
     MatMenuModule,
     MatPaginatorModule,
-    MatSelectModule,
     PeopleListOptionsComponent,
     PersonItemComponent,
     PersonMenuOptionsComponent,
     SegmentedControlComponent,
+    SortSelectComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './people.page.html',
@@ -154,8 +147,6 @@ export class PeoplePage {
   protected readonly leaving = computed(
     () => this.loaded() && blockKey(this.shown().state, this.shown().extra) !== blockKey(this.state(), this.extra()),
   );
-  /** Actors whose rows slide out of the No picture yet list (they have a picture now). */
-  protected readonly leavingIds = signal<ReadonlySet<string>>(new Set());
 
   /** The actor the context menu is for, and where it opens (viewport coordinates). */
   protected readonly menuItem = signal<PersonListItem | null>(null);
@@ -189,7 +180,6 @@ export class PeoplePage {
   /** The view the browser remembers (or null), so it is only written when it changes. */
   private rememberedView = readView(ACTORS_VIEW_STORAGE_KEY);
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
-  private leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Every load goes through here; `switchMap` drops an older request, so the last one always wins. */
   private readonly requests = new Subject<Load>();
@@ -197,7 +187,6 @@ export class PeoplePage {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.typingTimer);
-      clearTimeout(this.leaveTimer);
       this.pictureRef?.close();
     });
     this.requests
@@ -224,7 +213,6 @@ export class PeoplePage {
         this.items.set(page.items);
         this.total.set(page.total);
         this.shown.set(load);
-        this.leavingIds.set(new Set());
         this.loaded.set(true);
         this.error.set(null);
         const target = this.focusAfterLoad;
@@ -312,10 +300,6 @@ export class PeoplePage {
 
   setSort(sort: PeopleSort): void {
     this.go({ sort, page: 0 });
-  }
-
-  toggleNoPicture(): void {
-    this.go({ noPicture: !this.state().noPicture, page: 0 });
   }
 
   /** The list options changed their URL parameters (null removes one): back to the first page. */
@@ -424,8 +408,7 @@ export class PeoplePage {
   }
 
   /**
-   * After a picture change: the message with Undo, and the page loads again; with No picture yet on, a row that has a
-   * picture now first slides out (the message says so) and the focus goes to the search.
+   * After a picture change: the message with Undo, and the page loads again.
    */
   private changed(
     item: PersonListItem,
@@ -433,19 +416,11 @@ export class PeoplePage {
     previous: string | null,
     origin: FocusTarget | null,
   ): void {
-    const leaves = how === 'saved' && this.state().noPicture;
-    const message = `Picture of ${item.person.name} ${how}` + (leaves ? '. It left the No picture yet list.' : '');
+    const message = `Picture of ${item.person.name} ${how}`;
     this.snackBar
       .open(message, 'Undo', { duration: MESSAGE_MS, politeness: 'polite' })
       .onAction()
       .subscribe(() => this.undo(item, previous, origin));
-    if (leaves) {
-      this.leavingIds.update((ids) => new Set([...ids, item.person.id]));
-      this.focusSearch();
-      clearTimeout(this.leaveTimer);
-      this.leaveTimer = setTimeout(() => this.reload(), prefersReducedMotion() ? 0 : LEAVE_MS);
-      return;
-    }
     this.focusAfterLoad = origin;
     this.reload();
   }
@@ -481,18 +456,18 @@ export class PeoplePage {
   // --- display -----------------------------------------------------------------------------------------------------
 
   /** "hidden" in the full build while Only hidden is on, so the texts read "7 hidden actors"; null otherwise. */
+  /** Whether the list options draw anything: then the Sort leaves the search row for the row of the options. */
+  protected readonly hasOptions = computed(() => listOptionsOffered(this.extra(), this.items()));
   private readonly word = computed(() => listOptionWord(this.shown().extra));
 
   /**
-   * The count beside the heading (a polite live region): "214 actors", "12 actors without a picture" (full build with
-   * Only hidden: "7 hidden actors", "2 hidden actors without a picture").
+   * The count beside the heading (a polite live region): "214 actors" (full build with Only hidden: "7 hidden actors").
    */
   protected readonly countText = computed(() => {
     if (!this.loaded()) return '';
     const n = this.total();
     const actor = this.word() ? `${this.word()} actor` : 'actor';
-    const actors = n === 1 ? `1 ${actor}` : `${n} ${actor}s`;
-    return this.shown().state.noPicture ? `${actors} without a picture` : actors;
+    return n === 1 ? `1 ${actor}` : `${n} ${actor}s`;
   });
 
   /** What the page says when nothing is listed. */
@@ -502,7 +477,6 @@ export class PeoplePage {
     const actor = word ? `${word} actor` : 'actor';
     const q = s.q.trim();
     if (q) return `No ${actor} matches "${q}".`;
-    if (s.noPicture) return `Every ${actor} has a picture.`;
     if (word) return `No ${actor}s.`;
     return 'No actors yet. Add them to an entry from TMDB or by hand on the entry page.';
   });
@@ -527,5 +501,5 @@ function blockKey(state: PeopleState, extra: Readonly<Record<string, string>>, v
     .sort()
     .map((k) => `${k}=${extra[k]}`)
     .join('&');
-  return `${state.sort}|${state.noPicture}|${state.page}|${state.size}|${options}|${view ?? ''}`;
+  return `${state.sort}|${state.page}|${state.size}|${options}|${view ?? ''}`;
 }

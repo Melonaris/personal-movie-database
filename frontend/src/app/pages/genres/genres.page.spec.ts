@@ -41,9 +41,16 @@ describe('GenresPage', () => {
   const pending = () => http.expectOne((r) => r.url === BROWSE);
   const cards = () => [...el().querySelectorAll('.genre')] as HTMLElement[];
   const names = () => cards().map((c) => c.querySelector('.name')?.textContent?.trim());
-  const count = () => el().querySelector('.count[role=status]')?.textContent?.trim();
+  const count = () => el().querySelector('.page-count[role=status]')?.textContent?.trim();
   const empty = () => el().querySelector('.empty')?.textContent?.trim();
-  const sortOption = (value: string) => el().querySelector(`.sort [role=radio][data-value=${value}]`) as HTMLButtonElement;
+  /** The Sort dropdown: its shown text, and picking one of its options by label. */
+  const sortText = () => el().querySelector('.sort-select .mat-mdc-select-value-text')?.textContent?.trim();
+  const pickSort = async (label: string) => {
+    (el().querySelector('.sort-select') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    [...document.querySelectorAll<HTMLElement>('mat-option')].find((o) => o.textContent?.trim() === label)!.click();
+    await harness.fixture.whenStable();
+  };
   const input = () => el().querySelector('.search-input') as HTMLInputElement;
   const params = (req: TestRequest) =>
     Object.fromEntries(req.request.params.keys().map((k) => [k, req.request.params.get(k)]));
@@ -76,7 +83,7 @@ describe('GenresPage', () => {
     expect(names()).toEqual(['Action', 'Drama']);
     expect(cards()[1].querySelector('.count')?.textContent?.trim()).toBe('12 entries');
     expect(count()).toBe('2 genres');
-    expect(sortOption('name').getAttribute('aria-checked')).toBe('true');
+    expect(sortText()).toBe('By name');
   });
 
   it('says 1 genre and 1 entry for one of each', async () => {
@@ -93,9 +100,9 @@ describe('GenresPage', () => {
     expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('"Drama"');
   });
 
-  it('the sort toggle puts the most used first in the URL and asks the server for it', async () => {
+  it('the sort dropdown puts the most used first in the URL and asks the server for it', async () => {
     await render([genre('1', 'Action', 1)]);
-    sortOption('entries').click();
+    await pickSort('Most entries');
     const req = await answer([genre('2', 'Drama', 3), genre('1', 'Action', 1)]);
     expect(url()).toBe('/genres?sort=entries');
     expect(params(req)).toEqual({ sort: 'entries' });

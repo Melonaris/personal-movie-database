@@ -19,15 +19,15 @@ describe('people-query', () => {
   });
 
   it('round-trips every parameter through the URL', () => {
-    const url = { q: 'kil', sort: 'entries', nopicture: '1', page: '2', size: '50', view: 'cards' };
+    const url = { q: 'kil', sort: 'entries', page: '2', size: '50', view: 'cards' };
     const state = parsePeopleParams(params(url));
-    expect(state).toEqual({ q: 'kil', sort: 'entries', noPicture: true, page: 1, size: 50, view: 'cards' });
+    expect(state).toEqual({ q: 'kil', sort: 'entries', page: 1, size: 50, view: 'cards' });
     expect(toPeopleParams(state)).toEqual(url);
   });
 
   it('ignores unreadable parameters', () => {
     const state = parsePeopleParams(
-      params({ q: '   ', sort: 'newest', nopicture: 'yes', page: '0', size: '9999', view: 'grid' }),
+      params({ q: '   ', sort: 'newest', page: '0', size: '9999', view: 'grid' }),
     );
     expect(state).toEqual(DEFAULT_PEOPLE_STATE);
     expect(parsePeopleParams(params({ page: 'x', size: '-3' }))).toEqual(DEFAULT_PEOPLE_STATE);
@@ -41,10 +41,10 @@ describe('people-query', () => {
 
   it('turns a state into the request without the view and without defaults', () => {
     expect(peopleRequest(DEFAULT_PEOPLE_STATE)).toEqual({ page: 0, size: 25 });
-    expect(peopleRequest({ q: ' Val ', sort: 'entries', noPicture: true, page: 2, size: 100, view: 'cards' })).toEqual({
+    expect(peopleRequest({ q: ' Val ', sort: 'entries', page: 2, size: 100, view: 'cards' })).toEqual({
       q: 'Val',
       sort: 'entries',
-      noPicture: true,
+     
       page: 2,
       size: 100,
     });
@@ -55,7 +55,6 @@ describe('people-query', () => {
     expect(samePeopleRequest(DEFAULT_PEOPLE_STATE, { ...DEFAULT_PEOPLE_STATE, view: 'cards' })).toBe(true);
     expect(samePeopleRequest({ ...DEFAULT_PEOPLE_STATE, q: 'a ' }, { ...DEFAULT_PEOPLE_STATE, q: 'a' })).toBe(true);
     expect(samePeopleRequest(DEFAULT_PEOPLE_STATE, { ...DEFAULT_PEOPLE_STATE, sort: 'entries' })).toBe(false);
-    expect(samePeopleRequest(DEFAULT_PEOPLE_STATE, { ...DEFAULT_PEOPLE_STATE, noPicture: true })).toBe(false);
     expect(samePeopleRequest(DEFAULT_PEOPLE_STATE, { ...DEFAULT_PEOPLE_STATE, page: 1 })).toBe(false);
   });
 

@@ -38,7 +38,6 @@ export class PersonService {
     const params: Record<string, string | number | boolean> = { ...extra, page: request.page, size: request.size };
     if (request.q) params['q'] = request.q;
     if (request.sort && request.sort !== 'name') params['sort'] = request.sort;
-    if (request.noPicture) params['noPicture'] = true;
     return this.http.get<Page<PersonListItem>>('/api/people/browse', { params });
   }
 }

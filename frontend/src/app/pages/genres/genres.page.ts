@@ -19,8 +19,8 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { catchError, EMPTY, map, Subject, switchMap } from 'rxjs';
 import { GenreCardComponent, GenreMenuRequest } from '../../components/genre-card/genre-card.component';
-import { GenreListOptionsComponent } from '../../components/genre-list-options/genre-list-options.component';
-import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
+import { GenreListOptionsComponent, LIST_OPTIONS_OFFERED } from '../../components/genre-list-options/genre-list-options.component';
+import { SortSelectComponent, SortSelectOption } from '../../components/sort-select/sort-select.component';
 import { GenreListItem, GenreSort } from '../../models/genre.model';
 import { GenreService } from '../../services/genre.service';
 import { LabelOptionsService } from '../../services/label-options.service';
@@ -46,8 +46,8 @@ interface FocusTarget {
   source: GenreMenuRequest['source'];
 }
 
-const GENRE_SORTS: SegmentedOption<GenreSort>[] = [
-  { value: 'name', label: 'Name' },
+const GENRE_SORTS: SortSelectOption<GenreSort>[] = [
+  { value: 'name', label: 'By name' },
   { value: 'entries', label: 'Most entries' },
 ];
 
@@ -70,7 +70,7 @@ const GENRE_SORTS: SegmentedOption<GenreSort>[] = [
     MatMenuModule,
     GenreCardComponent,
     GenreListOptionsComponent,
-    SegmentedControlComponent,
+    SortSelectComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './genres.page.html',
@@ -86,7 +86,9 @@ export class GenresPage {
 
   /** The state the URL describes. */
   readonly state = signal<GenresState>(DEFAULT_GENRES_STATE);
-  protected readonly sortOptions: SegmentedOption<GenreSort>[] = GENRE_SORTS;
+  protected readonly sortOptions: SortSelectOption<GenreSort>[] = GENRE_SORTS;
+  /** Whether the list options draw anything: then the Sort sits in their row, else beside the search. */
+  protected readonly optionsOffered = LIST_OPTIONS_OFFERED;
   protected readonly maxText = MAX_GENRE_TEXT;
   /** The name input's text: ahead of the URL while the user types. */
   readonly text = signal('');
