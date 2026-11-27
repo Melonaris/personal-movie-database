@@ -5,6 +5,10 @@
   align-items: center;
   margin-bottom: 12px;
 }
+// Advanced stays next to the search field; Add and the ... menu go to the right end of the row
+.add-button {
+  margin-left: auto;
+}
 .error {
   color: var(--mat-sys-error);
 }
@@ -56,7 +60,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 6px;
   margin-left: auto;
 }
 .view mat-form-field {

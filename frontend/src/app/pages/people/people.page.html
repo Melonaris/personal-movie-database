@@ -26,24 +26,31 @@
   <!-- With no other quick filter the Sort sits in the search row, at the right end -->
   @if (!hasOptions()) {
     <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+    <app-segmented-control
+      class="view-switch"
+      label="View"
+      [options]="viewOptions"
+      [value]="state().view"
+      (changed)="setView($event)"
+    />
   }
 </form>
 
-<div class="controls">
-  <div class="filters">
-    <app-people-list-options [params]="extra()" [items]="items()" (changed)="setOptions($event)" />
-  </div>
-  @if (hasOptions()) {
+@if (hasOptions()) {
+  <div class="controls">
+    <div class="filters">
+      <app-people-list-options [params]="extra()" [items]="items()" (changed)="setOptions($event)" />
+    </div>
     <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
-  }
-  <app-segmented-control
-    class="view-switch"
-    label="View"
-    [options]="viewOptions"
-    [value]="state().view"
-    (changed)="setView($event)"
-  />
-</div>
+    <app-segmented-control
+      class="view-switch"
+      label="View"
+      [options]="viewOptions"
+      [value]="state().view"
+      (changed)="setView($event)"
+    />
+  </div>
+}
 
 @if (error(); as message) {
   <p class="error" role="alert">{{ message }}</p>
