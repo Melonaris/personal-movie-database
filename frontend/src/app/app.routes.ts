@@ -41,6 +41,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'tags',
+    loadComponent: () => import('./pages/tags/tags.page').then((m) => m.TagsPage),
+    title: 'Tags',
+    canActivate: [authGuard],
+  },
+  {
     path: 'tasks',
     loadComponent: () => import('./pages/tasks/tasks.page').then((m) => m.TasksPage),
     title: 'Tasks',

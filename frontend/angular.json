@@ -112,6 +112,22 @@
                   "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
                 },
                 {
+                  "replace": "src/app/components/tag-mark/tag-mark.component.ts",
+                  "with": "src/app/components/tag-mark/tag-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/tag-options.ts",
+                  "with": "src/app/utils/tag-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/tag-list-options.ts",
+                  "with": "src/app/utils/tag-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/tag-list-options/tag-list-options.component.ts",
+                  "with": "src/app/components/tag-list-options/tag-list-options.component.full.ts"
+                },
+                {
                   "replace": "src/app/components/people-list-options/people-list-options.component.ts",
                   "with": "src/app/components/people-list-options/people-list-options.component.full.ts"
                 },
@@ -200,6 +216,22 @@
                 {
                   "replace": "src/app/components/genre-list-options/genre-list-options.component.ts",
                   "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/tag-mark/tag-mark.component.ts",
+                  "with": "src/app/components/tag-mark/tag-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/tag-options.ts",
+                  "with": "src/app/utils/tag-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/tag-list-options.ts",
+                  "with": "src/app/utils/tag-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/tag-list-options/tag-list-options.component.ts",
+                  "with": "src/app/components/tag-list-options/tag-list-options.component.full.ts"
                 },
                 {
                   "replace": "src/app/components/people-list-options/people-list-options.component.ts",

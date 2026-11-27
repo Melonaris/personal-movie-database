@@ -10,7 +10,7 @@
 .spacer { flex: 1 1 auto; }
 main { padding: 16px; }
 
-// Phone layout (375 px): Library, Actors, Genres, Tasks, More and Logout (what does not fit wraps) (step 22: the link padding tightens); the
+// Phone layout (375 px): Library, Actors, Genres, Tags, Tasks, More and Logout (what does not fit wraps) (step 22: the link padding tightens); the
 // brand shrinks to "PMDB".
 @media (max-width: 599px) {
   .brand {

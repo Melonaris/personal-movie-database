@@ -1,0 +1,28 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+
+/** The URL parameter of the Only hidden option, and its value while on. */
+const ONLY_HIDDEN = 'hidden';
+const ON = '1';
+
+/**
+ * Full build only: the Only hidden chip beside the sort on the Tags page. While on, the URL has `hidden=1` and the
+ * page lists only the hidden tags (`utils/tag-list-options.full.ts`).
+ */
+@Component({
+  selector: 'app-tag-list-options',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './tag-list-options.component.full.html',
+  styleUrl: './tag-list-options.component.full.scss',
+})
+export class TagListOptionsComponent {
+  /** The options' own URL parameters in effect. */
+  readonly params = input<Readonly<Record<string, string>>>({});
+  /** The user changed an option: the URL parameters to set (null removes one). */
+  readonly changed = output<Record<string, string | null>>();
+
+  protected readonly on = computed(() => this.params()[ONLY_HIDDEN] === ON);
+
+  protected toggle(): void {
+    this.changed.emit({ [ONLY_HIDDEN]: this.on() ? null : ON });
+  }
+}

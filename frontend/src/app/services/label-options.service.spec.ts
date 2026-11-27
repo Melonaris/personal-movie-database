@@ -30,6 +30,21 @@ describe('LabelOptionsService', () => {
     http.expectNone(() => true);
   });
 
+  it.runIf(!FULL_BUILD)('the normal stand-in sends nothing for a tag either', () => {
+    let done = false;
+    service.save('tag', 't1', { hidden: true }).subscribe(() => (done = true));
+    http.expectNone('/api/tags/t1');
+    expect(done).toBe(true);
+  });
+
+  it.runIf(FULL_BUILD)('full build: patches the tag', () => {
+    service.save('tag', 't 1', { hidden: true }).subscribe();
+    const tag = http.expectOne('/api/tags/t%201');
+    expect(tag.request.method).toBe('PATCH');
+    expect(tag.request.body).toEqual({ hidden: true });
+    tag.flush({});
+  });
+
   it.runIf(FULL_BUILD)('full build: patches the genre', () => {
     service.save('genre', 'g 1', { hidden: true }).subscribe();
     const genre = http.expectOne('/api/genres/g%201');

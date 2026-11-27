@@ -1,0 +1,109 @@
+// A tag card of the Tags page: a quarter shorter than an actor's card, one line of name and one of count.
+// Tokens only; the look of the library's cards.
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+// border-box: `height: 100%` plus the border or padding would make the card taller than its grid cell (no global rule).
+.tag {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-raised);
+  transition:
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    box-shadow var(--pmdb-motion-base) var(--pmdb-ease-out);
+
+  &:hover {
+    border-color: var(--pmdb-border-warm);
+  }
+
+  // the focus ring is drawn on the whole card (the link is the card's content)
+  &:has(> .tag-link:focus-visible) {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+// The link covers the card; its own stacking context keeps the full build's shade behind its text.
+.tag-link {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  padding: 8px 40px 8px 12px;
+  // Inside the card's 1px border; clips the full build's shade to the rounded corners (its own `inherit` would come
+  // from the mark's host, which has no radius).
+  border-radius: calc(var(--pmdb-radius-card) - 1px);
+  overflow: hidden;
+  color: var(--pmdb-text);
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+// The eye (full build) sits before the name on the same line; a line of its own would make a hidden card taller.
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pmdb-text-title);
+  font-size: 16px;
+  font-weight: var(--pmdb-weight-medium);
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.count {
+  flex: none;
+  color: var(--pmdb-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+// Above the link, so its click is the button's (a button can't be inside a link).
+.more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--pmdb-amber);
+  }
+}

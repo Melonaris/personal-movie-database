@@ -8,7 +8,7 @@ import { Observable, of } from 'rxjs';
  */
 @Injectable({ providedIn: 'root' })
 export class LabelOptionsService {
-  save(_kind: 'studio' | 'network' | 'genre', _labelId: string, _change: object): Observable<unknown> {
+  save(_kind: 'studio' | 'network' | 'genre' | 'tag', _labelId: string, _change: object): Observable<unknown> {
     return of(null);
   }
 }

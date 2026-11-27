@@ -1,0 +1,18 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+/**
+ * The list options of the Tags page, beside the sort (the normal build draws none; the full build replaces this
+ * stand-in by `tag-list-options.component.full.ts`, docs/architecture.md → "Normal and full build").
+ */
+@Component({
+  selector: 'app-tag-list-options',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './tag-list-options.component.html',
+  styleUrl: './tag-list-options.component.scss',
+})
+export class TagListOptionsComponent {
+  /** The options' own URL parameters in effect. */
+  readonly params = input<Readonly<Record<string, string>>>({});
+  /** The user changed an option: the URL parameters to set (null removes one). */
+  readonly changed = output<Record<string, string | null>>();
+}
