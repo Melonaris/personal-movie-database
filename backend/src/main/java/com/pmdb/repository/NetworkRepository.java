@@ -21,7 +21,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  * Networks (step 21, plan.md → Feature 12: TMDB's networks of a series), handled exactly like {@link GenreRepository}. Read only through the methods that take a
  * {@link SessionContext}; they add {@code VisibilitySpecs.networkVisibleTo(ctx)}.
  */
-public interface NetworkRepository extends JpaRepository<Network, UUID>, JpaSpecificationExecutor<Network> {
+public interface NetworkRepository extends JpaRepository<Network, UUID>, JpaSpecificationExecutor<Network>,
+		NetworkAggregates {
 
 	/** Networks whose name contains {@code q} (case-insensitive), sorted by name, at most {@code limit}. */
 	default List<Network> search(SessionContext ctx, String q, int limit) {

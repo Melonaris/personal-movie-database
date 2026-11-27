@@ -69,7 +69,10 @@ class HiddenModeLeakTest {
 			// the Genres page (docs/drafts/genres-page.md): the sorts and the name filter
 			"/api/genres/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET),
 			// the Tags page (docs/drafts/tags-page.md): the same
-			"/api/tags/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET));
+			"/api/tags/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET),
+			// the Studios and Networks page (plan.md Feature 17): the same
+			"/api/studios/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET),
+			"/api/networks/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET));
 
 	@Autowired
 	MockMvc mvc;
@@ -333,7 +336,8 @@ class HiddenModeLeakTest {
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
 				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
-				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse", "/api/tags/browse");
+				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse", "/api/tags/browse",
+				"/api/studios/browse", "/api/networks/browse");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -428,6 +432,58 @@ class HiddenModeLeakTest {
 		for (JsonNode row : rows) {
 			if (row.at("/tag/name").asString().equals(tag)) {
 				return row.at("/tag/hidden").asBoolean();
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The Studios and Networks page (plan.md Feature 17): the Genres page's rules for studios and networks. Normal mode
+	 * lists only what visible live entries carry, with visible counts and no {@code hidden} property; full mode lists
+	 * every live carried one with its flag; a wrong method on a browse path answers like an unknown path.
+	 */
+	@Test
+	void theStudiosAndNetworksPageListsAndCountsOnlyWhatNormalModeCanSee() throws Exception {
+		for (String kind : List.of("studios", "networks")) {
+			String path = "/api/" + kind + "/browse";
+			MockHttpServletResponse normalPage = api.get(normal, path + "?sort=entries");
+			assertNoTrace(kind + " browse", normalPage);
+			JsonNode rows = read(normalPage);
+			assertThat(rows.toString()).doesNotContain(SECRET).doesNotContain("only-trashed").doesNotContain("hidden");
+
+			JsonNode fullRows = read(api.get(full, path + "?sort=entries"));
+			assertThat(fullRows.toString()).doesNotContain("only-trashed");
+			String one = kind.equals("studios") ? "studio" : "network";
+			assertThat(labelCountOf(fullRows, SECRET + " " + one)).isEqualTo(1);
+			assertThat(labelCountOf(fullRows, SECRET + " only-hidden-" + one)).isEqualTo(one.equals("studio") ? 2 : 1);
+			assertThat(labelHiddenFlagOf(fullRows, SECRET + " " + one)).isTrue();
+			assertThat(labelHiddenFlagOf(fullRows, SECRET + " only-hidden-" + one)).isFalse();
+
+			for (HttpMethod method : List.of(HttpMethod.PATCH, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE)) {
+				for (String body : Arrays.asList(null, "{\"hidden\":true}")) {
+					assertThat(EntryApi.whole(api.send(normal, method, path, body))).as(method + " " + path)
+						.isEqualTo(EntryApi.whole(api.send(normal, method, "/api/" + kind + "/" + UUID.randomUUID(),
+								body)));
+				}
+			}
+		}
+		assertThat(labelCountOf(read(api.get(normal, "/api/studios/browse")), "Regency Enterprises")).isEqualTo(1);
+		assertThat(labelCountOf(read(api.get(normal, "/api/networks/browse")), "HBO")).isEqualTo(1);
+	}
+
+	private static long labelCountOf(JsonNode rows, String name) {
+		for (JsonNode row : rows) {
+			if (row.at("/label/name").asString().equals(name)) {
+				return row.get("entryCount").asLong();
+			}
+		}
+		return 0;
+	}
+
+	private static boolean labelHiddenFlagOf(JsonNode rows, String name) {
+		for (JsonNode row : rows) {
+			if (row.at("/label/name").asString().equals(name)) {
+				return row.at("/label/hidden").asBoolean();
 			}
 		}
 		return false;

@@ -21,7 +21,8 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  * Studios (step 21, plan.md → Feature 12: TMDB's production companies), handled exactly like {@link GenreRepository}. Read only through the methods that take a
  * {@link SessionContext}; they add {@code VisibilitySpecs.studioVisibleTo(ctx)}.
  */
-public interface StudioRepository extends JpaRepository<Studio, UUID>, JpaSpecificationExecutor<Studio> {
+public interface StudioRepository extends JpaRepository<Studio, UUID>, JpaSpecificationExecutor<Studio>,
+		StudioAggregates {
 
 	/** Studios whose name contains {@code q} (case-insensitive), sorted by name, at most {@code limit}. */
 	default List<Studio> search(SessionContext ctx, String q, int limit) {
