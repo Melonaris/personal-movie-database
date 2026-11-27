@@ -9,7 +9,9 @@ describe('LabelOptionsService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     service = TestBed.inject(LabelOptionsService);
     http = TestBed.inject(HttpTestingController);
   });
@@ -64,5 +66,19 @@ describe('LabelOptionsService', () => {
     expect(network.request.method).toBe('PATCH');
     expect(network.request.body).toEqual({ x: 2 });
     network.flush({});
+  });
+
+  it.runIf(!FULL_BUILD)('the normal stand-in deletes nothing', () => {
+    let done = false;
+    service.remove('tag', 't1').subscribe(() => (done = true));
+    http.expectNone('/api/tags/t1');
+    expect(done).toBe(true);
+  });
+
+  it.runIf(FULL_BUILD)('full build: deletes the tag', () => {
+    service.remove('tag', 't 1').subscribe();
+    const req = http.expectOne('/api/tags/t%201');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
   });
 });

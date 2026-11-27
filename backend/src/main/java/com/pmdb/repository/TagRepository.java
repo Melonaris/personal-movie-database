@@ -58,6 +58,14 @@ public interface TagRepository extends JpaRepository<Tag, UUID>, JpaSpecificatio
 		deleteTag(source.getId());
 	}
 
+	/** Full mode only: deletes the tag; its links to every entry go with it (cascade). */
+	default void remove(SessionContext ctx, Tag tag) {
+		if (!ctx.fullAccess()) {
+			throw new IllegalStateException("full access only");
+		}
+		deleteTag(tag.getId());
+	}
+
 	/** Use {@link #merge}. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(nativeQuery = true, value = "insert into entry_tag (entry_id, tag_id) select entry_id, :target from entry_tag"
