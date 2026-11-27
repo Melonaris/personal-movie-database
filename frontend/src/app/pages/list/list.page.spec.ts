@@ -314,57 +314,73 @@ describe('ListPage', () => {
   });
 
   describe('sort', () => {
-    it('offers the presets and every sortable field', async () => {
+    it('offers the Recently options and the sortable fields', async () => {
       await render(NORMAL_FIELDS, page([]));
       const select = el().querySelector('.sort-select') as HTMLElement;
       select.click();
       await harness.fixture.whenStable();
       const options = [...document.querySelectorAll('mat-option')].map((o) => o.textContent?.trim());
       expect(options).toEqual(
-        expect.arrayContaining([
-          'Title (A–Z)',
-          'Recently added',
-          'Recently changed',
-          'Release date (newest first)',
-          'Recently started',
-          'Release date',
-        ]),
+        expect.arrayContaining(['Recently added', 'Recently changed', 'Recently started', 'Title', 'Release date', 'Score']),
       );
+      expect(options).not.toContain('Title (A–Z)');
     });
 
-    it('a preset sorts by its key', async () => {
+    it('changing the type to one that does not offer the sort goes back to the default sort', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?sort=watchStarted.asc');
+      component().setType('MOVIE');
+      await harness.fixture.whenStable();
+      const req = await answer();
+      expect(url()).toBe('/?type=movie');
+      expect(req.request.body.sort).toEqual([{ field: 'title', dir: 'ASC' }]);
+      // one the type still offers stays
+      await navigate('/?sort=releaseDate.asc');
+      component().setType('MOVIE');
+      await harness.fixture.whenStable();
+      await answer();
+      expect(url()).toBe('/?type=movie&sort=releaseDate.asc');
+    });
+
+    it('a Recently option sorts by its field, newest first', async () => {
       await render(NORMAL_FIELDS, page([]));
-      for (const [key, sort] of [
-        ['added', { field: 'createdAt', dir: 'DESC' }],
-        ['changed', { field: 'updatedAt', dir: 'DESC' }],
-        ['release', { field: 'releaseDate', dir: 'DESC' }],
-        ['started', { field: 'watchStarted', dir: 'DESC' }],
+      for (const [field, sort] of [
+        ['createdAt', { field: 'createdAt', dir: 'DESC' }],
+        ['updatedAt', { field: 'updatedAt', dir: 'DESC' }],
+        ['watchStarted', { field: 'watchStarted', dir: 'DESC' }],
       ] as const) {
-        sorter().setSortChoice(key);
+        sorter().setSortField(field);
         await harness.fixture.whenStable();
         const req = await answer();
         expect(req.request.body.sort).toEqual([sort]);
-        expect(url()).toBe(`/?sort=${key}`);
+        expect(url()).toBe(`/?sort=${field}.desc`);
       }
     });
 
-    it('a field sort starts ascending and the toggle flips it', async () => {
+    it('the old preset keys in a URL still sort the same', async () => {
+      const req = await render(NORMAL_FIELDS, page([]), '/?sort=release');
+      expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'DESC' }]);
+    });
+
+    it('a field sort starts in its own direction and the button flips it, also for Recently', async () => {
       await render(NORMAL_FIELDS, page([]));
-      sorter().setSortChoice('field:releaseDate');
+      sorter().setSortField('releaseDate');
       await harness.fixture.whenStable();
       let req = await answer();
-      expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'ASC' }]);
-      expect(url()).toBe('/?sort=releaseDate.asc');
-      expect(el().querySelector('.sort-dir')).not.toBeNull();
-      sorter().setSortDir('DESC');
-      await harness.fixture.whenStable();
-      req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'DESC' }]);
       expect(url()).toBe('/?sort=releaseDate.desc');
-      sorter().setSortChoice('title');
+      sorter().flipDir();
+      await harness.fixture.whenStable();
+      req = await answer();
+      expect(req.request.body.sort).toEqual([{ field: 'releaseDate', dir: 'ASC' }]);
+      expect(url()).toBe('/?sort=releaseDate.asc');
+      sorter().setSortField('createdAt');
       await harness.fixture.whenStable();
       await answer();
-      expect(el().querySelector('.sort-dir')).toBeNull();
+      expect(el().querySelector('.sort-dir')).not.toBeNull();
+      sorter().flipDir();
+      await harness.fixture.whenStable();
+      req = await answer();
+      expect(req.request.body.sort).toEqual([{ field: 'createdAt', dir: 'ASC' }]);
     });
 
     it('Watching sorts by the start day, a picked sort is kept when the filter changes', async () => {
@@ -374,7 +390,7 @@ describe('ListPage', () => {
       let req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'watchStarted', dir: 'DESC' }]);
       expect(url()).toBe('/?filter=watching');
-      sorter().setSortChoice('title');
+      sorter().setSortField('title');
       await harness.fixture.whenStable();
       req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'title', dir: 'ASC' }]);
@@ -386,7 +402,7 @@ describe('ListPage', () => {
       await harness.fixture.whenStable();
       req = await answer();
       expect(req.request.body.sort).toEqual([{ field: 'title', dir: 'ASC' }]);
-      expect(url()).toBe('/?filter=watching&sort=title');
+      expect(url()).toBe('/?filter=watching&sort=title.asc');
     });
 
     it('a field sort the session cannot use falls back to the default', async () => {
@@ -957,7 +973,7 @@ describe('ListPage', () => {
           size: 50,
         });
         expect(url()).toContain('panel=advanced');
-        expect(url()).toContain('sort=release');
+        expect(url()).toContain('sort=releaseDate.desc');
         expect(component().query().children.length).toBe(1);
         harness.detectChanges();
         expect(el().querySelectorAll('.entry-row').length).toBe(1);

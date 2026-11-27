@@ -1,24 +1,28 @@
-<mat-form-field appearance="outline" subscriptSizing="dynamic">
-  <mat-label>Sort</mat-label>
-  <mat-select class="sort-select" [value]="sortChoice()" (selectionChange)="setSortChoice($event.value)">
-    @for (p of presets; track p.key) {
-      <mat-option [value]="p.key">{{ p.label }}</mat-option>
-    }
-    @if (sortFields().length) {
-      <mat-optgroup label="By field">
-        @for (f of sortFields(); track f.key) {
-          <mat-option [value]="'field:' + f.key">{{ f.label }}</mat-option>
-        }
-      </mat-optgroup>
-    }
-  </mat-select>
-</mat-form-field>
-@if (fieldSort(); as field) {
-  <app-segmented-control
+<div class="sort-control">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Sort</mat-label>
+    <mat-select class="sort-select" [value]="sortChoice()" (selectionChange)="setSortField($event.value)">
+      @for (o of recent(); track o.field) {
+        <mat-option [value]="o.field">{{ o.label }}</mat-option>
+      }
+      @if (fieldOptions().length) {
+        <mat-optgroup label="Field">
+          @for (o of fieldOptions(); track o.field) {
+            <mat-option [value]="o.field">{{ o.label }}</mat-option>
+          }
+        </mat-optgroup>
+      }
+    </mat-select>
+  </mat-form-field>
+  <!-- One arrow, down for descending: ascending turns it around (a rotation, so a flip animates) -->
+  <button
+    type="button"
     class="sort-dir"
-    label="Sort direction"
-    [options]="dirOptions"
-    [value]="field.dir"
-    (changed)="setSortDir($event)"
-  />
-}
+    [class.asc]="dir() === 'ASC'"
+    [attr.aria-label]="dirLabel()"
+    [matTooltip]="flipText()"
+    (click)="flipDir()"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_downward</mat-icon>
+  </button>
+</div>

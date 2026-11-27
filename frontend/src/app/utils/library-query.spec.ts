@@ -1,3 +1,4 @@
+import { FULL_BUILD } from '../testing/build-variant';
 import { FilterNode } from '../models/search.model';
 import {
   ADVANCED_PATH,
@@ -6,6 +7,9 @@ import {
   QUICK_FILTERS,
   conditionCount,
   defaultSort,
+  defaultSortDir,
+  normalizeSortKey,
+  sortOffered,
   effectiveSort,
   fieldSortKey,
   fieldSortOf,
@@ -28,7 +32,10 @@ function params(values: Record<string, string>) {
   return { get: (name: string) => values[name] ?? null };
 }
 
-const ADV: FilterNode = { op: 'AND', children: [{ field: 'releaseDate', cmp: 'LT', value: '2000-01-01' }] };
+const ADV: FilterNode = {
+  op: 'AND',
+  children: [{ field: 'releaseDate', cmp: 'LT', value: '2000-01-01' }],
+};
 
 describe('library-query: URL parameters', () => {
   it('no parameters is the default state', () => {
@@ -65,10 +72,20 @@ describe('library-query: URL parameters', () => {
     expect(parseLibraryParams(params(url))).toEqual(state);
   });
 
-  it('round-trips each quick filter, type and preset sort', () => {
+  it('round-trips each quick filter, type and sort key (the former preset keys too)', () => {
     for (const filter of ['all', 'watchlist', 'watched', 'watching'] as const) {
       for (const type of [null, 'MOVIE', 'SERIES'] as const) {
-        for (const sort of [null, 'title', 'added', 'changed', 'release', 'started', 'score', 'title.asc']) {
+        for (const sort of [
+          null,
+          'title',
+          'added',
+          'changed',
+          'release',
+          'started',
+          'score',
+          'title.asc',
+          'createdAt.desc',
+        ]) {
           const state = { ...DEFAULT_STATE, filter, type, sort };
           expect(parseLibraryParams(params(toLibraryParams(state)))).toEqual(state);
         }
@@ -146,7 +163,11 @@ describe('library-query: URL parameters', () => {
       expect(parseLibraryParams(params({ adv })).adv, adv).toBeNull();
     }
     const lone = '{"field":"title","cmp":"CONTAINS","value":"x"}';
-    expect(parseLibraryParams(params({ adv: lone })).adv).toEqual({ field: 'title', cmp: 'CONTAINS', value: 'x' });
+    expect(parseLibraryParams(params({ adv: lone })).adv).toEqual({
+      field: 'title',
+      cmp: 'CONTAINS',
+      value: 'x',
+    });
   });
 
   it('ignores an adv deeper than the builder allows', () => {
@@ -160,19 +181,19 @@ describe('library-query: URL parameters', () => {
 
 describe('library-query: sort', () => {
   it('defaults to Title, and to Recently started under Currently watching', () => {
-    expect(defaultSort('all')).toBe('title');
-    expect(defaultSort('watching')).toBe('started');
-    expect(effectiveSort(DEFAULT_STATE)).toBe('title');
-    expect(effectiveSort({ ...DEFAULT_STATE, filter: 'watching' })).toBe('started');
+    expect(defaultSort('all')).toBe('title.asc');
+    expect(defaultSort('watching')).toBe('watchStarted.desc');
+    expect(effectiveSort(DEFAULT_STATE)).toBe('title.asc');
+    expect(effectiveSort({ ...DEFAULT_STATE, filter: 'watching' })).toBe('watchStarted.desc');
   });
 
   it('keeps a sort picked by hand when the quick filter changes', () => {
-    const picked = { ...DEFAULT_STATE, sort: 'release' };
-    expect(effectiveSort({ ...picked, filter: 'watching' })).toBe('release');
-    expect(effectiveSort({ ...picked, filter: 'watched' })).toBe('release');
+    const picked = { ...DEFAULT_STATE, sort: 'releaseDate.asc' };
+    expect(effectiveSort({ ...picked, filter: 'watching' })).toBe('releaseDate.asc');
+    expect(effectiveSort({ ...picked, filter: 'watched' })).toBe('releaseDate.asc');
   });
 
-  it('maps keys to search sorts', () => {
+  it('maps keys to search sorts, the former preset keys included', () => {
     expect(sortOf('title')).toEqual([{ field: 'title', dir: 'ASC' }]);
     expect(sortOf('added')).toEqual([{ field: 'createdAt', dir: 'DESC' }]);
     expect(sortOf('changed')).toEqual([{ field: 'updatedAt', dir: 'DESC' }]);
@@ -180,30 +201,84 @@ describe('library-query: sort', () => {
     expect(sortOf('started')).toEqual([{ field: 'watchStarted', dir: 'DESC' }]);
     // step 23.8: the score, best first
     expect(sortOf('score')).toEqual([{ field: 'score', dir: 'DESC' }]);
+    // the "Recently ..." sorts take a direction like any field
+    expect(sortOf('createdAt.asc')).toEqual([{ field: 'createdAt', dir: 'ASC' }]);
+    expect(sortOf('watchStarted.desc')).toEqual([{ field: 'watchStarted', dir: 'DESC' }]);
     expect(sortOf('runtimeMinutes.asc')).toEqual([{ field: 'runtimeMinutes', dir: 'ASC' }]);
     expect(sortOf('seasonCount.desc')).toEqual([{ field: 'seasonCount', dir: 'DESC' }]);
     expect(sortOf('???')).toEqual([{ field: 'title', dir: 'ASC' }]);
   });
 
+  it('shows a former preset key in its field form', () => {
+    expect(effectiveSort({ ...DEFAULT_STATE, sort: 'release' })).toBe('releaseDate.desc');
+    expect(effectiveSort({ ...DEFAULT_STATE, sort: 'added' })).toBe('createdAt.desc');
+    expect(normalizeSortKey('started')).toBe('watchStarted.desc');
+    expect(normalizeSortKey('title.desc')).toBe('title.desc');
+  });
+
   it('falls back to the default for a field the session cannot sort by', () => {
-    const state = { ...DEFAULT_STATE, sort: 'hidden.asc' };
-    expect(effectiveSort(state)).toBe('hidden.asc');
-    expect(effectiveSort(state, new Set(['title', 'releaseDate']))).toBe('title');
+    const state = { ...DEFAULT_STATE, sort: 'status.asc' };
+    expect(effectiveSort(state)).toBe('status.asc');
+    expect(effectiveSort(state, new Set(['title', 'releaseDate']))).toBe('title.asc');
     expect(effectiveSort({ ...state, sort: 'releaseDate.desc' }, new Set(['releaseDate']))).toBe('releaseDate.desc');
-    expect(effectiveSort({ ...state, sort: 'release' }, new Set())).toBe('release');
+    // the sort-only keys are not fields, so the field list never has them
+    expect(effectiveSort({ ...state, sort: 'score.asc' }, new Set())).toBe('score.asc');
+    expect(effectiveSort({ ...state, sort: 'added' }, new Set())).toBe('createdAt.desc');
+    // a field the select doesn't offer at all
+    expect(effectiveSort({ ...state, sort: 'copies.asc' }, new Set(['copies']))).toBe('title.asc');
+  });
+
+  it('falls back to the default for a sort the type does not offer', () => {
+    const sort = (key: string, type: 'MOVIE' | 'SERIES' | null) => effectiveSort({ ...DEFAULT_STATE, sort: key, type });
+    expect(sort('watchStarted.desc', 'MOVIE')).toBe('title.asc');
+    expect(sort('watchStarted.asc', 'SERIES')).toBe('watchStarted.asc');
+    expect(sort('started', null)).toBe('watchStarted.desc');
+    expect(sort('type.asc', 'SERIES')).toBe('title.asc');
+    expect(sort('type.asc', null)).toBe('type.asc');
+    expect(sort('runtimeMinutes.desc', null)).toBe('title.asc');
+    expect(sort('runtimeMinutes.desc', 'SERIES')).toBe('title.asc');
+    expect(sort('runtimeMinutes.desc', 'MOVIE')).toBe('runtimeMinutes.desc');
+    expect(sort('score.desc', 'MOVIE')).toBe('score.desc');
+  });
+
+  it('offers each sort for the right types', () => {
+    const types = [null, 'MOVIE', 'SERIES'] as const;
+    for (const f of ['createdAt', 'updatedAt', 'title', 'status', 'releaseDate', 'score', 'composer']) {
+      expect(types.map((t) => sortOffered(f, t))).toEqual([true, true, true]);
+    }
+    expect(types.map((t) => sortOffered('watchStarted', t))).toEqual([true, false, true]);
+    expect(types.map((t) => sortOffered('type', t))).toEqual([true, false, false]);
+    expect(types.map((t) => sortOffered('runtimeMinutes', t))).toEqual([false, true, false]);
+    expect(sortOffered('copies', null)).toBe(false);
+    // Hidden is an option of the full build only
+    expect(sortOffered('hidden', null)).toBe(FULL_BUILD);
+    expect(defaultSortDir('hidden')).toBe(FULL_BUILD ? 'DESC' : 'ASC');
+  });
+
+  it('starts a picked field in its own direction', () => {
+    const dirs = (fields: string[]) => fields.map(defaultSortDir);
+    expect(dirs(['createdAt', 'updatedAt', 'watchStarted', 'releaseDate', 'score'])).toEqual(
+      Array(5).fill('DESC'),
+    );
+    expect(dirs(['title', 'type', 'status', 'runtimeMinutes', 'composer'])).toEqual(Array(5).fill('ASC'));
   });
 
   it('builds and reads field sort keys', () => {
     expect(fieldSortKey('seasonCount', 'DESC')).toBe('seasonCount.desc');
     expect(fieldSortOf('seasonCount.desc')).toEqual({ field: 'seasonCount', dir: 'DESC' });
     expect(fieldSortOf('seasonCount.asc')).toEqual({ field: 'seasonCount', dir: 'ASC' });
-    expect(fieldSortOf('added')).toBeNull();
+    expect(fieldSortOf('added')).toEqual({ field: 'createdAt', dir: 'DESC' });
+    expect(fieldSortOf('???')).toBeNull();
   });
 });
 
 describe('library-query: the search request', () => {
   it('the plain library sends no filter, the default sort and the first page', () => {
-    expect(libraryRequest(DEFAULT_STATE)).toEqual({ sort: [{ field: 'title', dir: 'ASC' }], page: 0, size: 50 });
+    expect(libraryRequest(DEFAULT_STATE)).toEqual({
+      sort: [{ field: 'title', dir: 'ASC' }],
+      page: 0,
+      size: 50,
+    });
   });
 
   it('maps each quick filter', () => {
@@ -215,7 +290,9 @@ describe('library-query: the search request', () => {
   });
 
   it('maps the type and the trimmed title (left out when empty)', () => {
-    expect(fixedConditions({ ...DEFAULT_STATE, type: 'MOVIE' })).toEqual([{ field: 'type', cmp: 'EQ', value: 'MOVIE' }]);
+    expect(fixedConditions({ ...DEFAULT_STATE, type: 'MOVIE' })).toEqual([
+      { field: 'type', cmp: 'EQ', value: 'MOVIE' },
+    ]);
     expect(fixedConditions({ ...DEFAULT_STATE, type: 'SERIES' })).toEqual([
       { field: 'type', cmp: 'EQ', value: 'SERIES' },
     ]);
@@ -235,7 +312,7 @@ describe('library-query: the search request', () => {
       adv: ADV,
       page: 1,
       size: 25,
-      sort: 'seasonCount.desc',
+      sort: 'composer.desc',
     };
     const option = { field: 'extra', cmp: 'EQ' as const, value: true };
     expect(libraryRequest(state, [option])).toEqual({
@@ -249,14 +326,17 @@ describe('library-query: the search request', () => {
           option,
         ],
       },
-      sort: [{ field: 'seasonCount', dir: 'DESC' }],
+      sort: [{ field: 'composer', dir: 'DESC' }],
       page: 1,
       size: 25,
     });
   });
 
   it('an advanced filter alone is still the first child of a root AND', () => {
-    expect(libraryRequest({ ...DEFAULT_STATE, adv: ADV }).filter).toEqual({ op: 'AND', children: [ADV] });
+    expect(libraryRequest({ ...DEFAULT_STATE, adv: ADV }).filter).toEqual({
+      op: 'AND',
+      children: [ADV],
+    });
   });
 
   it('Currently watching sorts by the start day unless a sort was picked', () => {
@@ -316,14 +396,14 @@ describe('library-query: helpers', () => {
 });
 
 describe('library-query: saved search sorts', () => {
-  it('maps a saved sort to a preset when it equals one, else to a field sort, else to the default', () => {
+  it('maps a saved sort to its field sort key, none to the default', () => {
     expect(sortKeyOf(undefined)).toBeNull();
     expect(sortKeyOf([])).toBeNull();
-    expect(sortKeyOf([{ field: 'title', dir: 'ASC' }])).toBe('title');
-    expect(sortKeyOf([{ field: 'releaseDate', dir: 'DESC' }])).toBe('release');
+    expect(sortKeyOf([{ field: 'title', dir: 'ASC' }])).toBe('title.asc');
+    expect(sortKeyOf([{ field: 'releaseDate', dir: 'DESC' }])).toBe('releaseDate.desc');
     expect(sortKeyOf([{ field: 'releaseDate', dir: 'ASC' }])).toBe('releaseDate.asc');
     expect(sortKeyOf([{ field: 'title', dir: 'DESC' }])).toBe('title.desc');
-    expect(sortKeyOf([{ field: 'watchStarted', dir: 'DESC' }])).toBe('started');
-    expect(sortKeyOf([{ field: 'score', dir: 'DESC' }])).toBe('score');
+    expect(sortKeyOf([{ field: 'watchStarted', dir: 'DESC' }])).toBe('watchStarted.desc');
+    expect(sortKeyOf([{ field: 'score', dir: 'DESC' }])).toBe('score.desc');
   });
 });

@@ -58,6 +58,7 @@ import {
   QuickFilter,
   conditionCount,
   effectiveSort,
+  fieldSortOf,
   libraryRequest,
   parseLibraryParams,
   VIEW_OPTIONS,
@@ -65,6 +66,7 @@ import {
   sameFilter,
   sortKeyOf,
   sortOf,
+  sortOffered,
   toLibraryParams,
   viewParam,
   watchingShown,
@@ -196,12 +198,12 @@ export class ListPage implements OnInit {
     actor: this.actors.list(),
   }));
 
-  /** The fields the sort offers next to the presets. */
+  /** The fields the sort can offer (the select adds the sort-only keys itself). */
   protected readonly sortableFields = computed(() => this.fieldService.fields().filter((f) => f.sortable));
   private readonly sortableKeys = computed(() => new Set(this.sortableFields().map((f) => f.key)));
   /** The fields the builder offers: the session's searchable fields from /api/fields. */
   protected readonly searchableFields = this.fieldService.searchable;
-  /** The sort key in effect (a preset key or `<field>.asc|desc`). */
+  /** The sort key in effect (`<field>.asc|desc`). */
   protected readonly sortKey = computed(() => effectiveSort(this.state(), this.sortableKeys()));
   /** Whether any criterion narrows the list (for the empty text). */
   protected readonly narrowed = computed(() => {
@@ -421,15 +423,18 @@ export class ListPage implements OnInit {
 
   /**
    * Type "Movies" takes the Watching quick filter away; if it was active, the filter falls back to All in the same
-   * navigation, as if All had been picked (a sort picked by hand stays). The control never does this itself.
+   * navigation, as if All had been picked. A sort the new type doesn't offer (Recently started for Movies, Runtime for
+   * Series, Type for one type) is dropped the same way: the default sort applies. The control never does this itself.
    */
   setType(type: EntryType | null): void {
     const patch: Partial<LibraryState> = { type, page: 0 };
     if (!watchingShown(type) && this.state().filter === 'watching') patch.filter = 'all';
+    const own = this.state().sort === null ? null : fieldSortOf(this.state().sort ?? '');
+    if (own && !sortOffered(own.field, type)) patch.sort = null;
     this.go(patch);
   }
 
-  /** The sort the user picked (`components/library-sort`): a preset key or `<field>.asc|desc`. */
+  /** The sort the user picked (`components/library-sort`): `<field>.asc|desc`. */
   setSort(sort: string): void {
     this.go({ sort, page: 0 });
   }

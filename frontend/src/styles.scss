@@ -322,3 +322,10 @@ select.pmdb-input.flat {
     border: 2px solid Highlight;
   }
 }
+
+// The library's sort select is joined to its direction button (components/library-sort): the select's outline is
+// square on the side where they meet. Global, because the outline's parts belong to Material's template.
+.sort-control .mdc-notched-outline__trailing {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
