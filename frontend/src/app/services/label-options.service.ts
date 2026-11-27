@@ -11,4 +11,9 @@ export class LabelOptionsService {
   save(_kind: 'studio' | 'network' | 'genre' | 'tag', _labelId: string, _change: object): Observable<unknown> {
     return of(null);
   }
+
+  /** Deletes a tag everywhere (full build only; nothing in the normal build). */
+  remove(_kind: 'tag', _labelId: string): Observable<unknown> {
+    return of(null);
+  }
 }

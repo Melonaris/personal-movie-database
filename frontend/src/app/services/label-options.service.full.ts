@@ -14,4 +14,9 @@ export class LabelOptionsService {
     const path = { studio: '/api/studios', network: '/api/networks', genre: '/api/genres', tag: '/api/tags' }[kind];
     return this.http.patch(`${path}/${encodeURIComponent(labelId)}`, change);
   }
+
+  /** `DELETE /api/tags/{id}`: deletes the tag and removes it from every entry (full sessions only). */
+  remove(_kind: 'tag', labelId: string): Observable<unknown> {
+    return this.http.delete(`/api/tags/${encodeURIComponent(labelId)}`);
+  }
 }

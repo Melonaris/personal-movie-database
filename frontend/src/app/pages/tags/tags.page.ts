@@ -40,6 +40,14 @@ import {
 /** How long the name input waits after the last keystroke before it filters the list (the Actors page's). */
 export const SEARCH_DELAY_MS = 300;
 
+/** The question before a tag is deleted: the count is of the entries the page shows (live, visible to the session). */
+export function deleteTagMessage(item: TagListItem): string {
+  const n = item.entryCount;
+  return n > 0
+    ? `Are you sure? This will remove the tag from ${n} ${n === 1 ? 'entry' : 'entries'}.`
+    : `Delete the tag "${item.tag.name}"?`;
+}
+
 /** Where the focus goes back to after the menu or a change: a card's ⋮ button or its link. */
 interface FocusTarget {
   id: string;
@@ -124,6 +132,8 @@ export class TagsPage {
   protected readonly menuTrigger = viewChild.required(MatMenuTrigger);
   protected readonly menuIsOpen = signal(false);
   protected readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  /** The delete question (replaceable in tests, like the trash page's). */
+  confirm: (message: string) => boolean = (message) => window.confirm(message);
   private menuOrigin: FocusTarget | null = null;
   private menuActed = false;
   /** Where the focus goes once the next load is shown. */
@@ -262,9 +272,28 @@ export class TagsPage {
   protected saveOption(option: TagMenuOption): void {
     const item = this.menuItem();
     if (!item) return;
-    this.menuActed = true;
     const origin = this.menuOrigin;
-    this.labelOptions.save('tag', item.tag.id, option.change).subscribe({
+    if (option.remove) {
+      if (!this.confirm(deleteTagMessage(item))) {
+        // declined: the menu's close puts the focus back on the card
+        return;
+      }
+      this.menuActed = true;
+      this.labelOptions.remove('tag', item.tag.id).subscribe({
+        next: () => {
+          this.focusAfterLoad = null;
+          this.reload();
+          afterNextRender(() => this.searchInput()?.nativeElement.focus(), { injector: this.injector });
+        },
+        error: (err: unknown) => {
+          this.error.set(failureMessage(err, 'The tag could not be deleted.'));
+          if (origin) this.focus(origin);
+        },
+      });
+      return;
+    }
+    this.menuActed = true;
+    this.labelOptions.save('tag', item.tag.id, option.change ?? {}).subscribe({
       next: () => {
         // hiding or showing a tag can merge it into its same-named twin (the row's id changes or vanishes), so the
         // list is loaded again instead of the card patched; the focus goes back to the card if it is still there

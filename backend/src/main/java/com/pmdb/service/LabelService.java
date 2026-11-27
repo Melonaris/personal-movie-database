@@ -203,6 +203,18 @@ public class LabelService {
 		return twin;
 	}
 
+	/**
+	 * Full mode only: deletes a tag and, by cascade, its links to every entry (live, hidden or trashed alike). A normal
+	 * session never gets here ({@code FullAccessLabelController}); if it did, the tag would be an unknown id.
+	 */
+	public void deleteTag(SessionContext ctx, UUID id) {
+		if (!ctx.fullAccess()) {
+			throw new NotFoundException();
+		}
+		Tag tag = tags.find(ctx, id).orElseThrow(NotFoundException::new);
+		tags.remove(ctx, tag);
+	}
+
 	private Label find(SessionContext ctx, LabelKind kind, UUID id) {
 		Optional<? extends Label> label = switch (kind) {
 			case TAG -> tags.find(ctx, id);

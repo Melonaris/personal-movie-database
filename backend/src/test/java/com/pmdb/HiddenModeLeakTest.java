@@ -559,7 +559,7 @@ class HiddenModeLeakTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/** "METHOD pattern" of every endpoint only a full session can use. */
-	static final Set<String> FULL_ONLY_ENDPOINTS = Set.of("PATCH /api/tags/{id}", "PATCH /api/genres/{id}",
+	static final Set<String> FULL_ONLY_ENDPOINTS = Set.of("PATCH /api/tags/{id}", "DELETE /api/tags/{id}", "PATCH /api/genres/{id}",
 			"PATCH /api/people/{id}", "PATCH /api/studios/{id}", "PATCH /api/networks/{id}");
 
 	@Autowired

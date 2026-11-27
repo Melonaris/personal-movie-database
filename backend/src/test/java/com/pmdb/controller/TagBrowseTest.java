@@ -131,7 +131,37 @@ class TagBrowseTest {
 	}
 
 	@Test
-	void unknownSortIsA400KeyedSort() throws Exception {
+	void deletingATagIsFullOnlyAndRemovesItFromEveryEntryHiddenOnesIncluded() throws Exception {
+		UUID drama = jdbc.queryForObject("select id from tag where name = 'Drama'", UUID.class);
+		// normal mode: the path doesn't exist, nothing changes (same answer as an unknown path)
+		for (Cookie session : new Cookie[] { normal, null }) {
+			MockHttpServletResponse r = api.send(session, org.springframework.http.HttpMethod.DELETE,
+					"/api/tags/" + drama, null);
+			MockHttpServletResponse unknown = api.send(session, org.springframework.http.HttpMethod.DELETE,
+					"/api/zz-unknown/" + drama, null);
+			assertThat(EntryApi.whole(r)).isEqualTo(EntryApi.whole(unknown));
+		}
+		assertThat(jdbc.queryForObject("select count(*) from entry_tag where tag_id = ?", Integer.class, drama))
+			.isEqualTo(3);
+		// the count the page shows (visible live entries) is 2; the delete takes the hidden entry's link too
+		assertThat(browse(full, "q=Drama").get(0).get("entryCount").asInt()).isEqualTo(3);
+		assertThat(browse(normal, "q=Drama").get(0).get("entryCount").asInt()).isEqualTo(2);
+		assertThat(api.send(full, org.springframework.http.HttpMethod.DELETE, "/api/tags/" + UUID.randomUUID(), null)
+			.getStatus()).isEqualTo(404);
+		MockHttpServletResponse done = api.send(full, org.springframework.http.HttpMethod.DELETE,
+				"/api/tags/" + drama, null);
+		assertThat(done.getStatus()).isEqualTo(204);
+		assertThat(jdbc.queryForObject("select count(*) from tag where id = ?", Integer.class, drama)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry_tag where tag_id = ?", Integer.class, drama))
+			.isZero();
+		assertThat(names(browse(full, "q=Drama"))).isEmpty();
+		// the entries themselves stay, with their other tags
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isEqualTo(4);
+		assertThat(names(browse(normal, ""))).containsExactly("Action");
+	}
+
+	@Test
+	void unknownSortIsA400KeyedSort()throws Exception {
 		MockHttpServletResponse r = api.get(normal, "/api/tags/browse?sort=random");
 		assertThat(r.getStatus()).isEqualTo(400);
 		assertThat(r.getContentAsString()).contains("sort");
