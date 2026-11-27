@@ -30,6 +30,11 @@ export class PersonPictureComponent {
   readonly person = input.required<Person>();
   /** False: only the picture (or the stand-in), nothing to change. */
   readonly editable = input(true);
+  /**
+   * Whether *Change picture* and *Remove picture* show beside the picture. False where the page offers them itself
+   * (the actor page's ⋮ menu calls {@link open} and {@link remove}).
+   */
+  readonly actions = input(true);
   /** The server's message for the last change, if it failed. */
   readonly error = input<string | null>(null);
   /** The URL to set, or null to remove the picture. */

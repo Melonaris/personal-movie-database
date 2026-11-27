@@ -132,9 +132,35 @@ describe('PersonPage', () => {
     expect(el().querySelector('img.picture')?.getAttribute('src')).toBe('https://example.org/a.jpg');
   });
 
+  it('the picture actions sit behind the ellipsis at the right end, not beside the picture', async () => {
+    await render({ ...page, person: { ...page.person, pictureUrl: 'https://example.org/a.jpg' } });
+    expect(el().querySelector('.picture-actions')).toBeNull();
+    (el().querySelector('.head-actions button.more-actions') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item]')).map((b) => b.textContent?.trim());
+    expect(items).toEqual(['Change picture', 'Remove picture']);
+    (document.querySelector('.mat-mdc-menu-panel .remove-picture') as HTMLButtonElement).click();
+    http.expectOne('/api/people/p1/picture').flush({});
+    http.expectOne('/api/people/p1/entries').flush(page);
+    await fixture.whenStable();
+  });
+
+  it('without a picture the menu offers Add picture, which opens the URL input', async () => {
+    await render(page);
+    (el().querySelector('.head-actions button.more-actions') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item]')).map((b) => b.textContent?.trim());
+    expect(items).toEqual(['Add picture']);
+    (document.querySelector('.mat-mdc-menu-panel .change-picture') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el().querySelector('app-picture-editor')).not.toBeNull();
+  });
+
   it.runIf(FULL_BUILD)('full build: hides the actor here too', async () => {
     await render({ ...page, person: { ...page.person, hidden: false } as PersonEntries<Entry>['person'] });
-    (el().querySelector('.hide-actor button') as HTMLButtonElement).click();
+    const toggle = el().querySelector('.head-actions button.hide-actor-toggle') as HTMLButtonElement;
+    expect(toggle.closest('app-person-options')?.nextElementSibling?.classList.contains('more-actions')).toBe(true);
+    toggle.click();
     const patch = http.expectOne('/api/people/p1');
     expect(patch.request.body).toEqual({ hidden: true });
     patch.flush({});

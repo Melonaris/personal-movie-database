@@ -18,6 +18,14 @@
   margin: 0;
 }
 
+// the options and the ⋮ at the head's right end
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .counts {
   color: var(--pmdb-text-secondary);
   font-size: 14px;

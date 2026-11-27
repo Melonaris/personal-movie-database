@@ -6,9 +6,10 @@ describe('PersonOptionsComponent', () => {
   let fixture: ComponentFixture<PersonOptionsComponent>;
   let emitted: object[];
 
-  async function render(person: object) {
+  async function render(person: object, variant: 'switch' | 'button' = 'switch') {
     fixture = TestBed.createComponent(PersonOptionsComponent);
     fixture.componentRef.setInput('person', person);
+    fixture.componentRef.setInput('variant', variant);
     emitted = [];
     fixture.componentInstance.changed.subscribe((c) => emitted.push(c));
     fixture.detectChanges();
@@ -43,5 +44,17 @@ describe('PersonOptionsComponent', () => {
     expect(toggle.getAttribute('aria-label')).toBe('Hidden');
     expect(toggle.textContent?.trim()).toBe('Hidden');
     expect(toggle.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it.runIf(FULL_BUILD)('full build: as a button it is a toggle chip that says Hidden and emits the change', async () => {
+    await render({ id: 'p1', name: 'Peter Sellers', hidden: false }, 'button');
+    const toggle = el().querySelector('button.hide-actor-toggle') as HTMLButtonElement;
+    expect(el().querySelector('app-toggle-switch')).toBeNull();
+    expect(toggle.textContent?.trim()).toBe('Hidden');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    fixture.detectChanges();
+    expect(emitted).toEqual([{ hidden: true }]);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
 });

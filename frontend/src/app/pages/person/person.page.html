@@ -3,12 +3,32 @@
   <p>This actor doesn't exist.</p>
 } @else if (page(); as p) {
   <div class="person-head">
-    <app-person-picture [person]="p.person" [error]="pictureError()" (pictureChange)="changePicture($event)" />
+    <app-person-picture
+      #picture
+      [person]="p.person"
+      [actions]="false"
+      [error]="pictureError()"
+      (pictureChange)="changePicture($event)"
+    />
     <div class="person-name">
       <h2>{{ p.person.name }} <app-item-badge [item]="p.person" /></h2>
       <span class="counts">{{ counts() }}</span>
     </div>
-    <app-person-options [person]="p.person" (changed)="saveOptions($event)" />
+    <!-- right end: the options (the full build's Hidden toggle), then the picture actions behind the ellipsis -->
+    <div class="head-actions">
+      <app-person-options variant="button" [person]="p.person" (changed)="saveOptions($event)" />
+      <button mat-icon-button type="button" class="more-actions" aria-label="More actions" [matMenuTriggerFor]="personMenu">
+        <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
+      </button>
+      <mat-menu #personMenu="matMenu" xPosition="before">
+        <button mat-menu-item type="button" class="change-picture" (click)="picture.open()">
+          {{ p.person.pictureUrl ? 'Change picture' : 'Add picture' }}
+        </button>
+        @if (p.person.pictureUrl) {
+          <button mat-menu-item type="button" class="remove-picture" (click)="picture.remove()">Remove picture</button>
+        }
+      </mat-menu>
+    </div>
   </div>
   @if (error(); as message) {
     <p class="page-error" role="alert">{{ message }}</p>

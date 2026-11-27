@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 
+/** How the options look (the same type as the normal stand-in's). */
+export type PersonOptionsVariant = 'switch' | 'button';
+
 /** What the full build reads and writes: only full-mode responses have it. */
 interface Hideable {
   hidden?: boolean;
@@ -20,6 +23,8 @@ interface Hideable {
 export class PersonOptionsComponent {
   /** The actor the options belong to. */
   readonly person = input<unknown>(null);
+  /** How the options look: `switch` (the entry page's cast) or `button`, a toggle chip (the actor page's head). */
+  readonly variant = input<PersonOptionsVariant>('switch');
   /** The user changed an option: the properties to save. */
   readonly changed = output<object>();
 

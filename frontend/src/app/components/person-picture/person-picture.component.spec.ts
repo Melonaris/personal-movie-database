@@ -152,4 +152,22 @@ describe('PersonPictureComponent', () => {
     (el().querySelector('button.remove') as HTMLButtonElement).click();
     expect(emitted).toEqual(['https://example.org/b.jpg', null]);
   });
+
+  it('with actions off it shows no Change or Remove picture; open() and remove() still work', async () => {
+    fixture = TestBed.createComponent(PersonPictureComponent);
+    fixture.componentRef.setInput('person', { id: 'p1', name: 'Peter Sellers', pictureUrl: 'https://example.org/a.jpg' });
+    fixture.componentRef.setInput('actions', false);
+    emitted = [];
+    fixture.componentInstance.pictureChange.subscribe((u) => emitted.push(u));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(el().querySelector('button.change')).toBeNull();
+    expect(el().querySelector('button.remove')).toBeNull();
+    fixture.componentInstance.open();
+    fixture.detectChanges();
+    expect(el().querySelector('.editor input')).not.toBeNull();
+    fixture.componentInstance.remove();
+    expect(emitted).toEqual([null]);
+  });
 });
+

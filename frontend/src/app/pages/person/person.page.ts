@@ -1,4 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
@@ -24,14 +27,23 @@ const TYPE_OPTIONS: SortSelectOption<PersonTypeFilter>[] = [
 ];
 
 /**
- * One actor (decision D1, step 13): the picture (set, change or remove it here too), the name with the number of
- * entries, the Type dropdown, and every entry the session can see as a poster wall (the library's cards), each card
+ * One actor (decision D1, step 13): the picture (set, change or remove it here too, through the ⋮ menu at the head's
+ * right end), the name with the number of entries, the options (the full build's Hidden toggle button), the Type dropdown, and every entry the session can see as a poster wall (the library's cards), each card
  * with the actor's roles there and linking to its entry page. An actor the session can't see is "not found", like a
  * nonexistent one.
  */
 @Component({
   selector: 'app-person-page',
-  imports: [ItemBadgeComponent, LibraryItemComponent, PersonOptionsComponent, PersonPictureComponent, SortSelectComponent],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    ItemBadgeComponent,
+    LibraryItemComponent,
+    PersonOptionsComponent,
+    PersonPictureComponent,
+    SortSelectComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './person.page.html',
   styleUrl: './person.page.scss',

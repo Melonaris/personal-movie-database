@@ -23,7 +23,7 @@
   @if (editing()) {
     <app-picture-editor [person]="p" [error]="error()" (chosen)="use($event)" (cancelled)="close()" />
   } @else {
-    @if (p.pictureUrl && editable()) {
+    @if (p.pictureUrl && editable() && actions()) {
       <div class="picture-actions">
         <button mat-button type="button" class="change" (click)="open()">Change picture</button>
         <button mat-button type="button" class="remove" (click)="remove()">Remove picture</button>
