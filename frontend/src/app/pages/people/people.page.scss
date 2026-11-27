@@ -1,37 +1,13 @@
 // The Actors page (plan.md → Feature 13); the library's look, tokens only.
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 12px;
-
-  h2 {
-    margin-bottom: 20px;
-  }
-}
-.count {
-  margin: 0;
-  color: var(--pmdb-text-secondary);
-}
-
 .search-row {
   display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 12px;
 }
-.search-field {
-  flex: 1 1 280px;
-  max-width: 640px;
-  border-radius: var(--pmdb-radius-control);
-  background: var(--pmdb-control);
-  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
-  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
-  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
-  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
-  // the outline is the only frame (see the library's title field): no box shadow around it
-}
 
-// Sort, the filter chips and the list options on the left, scrolling sideways in their own box when narrow (like the
-// library's quick filters); the view switch stays at the right end, always in view. The padding keeps the focus ring
+// The list options on the left, scrolling sideways in their own box when narrow (like the library's quick filters);
+// the Sort (when the options are drawn) and the view switch stay at the right end, always in view. The padding keeps the focus ring
 // inside the scrolling box.
 .controls {
   display: flex;
@@ -59,15 +35,6 @@
 .view-switch {
   flex: none;
 }
-.sort-field {
-  flex: 0 0 150px;
-  // as high as the library's Sort (40 px, 14 px text): the field adds its padding and the text's line height to the height
-  --mat-form-field-container-height: 40px;
-  --mat-form-field-container-vertical-padding: 8px;
-  --mat-form-field-container-text-line-height: 20px;
-  --mat-form-field-container-text-size: 14px;
-}
-
 .error {
   color: var(--mat-sys-error);
 }
@@ -109,19 +76,6 @@
 }
 .empty {
   color: var(--pmdb-text-secondary);
-}
-
-// A row that got a picture slides out of the No picture yet list before the page loads again (a motion token: no
-// move and no delay under reduced motion).
-.leaving-row {
-  animation: row-leave var(--pmdb-motion-slow) var(--pmdb-ease-out) forwards;
-  pointer-events: none;
-}
-@keyframes row-leave {
-  to {
-    opacity: 0;
-    transform: var(--pmdb-move-row-leave);
-  }
 }
 
 // The context menu's anchor: a point, placed by the page before the menu opens.

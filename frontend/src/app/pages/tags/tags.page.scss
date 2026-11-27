@@ -1,51 +1,18 @@
 // The Tags page (docs/drafts/tags-page.md): the Actors page's look, tokens only.
-.heading {
-  h2 {
-    margin-bottom: 8px;
-  }
-}
-
 .search-row {
   display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 12px;
 }
-.search-field {
-  flex: 1 1 280px;
-  max-width: 640px;
-  border-radius: var(--pmdb-radius-control);
-  background: var(--pmdb-control);
-  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
-  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
-  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
-  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
-}
 
-// The sort toggle, the full build's Only hidden chip, and the count right after them.
+// The list options (the full build's Only hidden chip) on the left, the Sort at the right end.
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
-}
-.sort-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-// The Actors page's Sort dropdown: as high as the library's Sort (40 px, 14 px text).
-.sort-field {
-  flex: 0 0 150px;
-  margin-left: auto; // the right edge of the page, like the Actors page
-  --mat-form-field-container-height: 40px;
-  --mat-form-field-container-vertical-padding: 8px;
-  --mat-form-field-container-text-line-height: 20px;
-  --mat-form-field-container-text-size: 14px;
-}
-.count {
-  margin: 0;
-  color: var(--pmdb-text-secondary);
 }
 
 .error {

@@ -7,7 +7,7 @@ import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { PersonListItem } from '../../models/cast.model';
 import { FULL_BUILD } from '../../testing/build-variant';
-import { ACTORS_VIEW_STORAGE_KEY, LEAVE_MS, MESSAGE_MS, PeoplePage, SEARCH_DELAY_MS } from './people.page';
+import { ACTORS_VIEW_STORAGE_KEY, MESSAGE_MS, PeoplePage, SEARCH_DELAY_MS } from './people.page';
 
 const BROWSE = '/api/people/browse';
 
@@ -69,9 +69,8 @@ describe('PeoplePage', () => {
   const params = (req: TestRequest) =>
     Object.fromEntries(req.request.params.keys().map((k) => [k, req.request.params.get(k)]));
   const rows = () => [...el().querySelectorAll('.person-link')] as HTMLAnchorElement[];
-  const count = () => el().querySelector('.count[role=status]')?.textContent?.trim();
+  const count = () => el().querySelector('.page-count[role=status]')?.textContent?.trim();
   const empty = () => el().querySelector('.empty')?.textContent?.trim();
-  const chip = () => el().querySelector('.no-picture') as HTMLButtonElement;
   /** The Sort dropdown: its shown text, and picking one of its options by label. */
   const sortText = () => el().querySelector('.sort-select .mat-mdc-select-value-text')?.textContent?.trim();
   const pickSort = async (label: string) => {
@@ -97,30 +96,29 @@ describe('PeoplePage', () => {
     expect(rows().map((r) => r.getAttribute('href'))).toEqual(['/people/1', '/people/2']);
     expect(el().querySelector('h2')?.textContent).toBe('Actors');
     expect(count()).toBe('214 actors');
-    expect(el().querySelector('.count[role=status]')?.getAttribute('aria-live')).toBe('polite');
+    expect(el().querySelector('.page-count[role=status]')?.getAttribute('aria-live')).toBe('polite');
     expect(el().textContent).toContain('Latest: Heat (1995)');
     expect(el().textContent).toContain('12 entries');
     expect(el().textContent).toContain('1 entry');
     expect(el().querySelectorAll('.cards').length).toBe(0);
-    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(el().querySelector('.no-picture')).toBeNull();
     expect(sortText()).toBe('By name');
   });
 
   it('reads every parameter from the URL and sends it', async () => {
     const req = await render(
       page([item('1', 'Val Kilmer')], 60, 1, 50),
-      '/people?q=kil&sort=entries&nopicture=1&page=2&size=50&view=cards',
+      '/people?q=kil&sort=entries&page=2&size=50&view=cards',
     );
-    expect(params(req)).toEqual({ q: 'kil', sort: 'entries', noPicture: 'true', page: '1', size: '50' });
+    expect(params(req)).toEqual({ q: 'kil', sort: 'entries', page: '1', size: '50' });
     expect(el().querySelector('.cards')).not.toBeNull();
-    expect(chip().getAttribute('aria-pressed')).toBe('true');
     expect(sortText()).toBe('Most entries');
     expect(input().value).toBe('kil');
-    expect(count()).toBe('60 actors without a picture');
+    expect(count()).toBe('60 actors');
     expect([...el().querySelectorAll('.person-link mark')].map((m) => m.textContent)).toEqual(['Kil']);
   });
 
-  it('writes no defaults into the URL and goes back to the first page when the sort or the filter changes', async () => {
+  it('writes no defaults into the URL and goes back to the first page when the sort changes', async () => {
     await render(page([item('1', 'A')], 100, 2), '/people?page=3');
     await pickSort('Most entries');
     let req = await answer();
@@ -129,14 +127,7 @@ describe('PeoplePage', () => {
 
     await harness.navigateByUrl('/people?sort=entries&page=2');
     await answer(page([item('1', 'A')], 100, 1));
-    chip().click();
-    req = await answer();
-    expect(url()).toBe('/people?sort=entries&nopicture=1');
-    expect(params(req)).toEqual({ sort: 'entries', noPicture: 'true', page: '0', size: '25' });
-
     await pickSort('By name');
-    await answer();
-    chip().click();
     await answer();
     expect(url()).toBe('/people');
   });
@@ -172,18 +163,14 @@ describe('PeoplePage', () => {
     expect(params(req)['q']).toBe('pacino');
   });
 
-  it('says what is empty: a search, the filter, nothing at all', async () => {
+  it('says what is empty: a search, nothing at all', async () => {
     await render(page([]));
     expect(empty()).toBe('No actors yet. Add them to an entry from TMDB or by hand on the entry page.');
     expect(count()).toBe('0 actors');
-    await harness.navigateByUrl('/people?nopicture=1');
-    await answer();
-    expect(empty()).toBe('Every actor has a picture.');
-    expect(count()).toBe('0 actors without a picture');
-    await harness.navigateByUrl('/people?q=zed&nopicture=1');
+    await harness.navigateByUrl('/people?q=zed');
     await answer();
     expect(empty()).toBe('No actor matches "zed".');
-    await harness.navigateByUrl('/people?q=zed');
+    await harness.navigateByUrl('/people?q=zed&page=2');
     await answer(page([item('1', 'Zed')]));
     expect(empty()).toBeUndefined();
     expect(count()).toBe('1 actor');
@@ -253,7 +240,7 @@ describe('PeoplePage', () => {
   it('shows the last request when an earlier answer arrives later', async () => {
     await render();
     await harness.navigateByUrl('/people?sort=entries');
-    await harness.navigateByUrl('/people?nopicture=1');
+    await harness.navigateByUrl('/people?q=second');
     const [first, second] = http.match((r) => r.url === BROWSE);
     expect(first.cancelled).toBe(true);
     second.flush(page([item('2', 'Second')]));
@@ -402,27 +389,6 @@ describe('PeoplePage', () => {
       await answer(page([val('https://example.org/v.jpg')]));
     });
 
-    it('under No picture yet a row that got a picture slides out, the message says so, the focus goes to the search', async () => {
-      await render(page([val(), item('p2', 'Other')]), '/people?nopicture=1');
-      await openMenu();
-      menuItems()[0].click();
-      await settle();
-      vi.useFakeTimers();
-      inDialog<HTMLButtonElement>('button.use-tmdb')!.click();
-      picture('PUT').flush({});
-      harness.fixture.detectChanges();
-      expect(el().querySelector('li.leaving-row .person[data-id="p1"]')).not.toBeNull();
-      vi.advanceTimersByTime(LEAVE_MS - 1);
-      http.expectNone((r) => r.url === BROWSE);
-      vi.advanceTimersByTime(1);
-      vi.useRealTimers();
-      await settle();
-      expect(snack()).toBe('Picture of Val Kilmer saved. It left the No picture yet list.');
-      await answer(page([item('p2', 'Other')]));
-      expect(el().querySelector('.person[data-id="p1"]')).toBeNull();
-      expect(document.activeElement).toBe(input());
-    });
-
     it.runIf(!FULL_BUILD)('the normal build has no further item, even for full-mode data', async () => {
       await render(page([{ ...val(), person: { ...val().person, hidden: false } } as PersonListItem]));
       await openMenu();
@@ -474,13 +440,6 @@ describe('PeoplePage', () => {
       expect(params(req)).toEqual({ hidden: 'true', page: '0', size: '25' });
       expect(onlyHidden()!.getAttribute('aria-pressed')).toBe('true');
       expect(count()).toBe('7 hidden actors');
-
-      chip().click();
-      req = await answer(page([], 0));
-      expect(url()).toBe('/people?hidden=1&nopicture=1');
-      expect(params(req)).toEqual({ hidden: 'true', noPicture: 'true', page: '0', size: '25' });
-      expect(count()).toBe('0 hidden actors without a picture');
-      expect(empty()).toBe('Every hidden actor has a picture.');
 
       await harness.navigateByUrl('/people?hidden=1&q=zed');
       await answer(page([], 0));

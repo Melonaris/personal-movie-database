@@ -36,3 +36,8 @@ export function listOptionRequest(_params: Readonly<Record<string, string>>): Re
 export function listOptionWord(_params: Readonly<Record<string, string>>): string | null {
   return null;
 }
+
+/** Whether the options draw anything now (none in this build): then the page's Sort sits beside the search. */
+export function listOptionsOffered(_params: Readonly<Record<string, string>>, _items: readonly unknown[]): boolean {
+  return false;
+}

@@ -1,7 +1,10 @@
-<h2>Movies and series</h2>
+<div class="page-heading">
+  <h2>Movies and series</h2>
+  <p class="page-count" role="status" aria-live="polite">{{ resultText() }}</p>
+</div>
 
 <form class="search-row" role="search" (submit)="$event.preventDefault(); titleEntered()">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title-field">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="title-field pmdb-search-field">
     <mat-label>Search by title</mat-label>
     <input
       matInput
@@ -118,7 +121,6 @@
     }
   </div>
 }
-<p class="sr-only" role="status" aria-live="polite">{{ resultText() }}</p>
 @for (key of [resultsKey()]; track key) {
   <div class="results" [class.leaving]="leaving()" [attr.data-view]="state().view">
     @if (entries().length) {

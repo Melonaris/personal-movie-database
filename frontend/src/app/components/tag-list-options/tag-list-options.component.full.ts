@@ -26,3 +26,6 @@ export class TagListOptionsComponent {
     this.changed.emit({ [ONLY_HIDDEN]: this.on() ? null : ON });
   }
 }
+
+/** Whether the options draw anything (the Only hidden chip, always): then the page's Sort sits in the options' row. */
+export const LIST_OPTIONS_OFFERED = true;

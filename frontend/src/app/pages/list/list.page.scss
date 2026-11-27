@@ -1,25 +1,9 @@
-// The title sits 20 px above the search row, as on the Actors and Genres pages.
-h2 {
-  margin-bottom: 20px;
-}
-
 .search-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   margin-bottom: 12px;
-}
-.title-field {
-  flex: 1 1 280px;
-  border-radius: var(--pmdb-radius-control);
-  background: var(--pmdb-control);
-  --mat-form-field-outlined-container-shape: var(--pmdb-radius-control);
-  --mat-form-field-outlined-outline-color: var(--pmdb-border-input);
-  --mat-form-field-outlined-hover-outline-color: var(--pmdb-amber);
-  --mat-form-field-outlined-focus-outline-color: var(--pmdb-amber);
-  // The outline is the only frame: the field's own outline turns amber on hover and focus (the tokens above). A box
-  // shadow here drew a second ring that did not follow the outline's notch for the floating label.
 }
 .error {
   color: var(--mat-sys-error);

@@ -41,7 +41,7 @@ describe('TagsPage', () => {
   const pending = () => http.expectOne((r) => r.url === BROWSE);
   const cards = () => [...el().querySelectorAll('.tag')] as HTMLElement[];
   const names = () => cards().map((c) => c.querySelector('.name')?.textContent?.trim());
-  const count = () => el().querySelector('.count[role=status]')?.textContent?.trim();
+  const count = () => el().querySelector('.page-count[role=status]')?.textContent?.trim();
   const empty = () => el().querySelector('.empty')?.textContent?.trim();
   /** The Sort dropdown: its shown text, and picking one of its options by label. */
   const sortText = () => el().querySelector('.sort-select .mat-mdc-select-value-text')?.textContent?.trim();

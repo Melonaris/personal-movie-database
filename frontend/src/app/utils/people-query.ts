@@ -32,8 +32,6 @@ export interface PeopleState {
   /** The name text as typed. */
   q: string;
   sort: PeopleSort;
-  /** Only actors without a picture ("No picture yet"). */
-  noPicture: boolean;
   /** Zero-based (the URL's `page` is one-based). */
   page: number;
   size: number;
@@ -44,7 +42,6 @@ export interface PeopleState {
 export const DEFAULT_PEOPLE_STATE: PeopleState = {
   q: '',
   sort: 'name',
-  noPicture: false,
   page: 0,
   size: DEFAULT_PEOPLE_SIZE,
   view: 'list',
@@ -58,7 +55,6 @@ export function parsePeopleParams(params: ParamSource): PeopleState {
   return {
     q: q !== null && q.trim() !== '' ? q : '',
     sort: params.get('sort') === 'entries' ? 'entries' : 'name',
-    noPicture: params.get('nopicture') === '1',
     page: page !== null && page >= 1 ? page - 1 : 0,
     size: size !== null && size >= 1 && size <= MAX_PEOPLE_SIZE ? size : DEFAULT_PEOPLE_SIZE,
     view: peopleViewParam(params) ?? 'list',
@@ -77,7 +73,6 @@ export function toPeopleParams(state: PeopleState): Record<string, string> {
   const q = state.q.trim();
   if (q) params['q'] = q;
   if (state.sort !== 'name') params['sort'] = state.sort;
-  if (state.noPicture) params['nopicture'] = '1';
   if (state.page > 0) params['page'] = String(state.page + 1);
   if (state.size !== DEFAULT_PEOPLE_SIZE) params['size'] = String(state.size);
   if (state.view !== 'list') params['view'] = state.view;
@@ -90,7 +85,6 @@ export function peopleRequest(state: PeopleState): PeopleRequest {
   return {
     ...(q ? { q } : {}),
     ...(state.sort !== 'name' ? { sort: state.sort } : {}),
-    ...(state.noPicture ? { noPicture: true } : {}),
     page: state.page,
     size: state.size,
   };
@@ -98,9 +92,7 @@ export function peopleRequest(state: PeopleState): PeopleRequest {
 
 /** Whether two states ask the server for the same page (everything but the view). */
 export function samePeopleRequest(a: PeopleState, b: PeopleState): boolean {
-  return (
-    a.q.trim() === b.q.trim() && a.sort === b.sort && a.noPicture === b.noPicture && a.page === b.page && a.size === b.size
-  );
+  return a.q.trim() === b.q.trim() && a.sort === b.sort && a.page === b.page && a.size === b.size;
 }
 
 /** "1 entry", "12 entries". */

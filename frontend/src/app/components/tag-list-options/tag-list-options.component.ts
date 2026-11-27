@@ -16,3 +16,6 @@ export class TagListOptionsComponent {
   /** The user changed an option: the URL parameters to set (null removes one). */
   readonly changed = output<Record<string, string | null>>();
 }
+
+/** Whether the options draw anything (not in this build): then the page's Sort sits beside the search. */
+export const LIST_OPTIONS_OFFERED = false;
