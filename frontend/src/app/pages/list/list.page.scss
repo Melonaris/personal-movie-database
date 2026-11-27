@@ -58,20 +58,8 @@
   gap: 12px;
   min-width: 0;
 }
-.quick-scroll {
-  max-width: 100%;
-  padding: 6px;
-  margin: -6px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  scrollbar-color: var(--pmdb-border-input) transparent;
-
-  app-segmented-control {
-    flex: none;
-  }
-}
-.type-field {
+.type-field,
+.status-field {
   flex: 0 0 180px;
 }
 .view {
@@ -140,7 +128,8 @@
   .toolbar {
     gap: 8px;
   }
-  .type-field {
+  .type-field,
+  .status-field {
     flex: 1 1 140px;
   }
   .view {

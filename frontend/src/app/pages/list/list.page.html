@@ -77,15 +77,6 @@
 <div class="toolbar">
   <div class="filters">
     @if (!state().panel) {
-      <div class="quick-scroll">
-        <app-segmented-control
-          class="quick-filter"
-          label="Quick filter"
-          [options]="quickFilters()"
-          [value]="state().filter"
-          (changed)="setFilter($event)"
-        />
-      </div>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="type-field">
         <mat-label>Type</mat-label>
         <!-- "ALL" stands for no type: a null option value would show nothing in the field -->
@@ -93,6 +84,16 @@
           <mat-option value="ALL">All</mat-option>
           <mat-option value="MOVIE">Movies</mat-option>
           <mat-option value="SERIES">Series</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="status-field">
+        <mat-label>Status</mat-label>
+        <mat-select class="status-select" aria-label="Quick filter" [value]="state().filter" (selectionChange)="setFilter($event.value)">
+          @for (f of quickFilters(); track f.value) {
+            @if (f.present !== false) {
+              <mat-option [value]="f.value">{{ f.label }}</mat-option>
+            }
+          }
         </mat-select>
       </mat-form-field>
       <app-list-options [fields]="fields()" (changed)="setOptions($event)" />
