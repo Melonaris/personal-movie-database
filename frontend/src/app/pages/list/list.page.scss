@@ -51,9 +51,13 @@
   gap: 12px;
   min-width: 0;
 }
+// a set width, not only a flex basis: the filters' max-content width counts the field's intrinsic width (Material's
+// 180 px infix plus its padding), which made the filters wider than they look and pushed the sort and the view switch
+// onto a line of their own although everything fit on one
 .type-field,
 .status-field {
-  flex: 0 0 135px;
+  flex: none;
+  width: 135px;
 }
 .view {
   display: flex;
@@ -125,6 +129,7 @@
   .type-field,
   .status-field {
     flex: 1 1 105px;
+    width: auto;
   }
   .view {
     flex: 1 1 100%;
