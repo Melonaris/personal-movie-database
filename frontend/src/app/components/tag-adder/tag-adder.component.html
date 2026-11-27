@@ -1,0 +1,57 @@
+@if (!open()) {
+  <button #pill type="button" class="add-pill" (click)="start()">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>Tag
+  </button>
+} @else {
+  <div class="adder">
+    <input
+      #input
+      class="pmdb-input adder-input"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-label="Add a tag"
+      placeholder="Tag"
+      [attr.aria-expanded]="expanded()"
+      [attr.aria-controls]="listId"
+      [attr.aria-activedescendant]="expanded() ? optionId(active()) : null"
+      [value]="query()"
+      (input)="onType($event)"
+      (keydown)="onKeydown($event)"
+      (blur)="onBlur($event)"
+    />
+    @if (expanded()) {
+      <ul class="suggestions" role="listbox" [id]="listId" aria-label="Tags">
+        @for (row of rows(); track row.kind === 'tag' ? row.label.id : 'new'; let i = $index) {
+          <li
+            role="option"
+            class="suggestion"
+            [class.new]="row.kind === 'new'"
+            [id]="optionId(i)"
+            [attr.aria-selected]="i === active()"
+            [class.active]="i === active()"
+            (pointerdown)="$event.preventDefault()"
+            (pointerenter)="active.set(i)"
+            (click)="pick(i)"
+          >
+            @if (row.kind === 'tag') {
+              <span class="name" [attr.data-name]="row.label.name">
+                @for (part of row.parts; track $index) {
+                  @if (part.matched) {
+                    <mark>{{ part.text }}</mark>
+                  } @else {
+                    <span>{{ part.text }}</span>
+                  }
+                }
+              </span>
+              <app-item-badge [item]="row.label" />
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+              <span class="name">Add new tag "{{ row.name }}"</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}

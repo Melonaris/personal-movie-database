@@ -937,4 +937,157 @@ describe('DetailPage', () => {
       expect(document.activeElement).toBe(el().querySelector('[data-section=watching] .season'));
     });
   });
+
+  describe('tags (step 26)', () => {
+    const TAGS = [
+      { id: 't1', name: 'crime' },
+      { id: 't2', name: 'Comedy' },
+      { id: 't3', name: 'comfort' },
+      { id: 't4', name: 'sitcom' },
+    ];
+    const adderInput = () => el().querySelector('app-tag-adder input[role=combobox]') as HTMLInputElement | null;
+    const offered = () =>
+      [...el().querySelectorAll('app-tag-adder [role=option] .name')].map((o) => o.textContent?.trim());
+    const chips = () => [...el().querySelectorAll('mat-chip.tag')].map((c) => c.getAttribute('data-label'));
+
+    /** Opens the adder and answers its tag list with `tags`. */
+    async function openAdder(tags: object[] = TAGS): Promise<void> {
+      (el().querySelector('app-tag-adder button.add-pill') as HTMLButtonElement).click();
+      const req = http.expectOne((r) => r.url === '/api/tags');
+      expect(req.request.params.get('q')).toBe('');
+      expect(req.request.params.get('limit')).toBe('500');
+      req.flush(tags);
+      await fixture.whenStable();
+    }
+
+    async function type(text: string): Promise<void> {
+      adderInput()!.value = text;
+      adderInput()!.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    async function enter(): Promise<void> {
+      adderInput()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await fixture.whenStable();
+    }
+
+    function tagPatch(body: unknown) {
+      const req = http.expectOne((r) => r.method === 'PATCH' && r.url === '/api/entries/e1');
+      expect(req.request.body).toEqual(body);
+      return req;
+    }
+
+    it('the tags row is always there and ends with the + Tag pill, also without tags', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tags: [] });
+      await showTab('overview');
+      expect(el().querySelector('.label-group.tags .label-title')?.textContent).toBe('Tags');
+      expect(el().querySelector('.label-group.tags button.add-pill')?.textContent).toContain('Tag');
+      expect(chips()).toEqual([]);
+    });
+
+    it('offers the tags of /api/tags fuzzily, without those on the entry; Enter adds one and saves at once', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('com');
+      expect(offered()).toEqual(['Comedy', 'comfort', 'sitcom', 'Add new tag "com"']);
+      await type('crim');
+      expect(offered()).toEqual(['Add new tag "crim"']);
+      await type('cmdy');
+      await enter();
+      // shown right away; the whole list goes through the entry update, as names
+      expect(chips()).toEqual(['crime', 'Comedy']);
+      const saved = { ...normalEntry('e1', 'Heat'), tags: [{ id: 't2', name: 'Comedy' }, { id: 't1', name: 'crime' }] };
+      tagPatch({ tags: ['crime', 'Comedy'] }).flush(saved);
+      await fixture.whenStable();
+      expect(chips()).toEqual(['Comedy', 'crime']);
+      // the adder stays open for the next one
+      expect(adderInput()).not.toBeNull();
+      expect(el().querySelector('.page-error')).toBeNull();
+    });
+
+    it('"Add new tag" creates a tag by its name; several in a row are saved one after the other', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('rainy day');
+      expect(offered()).toEqual(['Add new tag "rainy day"']);
+      await enter();
+      await type('sitc');
+      await enter();
+      expect(chips()).toEqual(['crime', 'rainy day', 'sitcom']);
+      // the second waits for the first and carries both
+      const first = tagPatch({ tags: ['crime', 'rainy day'] });
+      http.expectNone((r) => r.method === 'PATCH');
+      first.flush({ ...normalEntry('e1', 'Heat'), tags: [{ id: 't1', name: 'crime' }, { id: 't9', name: 'rainy day' }] });
+      await fixture.whenStable();
+      // an earlier answer does not take back the later tag
+      expect(chips()).toEqual(['crime', 'rainy day', 'sitcom']);
+      tagPatch({ tags: ['crime', 'rainy day', 'sitcom'] }).flush({
+        ...normalEntry('e1', 'Heat'),
+        tags: [{ id: 't1', name: 'crime' }, { id: 't9', name: 'rainy day' }, { id: 't4', name: 'sitcom' }],
+      });
+      await fixture.whenStable();
+      expect(chips()).toEqual(['crime', 'rainy day', 'sitcom']);
+    });
+
+    it("a chip's × removes the tag and saves at once; removing the last sends an empty list as null", async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tags: [TAGS[0], TAGS[1]] });
+      await showTab('overview');
+      const remove = (name: string) => el().querySelector(`[data-label="${name}"] button.tag-remove`) as HTMLButtonElement;
+      expect(remove('crime').getAttribute('aria-label')).toBe('Remove tag crime');
+      remove('crime').click();
+      await fixture.whenStable();
+      expect(chips()).toEqual(['Comedy']);
+      tagPatch({ tags: ['Comedy'] }).flush({ ...normalEntry('e1', 'Heat'), tags: [TAGS[1]] });
+      await fixture.whenStable();
+      remove('Comedy').click();
+      tagPatch({ tags: null }).flush({ ...normalEntry('e1', 'Heat'), tags: [] });
+      await fixture.whenStable();
+      expect(chips()).toEqual([]);
+    });
+
+    it('a failing save shows the error and loads the entry again, so the chips show what is saved', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('sitc');
+      await enter();
+      expect(chips()).toEqual(['crime', 'sitcom']);
+      tagPatch({ tags: ['crime', 'sitcom'] }).flush(null, { status: 500, statusText: 'Server Error' });
+      http.expectOne((r) => r.method === 'GET' && r.url === '/api/entries/e1').flush(normalEntry('e1', 'Heat'));
+      await fixture.whenStable();
+      expect(chips()).toEqual(['crime']);
+      expect(el().querySelector('.page-error')?.textContent).toContain('failed');
+    });
+
+    it('normal mode: a name only a hidden tag has is simply a new tag; nothing tells that one exists', async () => {
+      // /api/tags answers only what the session may see: the hidden "secret" is not among them
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('secret');
+      expect(offered()).toEqual(['Add new tag "secret"']);
+      await enter();
+      // the backend links a visible "secret" (created if needed) and leaves hidden links as they are
+      tagPatch({ tags: ['crime', 'secret'] }).flush({
+        ...normalEntry('e1', 'Heat'),
+        tags: [{ id: 't1', name: 'crime' }, { id: 't8', name: 'secret' }],
+      });
+      await fixture.whenStable();
+      expect(chips()).toEqual(['crime', 'secret']);
+      expect(el().querySelector('.page-error')).toBeNull();
+      expect(el().querySelector('.labels')?.textContent).not.toMatch(/hidden|exists/i);
+    });
+
+    it.runIf(FULL_BUILD)('full mode: the hidden tags are part of the list it sends, and offered with their mark', async () => {
+      await render(FULL_FIELDS, fullEntry('e1', 'Secret', false));
+      await showTab('overview');
+      await openAdder([{ id: 't7', name: 'velvet', hidden: true }]);
+      expect(el().querySelector('app-tag-adder [data-name=velvet] + app-item-badge .hidden-icon')).not.toBeNull();
+      (el().querySelector('[data-label=crime] button.tag-remove') as HTMLButtonElement).click();
+      tagPatch({ tags: ['secret'] }).flush(fullEntry('e1', 'Secret', false));
+      await fixture.whenStable();
+    });
+  });
 });

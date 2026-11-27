@@ -14,7 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import {
   CastListComponent,
@@ -27,6 +27,7 @@ import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.compo
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
+import { TagAdderComponent } from '../../components/tag-adder/tag-adder.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
@@ -59,6 +60,8 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
 /** The entry page's tabs (step 26, plan.md → Feature 18 "Tabs"), also the values of `?tab=`. */
 export type EntryTab = 'overview' | 'cast' | 'watching';
 const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
+/** The tag adder's list: as many tags as `/api/tags` gives at once (its cap). */
+const ALL_TAGS_LIMIT = 500;
 
 /**
  * One entry: the hero (step 26: poster, title, score, meta line, genres, overview and the actions, `entry-hero`), the
@@ -72,7 +75,8 @@ const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
  * and the entry is loaded again whenever a ranking overlay closed.
  * Below the hero, three tabs (step 26): Overview (the other facts, studios, networks and tags), Cast and Watching. The
  * first tab follows `?tab=`, else the entry's state when it loaded ({@link defaultTab}); picking a tab writes `?tab=`
- * (replacing the history entry).
+ * (replacing the history entry). The Overview's tags row ends with the tag adder (`tag-adder`), and every tag chip has a
+ * small × to remove it; both save at once ({@link addTag}).
  */
 @Component({
   selector: 'app-detail-page',
@@ -88,6 +92,7 @@ const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
     ItemBadgeComponent,
     LabelOptionsComponent,
     TabStripComponent,
+    TagAdderComponent,
     WatchLogComponent,
     WatchthroughPanelComponent,
   ],
@@ -142,6 +147,15 @@ export class DetailPage implements OnInit {
   readonly networkSuggestions = this.labels.networks;
   readonly composerSuggestions = this.labels.composers;
   readonly filmmakerSuggestions = this.labels.filmmakers;
+  /**
+   * The tag adder's suggestions (step 26): every tag the session may see (`/api/tags`, the edit form's session-filtered
+   * suggestions, with an empty query and the endpoint's largest limit), loaded whenever the adder opens; the adder
+   * matches them fuzzily itself.
+   */
+  protected readonly allTags = latestSuggestions((q: string) => this.labelService.search('tag', q, ALL_TAGS_LIMIT));
+  /** Tag changes wait for each other (each sends the whole list built on the one before). */
+  private readonly tagSaves = new Subject<{ id: string; tags: string[] }>();
+  private pendingTagSaves = 0;
   readonly watchEvents = signal<WatchEvent[]>([]);
   readonly watchthroughs = signal<Watchthrough[]>([]);
   readonly seasons = signal<Season[]>([]);
@@ -199,7 +213,6 @@ export class DetailPage implements OnInit {
     { id: 'cast', label: 'Cast', count: this.castLoaded() ? this.cast().length : null },
     { id: 'watching', label: 'Watching' },
   ]);
-  protected readonly hasLabels = computed(() => this.labelGroups().some((g) => g.labels.length > 0));
 
   protected panelId(tab: EntryTab): string {
     return tabPanelId(this.TAB_IDS, tab);
@@ -230,19 +243,16 @@ export class DetailPage implements OnInit {
   }
 
   /**
-   * The label rows. Studios and (series) networks (step 21, plan.md → Feature 12 "Screens") link each name to the
-   * library with the advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
+   * The studio and network rows (the genres are in the hero, step 26; the tags row with its adder is always shown).
+   * Studios and (series) networks (step 21, plan.md → Feature 12 "Screens") link each name to the library with the
+   * advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
    */
-  protected readonly labelGroups = computed<
-    { title: string; labels: Label[]; browse?: 'studio' | 'network'; link?: 'tag' }[]
-  >(() => {
+  protected readonly labelGroups = computed<{ title: string; labels: Label[]; browse: 'studio' | 'network' }[]>(() => {
     const e = this.entry();
     return e
       ? [
-          // the genres are in the hero (step 26); tags open the library filtered by them (no options here)
           { title: 'Studio', labels: e.studios ?? [], browse: 'studio' },
           ...(e.type === 'SERIES' ? [{ title: 'Network', labels: e.networks ?? [], browse: 'network' as const }] : []),
-          { title: 'Tags', labels: e.tags, link: 'tag' as const },
         ]
       : [];
   });
@@ -259,6 +269,19 @@ export class DetailPage implements OnInit {
       if (!e) return;
       this.entries.get(e.id).subscribe({ next: (fresh) => this.entry.set(fresh), error: () => undefined });
     });
+    // tag changes one after the other; the last answer is what the page shows (the earlier ones would drop the
+    // changes still on their way)
+    this.tagSaves
+      .pipe(
+        concatMap(({ id, tags }) =>
+          this.entries.update(id, { tags: tags.length ? tags : null }).pipe(
+            map((saved) => ({ saved, err: null as unknown })),
+            catchError((err: unknown) => of({ saved: null, err })),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ saved, err }) => this.tagSaved(saved, err));
   }
 
   ngOnInit(): void {
@@ -535,6 +558,62 @@ export class DetailPage implements OnInit {
     }
   }
 
+  // -----------------------------------------------------------------------------------------------------------------
+  // Tags (step 26, plan.md → Feature 18 "Tags")
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** The tag adder opened: the tags the session may see are loaded again (a tag added elsewhere shows up). */
+  loadAllTags(): void {
+    this.allTags.search('');
+  }
+
+  /**
+   * Adds a tag (an existing tag's name or a new one) and saves at once. The entry's whole tag list goes through the
+   * entry update (there is no endpoint for one tag), as names, like the edit form sends them: the backend links each
+   * to the visible tag of that name or creates a visible one, and in normal mode leaves the hidden links untouched, so
+   * a name that only a hidden tag has never conflicts and nothing tells that one exists. The chip shows right away.
+   */
+  addTag(name: string): void {
+    const e = this.entry();
+    const wanted = name.trim();
+    if (!e || wanted === '' || e.tags.some((t) => sameName(t.name, wanted))) {
+      return;
+    }
+    const label = this.allTags.list().find((t) => sameName(t.name, wanted)) ?? { id: `new:${wanted}`, name: wanted };
+    this.saveTags(e, [...e.tags, label]);
+  }
+
+  /** Removes a tag from the entry (the chip's ×) and saves at once, like {@link addTag}. */
+  removeTag(label: Label): void {
+    const e = this.entry();
+    if (e && e.tags.some((t) => t.id === label.id)) {
+      this.saveTags(e, e.tags.filter((t) => t.id !== label.id));
+    }
+  }
+
+  private saveTags(e: Entry, tags: Label[]): void {
+    this.entry.set({ ...e, tags });
+    this.pendingTagSaves++;
+    this.tagSaves.next({ id: e.id, tags: tags.map((t) => t.name) });
+  }
+
+  /**
+   * A tag change answered. Once none is left on its way, the entry shows what is saved: the last answer, or after a
+   * failure the entry loaded again (the chips spring back), with the error under the page.
+   */
+  private tagSaved(saved: Entry | null, err: unknown): void {
+    this.pendingTagSaves--;
+    if (err) this.errors.set(errorsOf(err));
+    else this.errors.set({});
+    if (this.pendingTagSaves > 0) return;
+    if (saved) {
+      this.entry.set(saved);
+      return;
+    }
+    const e = this.entry();
+    if (e) this.entries.get(e.id).subscribe({ next: (fresh) => this.entry.set(fresh), error: () => undefined });
+  }
+
   searchLabels(search: LabelSearch): void {
     this.labels.search(search.kind, search.query);
   }
@@ -556,6 +635,11 @@ export class DetailPage implements OnInit {
  */
 export function defaultTab(e: Entry): EntryTab {
   return e.watchthroughStatus === 'IN_PROGRESS' || !isRankable(e) ? 'watching' : 'overview';
+}
+
+/** Tag names compare ignoring case, as the backend links them (review R12). */
+function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 /** The add flow's start note from a navigation state, if it carries one. */
