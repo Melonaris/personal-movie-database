@@ -28,10 +28,23 @@ dd {
   margin: 0 0 8px;
 }
 
-// The edit form as a page block (the form itself has no width cap, review R80).
+// The edit sheet (step 26): the title and the close button on top, the form below, scrolling within the full-height
+// dialog (styles.scss `.edit-sheet` places and sizes it).
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 8px;
+}
+.sheet-title {
+  overflow-wrap: anywhere;
+}
+.sheet-content {
+  flex: 1 1 auto;
+  max-height: none;
+}
 app-entry-form {
   display: block;
-  max-width: 720px;
 }
 .needs-input {
   color: var(--mat-sys-tertiary);
@@ -79,10 +92,6 @@ app-entry-form {
 }
 .page-error {
   color: var(--mat-sys-error);
-}
-// The title over the edit form (the hero is not shown while editing).
-.edit-title {
-  margin: 0 0 16px;
 }
 // The add flow created the series but could not start its watchthrough (decision U7): a note over the panel.
 .start-note {

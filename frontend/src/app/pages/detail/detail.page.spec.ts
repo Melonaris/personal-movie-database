@@ -190,7 +190,7 @@ describe('DetailPage', () => {
     expect(poster.textContent).toContain('H');
   });
 
-  it('step 26: the hero heads the page; Edit opens the form in place of it, Cancel brings it back', async () => {
+  it('step 26: the hero heads the page, with the more menu', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
     const hero = el().querySelector('app-entry-hero') as HTMLElement;
     expect(hero.querySelector('h2')?.textContent).toContain('Heat');
@@ -200,15 +200,83 @@ describe('DetailPage', () => {
     await openMenu();
     expect(menuItem('a.refresh')).not.toBeNull();
     expect(menuItem('button.delete')).not.toBeNull();
+  });
 
-    (hero.querySelector('button.edit') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    expect(el().querySelector('app-entry-hero')).toBeNull();
-    expect(el().querySelector('h2.edit-title')?.textContent).toContain('Heat');
-    expect(el().querySelector('app-entry-form')).not.toBeNull();
-    fixture.componentInstance.editing.set(false);
-    await fixture.whenStable();
-    expect(el().querySelector('app-entry-hero')).not.toBeNull();
+  describe('edit sheet (step 26)', () => {
+    const sheet = () => document.querySelector('.cdk-overlay-pane.edit-sheet') as HTMLElement | null;
+    const opened = () => vi.waitFor(() => expect(sheet()?.querySelector('app-entry-form') ?? null).not.toBeNull());
+    const closed = () => vi.waitFor(() => expect(sheet()).toBeNull());
+    const editButton = () => el().querySelector('app-entry-hero button.edit') as HTMLButtonElement;
+
+    /** Clicks Edit (focused first, as a real click would) and waits for the sheet. */
+    async function openSheet(): Promise<void> {
+      editButton().focus();
+      editButton().click();
+      await fixture.whenStable();
+      await opened();
+    }
+
+    it('Edit opens the form in a dialog at the right edge, named by its title; the page stays behind it', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      const dialog = sheet()!.querySelector('[role=dialog]') as HTMLElement;
+      const title = sheet()!.querySelector('h2.sheet-title') as HTMLElement;
+      expect(title.textContent).toContain('Edit Heat');
+      expect(dialog.getAttribute('aria-labelledby')).toBe(title.id);
+      // the sheet's place and size: right edge, full height, about 520 px (full screen on a phone: styles.scss)
+      expect(sheet()!.style.width).toBe('520px');
+      expect(sheet()!.style.height).toBe('100dvh');
+      expect(sheet()!.style.marginRight).toBe('0px');
+      // the page with its hero and tabs is still there
+      expect(el().querySelector('app-entry-hero')).not.toBeNull();
+      expect(el().querySelector('[role=tablist]')).not.toBeNull();
+      expect(el().querySelector('app-entry-form')).toBeNull();
+    });
+
+    it('Cancel closes it without saving; the focus goes back to Edit', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button.cancel') as HTMLButtonElement).click();
+      await closed();
+      await vi.waitFor(() => expect(document.activeElement).toBe(editButton()));
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('the close button closes it too, and it opens again', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button.sheet-close') as HTMLButtonElement).click();
+      await closed();
+      await openSheet();
+      expect(document.querySelectorAll('.cdk-overlay-pane.edit-sheet').length).toBe(1);
+    });
+
+    it('saving closes it and the page behind it shows the saved entry; the focus goes back to Edit', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button[type=submit]') as HTMLButtonElement).click();
+      const req = http.expectOne((r) => r.method === 'PATCH' && r.url === '/api/entries/e1');
+      req.flush({ ...normalEntry('e1', 'Heat 2'), tags: [{ id: 't5', name: 'heist' }] });
+      await closed();
+      await fixture.whenStable();
+      expect(el().querySelector('app-entry-hero h2')?.textContent).toContain('Heat 2');
+      await showTab('overview');
+      expect(el().querySelector('[data-label=heist]')).not.toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(editButton()));
+    });
+
+    it('a rejected save keeps it open with the error in the form, not under the page', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button[type=submit]') as HTMLButtonElement).click();
+      http
+        .expectOne((r) => r.method === 'PATCH' && r.url === '/api/entries/e1')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(sheet()?.querySelector('.form-error.general')?.textContent).toContain('failed'));
+      expect(el().querySelector('.page-error')).toBeNull();
+      expect(sheet()!.querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(false);
+    });
   });
 
   it('step 26: a fact the hero shows has no row; one it cannot show (needs input) keeps its row', async () => {
@@ -247,9 +315,9 @@ describe('DetailPage', () => {
     expect(el().textContent).not.toMatch(/hidden/i);
     await openMenu();
     expect(menuItem('.menu-option')).toBeNull();
-    fixture.componentInstance.editing.set(true);
-    await fixture.whenStable();
-    expect(el().querySelector('.hide-toggle')).toBeNull();
+    fixture.componentInstance.openEdit();
+    await vi.waitFor(() => expect(document.querySelector('.edit-sheet app-entry-form')).not.toBeNull());
+    expect(document.querySelector('.edit-sheet .hide-toggle')).toBeNull();
   });
 
   it.runIf(!FULL_BUILD)('the normal build renders no hide toggle and no icon, even for full-mode data', async () => {
@@ -382,9 +450,9 @@ describe('DetailPage', () => {
 
   it.runIf(FULL_BUILD)('the edit form starts its toggle from the entry', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
-    fixture.componentInstance.editing.set(true);
-    await fixture.whenStable();
-    const form = el().querySelector('app-entry-form') as HTMLElement;
+    fixture.componentInstance.openEdit();
+    await vi.waitFor(() => expect(document.querySelector('.edit-sheet app-entry-form')).not.toBeNull());
+    const form = document.querySelector('.edit-sheet app-entry-form') as HTMLElement;
     expect(form.querySelector('.hide-toggle [role=switch]')?.getAttribute('aria-checked')).toBe('true');
   });
 

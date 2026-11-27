@@ -179,18 +179,34 @@ mat-toolbar .mat-mdc-button {
   }
 }
 
+// Step 26: the entry page's edit sheet: a dialog at the right edge, full height (its size and position are set per
+// call), square on the left only where it meets the edge, sliding in from the right like the add dialog rises in.
+.edit-sheet {
+  .mat-mdc-dialog-surface {
+    border-radius: var(--pmdb-radius-dialog) 0 0 var(--pmdb-radius-dialog);
+    transform: var(--pmdb-move-sheet-enter);
+    transition: transform var(--pmdb-motion-slow) var(--pmdb-ease-out);
+  }
+  .mdc-dialog--open .mat-mdc-dialog-surface,
+  .mdc-dialog--closing .mat-mdc-dialog-surface {
+    transform: none;
+  }
+}
+
 // Step 17: the add dialog is full screen at phone width (the dialog's size is set per call; the pane's inline limits
-// need !important to be overridden). Step 23.7: the ranking overlay too.
+// need !important to be overridden). Step 23.7: the ranking overlay too. Step 26: the edit sheet too.
 @media (max-width: 599px) {
   .cdk-overlay-pane.add-dialog,
-  .cdk-overlay-pane.ranking-dialog {
+  .cdk-overlay-pane.ranking-dialog,
+  .cdk-overlay-pane.edit-sheet {
     width: 100vw !important;
     max-width: 100vw !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
   }
   .add-dialog .mat-mdc-dialog-surface,
-  .ranking-dialog .mat-mdc-dialog-surface {
+  .ranking-dialog .mat-mdc-dialog-surface,
+  .edit-sheet .mat-mdc-dialog-surface {
     border-radius: 0;
   }
 }

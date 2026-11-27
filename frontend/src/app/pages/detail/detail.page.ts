@@ -3,15 +3,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
   OnInit,
   signal,
+  TemplateRef,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
@@ -60,13 +64,15 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
 /** The entry page's tabs (step 26, plan.md → Feature 18 "Tabs"), also the values of `?tab=`. */
 export type EntryTab = 'overview' | 'cast' | 'watching';
 const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
+/** The edit sheet's heading, which names its dialog. */
+const EDIT_SHEET_TITLE = 'edit-sheet-title';
 /** The tag adder's list: as many tags as `/api/tags` gives at once (its cap). */
 const ALL_TAGS_LIMIT = 500;
 
 /**
  * One entry: the hero (step 26: poster, title, score, meta line, genres, overview and the actions, `entry-hero`), the
  * other fields (formatted per type, "needs input" for open tasks), studios, networks and tags, an edit form generated
- * from /api/fields, the entry options (items of the hero's more menu, saved as soon as they change), and "move to
+ * from /api/fields (step 26: in a side sheet over the page, {@link openEdit}), the entry options (items of the hero's more menu, saved as soon as they change), and "move to
  * trash". Entries with a TMDB id link to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
  * change the entry too (status, last watched), so it is reloaded after every watch change. The Cast section (step 13)
  * lists the roles with the actors' pictures; every change there loads the cast again. Each studio and network has the
@@ -83,6 +89,7 @@ const ALL_TAGS_LIMIT = 500;
   imports: [
     MatButtonModule,
     MatChipsModule,
+    MatDialogModule,
     MatIconModule,
     RouterLink,
     CastAddComponent,
@@ -116,6 +123,7 @@ export class DetailPage implements OnInit {
   private readonly rankingOverlay = inject(RankingOverlayService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly dialog = inject(MatDialog);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -133,8 +141,14 @@ export class DetailPage implements OnInit {
 
   readonly entry = signal<Entry | null>(null);
   readonly notFound = signal(false);
-  readonly editing = signal(false);
+  /** The edit sheet's template (step 26) and, while it is open, its dialog. */
+  private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
+  private editRef: MatDialogRef<unknown> | null = null;
+  protected readonly EDIT_SHEET_TITLE = EDIT_SHEET_TITLE;
+  /** The edit form is saving. */
   readonly busy = signal(false);
+  /** The edit form's server errors (its `serverErrors`), apart from the page's own. */
+  readonly editErrors = signal<FieldErrors>({});
   readonly errors = signal<FieldErrors>({});
   /** The page's own errors (outside the form) as lines, the fields named by their labels. */
   protected readonly errorLines = computed(() =>
@@ -263,6 +277,8 @@ export class DetailPage implements OnInit {
   }
 
   constructor() {
+    // the edit sheet belongs to the page: it does not outlive it
+    inject(DestroyRef).onDestroy(() => this.editRef?.close());
     // the rounds of any overlay (login, this entry's) may have changed the score: load the entry again (spec 16.3)
     this.rankingOverlay.closed.pipe(takeUntilDestroyed()).subscribe(() => {
       const e = this.entry();
@@ -516,6 +532,44 @@ export class DetailPage implements OnInit {
     }
   }
 
+  // -----------------------------------------------------------------------------------------------------------------
+  // The edit sheet (step 26, plan.md → Feature 18 "Edit")
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Edit: the entry form in a dialog, a side sheet at the right edge (520 px, full height) on a desktop and full screen
+   * on a phone (styles.scss `.edit-sheet`); the page stays behind it. Escape, the backdrop, the close button and Cancel
+   * close it without saving; the focus goes back to where it was (the hero's Edit button).
+   */
+  openEdit(): void {
+    if (this.editRef || !this.entry()) {
+      return;
+    }
+    this.editErrors.set({});
+    this.busy.set(false);
+    const ref = this.dialog.open(this.editSheet(), {
+      panelClass: 'edit-sheet',
+      position: { top: '0', right: '0' },
+      width: '520px',
+      maxWidth: '100vw',
+      height: '100dvh',
+      maxHeight: '100dvh',
+      ariaLabelledBy: EDIT_SHEET_TITLE,
+      autoFocus: 'app-entry-form input',
+      restoreFocus: true,
+    });
+    this.editRef = ref;
+    ref.afterClosed().subscribe(() => {
+      if (this.editRef === ref) this.editRef = null;
+    });
+  }
+
+  /** Closes the edit sheet (Cancel, the close button). */
+  closeEdit(): void {
+    this.editRef?.close();
+  }
+
+  /** Saves the edit form; the sheet closes and the page behind it shows the saved entry. Errors stay in the form. */
   save(request: EntryRequest): void {
     const e = this.entry();
     if (!e) {
@@ -525,13 +579,13 @@ export class DetailPage implements OnInit {
     this.entries.update(e.id, request).subscribe({
       next: (updated) => {
         this.entry.set(updated);
-        this.errors.set({});
-        this.editing.set(false);
+        this.editErrors.set({});
         this.busy.set(false);
+        this.closeEdit();
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.errors.set(errorsOf(err));
+        this.editErrors.set(errorsOf(err));
       },
     });
   }

@@ -22,6 +22,7 @@
   --pmdb-move-row-leave: translateX(-24px); // step 22: a row sliding out of the No picture yet list
   --pmdb-move-menu-enter: translateY(-6px) scale(0.97); // the More menu
   --pmdb-move-dialog-enter: translateY(16px); // the add dialog rises in (step 18.8)
+  --pmdb-move-sheet-enter: translateX(32px); // the entry page's edit sheet slides in from the right (step 26)
   --pmdb-move-step-forward: translateX(16px); // the add dialog's next step slides in from the right
   --pmdb-move-step-back: translateX(-16px); // and a step back from the left
   --pmdb-move-pop: scale(0.4); // the Quick fill check mark pops in from small
@@ -52,6 +53,7 @@
     --pmdb-move-row-leave: none;
     --pmdb-move-menu-enter: none;
     --pmdb-move-dialog-enter: none;
+    --pmdb-move-sheet-enter: none;
     --pmdb-move-step-forward: none;
     --pmdb-move-step-back: none;
     --pmdb-move-pop: none;
