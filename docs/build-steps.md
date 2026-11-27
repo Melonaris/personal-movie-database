@@ -32,6 +32,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 22 | Actors page | opus | high |
 | 23 | Entry ranking (replaces the manual rating) | opus | high |
 | 24 | Quick actions from the library (context menu) | opus (one session, no subagents: the coordinator's brief) | high |
+| 25 | Genres page | haiku design session, one opus subagent for the build, then the user's review fixes in the same session | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -39,7 +40,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 and 23 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 and 25 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step 24: Quick actions from the library (context menu)
 **Model:** opus, high · **Source:** [plan.md → Feature 15](plan.md#feature-15-quick-actions-from-the-library-step-24). Frontend only: no backend change and no new endpoint (so `HiddenModeLeakTest` needs no change).

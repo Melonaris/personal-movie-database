@@ -436,3 +436,14 @@ Mainly frontend; the backend change is 18.2. Every feature and behaviour stays u
 - **23.9 Finish:** plan.md "As built (step 23): closest readings", architecture.md (where the ranking code lives, the token secret), full backend and frontend suites plus the build check, the manual check on the demo (each trigger, ties, a normal session never seeing hidden entries in a round), and a self-review of hidden mode against Feature 3 and spec section 17.
 
 **Done when:** the manual rating and its tasks are gone; the spec's checklist (section 17) holds with Feature 14's differences; test vectors pass; every new endpoint has normal-mode tests with hidden data; all tests and the build check are green; and the demo check passed.
+
+## Step 25: Genres page
+**Source:** [plan.md → Feature 16](../plan.md#feature-16-genres-page-step-25); design draft and "As built" notes in [genres-page-design.md](genres-page-design.md). Built on `claude/genres-page-design-9c0418` (2026-11-26 and 27): a design session drafted it, one opus subagent built the backend and the page, and the same session applied the user's review on screen.
+
+- **25.1 Backend:** `GET /api/genres/browse` (`GenreAggregates` fragment, `GenreUsageResponse`), `GenreBrowseTest`, the leak test's cases and its discovery of mappings without a method condition.
+- **25.2 Frontend plumbing:** `models/genre.model.ts`, `services/genre.service.ts`, `utils/genres-query.ts`, the `genre` kind of `LabelOptionsService`.
+- **25.3 Page:** `pages/genres`, `components/genre-card`, the slots `genre-mark` / `genre-options`, the route.
+- **25.4 Review fixes:** the eye before the name, the Only hidden chip (`genre-list-options` slots), the count beside it, the card fit (border-box, clipped shade), Genres in the top bar; the library's Only hidden as a toggle button.
+- **25.5 Docs.**
+
+**Done when:** normal mode lists and counts only what it can see (leak test), the full build hides and shows a genre in place, both frontend builds and the demo build pass their suites and build checks, and the backend suite is green.

@@ -27,13 +27,20 @@
 
 <div class="controls">
   <div class="filters">
-    <app-segmented-control class="sort" label="Sort" [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
     <button type="button" class="pmdb-chip no-picture" [attr.aria-pressed]="state().noPicture" (click)="toggleNoPicture()">
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">hide_image</mat-icon>
       No picture yet
     </button>
     <app-people-list-options [params]="extra()" [items]="items()" (changed)="setOptions($event)" />
   </div>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="sort-field">
+    <mat-label>Sort</mat-label>
+    <mat-select class="sort-select" aria-label="Sort" [value]="state().sort" (selectionChange)="setSort($event.value)">
+      @for (o of sortOptions; track o.value) {
+        <mat-option [value]="o.value">{{ o.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
   <app-segmented-control
     class="view-switch"
     label="View"

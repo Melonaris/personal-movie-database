@@ -72,8 +72,14 @@ describe('PeoplePage', () => {
   const count = () => el().querySelector('.count[role=status]')?.textContent?.trim();
   const empty = () => el().querySelector('.empty')?.textContent?.trim();
   const chip = () => el().querySelector('.no-picture') as HTMLButtonElement;
-  const sortOption = (value: string) =>
-    el().querySelector(`.sort [role=radio][data-value=${value}]`) as HTMLButtonElement;
+  /** The Sort dropdown: its shown text, and picking one of its options by label. */
+  const sortText = () => el().querySelector('.sort-select .mat-mdc-select-value-text')?.textContent?.trim();
+  const pickSort = async (label: string) => {
+    (el().querySelector('.sort-select') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    ([...document.querySelectorAll<HTMLElement>('mat-option')].find((o) => o.textContent?.trim() === label)!).click();
+    await harness.fixture.whenStable();
+  };
   const viewOption = (value: string) =>
     el().querySelector(`.view-switch [role=radio][data-value=${value}]`) as HTMLButtonElement;
   const input = () => el().querySelector('.search-input') as HTMLInputElement;
@@ -97,6 +103,7 @@ describe('PeoplePage', () => {
     expect(el().textContent).toContain('1 entry');
     expect(el().querySelectorAll('.cards').length).toBe(0);
     expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(sortText()).toBe('By name');
   });
 
   it('reads every parameter from the URL and sends it', async () => {
@@ -107,7 +114,7 @@ describe('PeoplePage', () => {
     expect(params(req)).toEqual({ q: 'kil', sort: 'entries', noPicture: 'true', page: '1', size: '50' });
     expect(el().querySelector('.cards')).not.toBeNull();
     expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(sortOption('entries').getAttribute('aria-checked')).toBe('true');
+    expect(sortText()).toBe('Most entries');
     expect(input().value).toBe('kil');
     expect(count()).toBe('60 actors without a picture');
     expect([...el().querySelectorAll('.person-link mark')].map((m) => m.textContent)).toEqual(['Kil']);
@@ -115,7 +122,7 @@ describe('PeoplePage', () => {
 
   it('writes no defaults into the URL and goes back to the first page when the sort or the filter changes', async () => {
     await render(page([item('1', 'A')], 100, 2), '/people?page=3');
-    sortOption('entries').click();
+    await pickSort('Most entries');
     let req = await answer();
     expect(url()).toBe('/people?sort=entries');
     expect(params(req)['page']).toBe('0');
@@ -127,7 +134,7 @@ describe('PeoplePage', () => {
     expect(url()).toBe('/people?sort=entries&nopicture=1');
     expect(params(req)).toEqual({ sort: 'entries', noPicture: 'true', page: '0', size: '25' });
 
-    sortOption('name').click();
+    await pickSort('By name');
     await answer();
     chip().click();
     await answer();
