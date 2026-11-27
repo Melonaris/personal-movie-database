@@ -55,10 +55,23 @@ describe('ListPage', () => {
   const sorter = () =>
     harness.routeDebugElement!.query(By.directive(LibrarySortComponent)).componentInstance as LibrarySortComponent;
 
-  /** The quick filter's option for a value (`components/segmented-control`). */
-  const quick = (value: string) =>
-    el().querySelector(`.quick-filter [role=radio][data-value=${value}]`) as HTMLButtonElement;
-  const quickLabels = () => [...el().querySelectorAll('.quick-filter [role=radio]')].map((b) => b.textContent?.trim());
+  /** The Status dropdown (the quick filter): its shown text, its options, and picking one by its label. */
+  const statusText = () => el().querySelector('.status-select .mat-mdc-select-value-text')?.textContent?.trim();
+  const openStatus = async () => {
+    (el().querySelector('.status-select') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    return [...document.querySelectorAll('mat-option')] as HTMLElement[];
+  };
+  const quickLabels = async () => {
+    const labels = (await openStatus()).map((o) => o.textContent?.trim());
+    (document.querySelector('.cdk-overlay-backdrop') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    return labels;
+  };
+  const pickStatus = async (label: string) => {
+    (await openStatus()).find((o) => o.textContent?.trim() === label)!.click();
+    await harness.fixture.whenStable();
+  };
   const press = (target: HTMLElement, key: string) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
@@ -175,51 +188,29 @@ describe('ListPage', () => {
       expect(url()).toBe('/');
     });
 
-    it('offers All · Watchlist · Watching · Watched as a radio group (no "Status needs input")', async () => {
+    it('offers All · Watchlist · Watching · Watched in a Status dropdown after Type', async () => {
       await render(NORMAL_FIELDS, page([]));
-      expect(el().querySelector('.quick-filter [role=radiogroup]')?.getAttribute('aria-label')).toBe('Quick filter');
-      expect(quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
-      expect(quick('all').getAttribute('aria-checked')).toBe('true');
-      expect(el().querySelector('.filters mat-button-toggle-group')).toBeNull();
+      expect(await quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
+      expect(statusText()).toBe('All');
+      const fields = [...el().querySelectorAll('.filters mat-form-field')].map((f) => f.className);
+      expect(fields[0]).toContain('type-field');
+      expect(fields[1]).toContain('status-field');
     });
 
     it('a click on a quick filter navigates', async () => {
       await render(NORMAL_FIELDS, page([]));
-      quick('watched').click();
-      await harness.fixture.whenStable();
+      await pickStatus('Watched');
       const req = await answer();
       expect(url()).toBe('/?filter=watched');
       expect(req.request.body.filter.children).toEqual([{ field: 'status', cmp: 'EQ', value: 'WATCHED' }]);
-      expect(quick('watched').getAttribute('aria-checked')).toBe('true');
-    });
-
-    it('the keyboard picks a quick filter', async () => {
-      await render(NORMAL_FIELDS, page([]));
-      quick('all').focus();
-      press(quick('all'), 'ArrowRight');
-      await harness.fixture.whenStable();
-      let req = await answer();
-      expect(url()).toBe('/?filter=watchlist');
-      expect(req.request.body.filter.children).toEqual([{ field: 'status', cmp: 'EQ', value: 'WANT_TO_WATCH' }]);
-      press(quick('watchlist'), 'End');
-      await harness.fixture.whenStable();
-      await answer();
-      expect(url()).toBe('/?filter=watched');
-      expect(document.activeElement).toBe(quick('watched'));
-      press(quick('watched'), 'ArrowLeft');
-      await harness.fixture.whenStable();
-      req = await answer();
-      expect(url()).toBe('/?filter=watching');
-      expect(req.request.body.filter.children).toEqual([{ field: 'watchthroughStatus', cmp: 'EQ', value: 'IN_PROGRESS' }]);
+      expect(statusText()).toBe('Watched');
     });
 
     it('each pick pushes a history entry; back and forward restore the filter', async () => {
       await render(NORMAL_FIELDS, page([]));
-      quick('watched').click();
-      await harness.fixture.whenStable();
+      await pickStatus('Watched');
       await answer();
-      quick('watchlist').click();
-      await harness.fixture.whenStable();
+      await pickStatus('Watchlist');
       await answer();
       const location = history();
       location.back();
@@ -227,35 +218,34 @@ describe('ListPage', () => {
       let req = await answer();
       expect(url()).toBe('/?filter=watched');
       expect(req.request.body.filter.children).toEqual([{ field: 'status', cmp: 'EQ', value: 'WATCHED' }]);
-      expect(quick('watched').getAttribute('aria-checked')).toBe('true');
+      expect(statusText()).toBe('Watched');
       location.back();
       await popped();
       req = await answer();
       expect(url()).toBe('/');
-      expect(quick('all').getAttribute('aria-checked')).toBe('true');
+      expect(statusText()).toBe('All');
       location.forward();
       await popped();
       await answer();
       expect(url()).toBe('/?filter=watched');
-      expect(quick('watched').getAttribute('aria-checked')).toBe('true');
+      expect(statusText()).toBe('Watched');
     });
 
     it('Watching is not there with Type "Movies" and comes back with the series', async () => {
       await render(NORMAL_FIELDS, page([]), '/?type=movie');
-      expect(quickLabels()).toEqual(['All', 'Watchlist', 'Watched']);
-      expect(el().querySelector('.quick-filter button[data-value=watching]')).toBeNull();
-      component().setType('SERIES');
+      expect(await quickLabels()).toEqual(['All', 'Watchlist', 'Watched']);
+            component().setType('SERIES');
       await harness.fixture.whenStable();
       await answer();
-      expect(quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
+      expect(await quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
       component().setType('MOVIE');
       await harness.fixture.whenStable();
       await answer();
-      expect(quickLabels()).toEqual(['All', 'Watchlist', 'Watched']);
+      expect(await quickLabels()).toEqual(['All', 'Watchlist', 'Watched']);
       component().setType(null);
       await harness.fixture.whenStable();
       await answer();
-      expect(quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
+      expect(await quickLabels()).toEqual(['All', 'Watchlist', 'Watching', 'Watched']);
     });
 
     it("Watching going away while active falls back to All in the type change's navigation", async () => {
@@ -266,12 +256,12 @@ describe('ListPage', () => {
       expect(url()).toBe('/?type=movie');
       expect(req.request.body.filter.children).toEqual([{ field: 'type', cmp: 'EQ', value: 'MOVIE' }]);
       expect(req.request.body.sort).toEqual([{ field: 'title', dir: 'ASC' }]); // the default sort of All
-      expect(quick('all').getAttribute('aria-checked')).toBe('true');
+      expect(statusText()).toBe('All');
       history().back(); // back restores both
       await popped();
       await answer();
       expect(url()).toBe('/?filter=watching');
-      expect(quick('watching').getAttribute('aria-checked')).toBe('true');
+      expect(statusText()).toBe('Watching');
     });
 
     it('the fallback keeps a sort picked by hand, and another filter stays as it is', async () => {
