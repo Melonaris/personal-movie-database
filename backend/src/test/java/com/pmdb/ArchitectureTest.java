@@ -357,7 +357,8 @@ class ArchitectureTest {
 			"FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService"),
 			"StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
 			"NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
-			"CollectionRepository.reaches", Set.of("com.pmdb.service.CollectionService"));
+			"CollectionRepository.reaches", Set.of("com.pmdb.service.CollectionService"),
+			"CollectionRepository.reachableParentsOf", Set.of("com.pmdb.service.CollectionService"));
 
 	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = onlyCalledFrom(LINK_ONLY_CALLERS,
 			"call the link-only repository methods only from the services that link");
@@ -369,6 +370,11 @@ class ArchitectureTest {
 	 */
 	static final java.util.Map<String, Set<String>> MAINTENANCE_CALLERS = java.util.Map.of(
 			"CollectionReachRepository.rebuild",
+			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"),
+			// step 28.2: the collections' advisory lock and the top-level invariant, the same writers
+			"CollectionReachRepository.lock",
+			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"),
+			"CollectionReachRepository.markParentlessTopLevel",
 			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"));
 
 	static final ArchRule MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE = onlyCalledFrom(MAINTENANCE_CALLERS,

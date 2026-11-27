@@ -6,6 +6,7 @@ import static com.pmdb.repository.spec.VisibilitySpecs.collectionVisibleTo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.repository.spec.CollectionSpecs;
+import com.pmdb.repository.spec.VisibilitySpecs;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,7 +22,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  * found, exactly like an unknown id. Every list is by name ignoring case, then id ({@link CollectionSpecs#BY_NAME}).
  */
 public interface CollectionRepository extends JpaRepository<EntryCollection, UUID>,
-		JpaSpecificationExecutor<EntryCollection> {
+		JpaSpecificationExecutor<EntryCollection>, CollectionAggregates {
 
 	/** A collection that exists for the session. */
 	default Optional<EntryCollection> find(SessionContext ctx, UUID id) {
@@ -46,6 +47,20 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	default List<EntryCollection> visibleParentsOf(SessionContext ctx, UUID childId) {
 		return findAll(Specification.where(collectionVisibleTo(ctx)).and(CollectionSpecs.parentOf(childId)),
 				CollectionSpecs.BY_NAME);
+	}
+
+	/**
+	 * <b>For the removal rule only:</b> the direct parents of {@code childId} the session can reach
+	 * ({@code VisibilitySpecs.collectionReachable}: in full mode all, in normal mode those reached from the top level
+	 * through non-hidden collections), whether or not they still have a member it sees: when a collection is deleted
+	 * for lack of members, the parents it filled vanish with it and must be checked next. Never returned to a client;
+	 * only {@code CollectionService} calls it (ArchitectureTest, {@code LINK_ONLY_CALLERS}).
+	 */
+	default List<EntryCollection> reachableParentsOf(SessionContext ctx, UUID childId) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		Specification<EntryCollection> reachable = (root, query, cb) -> VisibilitySpecs.collectionReachable(ctx, root,
+				query, cb);
+		return findAll(Specification.where(reachable).and(CollectionSpecs.parentOf(childId)), CollectionSpecs.BY_NAME);
 	}
 
 	/**
@@ -79,6 +94,16 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	default boolean reaches(SessionContext ctx, UUID from, UUID to) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
 		return exists(Specification.where(CollectionSpecs.hasId(from)).and(CollectionSpecs.reaches(to)));
+	}
+
+	/**
+	 * Deletes {@code collection} (got through a {@code ctx} method, so {@code ctx} is only null-checked): its
+	 * memberships, its links to parents and children and its reach rows go by the cascade. Only
+	 * {@code CollectionService} decides when (the delete rules of plan.md → Feature 20, "Deleting").
+	 */
+	default void remove(SessionContext ctx, EntryCollection collection) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		delete(collection);
 	}
 
 }

@@ -9,6 +9,7 @@ public final class TestData {
 	}
 
 	public static void wipe(JdbcTemplate jdbc) {
+		jdbc.update("delete from collection"); // step 28: links, memberships and reach rows cascade
 		jdbc.update("delete from entry"); // and its roles (entry_cast cascades)
 		jdbc.update("delete from person");
 		jdbc.update("delete from composer");

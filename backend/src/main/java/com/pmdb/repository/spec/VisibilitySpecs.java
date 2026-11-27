@@ -300,9 +300,27 @@ public final class VisibilitySpecs {
 	}
 
 	/**
+	 * The place half of {@link #collectionExists}, without the members: a collection the session would see if it had a
+	 * member it sees. Full mode: every collection; normal mode: one reached from a {@code top_level} collection through
+	 * non-hidden collections, both ends included (so it is not hidden itself). For the delete rules, where a collection
+	 * and the parents it fills vanish together: a parent that only lost its members is still in the session's place
+	 * ({@code CollectionRepository.reachableParentsOf}, the strip's unlinking) and is no hidden content
+	 * ({@link #collectionContentHiddenFrom}); never a filter of what a session is shown.
+	 */
+	public static Predicate collectionReachable(SessionContext ctx, From<?, EntryCollection> collection,
+			CommonAbstractCriteria query, CriteriaBuilder cb) {
+		if (requireContext(ctx).fullAccess()) {
+			return cb.conjunction();
+		}
+		return reachedFromTopLevel(collection, query, cb);
+	}
+
+	/**
 	 * Collections that have content the session can't see (the normal-mode delete's inverse question, like
 	 * {@link #genreHiddenFrom}; {@code CollectionRepository.hasContentHiddenFrom}): in normal mode a member entry that is
-	 * hidden (live or trashed), a hidden child, or a parent that doesn't exist for the session; in full mode none.
+	 * hidden (live or trashed), a hidden child, or a parent the session can't reach (hidden, or reached only through
+	 * hidden collections: not {@link #collectionReachable}; a parent that merely has no member the session sees is in
+	 * its place and goes by the removal rule); in full mode none.
 	 */
 	public static Specification<EntryCollection> collectionContentHiddenFrom(SessionContext ctx) {
 		if (requireContext(ctx).fullAccess()) {
@@ -325,7 +343,8 @@ public final class VisibilitySpecs {
 			Root<CollectionChild> up = parents.from(CollectionChild.class);
 			Join<CollectionChild, EntryCollection> parent = up.join("parent");
 			parents.select(cb.literal(1))
-				.where(cb.equal(up.get("childId"), root.get("id")), cb.not(collectionExists(ctx, parent, parents, cb)));
+				.where(cb.equal(up.get("childId"), root.get("id")),
+						cb.not(collectionReachable(ctx, parent, parents, cb)));
 
 			return cb.or(cb.exists(members), cb.exists(children), cb.exists(parents));
 		};

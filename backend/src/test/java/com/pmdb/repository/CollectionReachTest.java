@@ -4,7 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
+import com.pmdb.exception.FieldValidationException;
+import com.pmdb.exception.NotFoundException;
+import com.pmdb.model.CollectionEdit;
+import com.pmdb.model.NewCollection;
+import com.pmdb.model.SessionContext;
 import com.pmdb.repository.CollectionRows.Reach;
+import com.pmdb.service.CollectionService;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -13,6 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,8 +36,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * The derived reach table (step 28, plan.md → Feature 20, "Data model"): after {@link CollectionReachRepository#rebuild()}
  * {@code collection_reach} equals a recomputation in Java from the links and hidden flags, which enumerates every path
- * (the graphs here are DAGs) instead of walking the table's own way. Step 28.2 adds the service's writes, the top-level
- * invariant and the concurrent loop case.
+ * (the graphs here are DAGs) instead of walking the table's own way. Step 28.2 added the service's writes, the
+ * top-level invariant and the concurrent loop case.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -40,6 +51,9 @@ class CollectionReachTest {
 
 	@Autowired
 	CollectionReachRepository reach;
+
+	@Autowired
+	CollectionService service;
 
 	CollectionRows rows;
 
@@ -201,6 +215,131 @@ class CollectionReachTest {
 	@Test
 	void rebuildRunsOnlyInTheCallersTransaction() {
 		assertThatThrownBy(() -> reach.rebuild()).isInstanceOf(IllegalTransactionStateException.class);
+		assertThatThrownBy(() -> reach.lock()).isInstanceOf(IllegalTransactionStateException.class);
+		assertThatThrownBy(() -> reach.markParentlessTopLevel()).isInstanceOf(IllegalTransactionStateException.class);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Step 28.2: the service's writes
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Random sequences of every kind of write of {@link CollectionService} (create with parents and children, child
+	 * links in and out, parent edits, hiding), in both modes, refused ones included: after each, the reach table equals
+	 * the recomputation, no collection without parents is below the top level, and the graph has no loop.
+	 */
+	@Test
+	void afterEveryServiceWriteTheReachTableIsRecomputedAndTheTopLevelInvariantHolds() {
+		Random random = new Random(282);
+		List<UUID> entries = new ArrayList<>();
+		for (int i = 0; i < 6; i++) {
+			entries.add(rows.entry("E" + i, i % 3 == 0, false));
+		}
+		List<UUID> ids = new ArrayList<>();
+		for (int step = 0; step < 120; step++) {
+			SessionContext ctx = random.nextInt(3) == 0 ? SessionContext.NORMAL : SessionContext.FULL;
+			try {
+				switch (ids.size() < 3 ? 0 : random.nextInt(5)) {
+					case 0 -> ids.add(service.create(ctx,
+							new NewCollection("C" + step, null, pick(random, ids, 2), List.of(pick(random, entries)),
+									pick(random, ids, 1), random.nextInt(4) == 0))
+						.collection()
+						.getId());
+					case 1 -> service.addChild(ctx, pick(random, ids), pick(random, ids));
+					case 2 -> service.removeChild(ctx, pick(random, ids), pick(random, ids));
+					case 3 -> service.update(ctx, pick(random, ids),
+							new CollectionEdit(false, null, false, null, pick(random, ids, 2), null));
+					default -> service.update(ctx, pick(random, ids),
+							new CollectionEdit(false, null, false, null, null, random.nextBoolean()));
+				}
+			}
+			catch (FieldValidationException | NotFoundException refused) {
+				// a loop, an id the session can't see, a member it can't use: nothing changed
+			}
+			ids.removeIf(id -> !rows.hiddenFlags().containsKey(id));
+			assertRecomputed();
+			assertTopLevelInvariant();
+			assertNoLoop();
+		}
+		assertThat(rows.links()).as("the sequence built some links").isNotEmpty();
+	}
+
+	/**
+	 * Two concurrent link requests that would together form a loop (A into B and B into A): the advisory lock makes them
+	 * run one after the other, so the second sees the first's link and is refused.
+	 */
+	@Test
+	void twoConcurrentLinksThatWouldTogetherFormALoopEndWithOneRefused() throws Exception {
+		UUID entry = rows.entry("Shared", false, false);
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		try {
+			for (int round = 0; round < 5; round++) {
+				UUID a = service.create(SessionContext.FULL, new NewCollection("A" + round, null, null, List.of(entry),
+						null, null))
+					.collection()
+					.getId();
+				UUID b = service.create(SessionContext.FULL, new NewCollection("B" + round, null, null, List.of(entry),
+						null, null))
+					.collection()
+					.getId();
+				CyclicBarrier start = new CyclicBarrier(2);
+				Future<Boolean> aIntoB = pool.submit(() -> link(start, b, a));
+				Future<Boolean> bIntoA = pool.submit(() -> link(start, a, b));
+				assertThat(List.of(aIntoB.get(30, TimeUnit.SECONDS), bIntoA.get(30, TimeUnit.SECONDS)))
+					.as("round " + round)
+					.containsExactlyInAnyOrder(true, false);
+				assertNoLoop();
+				assertRecomputed();
+			}
+		}
+		finally {
+			pool.shutdownNow();
+		}
+	}
+
+	/** True when the link was made, false when it was refused as a loop. */
+	private boolean link(CyclicBarrier start, UUID parent, UUID child) throws Exception {
+		start.await(10, TimeUnit.SECONDS);
+		try {
+			service.addChild(SessionContext.FULL, parent, child);
+			return true;
+		}
+		catch (FieldValidationException e) {
+			assertThat(e.errors()).containsEntry("child", "would put the collection inside itself");
+			return false;
+		}
+	}
+
+	private static UUID pick(Random random, List<UUID> from) {
+		return from.get(random.nextInt(from.size()));
+	}
+
+	/** Up to {@code max} distinct ids of {@code from}, or null (none) now and then. */
+	private static List<UUID> pick(Random random, List<UUID> from, int max) {
+		if (from.isEmpty() || random.nextInt(3) == 0) {
+			return null;
+		}
+		List<UUID> picked = new ArrayList<>();
+		for (int i = random.nextInt(max + 1); i > 0; i--) {
+			picked.add(pick(random, from));
+		}
+		return picked;
+	}
+
+	/** A collection without any parent link is always top level (plan.md → Feature 20, "Top level"). */
+	private void assertTopLevelInvariant() {
+		assertThat(jdbc.queryForObject("select count(*) from collection c where not c.top_level and not exists"
+				+ " (select 1 from collection_child l where l.child_id = c.id)", Integer.class))
+			.as("collections without parents below the top level")
+			.isZero();
+	}
+
+	/** No collection reaches itself through a link (the reach table is the recomputation, so its rows tell). */
+	private void assertNoLoop() {
+		Map<Reach, Boolean> reached = rows.reachRows();
+		rows.links().forEach((parent, children) -> children.forEach(child -> assertThat(reached)
+			.as("a loop through %s → %s", parent, child)
+			.doesNotContainKey(new Reach(child, parent))));
 	}
 
 	/** The reach table equals the recomputation from the links and flags in the database. */
