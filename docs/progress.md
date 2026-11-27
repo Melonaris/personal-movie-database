@@ -6,6 +6,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 
 ## Current position
 - **Step 23 (Entry ranking, plan.md Feature 14) is done** (23.0 to 23.9, 2026-11-26): the manual rating is gone (V10), the ranking is built (V11, rounds of 5, Glicko-1, the score and certainty in every entry response, the `score` sort, export file version 7 with the rounds, the overlay with its login, new-entry and "Rank entries" triggers, the score badge); full suites, the demo check and the self-review passed (see the 23.9 note). **Before the real app runs the new image:** take a backup (`scripts/backup.sh`): V10 drops the 99 manual ratings. `backend/.env` must have `APP_RANKING_TOKEN_SECRET` (at least 32 characters; the app refuses to start without it); on 2026-11-26 the user's `backend/.env` has one of 44 characters. Still open: one observation of 19.8 (the demo builds' initial bundle, 541 kB since step 23, over the 500 kB budget; accepted, demo only; the normal build is 457 kB). Next features are in future-features.md (only when the user picks one). **Step 24 (library quick actions, plan.md Feature 15) is done and merged** (frontend only; see its note); the library's ⋯ menu (Rank entries) and the entries' context menu are separate menus.
+- **Step 25 (Genres page, plan.md Feature 16) is done and merged into main** (2026-11-27): `/genres` with counts and the library link per genre, full-build hiding from the card menu and an Only hidden chip; the library's Only hidden became the same toggle button. Backend suite 736 / 0 failures on the merged code; all three frontend builds green. **Open:** future-features.md still lists "Tags and genres pages" as to do (main had uncommitted edits to that file from another session, so it was left alone: mark the genres half built there); the Tags page is not built. **Before the real app runs the new image:** take a backup, since main also carries V12 (drops `field_definition`).
 - **Model choice changes:**
   - Step 3: opus instead of fable (user's choice, 2026-11-17; Fable needed usage credits)
   - Step 6: opus instead of fable (user's choice, 2026-11-18)
@@ -16,6 +17,13 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Checklist
 
 Steps 1 to 23 (incl. 3R and R) are done; their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 25: Genres page (plan.md Feature 16; built on claude/genres-page-design-9c0418, merged into main 2026-11-27)
+- [x] 25.1 Backend `GET /api/genres/browse`, its tests and the leak test cases
+- [x] 25.2 Frontend model, service, URL state, the label options' `genre` kind
+- [x] 25.3 The page, its cards, the full-build menu and the route
+- [x] 25.4 The user's review on screen: eye before the name, Only hidden chip, count placement, card fit, top-bar link; the library's Only hidden as a toggle button
+- [x] 25.5 Docs (plan.md Feature 16, architecture.md, the draft archived)
 
 ### Step 24: Quick actions from the library (context menu; built beside step 23, merged into main)
 - [x] 24.1 Utils (`quick-actions`, the shared `progressMiss`)
