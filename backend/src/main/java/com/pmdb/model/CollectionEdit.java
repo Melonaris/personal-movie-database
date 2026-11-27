@@ -11,10 +11,8 @@ import java.util.UUID;
  * @param name the name as sent
  * @param descriptionSet whether {@code description} was in the request (null clears it)
  * @param description the description as sent
- * @param parentIds the parents the session sees after the edit (hidden and invisible parent links stay), or null to
- * leave them
- * @param hidden full mode only; null = leave it (a normal session's value is never passed on)
+ * @param parentIds the parents after the edit (the session sees all of a collection's parents), or null to leave them
  */
 public record CollectionEdit(boolean nameSet, String name, boolean descriptionSet, String description,
-		List<UUID> parentIds, Boolean hidden) {
+		List<UUID> parentIds) {
 }

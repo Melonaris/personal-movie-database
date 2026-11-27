@@ -13,7 +13,8 @@ import java.util.UUID;
  * @param parentIds the parents to put it in, or null
  * @param entryIds its first member entries, or null
  * @param childIds its first sub-collections, or null
- * @param hidden full mode only; null = not hidden (a normal session's value is never passed on)
+ * @param hidden full mode only; null = not hidden (a normal session's value is never passed on). Chosen here and never
+ * changed afterwards
  */
 public record NewCollection(String name, String description, List<UUID> parentIds, List<UUID> entryIds,
 		List<UUID> childIds, Boolean hidden) {

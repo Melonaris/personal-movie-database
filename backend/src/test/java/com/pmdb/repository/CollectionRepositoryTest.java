@@ -1,6 +1,7 @@
 package com.pmdb.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.SessionContext;
@@ -12,13 +13,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The existence rule of collections (step 28, plan.md → Feature 20, "Which collections exist";
- * {@code VisibilitySpecs.collectionVisibleTo}) and every {@code SessionContext} method of {@link CollectionRepository},
- * on hand-built graphs with hidden and trashed data seeded.
+ * {@code VisibilitySpecs.collectionVisibleTo}), every {@code SessionContext} method of {@link CollectionRepository} and
+ * the link-only ones, on hand-built graphs with hidden and trashed data seeded; and the database's own guard that keeps
+ * hidden and normal collections apart (step 28.3a, the composite foreign keys of {@code collection_child}).
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -50,7 +53,7 @@ class CollectionRepositoryTest {
 
 	@Test
 	void aCollectionWithAVisibleLiveEntryExistsInBothModes() {
-		UUID c = rows.collection("Comfort watches", false, true);
+		UUID c = rows.collection("Comfort watches", false);
 		rows.member(c, rows.entry("Paddington", false, false));
 		rows.rebuild();
 
@@ -58,11 +61,15 @@ class CollectionRepositoryTest {
 		assertExists(c, FULL, true);
 	}
 
+	/**
+	 * The service never puts a hidden entry into a normal collection (plan.md → Feature 20, decision 4), but the reads
+	 * still filter every member entry with {@code ownerVisibleTo}: such a row would not make the collection exist in
+	 * normal mode.
+	 */
 	@Test
-	void aCollectionWithOnlyHiddenMembersExistsOnlyInFullMode() {
-		UUID c = rows.collection("Not hidden itself", false, true);
+	void theExistenceRuleStillFiltersMemberEntriesByTheSession() {
+		UUID c = rows.collection("Not hidden itself", false);
 		rows.member(c, rows.entry("Hidden one", true, false));
-		rows.member(c, rows.entry("Hidden two", true, false));
 		rows.rebuild();
 
 		assertExists(c, NORMAL, false);
@@ -71,10 +78,9 @@ class CollectionRepositoryTest {
 
 	@Test
 	void aCollectionWithOnlyTrashedMembersExistsInNeitherModeUntilARestore() {
-		UUID c = rows.collection("Trashed only", false, true);
+		UUID c = rows.collection("Trashed only", false);
 		UUID visible = rows.entry("Visible trashed", false, true);
 		rows.member(c, visible);
-		rows.member(c, rows.entry("Hidden trashed", true, true));
 		rows.rebuild();
 
 		assertExists(c, NORMAL, false);
@@ -87,7 +93,7 @@ class CollectionRepositoryTest {
 
 	@Test
 	void anEmptyCollectionExistsInNeitherMode() {
-		UUID c = rows.collection("Empty", false, true);
+		UUID c = rows.collection("Empty", false);
 		rows.rebuild();
 
 		assertExists(c, NORMAL, false);
@@ -95,36 +101,8 @@ class CollectionRepositoryTest {
 	}
 
 	@Test
-	void aCollectionWithOnlyAHiddenChildExistsOnlyInFullMode() {
-		UUID parent = rows.collection("Parent", false, true);
-		UUID hiddenChild = rows.collection("Hidden child", true, false);
-		rows.link(parent, hiddenChild);
-		rows.member(hiddenChild, rows.entry("Visible entry", false, false));
-		rows.rebuild();
-
-		assertExists(parent, NORMAL, false);
-		assertExists(hiddenChild, NORMAL, false);
-		assertExists(parent, FULL, true);
-		assertExists(hiddenChild, FULL, true);
-		assertThat(collections.childrenOf(NORMAL, parent)).isEmpty();
-		assertThat(collections.childrenOf(FULL, parent)).extracting(EntryCollection::getId).containsExactly(hiddenChild);
-
-		// a visible child with a visible entry makes the parent exist, and only that child shows in normal mode
-		UUID visibleChild = rows.collection("Visible child", false, false);
-		rows.link(parent, visibleChild);
-		rows.member(visibleChild, rows.entry("Another visible entry", false, false));
-		rows.rebuild();
-
-		assertExists(parent, NORMAL, true);
-		assertThat(collections.childrenOf(NORMAL, parent)).extracting(EntryCollection::getId)
-			.containsExactly(visibleChild);
-		assertThat(collections.childrenOf(FULL, parent)).extracting(EntryCollection::getId)
-			.containsExactly(hiddenChild, visibleChild);
-	}
-
-	@Test
-	void aHiddenCollectionExistsOnlyInFullMode() {
-		UUID c = rows.collection("Secret", true, true);
+	void aHiddenCollectionExistsOnlyInFullModeAlsoWithANormalEntry() {
+		UUID c = rows.collection("Secret", true);
 		rows.member(c, rows.entry("Visible entry", false, false));
 		rows.rebuild();
 
@@ -133,92 +111,74 @@ class CollectionRepositoryTest {
 	}
 
 	@Test
-	void aCollectionReachedOnlyThroughAHiddenOneExistsOnlyInFullModeUnlessItIsAtTheTopLevel() {
-		UUID hiddenParent = rows.collection("Hidden parent", true, true);
-		UUID child = rows.collection("Under the hidden one", false, false);
-		rows.link(hiddenParent, child);
+	void aHiddenTreeExistsOnlyInFullMode() {
+		UUID parent = rows.collection("Hidden parent", true);
+		UUID child = rows.collection("Hidden child", true);
+		rows.link(parent, child);
 		rows.member(child, rows.entry("Visible entry", false, false));
 		rows.rebuild();
 
+		assertExists(parent, NORMAL, false);
 		assertExists(child, NORMAL, false);
+		assertExists(parent, FULL, true);
 		assertExists(child, FULL, true);
-
-		// rescued to the top level: shown in normal mode, without its hidden parent
-		jdbc.update("update collection set top_level = true where id = ?", child);
-		assertExists(child, NORMAL, true);
-		assertThat(collections.visibleParentsOf(NORMAL, child)).isEmpty();
-		assertThat(collections.visibleParentsOf(FULL, child)).extracting(EntryCollection::getId)
-			.containsExactly(hiddenParent);
+		assertThat(collections.childrenOf(FULL, parent)).extracting(EntryCollection::getId).containsExactly(child);
+		assertThat(collections.visibleParentsOf(FULL, child)).extracting(EntryCollection::getId).containsExactly(parent);
+		assertThat(collections.childrenOf(NORMAL, parent)).isEmpty();
 	}
 
 	@Test
-	void aCollectionWithAHiddenAndAVisibleParentShowsUnderTheVisibleOne() {
-		UUID hiddenParent = rows.collection("A hidden parent", true, true);
-		UUID visibleParent = rows.collection("B visible parent", false, true);
-		UUID child = rows.collection("Child", false, false);
-		rows.link(hiddenParent, child);
-		rows.link(visibleParent, child);
-		rows.member(child, rows.entry("Visible entry", false, false));
-		rows.rebuild();
+	void theDatabaseRefusesALinkBetweenAHiddenAndANormalCollection() {
+		UUID normal = rows.collection("Normal", false);
+		UUID hidden = rows.collection("Hidden", true);
+		UUID otherNormal = rows.collection("Other normal", false);
 
-		assertExists(child, NORMAL, true);
-		assertThat(collections.visibleParentsOf(NORMAL, child)).extracting(EntryCollection::getId)
-			.containsExactly(visibleParent);
-		assertThat(collections.visibleParentsOf(FULL, child)).extracting(EntryCollection::getId)
-			.containsExactly(hiddenParent, visibleParent);
-	}
+		assertThatThrownBy(() -> rows.link(normal, hidden)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> rows.link(hidden, normal)).isInstanceOf(DataIntegrityViolationException.class);
+		assertThatThrownBy(() -> jdbc.update(
+				"insert into collection_child (parent_id, child_id, hidden) values (?, ?, false)", normal, hidden))
+			.isInstanceOf(DataIntegrityViolationException.class);
+		assertThat(rows.links()).isEmpty();
 
-	@Test
-	void aParentThatDoesNotExistIsNoParent() {
-		// "Orphan" is not hidden but only under a hidden collection, so it doesn't exist in normal mode; its child is
-		// rescued to the top level and exists
-		UUID hiddenTop = rows.collection("Hidden top", true, true);
-		UUID orphan = rows.collection("Orphan", false, false);
-		UUID child = rows.collection("Child", false, true);
-		rows.link(hiddenTop, orphan);
-		rows.link(orphan, child);
-		rows.member(child, rows.entry("Visible entry", false, false));
-		rows.rebuild();
-
-		assertExists(orphan, NORMAL, false);
-		assertExists(child, NORMAL, true);
-		assertThat(collections.visibleParentsOf(NORMAL, child)).isEmpty();
-		assertThat(collections.visibleParentsOf(FULL, child)).extracting(EntryCollection::getId).containsExactly(orphan);
+		// a linked collection's flag can't change either
+		rows.link(normal, otherNormal);
+		assertThatThrownBy(() -> jdbc.update("update collection set hidden = true where id = ?", otherNormal))
+			.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 	@Test
 	void collectionsHoldingOnlySubCollectionsExistThroughThemOverSeveralLevels() {
-		UUID saga = rows.collection("Saga", false, true);
-		UUID phase = rows.collection("Phase", false, false);
-		UUID part = rows.collection("Part", false, false);
+		UUID saga = rows.collection("Saga", false);
+		UUID phase = rows.collection("Phase", false);
+		UUID part = rows.collection("Part", false);
 		rows.link(saga, phase);
 		rows.link(phase, part);
-		rows.member(part, rows.entry("Visible entry", false, false));
+		UUID entry = rows.entry("Visible entry", false, false);
+		rows.member(part, entry);
 		rows.rebuild();
 
 		assertExists(saga, NORMAL, true);
 		assertExists(phase, NORMAL, true);
 		assertExists(part, NORMAL, true);
+		assertThat(collections.visibleParentsOf(NORMAL, part)).extracting(EntryCollection::getId).containsExactly(phase);
 
-		// hiding the middle one hides everything below it in normal mode, and the saga loses its only member
-		rows.hide(phase, true);
-		rows.rebuild();
-		assertExists(saga, NORMAL, false);
-		assertExists(phase, NORMAL, false);
-		assertExists(part, NORMAL, false);
-		assertExists(saga, FULL, true);
-		assertExists(part, FULL, true);
+		// the only entry in the trash: all three are gone in both modes until the restore
+		jdbc.update("update entry set deleted_at = now() where id = ?", entry);
+		for (UUID id : List.of(saga, phase, part)) {
+			assertExists(id, NORMAL, false);
+			assertExists(id, FULL, false);
+		}
 	}
 
 	@Test
 	void findAllVisibleListsTheExistingCollectionsByNameIgnoringCase() {
 		UUID entry = rows.entry("Visible entry", false, false);
-		UUID b = rows.collection("beta", false, true);
-		UUID a = rows.collection("Alpha", false, true);
-		UUID c = rows.collection("Gamma", false, true);
-		UUID secret = rows.collection("Delta", true, true);
-		UUID empty = rows.collection("Epsilon", false, true);
-		UUID sameName = rows.collection("alpha", false, true);
+		UUID b = rows.collection("beta", false);
+		UUID a = rows.collection("Alpha", false);
+		UUID c = rows.collection("Gamma", false);
+		UUID secret = rows.collection("Delta", true);
+		UUID empty = rows.collection("Epsilon", false);
+		UUID sameName = rows.collection("alpha", false);
 		for (UUID id : List.of(a, b, c, secret, sameName)) {
 			rows.member(id, entry);
 		}
@@ -236,9 +196,9 @@ class CollectionRepositoryTest {
 	@Test
 	void collectionsOfEntryAreTheExistingOnesThatHoldItDirectly() {
 		UUID entry = rows.entry("Dune", false, false);
-		UUID visible = rows.collection("Visible", false, true);
-		UUID hidden = rows.collection("Hidden", true, true);
-		UUID parent = rows.collection("Parent", false, true);
+		UUID visible = rows.collection("Visible", false);
+		UUID hidden = rows.collection("Hidden", true);
+		UUID parent = rows.collection("Parent", false);
 		rows.member(visible, entry);
 		rows.member(hidden, entry);
 		rows.link(parent, visible);
@@ -251,70 +211,66 @@ class CollectionRepositoryTest {
 
 		// a hidden entry is in no collection in normal mode, a trashed one in none in either mode
 		UUID hiddenEntry = rows.entry("Hidden entry", true, false);
-		rows.member(visible, hiddenEntry);
+		rows.member(hidden, hiddenEntry);
 		assertThat(collections.collectionsOfEntry(NORMAL, hiddenEntry)).isEmpty();
 		assertThat(collections.collectionsOfEntry(FULL, hiddenEntry)).extracting(EntryCollection::getId)
-			.containsExactly(visible);
+			.containsExactly(hidden);
 		UUID trashed = rows.entry("Trashed entry", false, true);
 		rows.member(visible, trashed);
 		assertThat(collections.collectionsOfEntry(NORMAL, trashed)).isEmpty();
 		assertThat(collections.collectionsOfEntry(FULL, trashed)).isEmpty();
 	}
 
+	/** The removal rule's link-only methods answer on the whole graph in both modes (plan.md → Feature 20, rule 3). */
 	@Test
-	void hasContentHiddenFromNamesHiddenMembersHiddenChildrenAndInvisibleParentsInNormalModeOnly() {
-		UUID plain = rows.collection("Plain", false, true);
-		rows.member(plain, rows.entry("Visible", false, false));
-		rows.member(plain, rows.entry("Visible trashed", false, true));
-
-		UUID withHiddenMember = rows.collection("With a hidden member", false, true);
-		rows.member(withHiddenMember, rows.entry("Visible", false, false));
-		rows.member(withHiddenMember, rows.entry("Hidden", true, false));
-
-		UUID withHiddenTrashedMember = rows.collection("With a hidden trashed member", false, true);
-		rows.member(withHiddenTrashedMember, rows.entry("Visible", false, false));
-		rows.member(withHiddenTrashedMember, rows.entry("Hidden trashed", true, true));
-
-		UUID withHiddenChild = rows.collection("With a hidden child", false, true);
-		UUID hiddenChild = rows.collection("Hidden child", true, false);
-		rows.member(withHiddenChild, rows.entry("Visible", false, false));
-		rows.link(withHiddenChild, hiddenChild);
-		rows.member(hiddenChild, rows.entry("Visible", false, false));
-
-		UUID withInvisibleParent = rows.collection("With an invisible parent", false, true);
-		UUID hiddenParent = rows.collection("Hidden parent", true, true);
-		rows.member(withInvisibleParent, rows.entry("Visible", false, false));
-		rows.link(hiddenParent, withInvisibleParent);
-
-		UUID withVisibleParent = rows.collection("With a visible parent", false, false);
-		rows.member(withVisibleParent, rows.entry("Visible", false, false));
-		rows.link(plain, withVisibleParent);
-		rows.rebuild();
-
-		assertHiddenContent(plain, false);
-		assertHiddenContent(withHiddenMember, true);
-		assertHiddenContent(withHiddenTrashedMember, true);
-		assertHiddenContent(withHiddenChild, true);
-		assertHiddenContent(withInvisibleParent, true);
-		assertHiddenContent(withVisibleParent, false);
-		for (UUID id : List.of(plain, withHiddenMember, withHiddenTrashedMember, withHiddenChild, withInvisibleParent,
-				withVisibleParent)) {
-			assertThat(collections.hasContentHiddenFrom(FULL, collections.find(FULL, id).orElseThrow())).isFalse();
-		}
-	}
-
-	@Test
-	void reachesAnswersOnTheFullGraphInBothModes() {
-		UUID top = rows.collection("Top", false, true);
-		UUID hidden = rows.collection("Hidden", true, false);
-		UUID bottom = rows.collection("Bottom", false, true);
-		UUID other = rows.collection("Other", false, true);
-		rows.link(top, hidden);
-		rows.link(hidden, bottom);
+	void theRemovalRulesQuestionsAnswerOnTheWholeGraphInBothModes() {
+		UUID normalEntry = rows.entry("Normal entry", false, false);
+		UUID trashedNormal = rows.entry("Normal trashed", false, true);
+		UUID trashedHidden = rows.entry("Hidden trashed", true, true);
+		UUID hiddenTop = rows.collection("Hidden top", true);
+		UUID hiddenChild = rows.collection("Hidden child", true);
+		UUID normal = rows.collection("Normal", false);
+		UUID onlyTrashed = rows.collection("Only trashed", false);
+		rows.link(hiddenTop, hiddenChild);
+		rows.member(hiddenChild, normalEntry);
+		rows.member(hiddenChild, trashedNormal);
+		rows.member(hiddenTop, trashedHidden);
+		rows.member(normal, normalEntry);
+		rows.member(onlyTrashed, trashedNormal);
 		rows.rebuild();
 
 		for (SessionContext ctx : List.of(NORMAL, FULL)) {
-			assertThat(collections.reaches(ctx, top, bottom)).as("through the hidden one").isTrue();
+			String mode = ctx.fullAccess() ? "full" : "normal";
+			assertThat(collections.parentsOf(ctx, hiddenChild)).as(mode)
+				.extracting(EntryCollection::getId)
+				.containsExactly(hiddenTop);
+			assertThat(collections.isEmpty(ctx, hiddenTop)).as(mode).isFalse();
+			assertThat(collections.isEmpty(ctx, hiddenChild)).as(mode).isFalse();
+			assertThat(collections.isEmpty(ctx, normal)).as(mode).isFalse();
+			assertThat(collections.isEmpty(ctx, onlyTrashed)).as("%s: only a trashed entry", mode).isTrue();
+		}
+		// the holders of a trashed entry the session sees, hidden collections included
+		assertThat(collections.holdersOfTrashed(NORMAL, trashedNormal)).extracting(EntryCollection::getId)
+			.containsExactlyInAnyOrder(hiddenChild, onlyTrashed);
+		assertThat(collections.holdersOfTrashed(NORMAL, null)).extracting(EntryCollection::getId)
+			.containsExactlyInAnyOrder(hiddenChild, onlyTrashed);
+		assertThat(collections.holdersOfTrashed(NORMAL, trashedHidden)).isEmpty();
+		assertThat(collections.holdersOfTrashed(FULL, null)).extracting(EntryCollection::getId)
+			.containsExactlyInAnyOrder(hiddenTop, hiddenChild, onlyTrashed);
+	}
+
+	@Test
+	void reachesAnswersOnTheReachTableInBothModes() {
+		UUID top = rows.collection("Top", false);
+		UUID middle = rows.collection("Middle", false);
+		UUID bottom = rows.collection("Bottom", false);
+		UUID other = rows.collection("Other", false);
+		rows.link(top, middle);
+		rows.link(middle, bottom);
+		rows.rebuild();
+
+		for (SessionContext ctx : List.of(NORMAL, FULL)) {
+			assertThat(collections.reaches(ctx, top, bottom)).as("through the middle").isTrue();
 			assertThat(collections.reaches(ctx, top, top)).as("itself").isTrue();
 			assertThat(collections.reaches(ctx, bottom, top)).as("upwards").isFalse();
 			assertThat(collections.reaches(ctx, top, other)).as("unrelated").isFalse();
@@ -327,11 +283,6 @@ class CollectionRepositoryTest {
 		assertThat(collections.findAllVisible(ctx)).extracting(EntryCollection::getId)
 			.as("findAllVisible in %s mode", mode)
 			.matches(ids -> ids.contains(id) == exists);
-	}
-
-	private void assertHiddenContent(UUID id, boolean hidden) {
-		EntryCollection c = collections.find(NORMAL, id).orElseThrow();
-		assertThat(collections.hasContentHiddenFrom(NORMAL, c)).as(c.getName()).isEqualTo(hidden);
 	}
 
 }

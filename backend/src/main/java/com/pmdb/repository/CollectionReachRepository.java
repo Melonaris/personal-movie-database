@@ -33,63 +33,37 @@ public interface CollectionReachRepository extends Repository<CollectionReach, C
 
 	/**
 	 * <b>Maintenance write</b>, the second documented native statement after {@code EntryRepository.similarTitles} (but
-	 * no filtering read, no parameters, no result): brings {@code collection_reach} in line with the links and hidden
-	 * flags in one {@code WITH RECURSIVE} statement. Every pair (ancestor, descendant) reachable through child links,
-	 * (c, c) included for every collection, with {@code visible_path} true when at least one path, both ends included,
-	 * passes only collections that are not hidden. Rows no longer reachable are deleted and the others inserted or
-	 * updated in the same statement (the delete and the upsert touch disjoint rows), so afterwards the table equals the
-	 * recomputation. {@code UNION} keeps the recursion finite even on a graph with a loop.
+	 * no filtering read, no parameters, no result): brings {@code collection_reach} in line with the links in one
+	 * {@code WITH RECURSIVE} statement. Every pair (ancestor, descendant) reachable through child links, (c, c) included
+	 * for every collection. Rows no longer reachable are deleted and the new ones inserted in the same statement (the
+	 * delete and the insert touch disjoint rows), so afterwards the table equals the recomputation. {@code UNION} keeps
+	 * the recursion finite even on a graph with a loop. No path flag: hidden and normal collections are never linked
+	 * (plan.md → Feature 20, decision 4), so a normal collection only reaches normal ones.
 	 * <p>
-	 * Runs in the caller's transaction (mandatory), after the pending link and flag changes are flushed. Only
-	 * {@code CollectionService} (after every change of links, hidden flags and deletes, under {@link #lock()}) and
+	 * Runs in the caller's transaction (mandatory), after the pending link changes are flushed. Only
+	 * {@code CollectionService} (after every change of links and deletes, under {@link #lock()}) and
 	 * {@code ImportService} (once after an import) call it (ArchitectureTest).
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	@Modifying(flushAutomatically = true)
 	@Query(nativeQuery = true, value = """
-			WITH RECURSIVE path (ancestor_id, descendant_id, visible) AS (
-			        SELECT c.id, c.id, NOT c.hidden
+			WITH RECURSIVE reach (ancestor_id, descendant_id) AS (
+			        SELECT c.id, c.id
 			        FROM collection c
 			    UNION
-			        SELECT p.ancestor_id, l.child_id, p.visible AND NOT c.hidden
-			        FROM path p
-			        JOIN collection_child l ON l.parent_id = p.descendant_id
-			        JOIN collection c ON c.id = l.child_id
-			),
-			reach AS (
-			    SELECT ancestor_id, descendant_id, bool_or(visible) AS visible_path
-			    FROM path
-			    GROUP BY ancestor_id, descendant_id
+			        SELECT r.ancestor_id, l.child_id
+			        FROM reach r
+			        JOIN collection_child l ON l.parent_id = r.descendant_id
 			),
 			gone AS (
 			    DELETE FROM collection_reach r
 			    WHERE NOT EXISTS (SELECT 1 FROM reach n
 			                      WHERE n.ancestor_id = r.ancestor_id AND n.descendant_id = r.descendant_id)
 			)
-			INSERT INTO collection_reach (ancestor_id, descendant_id, visible_path)
-			SELECT ancestor_id, descendant_id, visible_path FROM reach
-			ON CONFLICT (ancestor_id, descendant_id) DO UPDATE SET visible_path = EXCLUDED.visible_path
-			WHERE collection_reach.visible_path <> EXCLUDED.visible_path
+			INSERT INTO collection_reach (ancestor_id, descendant_id)
+			SELECT ancestor_id, descendant_id FROM reach
+			ON CONFLICT (ancestor_id, descendant_id) DO NOTHING
 			""")
 	void rebuild();
-
-	/**
-	 * <b>Maintenance write</b> of the top-level invariant (plan.md → Feature 20, "Top level": a collection without
-	 * parents always has the flag): every collection without any parent link gets {@code top_level = true}, whichever
-	 * session removed its last parent and whether that session sees the collection or not. {@code CollectionService}
-	 * sets the flag itself on the collections it touches that the session sees (the rescue); this statement catches the
-	 * rest (the children of a deleted collection the session can't see). Returns how many collections changed.
-	 * <p>
-	 * Flushes first and clears the persistence context afterwards (the update bypasses the loaded entities), so the
-	 * caller runs it last and reads what it answers with afterwards.
-	 */
-	@Transactional(propagation = Propagation.MANDATORY)
-	@Modifying(flushAutomatically = true, clearAutomatically = true)
-	@Query(nativeQuery = true, value = """
-			UPDATE collection c SET top_level = true
-			WHERE NOT c.top_level
-			  AND NOT EXISTS (SELECT 1 FROM collection_child l WHERE l.child_id = c.id)
-			""")
-	int markParentlessTopLevel();
 
 }

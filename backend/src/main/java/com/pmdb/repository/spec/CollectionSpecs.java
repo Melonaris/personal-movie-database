@@ -70,7 +70,7 @@ public final class CollectionSpecs {
 	/**
 	 * The collection directly holds an entry in the trash that the session may see
 	 * ({@link VisibilitySpecs#ownerVisibleTo}): the entry {@code entryId}, or any such entry when it is null. Only for the
-	 * removal rule after a permanent delete or Empty trash ({@code CollectionRepository.reachableHoldersOfTrashed});
+	 * removal rule after a permanent delete or Empty trash ({@code CollectionRepository.holdersOfTrashed});
 	 * never a filter of what a session sees.
 	 */
 	public static Specification<EntryCollection> holdsTrashedEntry(SessionContext ctx, UUID entryId) {

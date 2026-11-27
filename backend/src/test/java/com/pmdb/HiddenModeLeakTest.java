@@ -124,10 +124,10 @@ class HiddenModeLeakTest {
 	UUID onlyInTrashActor;
 
 	/**
-	 * Step 28: collections, all made in full mode. Visible: Saga (the visible and the hidden movie), Phase One in Saga,
-	 * Shared in Saga and in the hidden top-level one. Absent in normal mode: a hidden child of Saga, a child of Saga with
-	 * only hidden members, a hidden top-level one, one only under it, a parent whose only member is a hidden leaf, the
-	 * leaf, and one whose only entry is in the trash (absent in full mode too).
+	 * Step 28: collections, all made in full mode, by the user's rules (hidden and normal collections kept apart, step
+	 * 28.3a). Visible: Saga (the visible movie), Phase One and Shared in Saga (the visible movie). Absent in normal mode:
+	 * a hidden top-level one holding the visible and the hidden movie, a hidden child of it (the visible movie), a hidden
+	 * one holding only the hidden series, and a normal one whose only entry is in the trash (absent in full mode too).
 	 */
 	CollectionApi collections;
 
@@ -137,17 +137,11 @@ class HiddenModeLeakTest {
 
 	UUID shared;
 
-	UUID hiddenChild;
-
-	UUID onlyHiddenMembers;
-
 	UUID hiddenTop;
 
-	UUID underHidden;
+	UUID hiddenChild;
 
 	UUID hiddenLeaf;
-
-	UUID parentOfHiddenChild;
 
 	UUID onlyTrashedCollection;
 
@@ -246,19 +240,14 @@ class HiddenModeLeakTest {
 	/** Step 28: the collections of {@link #collections}' comment, through the API in full mode. */
 	private void seedCollections() throws Exception {
 		collections = new CollectionApi(mvc);
-		saga = collections.createId(full, CollectionApi.named("Saga", visibleMovie, hiddenMovie));
+		saga = collections.createId(full, CollectionApi.named("Saga", visibleMovie));
 		phase = collections.createId(full, CollectionApi.named("Phase One", visibleMovie).parents(saga));
+		shared = collections.createId(full, CollectionApi.named("Shared", visibleMovie).parents(saga));
+		hiddenTop = collections.createId(full,
+				CollectionApi.named(SECRET + " top", visibleMovie, hiddenMovie).with("hidden", true));
 		hiddenChild = collections.createId(full,
-				CollectionApi.named(SECRET + " child", visibleMovie).parents(saga).with("hidden", true));
-		onlyHiddenMembers = collections.createId(full,
-				CollectionApi.named(SECRET + " only-hidden-members", hiddenMovie, hiddenSeries).parents(saga));
-		hiddenTop = collections.createId(full, CollectionApi.named(SECRET + " top", visibleMovie).with("hidden", true));
-		underHidden = collections.createId(full,
-				CollectionApi.named(SECRET + " under-hidden", visibleMovie).parents(hiddenTop));
-		hiddenLeaf = collections.createId(full, CollectionApi.named(SECRET + " leaf", visibleMovie).with("hidden", true));
-		parentOfHiddenChild = collections.createId(full,
-				CollectionApi.named(SECRET + " parent-of-hidden-child").children(hiddenLeaf));
-		shared = collections.createId(full, CollectionApi.named("Shared", visibleMovie).parents(saga, hiddenTop));
+				CollectionApi.named(SECRET + " child", visibleMovie).parents(hiddenTop).with("hidden", true));
+		hiddenLeaf = collections.createId(full, CollectionApi.named(SECRET + " leaf", hiddenSeries).with("hidden", true));
 		// a create needs a live member, so the trashed one is swapped in afterwards (members are not in the reach table)
 		onlyTrashedCollection = collections.createId(full, CollectionApi.named(SECRET + " only-trashed", visibleMovie));
 		jdbc.update("update collection_entry set entry_id = ? where collection_id = ?", visibleTrashed,
@@ -267,8 +256,7 @@ class HiddenModeLeakTest {
 
 	/** Step 28: the seeded collections normal mode can't see. */
 	private List<UUID> absentCollections() {
-		return List.of(hiddenChild, onlyHiddenMembers, hiddenTop, underHidden, hiddenLeaf, parentOfHiddenChild,
-				onlyTrashedCollection);
+		return List.of(hiddenTop, hiddenChild, hiddenLeaf, onlyTrashedCollection);
 	}
 
 	/** The Tags page: a tag (not hidden) carried by the given entries. */
@@ -590,6 +578,7 @@ class HiddenModeLeakTest {
 					+ "com.pmdb.controller.TmdbStudioNetworkTest#residualRisk6ATmdbStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryKeepsItsSpelling,"
 					+ ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
+					+ "normalModeCanNotHideAnEntryOrForceIt," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
 					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
@@ -598,12 +587,13 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
-					+ "removingTheLastVisibleMemberInNormalModeLooksLikeADelete"),
+					+ "aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed"),
 			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes," + ME
-					+ "removingTheLastVisibleMemberInNormalModeLooksLikeADelete"),
+					+ "aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed"),
 			Map.entry("POST /api/entries/search", ME + "theSearchInNormalModeReturnsNoTraceOfHiddenData"),
 			Map.entry("PATCH /api/entries/{id}/fields", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
-					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole"),
+					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
+					+ "normalModeCanNotHideAnEntryOrForceIt"),
 			Map.entry("POST /api/saved-searches", ME + "savedSearchesMadeInFullModeNeverShowUpInNormalMode"),
 			Map.entry("DELETE /api/saved-searches/{id}", ME + "savedSearchesMadeInFullModeNeverShowUpInNormalMode"),
 			Map.entry("POST /api/import/preview",
@@ -644,32 +634,23 @@ class HiddenModeLeakTest {
 					+ "residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry,"
 					+ "com.pmdb.controller.RankingApiTest#everyRefusedRoundGetsTheSameAnswerAndChangesNothing,"
 					+ "com.pmdb.controller.RankingApiTest#aRoundWhoseEntryLeftThePoolSinceThePickIsRefused"),
-			// step 28.2: collections and their child links
+			// step 28.2: collections and their child links (28.3a: hidden and normal collections kept apart)
 			Map.entry("POST /api/collections", ME + "theCollectionsListAndPagesShowOnlyWhatNormalModeCanSee," + ME
-					+ "residualRisk10ALoopThroughAHiddenCollectionIsRefusedLikeAVisibleLoop"),
+					+ "aHiddenAndANormalCollectionCanNeverBeLinked"),
 			Map.entry("PATCH /api/collections/{id}", ME + "theCollectionsListAndPagesShowOnlyWhatNormalModeCanSee," + ME
-					+ "aNormalModeUnlinkNeverMakesAVisibleCollectionVanish," + ME
-					+ "residualRisk10ALoopThroughAHiddenCollectionIsRefusedLikeAVisibleLoop"),
+					+ "aHiddenAndANormalCollectionCanNeverBeLinked"),
 			Map.entry("PUT /api/collections/{id}/children/{childId}", ME
 					+ "theCollectionsListAndPagesShowOnlyWhatNormalModeCanSee," + ME
-					+ "residualRisk10ALoopThroughAHiddenCollectionIsRefusedLikeAVisibleLoop"),
+					+ "aHiddenAndANormalCollectionCanNeverBeLinked"),
 			Map.entry("DELETE /api/collections/{id}/children/{childId}", ME
-					+ "theCollectionsListAndPagesShowOnlyWhatNormalModeCanSee," + ME
-					+ "aNormalModeUnlinkNeverMakesAVisibleCollectionVanish," + ME
-					+ "normalModeEditsNeverTouchHiddenMembersOrLinks"),
+					+ "theCollectionsListAndPagesShowOnlyWhatNormalModeCanSee"),
 			// step 28.3: delete and the member entries
-			Map.entry("DELETE /api/collections/{id}", ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404," + ME
-					+ "aNormalModeDeleteOfACollectionWithHiddenContentLooksLikeARealDelete," + ME
-					+ "normalModeEditsNeverTouchHiddenMembersOrLinks"),
+			Map.entry("DELETE /api/collections/{id}", ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
 			Map.entry("PUT /api/collections/{id}/entries/{entryId}", ME
-					+ "everyWriteOnACollectionNormalModeCannotSeeIsA404," + ME
-					+ "normalModeEditsNeverTouchHiddenMembersOrLinks"),
+					+ "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/collections/{id}/entries/{entryId}", ME
-					+ "everyWriteOnACollectionNormalModeCannotSeeIsA404," + ME
-					+ "normalModeEditsNeverTouchHiddenMembersOrLinks," + ME
-					+ "removingTheLastVisibleMemberInNormalModeLooksLikeADelete"),
-			Map.entry("POST /api/collections/{id}/entries", ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404," + ME
-					+ "normalModeEditsNeverTouchHiddenMembersOrLinks")),
+					+ "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
+			Map.entry("POST /api/collections/{id}/entries", ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404")),
 			TestSupplement.WRITE_ENDPOINT_TESTS);
 
 	@Test
@@ -2065,10 +2046,11 @@ class HiddenModeLeakTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/**
-	 * Normal mode lists and shows only the collections that exist for it (not hidden, reached through non-hidden ones
-	 * from the top level, with a live visible member, recursively), with their visible parents, children, entries and
-	 * counts; every collection it can't see answers like an unknown id on every collection endpoint, in a path or in a
-	 * body; a normal-mode {@code hidden} is ignored.
+	 * Normal mode lists and shows only the collections that exist for it (not hidden, with a live visible member,
+	 * recursively), with their parents, children, entries and counts, exactly as full mode sees a normal collection
+	 * (hidden and normal collections are kept apart, so a normal one has no hidden content); every collection it can't
+	 * see answers like an unknown id on every collection endpoint, in a path or in a body; a normal-mode {@code hidden}
+	 * is ignored.
 	 */
 	@Test
 	void theCollectionsListAndPagesShowOnlyWhatNormalModeCanSee() throws Exception {
@@ -2082,14 +2064,18 @@ class HiddenModeLeakTest {
 		assertThat(CollectionApi.ids(sharedView.get("parentIds"))).containsExactly(saga.toString());
 		assertThat(sharedView.get("topLevel").asBoolean()).isFalse();
 
-		// full mode sees every collection with a live member (not the one whose only entry is in the trash)
-		assertThat(collections.names(full)).containsExactlyInAnyOrder("Phase One", "Saga", "Shared", SECRET + " child",
-				SECRET + " only-hidden-members", SECRET + " top", SECRET + " under-hidden", SECRET + " leaf",
-				SECRET + " parent-of-hidden-child");
-		JsonNode sagaFull = collections.listed(full, saga);
-		assertThat(sagaFull.get("memberCount").asInt()).isEqualTo(6);
-		assertThat(sagaFull.get("hasHiddenContent").asBoolean()).isTrue();
-		assertThat(CollectionApi.ids(collections.listed(full, shared).get("parentIds"))).hasSize(2);
+		// full mode sees every collection with a live member (not the one whose only entry is in the trash), and a
+		// normal collection exactly as normal mode does
+		assertThat(collections.names(full)).containsExactlyInAnyOrder("Phase One", "Saga", "Shared", SECRET + " top",
+				SECRET + " child", SECRET + " leaf");
+		for (UUID id : List.of(saga, phase, shared)) {
+			JsonNode inFull = collections.listed(full, id);
+			JsonNode inNormal = collections.listed(normal, id);
+			for (String property : List.of("memberCount", "childCount", "entryCount", "topLevel", "parentIds",
+					"posterPaths")) {
+				assertThat(inFull.get(property)).as(property).isEqualTo(inNormal.get(property));
+			}
+		}
 
 		// the pages
 		MockHttpServletResponse sagaPage = collections.get(normal, saga);
@@ -2134,10 +2120,11 @@ class HiddenModeLeakTest {
 				.isEqualTo(EntryApi.whole(collections.create(normal, CollectionApi.named("New", unknown))));
 		}
 		// none of that changed anything full mode sees
-		assertThat(collections.listed(full, saga).get("childCount").asInt()).isEqualTo(4);
-		assertThat(collections.names(full)).hasSize(9);
+		assertThat(collections.listed(full, saga).get("childCount").asInt()).isEqualTo(2);
+		assertThat(collections.listed(full, hiddenTop).get("childCount").asInt()).isEqualTo(1);
+		assertThat(collections.names(full)).hasSize(6);
 
-		// a normal-mode hidden is ignored, whatever its value
+		// a normal-mode hidden is ignored, whatever its value, on create and on edit
 		for (Object value : List.of(true, "x")) {
 			MockHttpServletResponse created = collections.create(normal,
 					CollectionApi.named("Made in normal mode " + value, visibleMovie).with("hidden", value));
@@ -2153,93 +2140,59 @@ class HiddenModeLeakTest {
 	}
 
 	/**
-	 * A normal-mode unlink or parent edit that leaves a collection without a parent normal mode sees puts it at the top
-	 * level (the rescue): it never vanishes, and its hidden parent links stay for full mode.
+	 * Step 28.3a (replaces the residual-risk-10 test; residual risk 10 is closed): a hidden and a normal collection can
+	 * never be linked, in any direction and by any write, and a normal collection holds no hidden entry; so every path
+	 * from a normal collection runs through normal ones, and a normal-mode loop refusal never involves a hidden
+	 * collection.
 	 */
 	@Test
-	void aNormalModeUnlinkNeverMakesAVisibleCollectionVanish() throws Exception {
-		// Shared is in Saga and in a hidden top-level collection
-		MockHttpServletResponse unlinked = collections.removeChild(normal, saga, shared);
-		assertThat(unlinked.getStatus()).isEqualTo(204);
-		JsonNode sharedNormal = collections.listed(normal, shared);
-		assertThat(sharedNormal).as("Shared after the unlink").isNotNull();
-		assertThat(sharedNormal.get("topLevel").asBoolean()).isTrue();
-		assertThat(sharedNormal.get("parentIds")).isEmpty();
-		JsonNode sharedFull = collections.listed(full, shared);
-		assertThat(sharedFull.get("topLevel").asBoolean()).isTrue();
-		assertThat(CollectionApi.ids(sharedFull.get("parentIds"))).containsExactly(hiddenTop.toString());
+	void aHiddenAndANormalCollectionCanNeverBeLinked() throws Exception {
+		String mixed = "can't be linked: one is hidden and the other is not";
+		for (MockHttpServletResponse r : List.of(collections.addChild(full, saga, hiddenTop),
+				collections.addChild(full, hiddenTop, saga), collections.addChild(full, phase, hiddenLeaf))) {
+			assertThat(r.getStatus()).isEqualTo(400);
+			assertThat(read(r).at("/errors/child").asString()).isEqualTo(mixed);
+		}
+		assertThat(read(collections.update(full, phase, CollectionApi.body().parents(saga, hiddenTop))).get("errors")
+			.get("parentIds[1]")
+			.asString()).isEqualTo(mixed);
+		assertThat(read(collections.update(full, hiddenChild, CollectionApi.body().parents(hiddenTop, saga))).get("errors")
+			.get("parentIds[1]")
+			.asString()).isEqualTo(mixed);
+		assertThat(read(collections.create(full, CollectionApi.named("Normal", visibleMovie).parents(hiddenTop)))
+			.get("errors")
+			.get("parentIds[0]")
+			.asString()).isEqualTo(mixed);
+		assertThat(read(collections.create(full,
+				CollectionApi.named("Hidden", visibleMovie).children(saga).with("hidden", true))).get("errors")
+			.get("childIds[0]")
+			.asString()).isEqualTo(mixed);
+		// the database refuses it on its own too
+		assertThat(jdbc.queryForObject("select count(*) from collection_child l join collection p on p.id = l.parent_id"
+				+ " join collection c on c.id = l.child_id where p.hidden <> c.hidden", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from collection_reach r join collection a on a.id = r.ancestor_id"
+				+ " join collection d on d.id = r.descendant_id where not a.hidden and d.hidden", Integer.class)).isZero();
 
-		// back into Saga, out again through a parent edit: the same rescue, the hidden link stays
-		assertThat(collections.addChild(normal, saga, shared).getStatus()).isEqualTo(204);
-		assertThat(collections.listed(normal, shared).get("topLevel").asBoolean()).isFalse();
-		MockHttpServletResponse edited = collections.update(normal, shared,
-				CollectionApi.body().with("parentIds", List.of()));
-		assertNoTrace("edit", edited);
-		assertThat(read(edited).get("topLevel").asBoolean()).isTrue();
-		assertThat(read(edited).get("parentIds")).isEmpty();
-		assertThat(CollectionApi.ids(collections.listed(full, shared).get("parentIds")))
-			.containsExactly(hiddenTop.toString());
-
-		// Phase One's only parent is Saga: out of it, it is at the top level in both modes; Saga keeps its entry
-		assertThat(read(collections.update(normal, phase, CollectionApi.body().with("parentIds", List.of())))
-			.get("topLevel")
-			.asBoolean()).isTrue();
-		assertThat(collections.listed(full, phase).get("topLevel").asBoolean()).isTrue();
-		assertThat(collections.listed(normal, saga).get("memberCount").asInt()).isEqualTo(1);
-
-		// a parent left without a member goes by the removal rule; the child stays at the top level
-		UUID box = collections.createId(normal, CollectionApi.named("Box").children(phase));
-		assertThat(collections.listed(normal, phase).get("topLevel").asBoolean()).isFalse();
-		assertThat(collections.removeChild(normal, box, phase).getStatus()).isEqualTo(204);
-		assertThat(collections.get(normal, box).getStatus()).isEqualTo(404);
-		assertThat(collections.get(full, box).getStatus()).isEqualTo(404);
-		assertThat(collections.listed(normal, phase).get("topLevel").asBoolean()).isTrue();
-		assertThat(collections.names(normal)).containsExactly("Phase One", "Saga", "Shared");
-	}
-
-	/**
-	 * Residual risk 10: the loop check runs on the full graph in both modes, so normal mode is refused when a visible
-	 * collection reaches another one through a hidden one, with exactly the answer of a visible loop.
-	 */
-	@Test
-	void residualRisk10ALoopThroughAHiddenCollectionIsRefusedLikeAVisibleLoop() throws Exception {
-		// Inner is in Saga's hidden child and in a visible collection elsewhere: normal mode sees no connection
-		UUID elsewhere = collections.createId(full, CollectionApi.named("Elsewhere", visibleMovie));
-		UUID inner = collections.createId(full,
-				CollectionApi.named("Inner", visibleMovie).parents(hiddenChild, elsewhere));
-		assertThat(CollectionApi.ids(collections.listed(normal, inner).get("parentIds")))
-			.containsExactly(elsewhere.toString());
-		assertThat(read(collections.get(normal, saga)).get("children").findValuesAsString("name"))
-			.doesNotContain("Inner");
-
-		MockHttpServletResponse throughHidden = collections.addChild(normal, inner, saga);
-		assertThat(throughHidden.getStatus()).isEqualTo(400);
-		assertNoTrace("loop", throughHidden);
-		assertThat(read(throughHidden).at("/errors/child").asString()).isEqualTo("would put the collection inside itself");
-		assertThat(EntryApi.whole(throughHidden)).isEqualTo(EntryApi.whole(collections.addChild(normal, phase, saga)));
-		assertThat(EntryApi.whole(collections.update(normal, saga, CollectionApi.body().parents(inner))))
-			.isEqualTo(EntryApi.whole(collections.update(normal, saga, CollectionApi.body().parents(phase))));
-		assertThat(EntryApi.whole(collections.create(normal, CollectionApi.named("Between").parents(inner).children(saga))))
-			.isEqualTo(EntryApi
-				.whole(collections.create(normal, CollectionApi.named("Between").parents(phase).children(saga))));
-
-		// nothing changed
-		assertThat(CollectionApi.ids(collections.listed(full, inner).get("parentIds"))).hasSize(2);
-		assertThat(collections.listed(full, saga).get("parentIds")).isEmpty();
-		assertThat(collections.names(normal)).doesNotContain("Between");
+		// a loop refused in normal mode runs through normal collections only, which normal mode sees in full
+		MockHttpServletResponse loop = collections.addChild(normal, phase, saga);
+		assertThat(loop.getStatus()).isEqualTo(400);
+		assertNoTrace("loop", loop);
+		assertThat(read(loop).at("/errors/child").asString()).isEqualTo("would put the collection inside itself");
+		assertThat(collections.names(full)).hasSize(6);
 	}
 
 	/**
 	 * Step 28.3: a collection's entry list ({@code GET /api/collections/{id}/entries}) in normal mode has only its live
 	 * visible direct entries, with the type filter and a total that match the collection's {@code entryCount}; the list
-	 * of a collection normal mode can't see answers like an unknown one.
+	 * of a collection normal mode can't see answers like an unknown one. The service never puts a hidden entry into a
+	 * normal collection (step 28.3a), so the hidden rows are written straight into the table here: should one ever get
+	 * there, the reads still filter it.
 	 */
 	@Test
 	void theCollectionEntriesListShowsOnlyVisibleLiveMembers() throws Exception {
 		UUID visibleSeries = api.createId(normal, series("Visible series"));
 		assertThat(collections.addEntry(normal, saga, visibleSeries).getStatus()).isEqualTo(204);
-		// Saga also holds a hidden series, a hidden trashed entry and a visible trashed one
-		for (UUID entry : List.of(hiddenSeries, hiddenTrashed, visibleTrashed)) {
+		for (UUID entry : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, visibleTrashed)) {
 			jdbc.update("insert into collection_entry (collection_id, entry_id) values (?, ?)", saga, entry);
 		}
 
@@ -2253,11 +2206,10 @@ class HiddenModeLeakTest {
 		assertThat(collections.entryTitles(normal, saga, "type=SERIES")).containsExactly("Visible series");
 		assertThat(read(collections.entries(normal, saga, "type=SERIES")).get("total").asLong()).isEqualTo(1);
 		assertThat(collections.listed(normal, saga).get("entryCount").asInt()).isEqualTo(2);
+		assertNoTrace("saga page", collections.get(normal, saga));
 
-		// full mode sees the hidden live ones too, never the trashed ones
-		assertThat(collections.entryTitles(full, saga, "")).containsExactly("Heat", "Visible series",
-				SECRET + " movie", SECRET + " series");
-		assertThat(collections.listed(full, saga).get("entryCount").asInt()).isEqualTo(4);
+		// a hidden collection's list holds normal and hidden entries in full mode, never the trashed ones
+		assertThat(collections.entryTitles(full, hiddenTop, "")).containsExactly("Heat", SECRET + " movie");
 
 		UUID unknown = UUID.randomUUID();
 		for (UUID absent : absentCollections()) {
@@ -2275,10 +2227,11 @@ class HiddenModeLeakTest {
 	void theCollectionsTabLooksTheSameForNoCollectionsAndOnlyHiddenOnes() throws Exception {
 		UUID lonely = api.createId(normal, movie("Lonely"));
 		UUID kept = api.createId(normal, movie("Kept"));
-		for (UUID holder : List.of(hiddenTop, underHidden, hiddenChild, hiddenLeaf)) {
+		// a normal entry may be in hidden collections
+		for (UUID holder : List.of(hiddenTop, hiddenChild, hiddenLeaf)) {
 			assertThat(collections.addEntry(full, holder, kept).getStatus()).isEqualTo(204);
 		}
-		assertThat(collections.namesOfEntry(full, kept)).hasSize(4);
+		assertThat(collections.namesOfEntry(full, kept)).hasSize(3);
 
 		MockHttpServletResponse none = collections.ofEntry(normal, lonely);
 		MockHttpServletResponse onlyHidden = collections.ofEntry(normal, kept);
@@ -2289,7 +2242,7 @@ class HiddenModeLeakTest {
 		MockHttpServletResponse heatTab = collections.ofEntry(normal, visibleMovie);
 		assertNoTrace("Heat's collections", heatTab);
 		assertThat(read(heatTab).findValuesAsString("name")).containsExactly("Phase One", "Saga", "Shared");
-		assertThat(collections.namesOfEntry(full, visibleMovie)).hasSize(7);
+		assertThat(collections.namesOfEntry(full, visibleMovie)).hasSize(5);
 
 		UUID unknown = UUID.randomUUID();
 		for (UUID entry : List.of(hiddenMovie, hiddenSeries, hiddenTrashed, visibleTrashed)) {
@@ -2327,15 +2280,14 @@ class HiddenModeLeakTest {
 			String what = "entry " + entry;
 			assertThat(EntryApi.whole(collections.addEntry(normal, saga, entry))).as(what)
 				.isEqualTo(EntryApi.whole(collections.addEntry(normal, saga, unknown)));
-			// the hidden movie is in Saga: removing it in normal mode is the unknown entry's 404 and changes nothing
 			assertThat(EntryApi.whole(collections.removeEntry(normal, saga, entry))).as(what)
 				.isEqualTo(EntryApi.whole(collections.removeEntry(normal, saga, unknown)));
 			assertThat(EntryApi.whole(collections.addEntries(normal, saga, List.of(visibleMovie, entry)))).as(what)
 				.isEqualTo(EntryApi.whole(collections.addEntries(normal, saga, List.of(visibleMovie, unknown))));
 		}
 		assertThat(hiddenCollectionRows()).isEqualTo(before);
-		assertThat(collections.names(full)).hasSize(9);
-		assertThat(collections.listed(full, saga).get("entryCount").asInt()).isEqualTo(2);
+		assertThat(collections.names(full)).hasSize(6);
+		assertThat(collections.listed(full, saga).get("entryCount").asInt()).isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from entry where title = 'New'", Integer.class)).isZero();
 
 		// a normal-mode hidden on a create with collectionIds is ignored: the entry joins Saga, visible
@@ -2348,140 +2300,67 @@ class HiddenModeLeakTest {
 	}
 
 	/**
-	 * Step 28.3: normal-mode member and link edits reach only what normal mode sees: removing and adding entries,
-	 * unlinking a child and deleting a collection without hidden content keep every hidden member and every link to or
-	 * from a collection normal mode can't see.
+	 * Step 28.3a (the user's rule 3): an empty collection is deleted whichever mode emptied it, so a normal-mode
+	 * permanent delete (or Empty trash) of a normal entry that was the only content of a hidden collection deletes that
+	 * collection, and the hidden parent it filled alone, while a hidden collection that keeps something stays. Normal
+	 * mode can't notice: its answers are the same as for an entry in no hidden collection.
 	 */
 	@Test
-	void normalModeEditsNeverTouchHiddenMembersOrLinks() throws Exception {
-		Set<String> before = hiddenCollectionRows();
-
-		// Saga loses its visible entry: it still has visible children, so it stays; the hidden movie stays in it
-		assertThat(collections.removeEntry(normal, saga, visibleMovie).getStatus()).isEqualTo(204);
-		JsonNode sagaNormal = collections.listed(normal, saga);
-		assertThat(sagaNormal.get("entryCount").asInt()).isZero();
-		assertThat(sagaNormal.get("childCount").asInt()).isEqualTo(2);
-		assertThat(collections.listed(full, saga).get("entryCount").asInt()).isEqualTo(1);
-		assertThat(hiddenCollectionRows()).isEqualTo(before);
-
-		// adding back, one by one and in bulk
-		assertThat(collections.addEntry(normal, saga, visibleMovie).getStatus()).isEqualTo(204);
-		UUID other = api.createId(normal, movie("Other"));
-		assertThat(collections.addEntries(normal, saga, List.of(visibleMovie, other)).getStatus()).isEqualTo(204);
-		assertThat(collections.listed(full, saga).get("entryCount").asInt()).isEqualTo(3);
-		assertThat(hiddenCollectionRows()).isEqualTo(before);
-
-		// unlinking and deleting Phase One (no hidden content: a hard delete)
-		assertThat(collections.removeChild(normal, saga, phase).getStatus()).isEqualTo(204);
-		assertThat(collections.delete(normal, phase).getStatus()).isEqualTo(204);
-		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, phase)).isZero();
-		assertThat(hiddenCollectionRows()).isEqualTo(before);
-		assertThat(collections.listed(full, saga).get("childCount").asInt()).isEqualTo(3);
-		assertThat(collections.names(full)).hasSize(8);
-	}
-
-	/**
-	 * Step 28.3: a normal-mode delete of a collection with hidden content (a hidden member, a hidden child, a parent it
-	 * can't reach) strips and hides it, and normal mode can't tell it from a real delete: the same answers, the same
-	 * list, top level and tab afterwards. Full mode finds it hidden with only its hidden part.
-	 */
-	@Test
-	void aNormalModeDeleteOfACollectionWithHiddenContentLooksLikeARealDelete() throws Exception {
-		UUID twin = collections.createId(normal, CollectionApi.named("Twin", visibleMovie));
-		UUID unknown = UUID.randomUUID();
-
-		MockHttpServletResponse deleteSaga = collections.delete(normal, saga);
-		assertThat(deleteSaga.getStatus()).isEqualTo(204);
-		assertThat(EntryApi.whole(deleteSaga)).isEqualTo(EntryApi.whole(collections.delete(normal, twin)));
-		for (UUID gone : List.of(saga, twin)) {
-			assertThat(EntryApi.whole(collections.get(normal, gone))).isEqualTo(EntryApi.whole(collections.get(normal,
-					unknown)));
-			assertThat(EntryApi.whole(collections.entries(normal, gone, ""))).isEqualTo(EntryApi.whole(collections
-				.entries(normal, unknown, "")));
-			assertThat(EntryApi.whole(collections.delete(normal, gone))).isEqualTo(EntryApi.whole(collections
-				.delete(normal, unknown)));
-		}
-		// its children are at the top level, Shared too (its other parent is hidden: the rescue)
-		assertNoTrace("collections", api.get(normal, "/api/collections"));
-		assertThat(collections.names(normal)).containsExactly("Phase One", "Shared");
-		for (UUID child : List.of(phase, shared)) {
-			JsonNode view = collections.listed(normal, child);
-			assertThat(view.get("topLevel").asBoolean()).isTrue();
-			assertThat(view.get("parentIds")).isEmpty();
-		}
-		assertThat(collections.namesOfEntry(normal, visibleMovie)).containsExactly("Phase One", "Shared");
-
-		// full mode: Saga is hidden and holds only the hidden movie and the hidden child; Twin is gone
-		JsonNode sagaFull = collections.listed(full, saga);
-		assertThat(sagaFull.get("hidden").asBoolean()).isTrue();
-		assertThat(EntryApi.ok(collections.get(full, saga)).get("children").findValuesAsString("name"))
-			.containsExactly(SECRET + " child");
-		assertThat(collections.entryTitles(full, saga, "")).containsExactly(SECRET + " movie");
-		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, twin)).isZero();
-		assertThat(CollectionApi.ids(collections.listed(full, shared).get("parentIds")))
-			.containsExactly(hiddenTop.toString());
-		// the non-hidden child with only hidden members was unlinked and is at the top level in full mode
-		assertThat(collections.listed(full, onlyHiddenMembers).get("topLevel").asBoolean()).isTrue();
-	}
-
-	/**
-	 * Step 28.3: removing the last visible member in normal mode (a member removal, a permanent delete, Empty trash) of
-	 * a collection with hidden members left strips and hides it, with exactly the answers of one without hidden members,
-	 * which is deleted; a parent it filled alone goes in both cases. A collection normal mode can't reach is never
-	 * deleted by a normal-mode permanent delete.
-	 */
-	@Test
-	void removingTheLastVisibleMemberInNormalModeLooksLikeADelete() throws Exception {
-		UUID mixed = collections.createId(full, CollectionApi.named("Mixed", visibleMovie, hiddenMovie));
-		UUID mixedOuter = collections.createId(full, CollectionApi.named("Mixed outer").children(mixed));
-		UUID plain = collections.createId(normal, CollectionApi.named("Plain", visibleMovie));
-		UUID plainOuter = collections.createId(normal, CollectionApi.named("Plain outer").children(plain));
-		UUID unknown = UUID.randomUUID();
-
-		MockHttpServletResponse fromMixed = collections.removeEntry(normal, mixed, visibleMovie);
-		assertThat(fromMixed.getStatus()).isEqualTo(204);
-		assertThat(EntryApi.whole(fromMixed)).isEqualTo(EntryApi.whole(collections.removeEntry(normal, plain,
-				visibleMovie)));
-		for (UUID gone : List.of(mixed, mixedOuter, plain, plainOuter)) {
-			assertThat(EntryApi.whole(collections.get(normal, gone))).as("collection " + gone)
-				.isEqualTo(EntryApi.whole(collections.get(normal, unknown)));
-		}
-		assertThat(collections.names(normal)).containsExactly("Phase One", "Saga", "Shared");
-		assertThat(collections.namesOfEntry(normal, visibleMovie)).containsExactly("Phase One", "Saga", "Shared");
-		JsonNode mixedFull = collections.listed(full, mixed);
-		assertThat(mixedFull.get("hidden").asBoolean()).isTrue();
-		assertThat(mixedFull.get("entryCount").asInt()).isEqualTo(1);
-		assertThat(mixedFull.get("topLevel").asBoolean()).isTrue();
-		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?, ?)", Integer.class,
-				mixedOuter, plain, plainOuter)).isZero();
-
-		// the same through a permanent delete and Empty trash
+	void aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed() throws Exception {
 		UUID doomed = api.createId(normal, movie("Doomed"));
-		UUID doomedToo = api.createId(normal, movie("Doomed too"));
-		UUID mixedTwo = collections.createId(full, CollectionApi.named("Mixed two", doomed, hiddenSeries));
-		UUID plainTwo = collections.createId(normal, CollectionApi.named("Plain two", doomed));
-		UUID mixedThree = collections.createId(full, CollectionApi.named("Mixed three", doomedToo, hiddenSeries));
-		// a hidden collection holding only the doomed entry: normal mode can't reach it, so it never deletes it
-		UUID hiddenHolder = collections.createId(full,
-				CollectionApi.named(SECRET + " holder", doomed).with("hidden", true));
-		assertThat(api.delete(normal, "/api/entries/" + doomed).getStatus()).isEqualTo(204);
-		assertThat(api.delete(normal, "/api/entries/" + doomedToo).getStatus()).isEqualTo(204);
-		assertThat(api.delete(normal, "/api/trash/" + doomed).getStatus()).isEqualTo(204);
-		assertThat(api.delete(normal, "/api/trash").getStatus()).isEqualTo(204);
-		for (UUID gone : List.of(mixedTwo, plainTwo, mixedThree)) {
-			assertThat(EntryApi.whole(collections.get(normal, gone))).as("collection " + gone)
-				.isEqualTo(EntryApi.whole(collections.get(normal, unknown)));
+		UUID twin = api.createId(normal, movie("Twin"));
+		UUID inEmpty = api.createId(normal, movie("In empty"));
+		UUID holder = collections.createId(full, CollectionApi.named(SECRET + " holder", doomed).with("hidden", true));
+		UUID outer = collections.createId(full, CollectionApi.named(SECRET + " outer").children(holder)
+			.with("hidden", true));
+		UUID keeps = collections.createId(full,
+				CollectionApi.named(SECRET + " keeps", doomed, hiddenMovie).with("hidden", true));
+		UUID emptied = collections.createId(full, CollectionApi.named(SECRET + " emptied", inEmpty).with("hidden", true));
+		for (UUID entry : List.of(doomed, twin, inEmpty)) {
+			assertThat(api.delete(normal, "/api/entries/" + entry).getStatus()).isEqualTo(204);
 		}
-		assertThat(collections.names(normal)).containsExactly("Phase One", "Saga", "Shared");
-		for (UUID stripped : List.of(mixedTwo, mixedThree)) {
-			JsonNode view = collections.listed(full, stripped);
-			assertThat(view.get("hidden").asBoolean()).as("collection " + stripped).isTrue();
-			assertThat(view.get("entryCount").asInt()).isEqualTo(1);
-		}
-		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, plainTwo))
+		String listBefore = EntryApi.whole(api.get(normal, "/api/collections")).toString();
+
+		// the same answers for an entry in hidden collections and one in none
+		MockHttpServletResponse deleted = api.delete(normal, "/api/trash/" + doomed);
+		assertThat(EntryApi.whole(deleted)).isEqualTo(EntryApi.whole(api.delete(normal, "/api/trash/" + twin)));
+		assertThat(EntryApi.whole(api.get(normal, "/api/collections")).toString()).isEqualTo(listBefore);
+		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?)", Integer.class, holder, outer))
 			.isZero();
-		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, hiddenHolder))
-			.isOne();
+		assertThat(collections.entryTitles(full, keeps, "")).containsExactly(SECRET + " movie");
+
+		// Empty trash too
+		assertThat(api.delete(normal, "/api/trash").getStatus()).isEqualTo(204);
+		assertThat(EntryApi.whole(api.get(normal, "/api/collections")).toString()).isEqualTo(listBefore);
+		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, emptied)).isZero();
+		assertThat(collections.names(full)).containsExactlyInAnyOrder("Phase One", "Saga", "Shared", SECRET + " top",
+				SECRET + " child", SECRET + " leaf", SECRET + " keeps");
+	}
+
+	/**
+	 * Step 28.3a: hiding an entry that is in normal collections is full mode's 409 (or its {@code forceHidden});
+	 * normal mode can't hide, so its {@code hidden} and {@code forceHidden} change nothing and never answer 409, on the
+	 * entry edit and on the task answer.
+	 */
+	@Test
+	void normalModeCanNotHideAnEntryOrForceIt() throws Exception {
+		Set<String> before = hiddenCollectionRows();
+		String body = EntryApi.body().with("hidden", true).json();
+		for (String url : List.of("/api/entries/" + visibleMovie, "/api/entries/" + visibleMovie + "?forceHidden=true",
+				"/api/entries/" + visibleMovie + "/fields")) {
+			MockHttpServletResponse r = api.send(normal, HttpMethod.PATCH, url, body);
+			assertThat(r.getStatus()).as(url).isEqualTo(200);
+			assertNoTrace(url, r);
+		}
+		assertThat(EntryApi.ok(api.entry(full, visibleMovie)).get("hidden").asBoolean()).isFalse();
+		assertThat(collections.namesOfEntry(normal, visibleMovie)).containsExactly("Phase One", "Saga", "Shared");
+		assertThat(hiddenCollectionRows()).isEqualTo(before);
+
+		// full mode gets the 409 for the same request
+		MockHttpServletResponse refused = api.send(full, HttpMethod.PATCH, "/api/entries/" + visibleMovie, body);
+		assertThat(refused.getStatus()).isEqualTo(409);
+		assertThat(read(refused).get("collections").findValuesAsString("name")).containsExactly("Phase One", "Saga",
+				"Shared");
 	}
 
 	/**

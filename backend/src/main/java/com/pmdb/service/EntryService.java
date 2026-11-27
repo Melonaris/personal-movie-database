@@ -200,7 +200,8 @@ public class EntryService {
 	 * Creates an entry like {@link #create(SessionContext, EntryInput, LocalDate)} and puts it into the collections
 	 * {@code collectionIds} (step 28, plan.md → Feature 20; create only, at most 20) in the same transaction: an id the
 	 * session can't use is 400 {@code collectionIds[n]} "is not a collection" with the other field errors, and nothing
-	 * is written.
+	 * is written; an entry created hidden only goes into hidden collections ({@code collectionIds[n]} "is not hidden, so
+	 * it can't hold a hidden entry").
 	 */
 	public EntryWithStates create(SessionContext ctx, EntryInput input, LocalDate lastWatchedOn,
 			List<UUID> collectionIds) {
@@ -219,7 +220,8 @@ public class EntryService {
 		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
 		Optional<ComposerPick> composer = composers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
 		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
-		List<EntryCollection> into = collections.resolveForNewEntry(ctx, collectionIds, errors);
+		List<EntryCollection> into = collections.resolveForNewEntry(ctx, collectionIds,
+				full && Boolean.TRUE.equals(input.hidden()), errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
@@ -260,9 +262,21 @@ public class EntryService {
 
 	/**
 	 * Changes the fields the input mentions; all others stay as they are. A MISSING result is allowed (it is an open
-	 * task). {@code hidden} only changes for a full session.
+	 * task). {@code hidden} only changes for a full session; hiding an entry that is in collections that are not hidden
+	 * is refused (409, {@code HideConflictException}; step 28, plan.md → Feature 20, "Hiding an entry that is in
+	 * collections"), see {@link #update(SessionContext, UUID, EntryInput, boolean)}.
 	 */
 	public EntryWithStates update(SessionContext ctx, UUID id, EntryInput input) {
+		return update(ctx, id, input, false);
+	}
+
+	/**
+	 * {@link #update(SessionContext, UUID, EntryInput)}; with {@code forceHidden} a full-mode hide of an entry that is
+	 * in collections that are not hidden first takes it out of them (the collections it leaves empty are deleted,
+	 * upward) instead of being refused, in the same transaction. A normal session can't hide, so {@code forceHidden}
+	 * changes nothing for it.
+	 */
+	public EntryWithStates update(SessionContext ctx, UUID id, EntryInput input, boolean forceHidden) {
 		Entry entry = load(ctx, id);
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, ctx.fullAccess(), false, errors);
@@ -274,6 +288,10 @@ public class EntryService {
 		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, entry.getType(), tmdbId, input, errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
+		}
+		if (ctx.fullAccess() && Boolean.TRUE.equals(input.hidden()) && !entry.isHidden()) {
+			// hidden content only goes into hidden collections: refused (409) or, forced, taken out of the others first
+			collections.beforeHiding(ctx, entry, forceHidden);
 		}
 		columns.run();
 		labels.apply(ctx, entry, input);

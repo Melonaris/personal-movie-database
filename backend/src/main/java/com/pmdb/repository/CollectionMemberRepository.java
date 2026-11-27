@@ -53,19 +53,4 @@ public interface CollectionMemberRepository
 		findById(new CollectionMember.Key(collection.getId(), entry.getId())).ifPresent(this::delete);
 	}
 
-	/**
-	 * The strip of a normal-mode delete: removes the memberships of {@code collection} (got through a {@code ctx}
-	 * method) whose entry the session sees, live or in the trash; the hidden members stay (plan.md → Feature 20,
-	 * "Deleting").
-	 */
-	default void removeVisibleMembers(SessionContext ctx, EntryCollection collection) {
-		Objects.requireNonNull(ctx, "SessionContext is required");
-		Specification<CollectionMember> visible = (root, query, cb) -> {
-			Join<CollectionMember, Entry> entry = root.join("entry");
-			return cb.and(cb.equal(root.get("collectionId"), collection.getId()),
-					VisibilitySpecs.ownerVisibleTo(ctx, entry, cb));
-		};
-		deleteAll(findAll(visible));
-	}
-
 }

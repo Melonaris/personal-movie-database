@@ -345,37 +345,38 @@ class ArchitectureTest {
 		});
 
 	/**
-	 * The link-only repository methods return hidden rows unfiltered (or, for {@code CollectionRepository.reaches}, answer
-	 * on the full collection graph in both modes), so only the services that link may call them (R54): method (owner
-	 * simple name + "." + name) to the allowed caller classes.
+	 * The link-only repository methods return hidden rows unfiltered (or, for the {@code CollectionRepository} ones,
+	 * answer on the whole collection graph in both modes for the service's rules), so only the services that link may
+	 * call them (R54): method (owner simple name + "." + name) to the allowed caller classes.
 	 */
-	static final java.util.Map<String, Set<String>> LINK_ONLY_CALLERS = java.util.Map.of(
-			"GenreRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
-			"PersonRepository.findForLinking", Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService"),
-			"CastRoleRepository.rolePairsOf", Set.of("com.pmdb.service.CastService"),
-			"ComposerRepository.findForLinking", Set.of("com.pmdb.service.ComposerService"),
-			"FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService"),
-			"StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
-			"NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
-			"CollectionRepository.reaches", Set.of("com.pmdb.service.CollectionService"),
-			"CollectionRepository.reachableParentsOf", Set.of("com.pmdb.service.CollectionService"),
-			"CollectionRepository.reachableHoldersOfTrashed", Set.of("com.pmdb.service.CollectionService"));
+	static final java.util.Map<String, Set<String>> LINK_ONLY_CALLERS = java.util.Map.ofEntries(
+			java.util.Map.entry("GenreRepository.findForLinking", Set.of("com.pmdb.service.LabelService")),
+			java.util.Map.entry("PersonRepository.findForLinking",
+					Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService")),
+			java.util.Map.entry("CastRoleRepository.rolePairsOf", Set.of("com.pmdb.service.CastService")),
+			java.util.Map.entry("ComposerRepository.findForLinking", Set.of("com.pmdb.service.ComposerService")),
+			java.util.Map.entry("FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService")),
+			java.util.Map.entry("StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService")),
+			java.util.Map.entry("NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService")),
+			// step 28: the loop check and the removal rule (28.3a: on the whole graph, whichever mode empties it)
+			java.util.Map.entry("CollectionRepository.reaches", Set.of("com.pmdb.service.CollectionService")),
+			java.util.Map.entry("CollectionRepository.parentsOf", Set.of("com.pmdb.service.CollectionService")),
+			java.util.Map.entry("CollectionRepository.holdersOfTrashed", Set.of("com.pmdb.service.CollectionService")),
+			java.util.Map.entry("CollectionRepository.isEmpty", Set.of("com.pmdb.service.CollectionService")));
 
 	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = onlyCalledFrom(LINK_ONLY_CALLERS,
 			"call the link-only repository methods only from the services that link");
 
 	/**
 	 * The maintenance writes of derived data (step 28): the collections' reach table is rebuilt only by the services that
-	 * change links, hidden flags or collections, in the same transaction ({@code CollectionService} after every such
+	 * change links or collections, in the same transaction ({@code CollectionService} after every such
 	 * write, {@code ImportService} once after an import; plan.md → Feature 20, "Data model").
 	 */
 	static final java.util.Map<String, Set<String>> MAINTENANCE_CALLERS = java.util.Map.of(
 			"CollectionReachRepository.rebuild",
 			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"),
-			// step 28.2: the collections' advisory lock and the top-level invariant, the same writers
+			// step 28.2: the collections' advisory lock, the same writers
 			"CollectionReachRepository.lock",
-			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"),
-			"CollectionReachRepository.markParentlessTopLevel",
 			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"));
 
 	static final ArchRule MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE = onlyCalledFrom(MAINTENANCE_CALLERS,

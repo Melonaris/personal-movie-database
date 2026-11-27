@@ -9,17 +9,15 @@ import java.util.UUID;
  * {@code CollectionAggregates}.
  *
  * @param collection the collection (one that exists for the session)
- * @param parentIds its parents that exist for the session, by name ignoring case, then id
+ * @param parentIds its parents that exist for the session (for an existing collection: all of them), by name ignoring
+ * case, then id
  * @param childCount its direct sub-collections that exist for the session
  * @param entryCount its live direct member entries the session sees
  * @param posterPaths up to 4 posters of the live entries the session sees within it (direct or through
- * sub-collections, in normal mode only through non-hidden ones), by title
- * @param hasHiddenContent full mode only (false otherwise): a live hidden member entry or a hidden sub-collection that
- * exists
- * @param onlyInFullMode full mode only (false otherwise): not hidden, but doesn't exist in normal mode
+ * sub-collections), by title
  */
 public record CollectionInfo(EntryCollection collection, List<UUID> parentIds, int childCount, int entryCount,
-		List<String> posterPaths, boolean hasHiddenContent, boolean onlyInFullMode) {
+		List<String> posterPaths) {
 
 	/** The most posters a collage shows. */
 	public static final int MAX_POSTERS = 4;
@@ -27,6 +25,14 @@ public record CollectionInfo(EntryCollection collection, List<UUID> parentIds, i
 	public CollectionInfo {
 		parentIds = List.copyOf(parentIds);
 		posterPaths = List.copyOf(posterPaths);
+	}
+
+	/**
+	 * At the top level: no parent (plan.md → Feature 20, "Top level"; not stored). The session sees all parents of a
+	 * collection that exists for it, so its {@link #parentIds} are all of them.
+	 */
+	public boolean topLevel() {
+		return parentIds.isEmpty();
 	}
 
 	/** Sub-collections and entries together (3 sub-collections + 5 entries = 8 members). */

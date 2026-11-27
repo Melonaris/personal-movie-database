@@ -1,6 +1,7 @@
 package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
+import com.pmdb.exception.HideConflictException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.CollectionDetail;
 import com.pmdb.model.CollectionEdit;
@@ -35,28 +36,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Collections (step 28, plan.md → Feature 20): the list and one collection's page, create with the first members, the
- * edit of the own fields and the parents, and the child links. All business rules of the collection graph are here.
+ * edit of the own fields and the parents, the child links, the member entries and the delete. All business rules of
+ * the collection graph are here.
  * <ul>
  * <li><b>Existence:</b> every read goes through the {@code CollectionRepository} methods that take the
  * {@link SessionContext} (the existence rule, {@code VisibilitySpecs.collectionVisibleTo}); an id the session can't see
  * answers like an unknown id: {@link NotFoundException} in a path, 400 {@code parentIds[n]} / {@code childIds[n]} "is
  * not a collection" and {@code entryIds[n]} "is not an entry" in a body. Nothing ever says "hidden" or "already
- * there": names aren't unique, adding a link twice changes nothing.</li>
- * <li><b>Loops</b> are refused on the full graph in both modes ({@code CollectionRepository.reaches}, residual risk 10)
- * with the same 400 text, under the collections' advisory lock ({@code CollectionReachRepository.lock}, the first
- * statement of every write), so two concurrent writes can't together build a loop.</li>
- * <li><b>The reach table</b> is rebuilt in the same transaction after every change of links and hidden flags
+ * there" to normal mode: names aren't unique, adding a link twice changes nothing.</li>
+ * <li><b>Hidden and normal collections kept apart</b> (decision 4): the flag is chosen at creation (full mode only)
+ * and never changes; a link only joins two collections of the same flag ({@link #MIXED}; the database's foreign keys
+ * refuse it too) and a normal collection holds no hidden entry ({@link #HIDDEN_ENTRY}). These refusals only reach full
+ * mode: normal mode can't name anything hidden. A full-mode hide of an entry that is in normal collections is
+ * {@link HideConflictException} unless forced ({@link #beforeHiding}).</li>
+ * <li><b>Loops</b> are refused on the reach table with the same 400 text in both modes, under the collections'
+ * advisory lock ({@code CollectionReachRepository.lock}, the first statement of every write), so two concurrent writes
+ * can't together build a loop. A loop runs through collections of one flag only.</li>
+ * <li><b>The reach table</b> is rebuilt in the same transaction after every change of links and every delete
  * ({@code CollectionReachRepository.rebuild}).</li>
- * <li><b>Top level</b> is stored and never set by the user: created without parents → true, with parents → false;
- * added to a parent → false (it moves in); a collection that a removal leaves without a parent the session sees →
- * true (in normal mode with hidden or invisible parents left, the rescue); and at the end of every write every
- * collection without any parent → true ({@code CollectionReachRepository.markParentlessTopLevel}).</li>
- * <li><b>The removal rule:</b> a collection a removal took something from that is left without a member the session
- * sees no longer exists for it, and is deleted by the delete rules (plan.md → Feature 20, "Deleting": a hard delete, or
- * in normal mode with hidden content the strip and hide), and the same check runs for its parents, upward.</li>
- * <li><b>Hidden:</b> the own flag is set only by full mode (the mapper passes {@code hidden} on for full sessions only,
- * and the service ignores it for others); normal-mode edits never touch what normal mode can't see: a
- * {@code parentIds} edit replaces only the parents that exist for the session.</li>
+ * <li><b>Top level</b> is not stored: a collection without parents is at the top level.</li>
+ * <li><b>The removal rule</b> (decision 5): a collection a removal took something from that is left empty (no live
+ * entry within, on the whole graph: {@code CollectionRepository.isEmpty}) is deleted, and the same check runs for all
+ * its parents, upward, whichever mode caused it. A delete is always a hard delete: entries stay in the library,
+ * sub-collections in their other parents or at the top level.</li>
  * </ul>
  */
 @Service
@@ -79,6 +81,15 @@ public class CollectionService {
 	static final String NOT_A_COLLECTION = "is not a collection";
 
 	static final String NOT_AN_ENTRY = "is not an entry";
+
+	/** A link between a hidden and a normal collection (full mode only: normal mode can't name a hidden one). */
+	static final String MIXED = "can't be linked: one is hidden and the other is not";
+
+	/** A hidden entry for a normal collection (full mode only). */
+	static final String HIDDEN_ENTRY = "is hidden; only a hidden collection can hold it";
+
+	/** A normal collection in the {@code collectionIds} of an entry created hidden (full mode only). */
+	static final String NOT_HIDDEN = "is not hidden, so it can't hold a hidden entry";
 
 	private final CollectionRepository collections;
 
@@ -105,7 +116,7 @@ public class CollectionService {
 		return collections.summarize(ctx, collections.findAllVisible(ctx));
 	}
 
-	/** One collection's page: the collection, its existing parents and children, its live entries the session sees. */
+	/** One collection's page: the collection, its parents and existing children, its live entries the session sees. */
 	@Transactional(readOnly = true)
 	public CollectionDetail get(SessionContext ctx, UUID id) {
 		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
@@ -118,12 +129,13 @@ public class CollectionService {
 	}
 
 	/**
-	 * Creates a collection with its first members (at least one entry or sub-collection, each one the session sees) and
-	 * puts it into the given parents. Top level when it has no parents; its new sub-collections move in (no longer top
-	 * level). In normal mode it is never hidden.
+	 * Creates a collection with its first members (at least one entry or sub-collection, each one the session sees and
+	 * fitting the flag) and puts it into the given parents (of the same flag). Hidden only when a full session asks;
+	 * the flag never changes afterwards. Its new sub-collections move in (no longer at the top level).
 	 */
 	public CollectionInfo create(SessionContext ctx, NewCollection input) {
 		maintenance.lock();
+		boolean hidden = ctx.fullAccess() && Boolean.TRUE.equals(input.hidden());
 		Map<String, String> errors = new LinkedHashMap<>();
 		String name = name(input.name(), errors);
 		String description = description(input.description(), errors);
@@ -136,38 +148,41 @@ public class CollectionService {
 		if (isEmpty(input.entryIds()) && isEmpty(input.childIds())) {
 			errors.put("members", "add at least one entry or collection");
 		}
+		parents.stream().filter(p -> p.value().isHidden() != hidden).forEach(p -> errors.put(p.key("parentIds"), MIXED));
+		children.stream().filter(c -> c.value().isHidden() != hidden).forEach(c -> errors.put(c.key("childIds"), MIXED));
+		memberEntries.stream()
+			.filter(e -> !hidden && e.value().isHidden())
+			.forEach(e -> errors.put(e.key("entryIds"), HIDDEN_ENTRY));
 		// the new collection sits between its parents and its children: a child that reaches a parent closes a loop
 		for (Indexed<EntryCollection> child : children) {
 			for (Indexed<EntryCollection> parent : parents) {
 				if (collections.reaches(ctx, child.value().getId(), parent.value().getId())) {
-					errors.putIfAbsent("childIds[" + child.index() + "]", LOOP);
+					errors.putIfAbsent(child.key("childIds"), LOOP);
 				}
 			}
 		}
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
-		boolean hidden = ctx.fullAccess() && Boolean.TRUE.equals(input.hidden());
-		EntryCollection created = collections.save(new EntryCollection(name, description, hidden, parents.isEmpty()));
+		EntryCollection created = collections.save(new EntryCollection(name, description, hidden));
 		for (Indexed<EntryCollection> parent : parents) {
-			links.save(new CollectionChild(parent.value().getId(), created.getId()));
+			links.save(CollectionChild.between(parent.value(), created));
 		}
 		for (Indexed<EntryCollection> child : children) {
-			links.save(new CollectionChild(created.getId(), child.value().getId()));
-			child.value().setTopLevel(false);
+			links.save(CollectionChild.between(created, child.value()));
 		}
 		for (Indexed<Entry> entry : memberEntries) {
 			members.save(new CollectionMember(created.getId(), entry.value().getId()));
 		}
-		settle(ctx, List.of(), List.of());
+		settle(ctx, List.of());
 		return info(ctx, created.getId());
 	}
 
 	/**
-	 * Edits a collection's own fields and parents; only what {@code edit} carries changes. {@code parentIds} is the set
-	 * of parents the session sees afterwards: parents that exist for the session and are not in it are unlinked (a
-	 * removal: the collection gets the rescue, the parents the removal rule), new ones are linked (the collection moves
-	 * in: no longer top level); hidden and invisible parent links stay.
+	 * Edits a collection's own fields and parents; only what {@code edit} carries changes (never the hidden flag).
+	 * {@code parentIds} is the set of parents afterwards (the session sees all parents of a collection that exists for
+	 * it): parents not in it are unlinked (a removal: the removal rule for them), new ones (of the collection's flag,
+	 * else 400 {@code parentIds[n]}) are linked and the collection moves in.
 	 */
 	public CollectionInfo update(SessionContext ctx, UUID id, CollectionEdit edit) {
 		maintenance.lock();
@@ -182,10 +197,15 @@ public class CollectionService {
 		Set<UUID> currentIds = ids(current);
 		if (parents != null) {
 			for (Indexed<EntryCollection> parent : parents) {
-				// a new parent the collection already reaches (itself included) would close a loop
-				if (!currentIds.contains(parent.value().getId())
-						&& collections.reaches(ctx, id, parent.value().getId())) {
-					errors.put("parentIds[" + parent.index() + "]", LOOP);
+				if (currentIds.contains(parent.value().getId())) {
+					continue;
+				}
+				if (parent.value().isHidden() != collection.isHidden()) {
+					errors.put(parent.key("parentIds"), MIXED);
+				}
+				else if (collections.reaches(ctx, id, parent.value().getId())) {
+					// a new parent the collection already reaches (itself included) would close a loop
+					errors.put(parent.key("parentIds"), LOOP);
 				}
 			}
 		}
@@ -198,9 +218,6 @@ public class CollectionService {
 		if (edit.descriptionSet()) {
 			collection.setDescription(description);
 		}
-		if (ctx.fullAccess() && edit.hidden() != null) {
-			collection.setHidden(edit.hidden());
-		}
 		List<EntryCollection> leftParents = new ArrayList<>();
 		if (parents != null) {
 			Set<UUID> wanted = new HashSet<>();
@@ -211,25 +228,21 @@ public class CollectionService {
 					leftParents.add(parent);
 				}
 			}
-			boolean movedIn = false;
 			for (Indexed<EntryCollection> parent : parents) {
 				if (!currentIds.contains(parent.value().getId())) {
-					links.save(new CollectionChild(parent.value().getId(), id));
-					movedIn = true;
+					links.save(CollectionChild.between(parent.value(), collection));
 				}
 			}
-			if (movedIn) {
-				collection.setTopLevel(false);
-			}
 		}
-		settle(ctx, leftParents, leftParents.isEmpty() ? List.of() : List.of(collection));
+		settle(ctx, leftParents);
 		return info(ctx, id);
 	}
 
 	/**
 	 * Puts {@code childId} into {@code parentId} (both must exist for the session, else a bare 404). A link that is
-	 * already there changes nothing; a link that would close a loop (the child reaches the parent on the full graph,
-	 * itself included) is 400 {@code child}. The child moves in: no longer top level.
+	 * already there changes nothing; a hidden and a normal collection can't be linked (400 {@code child}, full mode
+	 * only); a link that would close a loop (the child reaches the parent, itself included) is 400 {@code child}. The
+	 * child moves in: no longer at the top level.
 	 */
 	public void addChild(SessionContext ctx, UUID parentId, UUID childId) {
 		maintenance.lock();
@@ -238,19 +251,20 @@ public class CollectionService {
 		if (links.linked(ctx, parent, child)) {
 			return;
 		}
+		if (parent.isHidden() != child.isHidden()) {
+			throw new FieldValidationException("child", MIXED);
+		}
 		if (collections.reaches(ctx, childId, parentId)) {
 			throw new FieldValidationException("child", LOOP);
 		}
-		links.save(new CollectionChild(parentId, childId));
-		child.setTopLevel(false);
-		settle(ctx, List.of(), List.of());
+		links.save(CollectionChild.between(parent, child));
+		settle(ctx, List.of());
 	}
 
 	/**
 	 * Takes {@code childId} out of {@code parentId} (both must exist for the session, else a bare 404; no link changes
-	 * nothing). The child stays in its other parents or moves to the top level (also, in normal mode, when only hidden
-	 * or invisible parents are left: the rescue); the parent is deleted by the removal rule when it is left without a
-	 * member the session sees, and so on upward.
+	 * nothing). The child stays in its other parents or moves to the top level; the parent is deleted by the removal
+	 * rule when it is left empty, and so on upward.
 	 */
 	public void removeChild(SessionContext ctx, UUID parentId, UUID childId) {
 		maintenance.lock();
@@ -260,19 +274,18 @@ public class CollectionService {
 			return;
 		}
 		links.unlink(ctx, parent, child);
-		settle(ctx, List.of(parent), List.of(child));
+		settle(ctx, List.of(parent));
 	}
 
 	/**
-	 * Deletes the collection (it must exist for the session, else a bare 404) by the delete rules (plan.md → Feature
-	 * 20, "Deleting"): a hard delete, or in normal mode with hidden content the strip and hide. Its entries stay in the
-	 * library, its sub-collections in their other parents or at the top level; a parent it leaves without a member the
-	 * session sees goes by the removal rule, upward.
+	 * Deletes the collection (it must exist for the session, else a bare 404), always a hard delete (plan.md → Feature
+	 * 20, "Deleting"): its entries stay in the library, its sub-collections in their other parents or at the top level;
+	 * a parent it leaves empty goes by the removal rule, upward.
 	 */
 	public void delete(SessionContext ctx, UUID id) {
 		maintenance.lock();
 		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
-		settle(ctx, deleteByRules(ctx, collection), List.of());
+		settle(ctx, remove(ctx, collection));
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -281,12 +294,16 @@ public class CollectionService {
 
 	/**
 	 * Puts the entry into the collection: both must exist for the session (a live entry it sees, hidden ones only in
-	 * full mode), else a bare 404. An entry that is already in it changes nothing.
+	 * full mode), else a bare 404; a hidden entry only into a hidden collection (400 {@code entry}, full mode only). An
+	 * entry that is already in it changes nothing.
 	 */
 	public void addEntry(SessionContext ctx, UUID id, UUID entryId) {
 		maintenance.lock();
 		EntryCollection collection = collections.find(ctx, id).orElseThrow(NotFoundException::new);
 		Entry entry = entries.findLive(ctx, entryId).orElseThrow(NotFoundException::new);
+		if (entry.isHidden() && !collection.isHidden()) {
+			throw new FieldValidationException("entry", HIDDEN_ENTRY);
+		}
 		if (!members.linked(ctx, collection, entry)) {
 			members.save(new CollectionMember(collection.getId(), entry.getId()));
 		}
@@ -294,8 +311,9 @@ public class CollectionService {
 
 	/**
 	 * Puts several entries into the collection (it must exist for the session, else a bare 404): 1 to 200 live entries
-	 * the session sees; an id it can't use is 400 {@code entryIds[n]} "is not an entry" and nothing is added. Entries
-	 * already in it, and the same id twice, change nothing.
+	 * the session sees; an id it can't use is 400 {@code entryIds[n]} "is not an entry", a hidden entry for a normal
+	 * collection {@code entryIds[n]} (full mode only), and nothing is added. Entries already in it, and the same id
+	 * twice, change nothing.
 	 */
 	public void addEntries(SessionContext ctx, UUID id, List<UUID> entryIds) {
 		maintenance.lock();
@@ -306,6 +324,9 @@ public class CollectionService {
 		}
 		List<Indexed<Entry>> found = resolve("entryIds", entryIds, MAX_MEMBERS, "entries",
 				entryId -> entries.findLive(ctx, entryId), NOT_AN_ENTRY, errors);
+		found.stream()
+			.filter(e -> e.value().isHidden() && !collection.isHidden())
+			.forEach(e -> errors.put(e.key("entryIds"), HIDDEN_ENTRY));
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
 		}
@@ -318,8 +339,7 @@ public class CollectionService {
 
 	/**
 	 * Takes the entry out of the collection: both must exist for the session, else a bare 404; an entry that is not in
-	 * it changes nothing. The collection is deleted by the removal rule when it is left without a member the session
-	 * sees (in normal mode with hidden content left: the strip and hide), and so on upward.
+	 * it changes nothing. The collection is deleted by the removal rule when it is left empty, and so on upward.
 	 */
 	public void removeEntry(SessionContext ctx, UUID id, UUID entryId) {
 		maintenance.lock();
@@ -329,7 +349,7 @@ public class CollectionService {
 			return;
 		}
 		members.unlink(ctx, collection, entry);
-		settle(ctx, List.of(collection), List.of());
+		settle(ctx, List.of(collection));
 	}
 
 	/**
@@ -353,26 +373,28 @@ public class CollectionService {
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
-	// For the entry services: collectionIds on create, permanent deletes
+	// For the entry services: collectionIds on create, hiding an entry, permanent deletes
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/**
 	 * The new entry's {@code collectionIds} (create only, at most 20), resolved before the entry is written: an id the
-	 * session can't use (unknown, or not existing for it) is {@code collectionIds[n]} "is not a collection" in
-	 * {@code errors}, beside the entry's other field errors. Takes the collections' lock when there are any, so they
-	 * can't go away before {@link #addNewEntry} links them in the same transaction.
+	 * session can't use (unknown, or not existing for it) is {@code collectionIds[n]} "is not a collection", and for an
+	 * entry created {@code hidden} a normal collection is {@code collectionIds[n]} "is not hidden, so it can't hold a
+	 * hidden entry" (full mode only), in {@code errors} beside the entry's other field errors. Takes the collections'
+	 * lock when there are any, so they can't go away before {@link #addNewEntry} links them in the same transaction.
 	 */
-	public List<EntryCollection> resolveForNewEntry(SessionContext ctx, List<UUID> collectionIds,
+	public List<EntryCollection> resolveForNewEntry(SessionContext ctx, List<UUID> collectionIds, boolean hidden,
 			Map<String, String> errors) {
 		if (isEmpty(collectionIds)) {
 			return List.of();
 		}
 		maintenance.lock();
-		return resolve("collectionIds", collectionIds, MAX_ENTRY_COLLECTIONS, "collections",
-				cid -> collections.find(ctx, cid), NOT_A_COLLECTION, errors)
-			.stream()
-			.map(Indexed::value)
-			.toList();
+		List<Indexed<EntryCollection>> found = resolve("collectionIds", collectionIds, MAX_ENTRY_COLLECTIONS,
+				"collections", cid -> collections.find(ctx, cid), NOT_A_COLLECTION, errors);
+		found.stream()
+			.filter(c -> hidden && !c.value().isHidden())
+			.forEach(c -> errors.put(c.key("collectionIds"), NOT_HIDDEN));
+		return found.stream().map(Indexed::value).toList();
 	}
 
 	/** Links the just-saved {@code entry} into the collections {@link #resolveForNewEntry} returned. */
@@ -384,16 +406,46 @@ public class CollectionService {
 	}
 
 	/**
+	 * Called by {@code EntryService} before a full session hides the live, not yet hidden {@code entry} (plan.md →
+	 * Feature 20, "Hiding an entry that is in collections"): hidden content only goes into hidden collections. When the
+	 * entry is directly in normal collections, without {@code force} the hide is refused with
+	 * {@link HideConflictException} (409, naming them, nothing changes); with {@code force} the entry is taken out of
+	 * all of them (a removal: the collections it leaves empty are deleted, upward) and the caller then hides it in the
+	 * same transaction. The hidden collections holding it keep it. Does nothing for a normal session (it can't hide).
+	 */
+	public void beforeHiding(SessionContext ctx, Entry entry, boolean force) {
+		if (!ctx.fullAccess()) {
+			return;
+		}
+		maintenance.lock();
+		List<EntryCollection> normal = collections.collectionsOfEntry(ctx, entry.getId())
+			.stream()
+			.filter(c -> !c.isHidden())
+			.toList();
+		if (normal.isEmpty()) {
+			return;
+		}
+		if (!force) {
+			throw new HideConflictException(
+					normal.stream().map(c -> new HideConflictException.Holder(c.getId(), c.getName())).toList());
+		}
+		for (EntryCollection collection : normal) {
+			members.unlink(ctx, collection, entry);
+		}
+		settle(ctx, normal);
+	}
+
+	/**
 	 * Runs a permanent delete of entries in the trash ({@code delete}: the entry {@code entryId}, or with null Empty
-	 * trash) and then applies the removal rule to the collections the session can reach that held one of them (their
-	 * memberships go with the entries by the cascade): a collection left without a member the session sees is deleted
-	 * by the delete rules, upward. Moving to the trash and restoring keep memberships and are not removals.
+	 * trash) and then applies the removal rule to every collection that held one of them, hidden ones included (their
+	 * memberships go with the entries by the cascade): a collection left empty is deleted, upward, whichever mode
+	 * deletes. Moving to the trash and restoring keep memberships and are not removals.
 	 */
 	public void deleteFromTrash(SessionContext ctx, UUID entryId, Runnable delete) {
 		maintenance.lock();
-		List<EntryCollection> held = collections.reachableHoldersOfTrashed(ctx, entryId);
+		List<EntryCollection> held = collections.holdersOfTrashed(ctx, entryId);
 		delete.run();
-		settle(ctx, held, List.of());
+		settle(ctx, held);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -401,73 +453,42 @@ public class CollectionService {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/**
-	 * The end of every write: the reach table rebuilt, the rescue for the collections that lost a parent the session
-	 * saw ({@code leftChildren}, which existed for it), the removal rule for the collections that lost a member
-	 * ({@code tookFrom}), and the top-level invariant. Clears the persistence context (the last statement bypasses it),
-	 * so the caller reads its answer afterwards.
+	 * The end of every write: the reach table rebuilt, then the removal rule for the collections that lost a member or
+	 * a child ({@code tookFrom}).
 	 */
-	private void settle(SessionContext ctx, Collection<EntryCollection> tookFrom,
-			Collection<EntryCollection> leftChildren) {
+	private void settle(SessionContext ctx, Collection<EntryCollection> tookFrom) {
 		maintenance.rebuild();
-		leftChildren.forEach(child -> rescue(ctx, child));
 		removalRule(ctx, tookFrom);
-		maintenance.markParentlessTopLevel();
 	}
 
 	/**
-	 * A collection that existed for the session and has lost a parent: when no parent it sees is left, it moves to the
-	 * top level, so it stays as the delete rule promises instead of vanishing. In full mode every parent of an existing
-	 * collection exists, so that is "no parent left"; in normal mode hidden and invisible parents may be left (the
-	 * rescue: full mode then sees it at the top level and still under them).
-	 */
-	private void rescue(SessionContext ctx, EntryCollection child) {
-		if (collections.visibleParentsOf(ctx, child.getId()).isEmpty()) {
-			child.setTopLevel(true);
-		}
-	}
-
-	/**
-	 * The removal rule (plan.md → Feature 20, "Members, removing the last one"): every collection of {@code tookFrom}
-	 * that no longer exists for the session (it has no member left the session sees; its parents and flag didn't
-	 * change) is deleted by the delete rules, and then the same check runs for the parents it was taken out of. A
-	 * collection that loses several members along the way is checked again each time.
+	 * The removal rule (plan.md → Feature 20, decision 5, "Removing the last content deletes the collection"): every
+	 * collection of {@code tookFrom} that is left empty (no live entry within, on the whole graph, so whichever mode
+	 * caused it) is deleted, and then the same check runs for all its parents. A collection that loses several members
+	 * along the way is checked again each time.
 	 */
 	private void removalRule(SessionContext ctx, Collection<EntryCollection> tookFrom) {
 		Deque<EntryCollection> check = new ArrayDeque<>(tookFrom);
 		Set<UUID> deleted = new HashSet<>();
 		while (!check.isEmpty()) {
 			EntryCollection collection = check.poll();
-			if (deleted.contains(collection.getId()) || collections.find(ctx, collection.getId()).isPresent()) {
+			if (deleted.contains(collection.getId()) || !collections.isEmpty(ctx, collection.getId())) {
 				continue;
 			}
-			check.addAll(deleteByRules(ctx, collection));
+			check.addAll(remove(ctx, collection));
 			deleted.add(collection.getId());
 		}
 	}
 
 	/**
-	 * Deletes {@code collection} by the delete rules (plan.md → Feature 20, "Deleting") and answers the parents it was
-	 * taken out of that the session can reach (for the removal rule: also those that vanish with it). Without content
-	 * the session can't see, a hard delete: memberships and links go by the cascade, entries stay, sub-collections stay
-	 * in their other parents or move to the top level. In normal mode with hidden content ({@code hasContentHiddenFrom})
-	 * the strip and hide: its memberships of visible entries (live or in the trash) and its links to non-hidden children
-	 * and to the parents the session can reach are removed and it is hidden; the hidden members, the links to hidden children and to invisible
-	 * parents stay, so normal mode sees exactly a delete. The rescue runs for its children that existed for the session.
+	 * Deletes {@code collection} (a hard delete: memberships, links and reach rows go by the cascade, entries stay,
+	 * sub-collections stay in their other parents or are at the top level) and answers all the parents it was taken out
+	 * of, for the removal rule.
 	 */
-	private List<EntryCollection> deleteByRules(SessionContext ctx, EntryCollection collection) {
-		List<EntryCollection> parents = collections.reachableParentsOf(ctx, collection.getId());
-		List<EntryCollection> children = collections.childrenOf(ctx, collection.getId());
-		if (collections.hasContentHiddenFrom(ctx, collection)) {
-			members.removeVisibleMembers(ctx, collection);
-			links.unlinkChildrenNotHidden(ctx, collection);
-			links.unlinkFromVisibleParents(ctx, collection);
-			collection.setHidden(true);
-		}
-		else {
-			collections.remove(ctx, collection);
-		}
+	private List<EntryCollection> remove(SessionContext ctx, EntryCollection collection) {
+		List<EntryCollection> parents = collections.parentsOf(ctx, collection.getId());
+		collections.remove(ctx, collection);
 		maintenance.rebuild();
-		children.forEach(child -> rescue(ctx, child));
 		return parents;
 	}
 
@@ -549,6 +570,12 @@ public class CollectionService {
 
 	/** A resolved request item and its position in the request list (for the error key). */
 	private record Indexed<T>(int index, T value) {
+
+		/** The error key of this item in the request list {@code list}, e.g. {@code parentIds[2]}. */
+		String key(String list) {
+			return list + "[" + index + "]";
+		}
+
 	}
 
 }

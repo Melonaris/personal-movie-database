@@ -14,10 +14,11 @@ import com.pmdb.service.CollectionService;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -35,9 +36,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The derived reach table (step 28, plan.md → Feature 20, "Data model"): after {@link CollectionReachRepository#rebuild()}
- * {@code collection_reach} equals a recomputation in Java from the links and hidden flags, which enumerates every path
- * (the graphs here are DAGs) instead of walking the table's own way. Step 28.2 added the service's writes, the
- * top-level invariant and the concurrent loop case.
+ * {@code collection_reach} equals a recomputation in Java from the links, which enumerates every path (the graphs here
+ * are DAGs) instead of walking the table's own way. Step 28.2 added the service's writes and the concurrent loop case;
+ * 28.3a the invariants of the user's rules (hidden and normal collections kept apart, no empty collection).
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -55,6 +56,9 @@ class CollectionReachTest {
 	@Autowired
 	CollectionService service;
 
+	@Autowired
+	EntryRepository entries;
+
 	CollectionRows rows;
 
 	@BeforeEach
@@ -64,109 +68,58 @@ class CollectionReachTest {
 	}
 
 	@Test
-	void everyCollectionReachesItselfVisiblyUnlessHidden() {
-		UUID alone = rows.collection("Alone", false, true);
-		UUID secret = rows.collection("Secret", true, true);
+	void everyCollectionReachesItself() {
+		UUID alone = rows.collection("Alone", false);
+		UUID secret = rows.collection("Secret", true);
 
 		rows.rebuild();
 
-		assertThat(rows.reachRows()).containsExactlyInAnyOrderEntriesOf(
-				Map.of(new Reach(alone, alone), true, new Reach(secret, secret), false));
+		assertThat(rows.reachRows()).containsExactlyInAnyOrder(new Reach(alone, alone), new Reach(secret, secret));
 		assertRecomputed();
 	}
 
 	@Test
 	void aCollectionWithSeveralParentsIsReachedFromEach() {
-		UUID marvel = rows.collection("Marvel", false, true);
-		UUID favourites = rows.collection("Favourites", false, true);
-		UUID phase = rows.collection("Phase One", false, false);
-		UUID part = rows.collection("Part A", false, false);
+		UUID marvel = rows.collection("Marvel", false);
+		UUID favourites = rows.collection("Favourites", false);
+		UUID phase = rows.collection("Phase One", false);
+		UUID part = rows.collection("Part A", false);
 		rows.link(marvel, phase);
 		rows.link(favourites, phase);
 		rows.link(phase, part);
 
 		rows.rebuild();
 
-		Map<Reach, Boolean> reached = rows.reachRows();
-		assertThat(reached).containsEntry(new Reach(marvel, part), true)
-			.containsEntry(new Reach(favourites, part), true)
-			.containsEntry(new Reach(marvel, phase), true)
-			.containsEntry(new Reach(phase, phase), true)
-			.doesNotContainKey(new Reach(marvel, favourites))
-			.doesNotContainKey(new Reach(part, phase))
+		assertThat(rows.reachRows()).contains(new Reach(marvel, part), new Reach(favourites, part),
+				new Reach(marvel, phase), new Reach(phase, phase))
+			.doesNotContain(new Reach(marvel, favourites), new Reach(part, phase))
 			.hasSize(3 + 3 + 2 + 1);
 		assertRecomputed();
 	}
 
 	@Test
-	void aHiddenCollectionInTheMiddleMakesThePathInvisibleUnlessAnotherPathAvoidsIt() {
-		UUID top = rows.collection("Top", false, true);
-		UUID hidden = rows.collection("Hidden middle", true, false);
-		UUID open = rows.collection("Open middle", false, false);
-		UUID both = rows.collection("Reached both ways", false, false);
-		UUID onlyHidden = rows.collection("Reached only through the hidden one", false, false);
-		rows.link(top, hidden);
-		rows.link(top, open);
-		rows.link(hidden, both);
-		rows.link(open, both);
-		rows.link(hidden, onlyHidden);
-
+	void rebuildingFollowsEveryChangeOfLinksAndCollections() {
+		UUID a = rows.collection("A", false);
+		UUID m = rows.collection("M", false);
+		UUID b = rows.collection("B", false);
+		rows.link(a, m);
+		rows.link(m, b);
 		rows.rebuild();
-
-		Map<Reach, Boolean> reached = rows.reachRows();
-		assertThat(reached).containsEntry(new Reach(top, both), true)
-			.containsEntry(new Reach(top, onlyHidden), false)
-			.containsEntry(new Reach(top, hidden), false)
-			.containsEntry(new Reach(hidden, hidden), false)
-			.containsEntry(new Reach(hidden, both), false)
-			.containsEntry(new Reach(onlyHidden, onlyHidden), true);
-		assertRecomputed();
-	}
-
-	@Test
-	void aHiddenEndMakesThePathInvisible() {
-		UUID secret = rows.collection("Secret top", true, true);
-		UUID child = rows.collection("Child", false, false);
-		UUID hiddenLeaf = rows.collection("Hidden leaf", true, false);
-		rows.link(secret, child);
-		rows.link(child, hiddenLeaf);
-
-		rows.rebuild();
-
-		assertThat(rows.reachRows()).containsEntry(new Reach(secret, child), false)
-			.containsEntry(new Reach(child, child), true)
-			.containsEntry(new Reach(child, hiddenLeaf), false);
-		assertRecomputed();
-	}
-
-	@Test
-	void rebuildingFollowsEveryChangeOfLinksFlagsAndCollections() {
-		UUID a = rows.collection("A", false, true);
-		UUID h = rows.collection("H", true, false);
-		UUID b = rows.collection("B", false, false);
-		rows.link(a, h);
-		rows.link(h, b);
-		rows.rebuild();
-		assertThat(rows.reachRows()).containsEntry(new Reach(a, b), false);
-
-		rows.hide(h, false);
-		rows.rebuild();
-		assertThat(rows.reachRows()).containsEntry(new Reach(a, b), true).containsEntry(new Reach(h, h), true);
+		assertThat(rows.reachRows()).contains(new Reach(a, b));
 		assertRecomputed();
 
-		rows.unlink(h, b);
+		rows.unlink(m, b);
 		rows.rebuild();
-		assertThat(rows.reachRows()).doesNotContainKey(new Reach(a, b)).doesNotContainKey(new Reach(h, b));
+		assertThat(rows.reachRows()).doesNotContain(new Reach(a, b), new Reach(m, b));
 		assertRecomputed();
 
 		rows.link(a, b);
-		rows.hide(a, true);
 		rows.rebuild();
-		assertThat(rows.reachRows()).containsEntry(new Reach(a, b), false);
+		assertThat(rows.reachRows()).contains(new Reach(a, b));
 		assertRecomputed();
 
 		jdbc.update("delete from collection where id = ?", a);
-		assertThat(rows.reachRows().keySet()).noneMatch(r -> r.ancestor().equals(a) || r.descendant().equals(a));
+		assertThat(rows.reachRows()).noneMatch(r -> r.ancestor().equals(a) || r.descendant().equals(a));
 		rows.rebuild();
 		assertRecomputed();
 	}
@@ -178,13 +131,16 @@ class CollectionReachTest {
 			rows.wipe();
 			int n = 6 + random.nextInt(10);
 			List<UUID> ids = new ArrayList<>();
+			List<Boolean> hidden = new ArrayList<>();
 			for (int i = 0; i < n; i++) {
-				ids.add(rows.collection("C" + i, random.nextInt(4) == 0, false));
+				hidden.add(random.nextInt(4) == 0);
+				ids.add(rows.collection("C" + i, hidden.get(i)));
 			}
-			// edges only from a lower to a higher index: a DAG, with several parents and shared descendants
+			// edges only from a lower to a higher index and between two of the same flag: a DAG, with several parents
+			// and shared descendants
 			for (int i = 0; i < n; i++) {
 				for (int j = i + 1; j < n; j++) {
-					if (random.nextInt(4) == 0) {
+					if (hidden.get(i) == hidden.get(j) && random.nextInt(3) == 0) {
 						rows.link(ids.get(i), ids.get(j));
 					}
 				}
@@ -192,7 +148,7 @@ class CollectionReachTest {
 			rows.rebuild();
 			assertRecomputed();
 			// a second rebuild changes nothing
-			Map<Reach, Boolean> before = rows.reachRows();
+			Set<Reach> before = rows.reachRows();
 			rows.rebuild();
 			assertThat(rows.reachRows()).isEqualTo(before);
 		}
@@ -201,14 +157,14 @@ class CollectionReachTest {
 	/** The service never builds a loop, but should one exist, the rebuild still ends (UNION, not UNION ALL). */
 	@Test
 	void aLoopInTheTableStillEnds() {
-		UUID a = rows.collection("A", false, true);
-		UUID b = rows.collection("B", false, false);
+		UUID a = rows.collection("A", false);
+		UUID b = rows.collection("B", false);
 		rows.link(a, b);
 		rows.link(b, a);
 
 		rows.rebuild();
 
-		assertThat(rows.reachRows().keySet()).containsExactlyInAnyOrder(new Reach(a, a), new Reach(a, b),
+		assertThat(rows.reachRows()).containsExactlyInAnyOrder(new Reach(a, a), new Reach(a, b),
 				new Reach(b, a), new Reach(b, b));
 	}
 
@@ -216,7 +172,6 @@ class CollectionReachTest {
 	void rebuildRunsOnlyInTheCallersTransaction() {
 		assertThatThrownBy(() -> reach.rebuild()).isInstanceOf(IllegalTransactionStateException.class);
 		assertThatThrownBy(() -> reach.lock()).isInstanceOf(IllegalTransactionStateException.class);
-		assertThatThrownBy(() -> reach.markParentlessTopLevel()).isInstanceOf(IllegalTransactionStateException.class);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -224,44 +179,84 @@ class CollectionReachTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	/**
-	 * Random sequences of every kind of write of {@link CollectionService} (create with parents and children, child
-	 * links in and out, parent edits, hiding), in both modes, refused ones included: after each, the reach table equals
-	 * the recomputation, no collection without parents is below the top level, and the graph has no loop.
+	 * Random sequences of every kind of write of {@link CollectionService} (create with parents, children and a first
+	 * entry, child links in and out, parent edits, entries in and out, deletes, a forced hide), in both modes, refused
+	 * ones included: after each, the reach table equals the recomputation, the graph has no loop, no link joins a hidden
+	 * and a normal collection, no normal collection holds a hidden entry, and no collection is empty (the entries are
+	 * never trashed here, so every collection reaches a live entry).
 	 */
 	@Test
-	void afterEveryServiceWriteTheReachTableIsRecomputedAndTheTopLevelInvariantHolds() {
+	void afterEveryServiceWriteTheReachTableIsRecomputedAndTheRulesHold() {
 		Random random = new Random(282);
-		List<UUID> entries = new ArrayList<>();
+		List<UUID> entryIds = new ArrayList<>();
 		for (int i = 0; i < 6; i++) {
-			entries.add(rows.entry("E" + i, i % 3 == 0, false));
+			entryIds.add(rows.entry("E" + i, i % 3 == 0, false));
 		}
 		List<UUID> ids = new ArrayList<>();
-		for (int step = 0; step < 120; step++) {
+		int withLinks = 0;
+		for (int step = 0; step < 160; step++) {
 			SessionContext ctx = random.nextInt(3) == 0 ? SessionContext.NORMAL : SessionContext.FULL;
 			try {
-				switch (ids.size() < 3 ? 0 : random.nextInt(5)) {
+				switch (ids.size() < 3 ? 0 : random.nextInt(8)) {
 					case 0 -> ids.add(service.create(ctx,
-							new NewCollection("C" + step, null, pick(random, ids, 2), List.of(pick(random, entries)),
-									pick(random, ids, 1), random.nextInt(4) == 0))
+							new NewCollection("C" + step, null, pick(random, ids, 2), List.of(pick(random, entryIds)),
+									pick(random, ids, 1), random.nextInt(3) == 0))
 						.collection()
 						.getId());
 					case 1 -> service.addChild(ctx, pick(random, ids), pick(random, ids));
 					case 2 -> service.removeChild(ctx, pick(random, ids), pick(random, ids));
 					case 3 -> service.update(ctx, pick(random, ids),
-							new CollectionEdit(false, null, false, null, pick(random, ids, 2), null));
-					default -> service.update(ctx, pick(random, ids),
-							new CollectionEdit(false, null, false, null, null, random.nextBoolean()));
+							new CollectionEdit(false, null, false, null, pick(random, ids, 2)));
+					case 4 -> service.addEntry(ctx, pick(random, ids), pick(random, entryIds));
+					case 5 -> service.removeEntry(ctx, pick(random, ids), pick(random, entryIds));
+					case 6 -> service.delete(ctx, pick(random, ids));
+					default -> forceHidden(pick(random, entryIds));
 				}
 			}
 			catch (FieldValidationException | NotFoundException refused) {
-				// a loop, an id the session can't see, a member it can't use: nothing changed
+				// a loop, a mixed link, an id the session can't see, a member it can't use: nothing changed
 			}
 			ids.removeIf(id -> !rows.hiddenFlags().containsKey(id));
 			assertRecomputed();
-			assertTopLevelInvariant();
 			assertNoLoop();
+			assertKeptApart();
+			assertNoEmptyCollection();
+			withLinks += rows.links().isEmpty() ? 0 : 1;
 		}
-		assertThat(rows.links()).as("the sequence built some links").isNotEmpty();
+		assertThat(withLinks).as("steps that ended with some links").isGreaterThan(20);
+	}
+
+	/** Hides the entry the way a full-mode {@code PATCH ?forceHidden=true} does, unless it is hidden already. */
+	private void forceHidden(UUID entry) {
+		tx.executeWithoutResult(status -> {
+			if (Boolean.FALSE.equals(jdbc.queryForObject("select hidden from entry where id = ?", Boolean.class, entry))) {
+				service.beforeHiding(SessionContext.FULL, entries.findLive(SessionContext.FULL, entry).orElseThrow(), true);
+				jdbc.update("update entry set hidden = true where id = ?", entry);
+			}
+		});
+	}
+
+	/** No link between a hidden and a normal collection, no hidden entry in a normal collection. */
+	private void assertKeptApart() {
+		assertThat(jdbc.queryForObject("select count(*) from collection_child l join collection p on p.id = l.parent_id"
+				+ " join collection c on c.id = l.child_id where p.hidden <> c.hidden", Integer.class))
+			.as("links between a hidden and a normal collection")
+			.isZero();
+		assertThat(jdbc.queryForObject("select count(*) from collection_entry m join collection c"
+				+ " on c.id = m.collection_id join entry e on e.id = m.entry_id where not c.hidden and e.hidden",
+				Integer.class))
+			.as("hidden entries in normal collections")
+			.isZero();
+	}
+
+	/** Every collection reaches a live entry (none is ever trashed in these tests). */
+	private void assertNoEmptyCollection() {
+		assertThat(jdbc.queryForObject("select count(*) from collection c where not exists (select 1"
+				+ " from collection_reach r join collection_entry m on m.collection_id = r.descendant_id"
+				+ " join entry e on e.id = m.entry_id where r.ancestor_id = c.id and e.deleted_at is null)",
+				Integer.class))
+			.as("empty collections")
+			.isZero();
 	}
 
 	/**
@@ -326,46 +321,32 @@ class CollectionReachTest {
 		return picked;
 	}
 
-	/** A collection without any parent link is always top level (plan.md → Feature 20, "Top level"). */
-	private void assertTopLevelInvariant() {
-		assertThat(jdbc.queryForObject("select count(*) from collection c where not c.top_level and not exists"
-				+ " (select 1 from collection_child l where l.child_id = c.id)", Integer.class))
-			.as("collections without parents below the top level")
-			.isZero();
-	}
-
 	/** No collection reaches itself through a link (the reach table is the recomputation, so its rows tell). */
 	private void assertNoLoop() {
-		Map<Reach, Boolean> reached = rows.reachRows();
+		Set<Reach> reached = rows.reachRows();
 		rows.links().forEach((parent, children) -> children.forEach(child -> assertThat(reached)
 			.as("a loop through %s → %s", parent, child)
-			.doesNotContainKey(new Reach(child, parent))));
+			.doesNotContain(new Reach(child, parent))));
 	}
 
-	/** The reach table equals the recomputation from the links and flags in the database. */
+	/** The reach table equals the recomputation from the links in the database. */
 	private void assertRecomputed() {
-		assertThat(rows.reachRows()).isEqualTo(recompute(rows.hiddenFlags(), rows.links()));
+		assertThat(rows.reachRows()).isEqualTo(recompute(rows.hiddenFlags().keySet(), rows.links()));
 	}
 
 	/**
-	 * Every path of a DAG, enumerated depth first from every collection: (a, d) is reached when some path leads from a to
-	 * d (the empty path for (a, a)), and visible when some such path has no hidden collection on it, ends included.
+	 * Every path of a DAG, followed depth first from every collection: (a, d) is reached when some path leads from a to
+	 * d (the empty path for (a, a)).
 	 */
-	static Map<Reach, Boolean> recompute(Map<UUID, Boolean> hidden, Map<UUID, List<UUID>> links) {
-		Map<Reach, Boolean> result = new HashMap<>();
-		for (UUID start : hidden.keySet()) {
-			Deque<List<UUID>> paths = new ArrayDeque<>();
-			paths.push(List.of(start));
-			while (!paths.isEmpty()) {
-				List<UUID> path = paths.pop();
-				UUID end = path.getLast();
-				boolean visible = path.stream().noneMatch(hidden::get);
-				result.merge(new Reach(start, end), visible, Boolean::logicalOr);
-				for (UUID child : links.getOrDefault(end, List.of())) {
-					List<UUID> longer = new ArrayList<>(path);
-					longer.add(child);
-					paths.push(longer);
-				}
+	static Set<Reach> recompute(Set<UUID> collections, Map<UUID, List<UUID>> links) {
+		Set<Reach> result = new HashSet<>();
+		for (UUID start : collections) {
+			Deque<UUID> ends = new ArrayDeque<>();
+			ends.push(start);
+			while (!ends.isEmpty()) {
+				UUID end = ends.pop();
+				result.add(new Reach(start, end));
+				links.getOrDefault(end, List.of()).forEach(ends::push);
 			}
 		}
 		return result;

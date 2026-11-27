@@ -8,14 +8,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * {@code PATCH /api/collections/{id}} body (step 28): {@code {name?, description?, parentIds?, hidden?}}. <b>Only the
+ * {@code PATCH /api/collections/{id}} body (step 28): {@code {name?, description?, parentIds?}}. <b>Only the
  * properties present in the JSON change</b> (the {@code EntryRequest} pattern: Jackson only calls the setter of a
  * property in the body, and each setter records it): {@code {"description": null}} clears the description, a body
- * without it leaves it. {@code parentIds} is the set of parents the session sees after the edit (an empty list takes
- * the collection out of all of them); null or absent leaves the parents.
+ * without it leaves it. {@code parentIds} is the set of parents after the edit (an empty list takes the collection out
+ * of all of them); null or absent leaves the parents.
  * <p>
- * {@code hidden} is kept as the raw JSON value and only interpreted for a full session, like every request's
- * {@code hidden}.
+ * No {@code hidden}: a collection's flag is chosen at creation and never changes (plan.md → Feature 20, decision 4);
+ * one sent is ignored like any unknown property, in both modes.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CollectionUpdateRequest {
@@ -27,8 +27,6 @@ public class CollectionUpdateRequest {
 	private String description;
 
 	private List<UUID> parentIds;
-
-	private Object hidden;
 
 	public String getName() {
 		return name;
@@ -54,14 +52,6 @@ public class CollectionUpdateRequest {
 
 	public void setParentIds(List<UUID> parentIds) {
 		this.parentIds = parentIds;
-	}
-
-	public Object getHidden() {
-		return hidden;
-	}
-
-	public void setHidden(Object hidden) {
-		this.hidden = hidden;
 	}
 
 	/** Whether the property {@code name} was in the body. */

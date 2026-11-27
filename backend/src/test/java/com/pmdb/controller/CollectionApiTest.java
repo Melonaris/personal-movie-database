@@ -36,11 +36,12 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Collections end to end (step 28, plan.md → Feature 20): the list and one collection's page, create with the first
- * members, the edit of the own fields and parents, the child links, loops, the top level and the rescue, the removal
- * rule for a parent left empty, counts and collage, validation, and the full response; since step 28.3 the entry
- * members (one, bulk, removing), delete, the removal rule after a permanent delete and Empty trash, trash and restore,
- * the entry list, an entry's collections and {@code collectionIds} on the entry create. The normal-mode leak cases are
- * in HiddenModeLeakTest.
+ * members, the edit of the own fields and parents, the child links, loops, the top level, the removal rule for a
+ * parent left empty, counts and collage, validation, and the full response; since step 28.3 the entry members (one,
+ * bulk, removing), delete, the removal rule after a permanent delete and Empty trash, trash and restore, the entry
+ * list, an entry's collections and {@code collectionIds} on the entry create; since 28.3a the user's rules: the flag
+ * fixed at creation, hidden and normal collections kept apart, an empty collection deleted whichever mode emptied it,
+ * and the entry hide's 409 and {@code forceHidden}. The normal-mode leak cases are in HiddenModeLeakTest.
  */
 @Import({ TestcontainersConfiguration.class, TmdbWireMockConfiguration.class })
 @SpringBootTest
@@ -107,8 +108,6 @@ class CollectionApiTest {
 		assertThat(ids(marvel.get("posterPaths"))).containsExactly("/alien.jpg", "/heat.jpg");
 		// the normal response has none of the full properties
 		assertThat(marvel.has("hidden")).isFalse();
-		assertThat(marvel.has("hasHiddenContent")).isFalse();
-		assertThat(marvel.has("onlyInFullMode")).isFalse();
 		UUID marvelId = UUID.fromString(marvel.get("id").asString());
 
 		UUID phase = collections.createId(normal, named("Phase One", dune, zodiac).parents(marvelId));
@@ -249,7 +248,6 @@ class CollectionApiTest {
 		JsonNode none = ok(collections.update(normal, c, body().with("parentIds", List.of())));
 		assertThat(ids(none.get("parentIds"))).isEmpty();
 		assertThat(none.get("topLevel").asBoolean()).isTrue();
-		assertTopLevelInvariant();
 
 		// null leaves the parents; an unknown parent is refused like any id the session can't see
 		ok(collections.update(normal, c, body().parents(a)));
@@ -287,7 +285,6 @@ class CollectionApiTest {
 		UUID box = collections.createId(normal, named("Box").children(top));
 		assertThat(collections.listed(normal, top).get("topLevel").asBoolean()).isFalse();
 		assertThat(collections.listed(normal, box).get("memberCount").asInt()).isEqualTo(1);
-		assertTopLevelInvariant();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -309,7 +306,6 @@ class CollectionApiTest {
 		assertThat(collections.removeChild(normal, parent, child).getStatus()).isEqualTo(204);
 		assertThat(collections.listed(normal, child).get("topLevel").asBoolean()).isTrue();
 		assertThat(collections.listed(normal, parent).get("childCount").asInt()).isZero();
-		assertTopLevelInvariant();
 
 		UUID unknown = UUID.randomUUID();
 		for (MockHttpServletResponse r : List.of(collections.addChild(normal, unknown, child),
@@ -355,39 +351,28 @@ class CollectionApiTest {
 		assertThat(collections.listed(normal, shelf).get("memberCount").asInt()).isEqualTo(1);
 		// the entries stay in the library
 		assertThat(api.entry(normal, heat).getStatus()).isEqualTo(200);
-		assertTopLevelInvariant();
 	}
 
 	/**
-	 * The removal rule in normal mode with hidden content left: the parent left without a visible member is stripped of
-	 * its visible part and hidden (normal mode sees a delete), and its own parent that it filled goes too.
+	 * Rule 3 whichever mode empties a collection: a normal-mode permanent delete of the only (normal) entry of a hidden
+	 * collection deletes it, and its hidden parent that held only it; a hidden collection that keeps something stays.
 	 */
 	@Test
-	void aParentLeftWithOnlyHiddenContentIsStrippedAndHiddenInNormalMode() throws Exception {
+	void anEmptyHiddenCollectionIsDeletedWhicheverModeEmptiedIt() throws Exception {
 		UUID secret = api.createId(full, movie("Secret").with("hidden", true));
-		UUID child = collections.createId(normal, named("Child", heat));
-		UUID mixed = collections.createId(full, named("Mixed", secret, zodiac).children(child));
-		UUID outer = collections.createId(full, named("Outer").children(mixed));
-		assertThat(api.delete(normal, "/api/entries/" + zodiac).getStatus()).isEqualTo(204);
-		assertThat(collections.names(normal)).containsExactly("Child", "Mixed", "Outer");
+		UUID inner = collections.createId(full, named("Hidden inner", heat).with("hidden", true));
+		UUID outer = collections.createId(full, named("Hidden outer").children(inner).with("hidden", true));
+		UUID keeps = collections.createId(full, named("Hidden keeps", heat, secret).with("hidden", true));
+		UUID normalOne = collections.createId(normal, named("Normal", heat, alien));
+		assertThat(api.delete(normal, "/api/entries/" + heat).getStatus()).isEqualTo(204);
 
-		assertThat(collections.removeChild(normal, mixed, child).getStatus()).isEqualTo(204);
+		assertThat(api.delete(normal, "/api/trash/" + heat).getStatus()).isEqualTo(204);
 
-		assertThat(collections.names(normal)).containsExactly("Child");
-		assertThat(collections.get(normal, mixed).getStatus()).isEqualTo(404);
-		assertThat(collections.listed(normal, child).get("topLevel").asBoolean()).isTrue();
-		// full mode finds Mixed hidden with only its hidden member (the trashed visible one's membership went with it)
-		JsonNode mixedFull = collections.listed(full, mixed);
-		assertThat(mixedFull.get("hidden").asBoolean()).isTrue();
-		assertThat(mixedFull.get("entryCount").asInt()).isEqualTo(1);
-		assertThat(mixedFull.get("childCount").asInt()).isZero();
-		assertThat(mixedFull.get("topLevel").asBoolean()).isTrue();
-		assertThat(jdbc.queryForObject("select count(*) from collection_entry where collection_id = ?", Integer.class,
-				mixed)).isEqualTo(1);
-		// Outer held only Mixed: deleted in both modes
-		assertThat(collections.get(full, outer).getStatus()).isEqualTo(404);
-		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, outer)).isZero();
-		assertTopLevelInvariant();
+		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?)", Integer.class, inner, outer))
+			.isZero();
+		assertThat(collections.listed(full, keeps).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(collections.listed(normal, normalOne).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(collections.names(full)).containsExactly("Hidden keeps", "Normal");
 	}
 
 	@Test
@@ -407,45 +392,115 @@ class CollectionApiTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	@Test
-	void fullModeSetsTheHiddenFlagAndSeesTheMarks() throws Exception {
+	void fullModeChoosesTheHiddenFlagAtCreationOnly() throws Exception {
 		UUID secret = api.createId(full, movie("Secret").with("hidden", true));
-		UUID hidden = collections.createId(full, named("Hidden one", heat).with("hidden", true));
-		UUID mixed = collections.createId(full, named("Mixed", heat, secret));
-		UUID onlyHidden = collections.createId(full, named("Only hidden members", secret));
-		UUID underHidden = collections.createId(full, named("Under hidden", zodiac).parents(hidden));
+		UUID hidden = collections.createId(full, named("Hidden one", heat, secret).with("hidden", true));
+		UUID plain = collections.createId(full, named("Plain", heat));
 
 		JsonNode hiddenView = collections.listed(full, hidden);
 		assertThat(hiddenView.get("hidden").asBoolean()).isTrue();
-		assertThat(hiddenView.get("onlyInFullMode").asBoolean()).isFalse();
-		assertThat(hiddenView.get("childCount").asInt()).isEqualTo(1);
-		JsonNode mixedView = collections.listed(full, mixed);
-		assertThat(mixedView.get("hidden").asBoolean()).isFalse();
-		assertThat(mixedView.get("hasHiddenContent").asBoolean()).isTrue();
-		assertThat(mixedView.get("onlyInFullMode").asBoolean()).isFalse();
-		assertThat(mixedView.get("entryCount").asInt()).isEqualTo(2);
-		assertThat(collections.listed(full, onlyHidden).get("onlyInFullMode").asBoolean()).isTrue();
-		assertThat(collections.listed(full, underHidden).get("onlyInFullMode").asBoolean()).isTrue();
-		assertThat(collections.listed(full, underHidden).get("hasHiddenContent").asBoolean()).isFalse();
-		// a hidden child that exists is hidden content of its parent
-		assertThat(collections.addChild(full, mixed, hidden).getStatus()).isEqualTo(204);
-		assertThat(collections.listed(full, mixed).get("childCount").asInt()).isEqualTo(1);
+		assertThat(hiddenView.get("entryCount").asInt()).isEqualTo(2);
+		assertThat(hiddenView.has("hasHiddenContent")).isFalse();
+		assertThat(hiddenView.has("onlyInFullMode")).isFalse();
+		assertThat(collections.listed(full, plain).get("hidden").asBoolean()).isFalse();
+		assertThat(collections.names(normal)).containsExactly("Plain");
 
-		// normal mode sees only Mixed, with its visible entry
-		assertThat(collections.names(normal)).containsExactly("Mixed");
-		assertThat(collections.listed(normal, mixed).get("memberCount").asInt()).isEqualTo(1);
-
-		// full mode hides and shows; a malformed hidden is a 400 there, ignored in normal mode
-		assertThat(ok(collections.update(full, mixed, body().with("hidden", true))).get("hidden").asBoolean()).isTrue();
-		assertThat(collections.names(normal)).isEmpty();
-		assertThat(ok(collections.update(full, mixed, body().with("hidden", false))).get("hidden").asBoolean())
+		// the flag never changes: an edit's hidden is ignored in both modes
+		assertThat(ok(collections.update(full, hidden, body().with("hidden", false))).get("hidden").asBoolean())
+			.isTrue();
+		assertThat(ok(collections.update(full, plain, body().with("hidden", true))).get("hidden").asBoolean())
 			.isFalse();
-		assertThat(errors(collections.update(full, mixed, body().with("hidden", "yes")))).containsKey("hidden");
+		assertThat(collections.update(normal, plain, body().with("hidden", true)).getStatus()).isEqualTo(200);
+		assertThat(collections.listed(full, plain).get("hidden").asBoolean()).isFalse();
+		// a malformed hidden on create is a 400 in full mode, ignored in normal mode (always a normal collection)
 		assertThat(errors(collections.create(full, named("Bad", heat).with("hidden", "yes")))).containsKey("hidden");
-		assertThat(collections.update(normal, mixed, body().with("hidden", "yes")).getStatus()).isEqualTo(200);
 		UUID normalHidden = collections.createId(normal, named("Normal", heat).with("hidden", true));
 		assertThat(collections.listed(full, normalHidden).get("hidden").asBoolean()).isFalse();
-		assertThat(collections.update(normal, normalHidden, body().with("hidden", true)).getStatus()).isEqualTo(200);
-		assertThat(collections.listed(full, normalHidden).get("hidden").asBoolean()).isFalse();
+	}
+
+	/** Hidden and normal collections are kept apart (plan.md → Feature 20, decision 4, "Kept apart"). */
+	@Test
+	void hiddenAndNormalCollectionsAreNeverLinkedAndANormalOneHoldsNoHiddenEntry() throws Exception {
+		UUID secret = api.createId(full, movie("Secret").with("hidden", true));
+		UUID hidden = collections.createId(full, named("Hidden", heat).with("hidden", true));
+		UUID plain = collections.createId(full, named("Plain", heat));
+		String mixed = "can't be linked: one is hidden and the other is not";
+		String hiddenEntry = "is hidden; only a hidden collection can hold it";
+
+		// create: parents, children and entries must fit the flag
+		assertThat(errors(collections.create(full, named("N", alien).parents(hidden).children(hidden))))
+			.containsExactlyInAnyOrderEntriesOf(Map.of("parentIds[0]", mixed, "childIds[0]", mixed));
+		assertThat(errors(collections.create(full, named("H", alien).with("hidden", true).parents(plain).children(plain))))
+			.containsExactlyInAnyOrderEntriesOf(Map.of("parentIds[0]", mixed, "childIds[0]", mixed));
+		assertThat(errors(collections.create(full, named("N", alien, secret)))).containsExactlyEntriesOf(
+				Map.of("entryIds[1]", hiddenEntry));
+		// a hidden collection holds normal and hidden entries and hidden sub-collections
+		UUID sub = collections.createId(full, named("Hidden sub", alien, secret).with("hidden", true).parents(hidden));
+		assertThat(ok(collections.get(full, hidden)).get("children").findValuesAsString("name"))
+			.containsExactly("Hidden sub");
+
+		// links and parent edits
+		assertThat(errors(collections.addChild(full, plain, hidden))).containsExactlyEntriesOf(Map.of("child", mixed));
+		assertThat(errors(collections.addChild(full, hidden, plain))).containsExactlyEntriesOf(Map.of("child", mixed));
+		assertThat(errors(collections.update(full, plain, body().parents(hidden)))).containsExactlyEntriesOf(
+				Map.of("parentIds[0]", mixed));
+		assertThat(errors(collections.update(full, sub, body().parents(hidden, plain)))).containsExactlyEntriesOf(
+				Map.of("parentIds[1]", mixed));
+
+		// entries: one by one and in bulk
+		assertThat(errors(collections.addEntry(full, plain, secret))).containsExactlyEntriesOf(Map.of("entry", hiddenEntry));
+		assertThat(errors(collections.addEntries(full, plain, List.of(alien, secret)))).containsExactlyEntriesOf(
+				Map.of("entryIds[1]", hiddenEntry));
+		assertThat(collections.addEntry(full, hidden, secret).getStatus()).isEqualTo(204);
+		assertThat(collections.addEntry(full, hidden, alien).getStatus()).isEqualTo(204);
+
+		// nothing mixed was written
+		assertThat(jdbc.queryForObject("select count(*) from collection_child l join collection p on p.id = l.parent_id"
+				+ " join collection c on c.id = l.child_id where p.hidden <> c.hidden", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from collection_entry m join collection c on c.id ="
+				+ " m.collection_id join entry e on e.id = m.entry_id where not c.hidden and e.hidden", Integer.class))
+			.isZero();
+		assertThat(collections.listed(full, plain).get("entryCount").asInt()).isEqualTo(1);
+	}
+
+	/** Hiding an entry that is in normal collections (plan.md → Feature 20, "Hiding an entry that is in collections"). */
+	@Test
+	void hidingAnEntryInNormalCollectionsIsA409UntilForced() throws Exception {
+		UUID marvel = collections.createId(full, named("Marvel", heat, alien));
+		UUID phase = collections.createId(full, named("Phase", heat));
+		UUID wrapper = collections.createId(full, named("Wrapper").children(phase));
+		UUID hidden = collections.createId(full, named("Hidden", heat).with("hidden", true));
+
+		MockHttpServletResponse refused = api.update(full, heat, EntryApi.body().with("hidden", true));
+		assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(409);
+		JsonNode conflict = read(refused);
+		assertThat(conflict.at("/errors/hidden").asString()).isEqualTo("is in collections that are not hidden");
+		assertThat(conflict.get("collections").findValuesAsString("name")).containsExactly("Marvel", "Phase");
+		assertThat(conflict.get("collections").findValuesAsString("id")).containsExactlyElementsOf(strings(marvel, phase));
+		assertThat(ok(api.entry(full, heat)).get("hidden").asBoolean()).isFalse();
+		// the task answer runs the same rule, without a force variant
+		assertThat(api.send(full, HttpMethod.PATCH, "/api/entries/" + heat + "/fields",
+				EntryApi.body().with("hidden", true).json()).getStatus()).isEqualTo(409);
+		// a change that doesn't hide is no conflict, and forceHidden alone changes nothing
+		assertThat(api.send(full, HttpMethod.PATCH, "/api/entries/" + heat + "?forceHidden=true",
+				EntryApi.body().with("title", "Heat").json()).getStatus()).isEqualTo(200);
+		assertThat(collections.namesOfEntry(full, heat)).containsExactly("Hidden", "Marvel", "Phase");
+
+		// Force hidden: out of Marvel and Phase (Phase and Wrapper are left empty: deleted), then hidden; Hidden keeps it
+		MockHttpServletResponse forced = api.send(full, HttpMethod.PATCH, "/api/entries/" + heat + "?forceHidden=true",
+				EntryApi.body().with("hidden", true).json());
+		assertThat(forced.getStatus()).as(forced.getContentAsString()).isEqualTo(200);
+		assertThat(read(forced).get("hidden").asBoolean()).isTrue();
+		assertThat(collections.namesOfEntry(full, heat)).containsExactly("Hidden");
+		assertThat(collections.listed(full, marvel).get("entryCount").asInt()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?)", Integer.class, phase, wrapper))
+			.isZero();
+		assertThat(collections.listed(full, hidden).get("entryCount").asInt()).isEqualTo(1);
+
+		// unhiding is unrestricted; hiding an entry only in hidden collections needs no force
+		assertThat(api.update(full, heat, EntryApi.body().with("hidden", false)).getStatus()).isEqualTo(200);
+		assertThat(api.update(full, heat, EntryApi.body().with("hidden", true)).getStatus()).isEqualTo(200);
+		assertThat(collections.namesOfEntry(full, heat)).containsExactly("Hidden");
 	}
 
 	@Test
@@ -523,7 +578,6 @@ class CollectionApiTest {
 		assertThat(collections.names(normal)).containsExactly("Shelf");
 		assertThat(collections.listed(normal, shelf).get("memberCount").asInt()).isEqualTo(1);
 		assertThat(api.entry(normal, heat).getStatus()).isEqualTo(200);
-		assertTopLevelInvariant();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -558,34 +612,24 @@ class CollectionApiTest {
 		assertThat(collections.listed(normal, shelf).get("memberCount").asInt()).isEqualTo(1);
 		assertThat(collections.names(normal)).containsExactly("Elsewhere", "Kept", "Moved", "Shelf");
 		assertThat(collections.delete(normal, UUID.randomUUID()).getStatus()).isEqualTo(404);
-		assertTopLevelInvariant();
 	}
 
 	@Test
-	void aFullModeDeleteIsAlwaysAHardDeleteAndANormalOneWithHiddenContentStripsAndHides() throws Exception {
+	void aDeleteIsAlwaysAHardDeleteAlsoOfAHiddenCollection() throws Exception {
 		UUID secret = api.createId(full, movie("Secret").with("hidden", true));
 		UUID hiddenChild = collections.createId(full, named("Hidden child", heat).with("hidden", true));
-		UUID visibleChild = collections.createId(normal, named("Visible child", dune));
-		UUID mixed = collections.createId(full, named("Mixed", heat, secret).children(hiddenChild, visibleChild));
-		UUID twin = collections.createId(full, named("Twin", heat, secret).children(hiddenChild, visibleChild));
+		UUID hidden = collections.createId(full, named("Hidden", heat, secret).children(hiddenChild).with("hidden", true));
+		UUID hiddenTop = collections.createId(full, named("Hidden top").children(hidden).with("hidden", true));
 
-		// full mode: gone with everything
-		assertThat(collections.delete(full, twin).getStatus()).isEqualTo(204);
-		assertThat(jdbc.queryForObject("select count(*) from collection where id = ?", Integer.class, twin)).isZero();
+		assertThat(collections.delete(normal, hidden).getStatus()).isEqualTo(404);
+		assertThat(collections.delete(full, hidden).getStatus()).isEqualTo(204);
 
-		// normal mode: Mixed keeps only its hidden part, hidden; the visible child moves to the top level
-		assertThat(collections.delete(normal, mixed).getStatus()).isEqualTo(204);
-		assertThat(collections.get(normal, mixed).getStatus()).isEqualTo(404);
-		JsonNode mixedFull = collections.listed(full, mixed);
-		assertThat(mixedFull.get("hidden").asBoolean()).isTrue();
-		assertThat(mixedFull.get("entryCount").asInt()).isEqualTo(1);
-		assertThat(mixedFull.get("childCount").asInt()).isEqualTo(1);
-		assertThat(ok(collections.get(full, mixed)).get("children").findValuesAsString("name"))
-			.containsExactly("Hidden child");
-		assertThat(collections.listed(full, visibleChild).get("topLevel").asBoolean()).isTrue();
-		assertThat(collections.listed(full, visibleChild).get("parentIds")).isEmpty();
-		assertThat(collections.names(normal)).containsExactly("Visible child");
-		assertTopLevelInvariant();
+		assertThat(jdbc.queryForObject("select count(*) from collection where id in (?, ?)", Integer.class, hidden,
+				hiddenTop)).isZero();
+		JsonNode child = collections.listed(full, hiddenChild);
+		assertThat(child.get("topLevel").asBoolean()).isTrue();
+		assertThat(child.get("hidden").asBoolean()).isTrue();
+		assertThat(ok(api.entry(full, secret)).get("hidden").asBoolean()).isTrue();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -625,7 +669,6 @@ class CollectionApiTest {
 		assertThat(api.post(normal, "/api/trash/" + zodiac + "/restore").getStatus()).isEqualTo(200);
 		assertThat(collections.namesOfEntry(normal, zodiac)).isEmpty();
 		assertThat(api.delete(normal, "/api/trash/" + heat).getStatus()).isEqualTo(404);
-		assertTopLevelInvariant();
 	}
 
 	@Test
@@ -642,7 +685,6 @@ class CollectionApiTest {
 		assertThat(collections.names(normal)).containsExactly("Stays", "Untouched");
 		assertThat(collections.listed(normal, stays).get("entryCount").asInt()).isEqualTo(1);
 		assertThat(collections.listed(normal, untouched).get("entryCount").asInt()).isEqualTo(1);
-		assertTopLevelInvariant();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -743,17 +785,25 @@ class CollectionApiTest {
 		assertThat(collections.namesOfEntry(normal, thor)).containsExactly("Marvel", "Phase One");
 	}
 
+	@Test
+	void anEntryCreatedHiddenGoesOnlyIntoHiddenCollections() throws Exception {
+		UUID plain = collections.createId(full, named("Plain", heat));
+		UUID hidden = collections.createId(full, named("Hidden", heat).with("hidden", true));
+		assertThat(errors(api.create(full, movie("Secret").with("hidden", true)
+			.with("collectionIds", List.of(hidden.toString(), plain.toString()))))).containsExactlyEntriesOf(
+					Map.of("collectionIds[1]", "is not hidden, so it can't hold a hidden entry"));
+		UUID secret = api.createId(full, movie("Secret").with("hidden", true)
+			.with("collectionIds", List.of(hidden.toString())));
+		assertThat(collections.namesOfEntry(full, secret)).containsExactly("Hidden");
+		// a normal entry may go into both kinds
+		UUID open = api.createId(full, movie("Open").with("collectionIds", List.of(hidden.toString(), plain.toString())));
+		assertThat(collections.namesOfEntry(full, open)).containsExactly("Hidden", "Plain");
+	}
+
 	// -----------------------------------------------------------------------------------------------------------------
 
 	private Timestamp updatedAt(UUID id) {
 		return jdbc.queryForObject("select updated_at from collection where id = ?", Timestamp.class, id);
-	}
-
-	private void assertTopLevelInvariant() {
-		assertThat(jdbc.queryForObject("select count(*) from collection c where not c.top_level and not exists"
-				+ " (select 1 from collection_child l where l.child_id = c.id)", Integer.class))
-			.as("collections without parents that are not top level")
-			.isZero();
 	}
 
 	private static Map<String, String> errors(MockHttpServletResponse r) throws Exception {

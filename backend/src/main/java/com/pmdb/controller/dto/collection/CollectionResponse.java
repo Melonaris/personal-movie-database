@@ -6,11 +6,11 @@ import java.util.UUID;
 
 /**
  * A collection in normal mode (step 28, plan.md → Feature 20, "Endpoints"); everything as the session sees it. Has no
- * {@code hidden}, {@code hasHiddenContent} or {@code onlyInFullMode} property at all.
+ * {@code hidden} property at all.
  *
  * @param description absent when there is none
  * @param parentIds the parents that exist for the session, by name
- * @param topLevel the stored flag (a collection without a parent the session sees always has it)
+ * @param topLevel it has no parent (not stored)
  * @param memberCount {@code childCount + entryCount}
  * @param childCount the direct sub-collections that exist for the session
  * @param entryCount the live direct entries the session sees

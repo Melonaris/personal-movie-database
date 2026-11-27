@@ -1,12 +1,10 @@
 package com.pmdb.repository;
 
-import static com.pmdb.repository.spec.VisibilitySpecs.collectionContentHiddenFrom;
 import static com.pmdb.repository.spec.VisibilitySpecs.collectionVisibleTo;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.repository.spec.CollectionSpecs;
-import com.pmdb.repository.spec.VisibilitySpecs;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,8 +16,9 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 /**
  * Collections (step 28, plan.md → Feature 20). Read only through the methods that take a {@link SessionContext}; they
  * add the existence rule {@code VisibilitySpecs.collectionVisibleTo(ctx)}, so a collection without a member the
- * session sees (recursively), and in normal mode a hidden one or one reached only through hidden ones, is simply not
- * found, exactly like an unknown id. Every list is by name ignoring case, then id ({@link CollectionSpecs#BY_NAME}).
+ * session sees (recursively), and in normal mode a hidden one, is simply not found, exactly like an unknown id. The
+ * link-only methods ({@link #reaches}, {@link #parentsOf}, {@link #holdersOfTrashed}, {@link #isEmpty}) answer on the
+ * whole graph for the service's rules and are never returned to a client. Every list is by name ignoring case, then id ({@link CollectionSpecs#BY_NAME}).
  */
 public interface CollectionRepository extends JpaRepository<EntryCollection, UUID>,
 		JpaSpecificationExecutor<EntryCollection>, CollectionAggregates {
@@ -41,8 +40,8 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	}
 
 	/**
-	 * The direct parents of {@code childId} that exist for the session (hidden and invisible parents left out in normal
-	 * mode).
+	 * The direct parents of {@code childId} that exist for the session; for a collection that exists for it, that is all
+	 * of its parents (a parent reaches the same member and has the same hidden flag).
 	 */
 	default List<EntryCollection> visibleParentsOf(SessionContext ctx, UUID childId) {
 		return findAll(Specification.where(collectionVisibleTo(ctx)).and(CollectionSpecs.parentOf(childId)),
@@ -50,32 +49,40 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	}
 
 	/**
-	 * <b>For the removal rule only:</b> the direct parents of {@code childId} the session can reach
-	 * ({@code VisibilitySpecs.collectionReachable}: in full mode all, in normal mode those reached from the top level
-	 * through non-hidden collections), whether or not they still have a member it sees: when a collection is deleted
-	 * for lack of members, the parents it filled vanish with it and must be checked next. Never returned to a client;
-	 * only {@code CollectionService} calls it (ArchitectureTest, {@code LINK_ONLY_CALLERS}).
+	 * <b>For the removal rule only:</b> all direct parents of {@code childId}, whatever the session sees: when a
+	 * collection is deleted for being empty, its parents are checked next, in every mode (an empty collection is
+	 * deleted whichever mode emptied it, plan.md → Feature 20, decision 5; a hidden collection's parents are hidden,
+	 * a normal one's normal). Never returned to a client; only {@code CollectionService} calls it (ArchitectureTest,
+	 * {@code LINK_ONLY_CALLERS}). {@code ctx} is only null-checked.
 	 */
-	default List<EntryCollection> reachableParentsOf(SessionContext ctx, UUID childId) {
+	default List<EntryCollection> parentsOf(SessionContext ctx, UUID childId) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
-		Specification<EntryCollection> reachable = (root, query, cb) -> VisibilitySpecs.collectionReachable(ctx, root,
-				query, cb);
-		return findAll(Specification.where(reachable).and(CollectionSpecs.parentOf(childId)), CollectionSpecs.BY_NAME);
+		return findAll(CollectionSpecs.parentOf(childId), CollectionSpecs.BY_NAME);
 	}
 
 	/**
-	 * <b>For the removal rule only:</b> the collections the session can reach ({@code VisibilitySpecs.collectionReachable})
-	 * that directly hold an entry in the trash the session sees: {@code entryId}, or any when it is null. Read before a
+	 * <b>For the removal rule only:</b> every collection, whatever the session sees, that directly holds an entry in
+	 * the trash the session sees ({@code ownerVisibleTo}): {@code entryId}, or any when it is null. Read before a
 	 * permanent delete or Empty trash takes those memberships away (by the cascade), so the removal rule can check them
-	 * afterwards; a collection normal mode can't reach is never one of them, so normal mode never deletes it. Never
-	 * returned to a client; only {@code CollectionService} calls it (ArchitectureTest, {@code LINK_ONLY_CALLERS}).
+	 * afterwards; a hidden collection a normal-mode permanent delete empties is deleted too (plan.md → Feature 20,
+	 * decision 5). Never returned to a client; only {@code CollectionService} calls it (ArchitectureTest,
+	 * {@code LINK_ONLY_CALLERS}).
 	 */
-	default List<EntryCollection> reachableHoldersOfTrashed(SessionContext ctx, UUID entryId) {
+	default List<EntryCollection> holdersOfTrashed(SessionContext ctx, UUID entryId) {
 		Objects.requireNonNull(ctx, "SessionContext is required");
-		Specification<EntryCollection> reachable = (root, query, cb) -> VisibilitySpecs.collectionReachable(ctx, root,
-				query, cb);
-		return findAll(Specification.where(reachable).and(CollectionSpecs.holdsTrashedEntry(ctx, entryId)),
-				CollectionSpecs.BY_NAME);
+		return findAll(CollectionSpecs.holdsTrashedEntry(ctx, entryId), CollectionSpecs.BY_NAME);
+	}
+
+	/**
+	 * <b>For the removal rule only:</b> whether collection {@code id} is empty, whatever the session sees: no collection
+	 * it reaches (itself included) holds a live entry, hidden or not. For a normal collection that is exactly "doesn't
+	 * exist" in both modes; for a hidden one it is full mode's answer, so an empty collection is deleted whichever mode
+	 * emptied it (plan.md → Feature 20, decision 5). Never returned to a client; only {@code CollectionService} calls it
+	 * (ArchitectureTest, {@code LINK_ONLY_CALLERS}). {@code ctx} is only null-checked.
+	 */
+	default boolean isEmpty(SessionContext ctx, UUID id) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		return !exists(Specification.where(collectionVisibleTo(SessionContext.FULL)).and(CollectionSpecs.hasId(id)));
 	}
 
 	/**
@@ -88,22 +95,11 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	}
 
 	/**
-	 * Whether {@code collection} holds something the session can't see (the delete rule: a normal-mode delete of such a
-	 * collection strips and hides it instead): in normal mode a hidden member entry (live or trashed), a hidden child,
-	 * or a parent the session can't reach ({@code VisibilitySpecs.collectionReachable}: hidden, or reached only through
-	 * hidden collections); in full mode never. The caller got {@code collection} through a {@code ctx} method.
-	 */
-	default boolean hasContentHiddenFrom(SessionContext ctx, EntryCollection collection) {
-		Specification<EntryCollection> hidden = collectionContentHiddenFrom(ctx);
-		return exists(Specification.where(hidden).and(CollectionSpecs.hasId(collection.getId())));
-	}
-
-	/**
 	 * <b>For the loop check only:</b> whether {@code from} reaches {@code to} through child links (itself included, so
-	 * {@code reaches(ctx, c, c)} is true for every collection), on the <i>full</i> graph in both modes, hidden
-	 * collections on the way included. Adding child C to parent P is refused when {@code reaches(ctx, C, P)}: the
-	 * database must never hold a loop, so normal mode can't be given its own answer (plan.md → Feature 3, residual risk
-	 * 10). The answer is turned into the refusal and never returned as data; only {@code CollectionService} calls it
+	 * {@code reaches(ctx, c, c)} is true for every collection), on the reach table. The service asks it only for two
+	 * collections of the same hidden flag, and links never join a hidden and a normal collection, so in normal mode
+	 * every path it follows runs through normal collections the session sees in full (residual risk 10 is closed). The
+	 * answer is turned into the refusal and never returned as data; only {@code CollectionService} calls it
 	 * (ArchitectureTest, {@code LINK_ONLY_CALLERS}). {@code ctx} is only null-checked.
 	 */
 	default boolean reaches(SessionContext ctx, UUID from, UUID to) {

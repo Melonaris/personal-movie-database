@@ -369,7 +369,10 @@ class SchemaTest {
 		});
 	}
 
-	/** V14 (step 28): the collection tables' CHECKs, keys and cascades. */
+	/**
+	 * V14 (step 28): the collection tables' CHECKs, keys and cascades; a link only between two collections of the same
+	 * hidden flag (28.3a).
+	 */
 	@Test
 	void collectionsCheckTheirTextsLinksAndMembersAndCascade() {
 		UUID marvel = collection("Marvel");
@@ -380,22 +383,27 @@ class SchemaTest {
 		assertRefused("name over 100", () -> collection("x".repeat(101)));
 		collection("x".repeat(100));
 		assertRefused("description over 2000", () -> jdbc.update(
-				"insert into collection (id, name, description, top_level) values (?, 'x', ?, true)", UUID.randomUUID(),
+				"insert into collection (id, name, description) values (?, 'x', ?)", UUID.randomUUID(),
 				"d".repeat(2001)));
-		assertRefused("top_level has no default", () -> jdbc.update(
-				"insert into collection (id, name) values (?, 'x')", UUID.randomUUID()));
+		UUID secret = UUID.randomUUID();
+		jdbc.update("insert into collection (id, name, hidden) values (?, 'Secret', true)", secret);
 		assertRefused("its own child", () -> jdbc.update(
-				"insert into collection_child (parent_id, child_id) values (?, ?)", marvel, marvel));
-		jdbc.update("insert into collection_child (parent_id, child_id) values (?, ?)", marvel, phase);
+				"insert into collection_child (parent_id, child_id, hidden) values (?, ?, false)", marvel, marvel));
+		assertRefused("a normal parent of a hidden child", () -> jdbc.update(
+				"insert into collection_child (parent_id, child_id, hidden) values (?, ?, false)", marvel, secret));
+		assertRefused("a hidden parent of a normal child", () -> jdbc.update(
+				"insert into collection_child (parent_id, child_id, hidden) values (?, ?, true)", secret, marvel));
+		jdbc.update("insert into collection_child (parent_id, child_id, hidden) values (?, ?, false)", marvel, phase);
 		assertRefused("the same link twice", () -> jdbc.update(
-				"insert into collection_child (parent_id, child_id) values (?, ?)", marvel, phase));
+				"insert into collection_child (parent_id, child_id, hidden) values (?, ?, false)", marvel, phase));
+		assertRefused("a linked collection's flag", () -> jdbc.update(
+				"update collection set hidden = true where id = ?", phase));
 		UUID thor = movie("Thor");
 		jdbc.update("insert into collection_entry (collection_id, entry_id) values (?, ?)", phase, thor);
 		jdbc.update("insert into collection_entry (collection_id, entry_id) values (?, ?)", marvel, thor);
 		assertRefused("the same member twice", () -> jdbc.update(
 				"insert into collection_entry (collection_id, entry_id) values (?, ?)", phase, thor));
-		jdbc.update("insert into collection_reach (ancestor_id, descendant_id, visible_path) values (?, ?, true)",
-				marvel, phase);
+		jdbc.update("insert into collection_reach (ancestor_id, descendant_id) values (?, ?)", marvel, phase);
 
 		// a permanently deleted entry takes its memberships; a deleted collection its links, members and reach rows
 		jdbc.update("delete from entry where id = ?", thor);
@@ -413,7 +421,7 @@ class SchemaTest {
 
 	private UUID collection(String name) {
 		UUID id = UUID.randomUUID();
-		jdbc.update("insert into collection (id, name, top_level) values (?, ?, true)", id, name);
+		jdbc.update("insert into collection (id, name) values (?, ?)", id, name);
 		return id;
 	}
 

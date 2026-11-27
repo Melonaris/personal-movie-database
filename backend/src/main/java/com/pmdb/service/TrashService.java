@@ -59,8 +59,8 @@ public class TrashService {
 	}
 
 	/**
-	 * Deletes an entry in the trash for good, with everything attached to it; a collection it leaves without a member
-	 * the session sees is deleted by the removal rule (step 28, plan.md → Feature 20).
+	 * Deletes an entry in the trash for good, with everything attached to it; a collection it leaves empty is deleted
+	 * by the removal rule, hidden ones included (step 28, plan.md → Feature 20, decision 5).
 	 */
 	public void deletePermanently(SessionContext ctx, UUID id) {
 		collections.deleteFromTrash(ctx, id, () -> {
@@ -72,7 +72,7 @@ public class TrashService {
 
 	/**
 	 * Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. Collections
-	 * left without a member the session sees go by the removal rule.
+	 * left empty go by the removal rule, hidden ones included (whichever mode empties them).
 	 */
 	public void empty(SessionContext ctx) {
 		collections.deleteFromTrash(ctx, null, () -> entries.emptyTrash(ctx));

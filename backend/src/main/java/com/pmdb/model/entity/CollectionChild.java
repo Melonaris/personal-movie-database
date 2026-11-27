@@ -21,6 +21,10 @@ import org.springframework.data.domain.Persistable;
  * of {@code parent}. The links form a DAG (any number of parents, no loops: {@code CollectionService} refuses a link
  * whose child already reaches the parent). A deleted collection takes its links with it ({@code ON DELETE CASCADE}).
  * <p>
+ * {@code hidden} is both ends' flag: the table's composite foreign keys {@code (parent_id, hidden)} and
+ * {@code (child_id, hidden)} → {@code collection (id, hidden)} make the database refuse a link between a hidden and a
+ * normal collection (plan.md → Feature 20, decision 4); {@link #between} refuses it before.
+ * <p>
  * The id is assigned (parent id + child id), so the entity is {@link Persistable} like {@link RoundEntry}: Spring
  * Data's {@code save} persists it instead of merging it.
  */
@@ -36,6 +40,9 @@ public class CollectionChild implements Persistable<CollectionChild.Key> {
 	@Id
 	@Column(name = "child_id")
 	private UUID childId;
+
+	@Column(nullable = false, updatable = false)
+	private boolean hidden;
 
 	/** Read-only association for queries that must look at the parent (its hidden flag, the existence rule). */
 	@ManyToOne(fetch = FetchType.LAZY)
@@ -53,12 +60,22 @@ public class CollectionChild implements Persistable<CollectionChild.Key> {
 	protected CollectionChild() {
 	}
 
-	public CollectionChild(UUID parentId, UUID childId) {
+	/** A link with both ends' flag {@code hidden} (the database checks that both ends have it). */
+	public CollectionChild(UUID parentId, UUID childId, boolean hidden) {
 		if (Objects.equals(parentId, childId)) {
 			throw new IllegalArgumentException("a collection can't be its own child");
 		}
 		this.parentId = Objects.requireNonNull(parentId);
 		this.childId = Objects.requireNonNull(childId);
+		this.hidden = hidden;
+	}
+
+	/** The link {@code parent} → {@code child}; both must have the same hidden flag. */
+	public static CollectionChild between(EntryCollection parent, EntryCollection child) {
+		if (parent.isHidden() != child.isHidden()) {
+			throw new IllegalArgumentException("a hidden and a normal collection can't be linked");
+		}
+		return new CollectionChild(parent.getId(), child.getId(), parent.isHidden());
 	}
 
 	@PostLoad
@@ -83,6 +100,10 @@ public class CollectionChild implements Persistable<CollectionChild.Key> {
 
 	public UUID getChildId() {
 		return childId;
+	}
+
+	public boolean isHidden() {
+		return hidden;
 	}
 
 	public EntryCollection getParent() {

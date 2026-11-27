@@ -18,9 +18,9 @@ import org.mapstruct.Mapper;
 
 /**
  * Collections (step 28) → response DTOs, and the requests → service inputs. The response type is chosen by mode:
- * {@link FullCollectionResponse} (with {@code hidden} and the two marks) for full sessions, {@link CollectionResponse}
- * (no such properties) for normal ones. A request's {@code hidden} is read only for a full session
- * ({@link HiddenFlag#parse}); a normal session's value is dropped whatever it is.
+ * {@link FullCollectionResponse} (with {@code hidden}) for full sessions, {@link CollectionResponse} (no such property)
+ * for normal ones. The create's {@code hidden} is read only for a full session ({@link HiddenFlag#parse}); a normal
+ * session's value is dropped whatever it is. The edit has no {@code hidden} (the flag never changes).
  */
 @Mapper
 public interface CollectionMapper {
@@ -29,10 +29,10 @@ public interface CollectionMapper {
 		EntryCollection c = info.collection();
 		if (ctx.fullAccess()) {
 			return new FullCollectionResponse(c.getId(), c.getName(), c.getDescription(), info.parentIds(),
-					c.isTopLevel(), info.memberCount(), info.childCount(), info.entryCount(), info.posterPaths(),
-					c.isHidden(), info.hasHiddenContent(), info.onlyInFullMode());
+					info.topLevel(), info.memberCount(), info.childCount(), info.entryCount(), info.posterPaths(),
+					c.isHidden());
 		}
-		return new CollectionResponse(c.getId(), c.getName(), c.getDescription(), info.parentIds(), c.isTopLevel(),
+		return new CollectionResponse(c.getId(), c.getName(), c.getDescription(), info.parentIds(), info.topLevel(),
 				info.memberCount(), info.childCount(), info.entryCount(), info.posterPaths());
 	}
 
@@ -53,8 +53,7 @@ public interface CollectionMapper {
 
 	default CollectionEdit toEdit(SessionContext ctx, CollectionUpdateRequest request) {
 		return new CollectionEdit(request.has("name"), request.getName(), request.has("description"),
-				request.getDescription(), request.getParentIds(),
-				ctx.fullAccess() ? HiddenFlag.parse(request.getHidden()) : null);
+				request.getDescription(), request.getParentIds());
 	}
 
 }

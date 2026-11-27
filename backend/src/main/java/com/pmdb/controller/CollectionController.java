@@ -38,16 +38,17 @@ import org.springframework.web.bind.annotation.RestController;
  * <li>{@code GET /api/collections/{id}/entries?type=&page=&size=}: one page of its live direct entries the session
  * sees, as the library returns them, by title (25 per page by default, 1 to 200)</li>
  * <li>{@code POST /api/collections} {@code {name, description?, parentIds?, entryIds?, childIds?, hidden?}}: 201 with
- * the new collection (at least one member, else 400 {@code members})</li>
- * <li>{@code PATCH /api/collections/{id}} {@code {name?, description?, parentIds?, hidden?}}: the collection</li>
- * <li>{@code DELETE /api/collections/{id}}: deletes it (204; entries stay, sub-collections stay in their other parents
- * or move to the top level; in normal mode with hidden content the strip and hide; parents left empty go by the
- * removal rule)</li>
+ * the new collection (at least one member, else 400 {@code members}; {@code hidden} for full sessions only, chosen
+ * here and never changed; members, children and parents must fit it)</li>
+ * <li>{@code PATCH /api/collections/{id}} {@code {name?, description?, parentIds?}}: the collection</li>
+ * <li>{@code DELETE /api/collections/{id}}: deletes it, always a hard delete (204; entries stay, sub-collections stay
+ * in their other parents or move to the top level; parents left empty go by the removal rule)</li>
  * <li>{@code PUT /api/collections/{id}/children/{childId}}: puts the child in (204; idempotent; 400 {@code child} for a
- * loop)</li>
+ * loop or, in full mode, a hidden and a normal collection)</li>
  * <li>{@code DELETE /api/collections/{id}/children/{childId}}: takes it out (204; idempotent; the parent may be deleted
  * by the removal rule)</li>
- * <li>{@code PUT /api/collections/{id}/entries/{entryId}}: puts the entry in (204; idempotent)</li>
+ * <li>{@code PUT /api/collections/{id}/entries/{entryId}}: puts the entry in (204; idempotent; 400 {@code entry} for a
+ * hidden entry and a normal collection, full mode only)</li>
  * <li>{@code DELETE /api/collections/{id}/entries/{entryId}}: takes it out (204; idempotent; the collection may be
  * deleted by the removal rule)</li>
  * <li>{@code POST /api/collections/{id}/entries} {@code {entryIds}}: puts 1 to 200 entries in (204)</li>

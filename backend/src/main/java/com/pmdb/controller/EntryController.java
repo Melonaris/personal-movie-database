@@ -86,8 +86,9 @@ public class EntryController {
 	}
 
 	@PatchMapping("/{id}")
-	public EntryView update(SessionContext ctx, @PathVariable UUID id, @Valid @RequestBody EntryRequest request) {
-		return mapper.toView(ctx, entries.update(ctx, id, mapper.toInput(ctx, request)));
+	public EntryView update(SessionContext ctx, @PathVariable UUID id, @Valid @RequestBody EntryRequest request,
+			@RequestParam(defaultValue = "false") boolean forceHidden) {
+		return mapper.toView(ctx, entries.update(ctx, id, mapper.toInput(ctx, request), forceHidden));
 	}
 
 	/** Moves the entry to the trash (soft delete). */
