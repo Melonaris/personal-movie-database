@@ -33,6 +33,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 23 | Entry ranking (replaces the manual rating) | opus | high |
 | 24 | Quick actions from the library (context menu) | opus (one session, no subagents: the coordinator's brief) | high |
 | 25 | Genres page | haiku design session, one opus subagent for the build, then the user's review fixes in the same session | high |
+| 26 | Entry page as hero and tabs | opus, one subagent per sub-task | high |
 | 27 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
@@ -41,7 +42,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 and 27 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R and 12 to 27 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.

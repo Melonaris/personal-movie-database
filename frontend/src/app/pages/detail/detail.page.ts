@@ -1,11 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import {
   CastListComponent,
@@ -14,11 +27,11 @@ import {
   RoleEdit,
 } from '../../components/cast-list/cast-list.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
-import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
+import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
-import { PosterComponent } from '../../components/poster/poster.component';
-import { ScoreBadgeComponent } from '../../components/score-badge/score-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
+import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
+import { TagAdderComponent } from '../../components/tag-adder/tag-adder.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
@@ -39,6 +52,7 @@ import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
 import { Season } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
+import { shownInHero } from '../../utils/entry-hero';
 import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
@@ -47,32 +61,45 @@ import { DEFAULT_STATE, toLibraryParams } from '../../utils/library-query';
 import { isRankable } from '../../utils/score-format';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
+/** The entry page's tabs (step 26, plan.md → Feature 18 "Tabs"), also the values of `?tab=`. */
+export type EntryTab = 'overview' | 'cast' | 'watching';
+const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
+/** The edit sheet's heading, which names its dialog. */
+const EDIT_SHEET_TITLE = 'edit-sheet-title';
+/** The tag adder's list: as many tags as `/api/tags` gives at once (its cap). */
+const ALL_TAGS_LIMIT = 500;
+
 /**
- * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
- * from /api/fields, the entry options (saved as soon as they change), and "move to trash". Entries with a TMDB id link
- * to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
+ * One entry: the hero (step 26: poster, title, score, meta line, genres, overview and the actions, `entry-hero`), the
+ * other fields (formatted per type, "needs input" for open tasks), studios, networks and tags, an edit form generated
+ * from /api/fields (step 26: in a side sheet over the page, {@link openEdit}), the entry options (items of the hero's more menu, saved as soon as they change), and "move to
+ * trash". Entries with a TMDB id link to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
  * change the entry too (status, last watched), so it is reloaded after every watch change. The Cast section (step 13)
  * lists the roles with the actors' pictures; every change there loads the cast again. Each studio and network has the
  * `label-options` slot beside its chip (review R113); a change there loads the entry again. The ranking score (step
  * 23.8) sits beside the title; a first watch log or watchthrough makes the entry eligible and opens its ranking rounds,
  * and the entry is loaded again whenever a ranking overlay closed.
+ * Below the hero, three tabs (step 26): Overview (the other facts, studios, networks and tags), Cast and Watching. The
+ * first tab follows `?tab=`, else the entry's state when it loaded ({@link defaultTab}); picking a tab writes `?tab=`
+ * (replacing the history entry). The Overview's tags row ends with the tag adder (`tag-adder`), and every tag chip has a
+ * small × to remove it; both save at once ({@link addTag}).
  */
 @Component({
   selector: 'app-detail-page',
   imports: [
     MatButtonModule,
     MatChipsModule,
+    MatDialogModule,
     MatIconModule,
-    MatMenuModule,
     RouterLink,
-    PosterComponent,
-    ScoreBadgeComponent,
     CastAddComponent,
     CastListComponent,
     EntryFormComponent,
-    EntryOptionsComponent,
+    EntryHeroComponent,
     ItemBadgeComponent,
     LabelOptionsComponent,
+    TabStripComponent,
+    TagAdderComponent,
     WatchLogComponent,
     WatchthroughPanelComponent,
   ],
@@ -94,12 +121,17 @@ export class DetailPage implements OnInit {
   private readonly trailers = inject(TrailerService);
   private readonly ranking = inject(RankingService);
   private readonly rankingOverlay = inject(RankingOverlayService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly dialog = inject(MatDialog);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
   /** Tells that an actor is already in the cast (replaceable in specs). */
   alert: (message: string) => void = (message) => window.alert(message);
   readonly cast = signal<CastRole[]>([]);
+  /** The cast was loaded once (the Cast tab shows its count from then on). */
+  private readonly castLoaded = signal(false);
   readonly castBusy = signal(false);
   readonly castErrors = signal<FieldErrors>({});
   readonly pictureErrors = signal<Record<string, string>>({});
@@ -108,14 +140,15 @@ export class DetailPage implements OnInit {
   protected readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
 
   readonly entry = signal<Entry | null>(null);
-  /** The entry takes part in the ranking: it shows its score or "Unranked" (step 23.8). */
-  protected readonly ranked = computed(() => {
-    const e = this.entry();
-    return e !== null && isRankable(e);
-  });
   readonly notFound = signal(false);
-  readonly editing = signal(false);
+  /** The edit sheet's template (step 26) and, while it is open, its dialog. */
+  private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
+  private editRef: MatDialogRef<unknown> | null = null;
+  protected readonly EDIT_SHEET_TITLE = EDIT_SHEET_TITLE;
+  /** The edit form is saving. */
   readonly busy = signal(false);
+  /** The edit form's server errors (its `serverErrors`), apart from the page's own. */
+  readonly editErrors = signal<FieldErrors>({});
   readonly errors = signal<FieldErrors>({});
   /** The page's own errors (outside the form) as lines, the fields named by their labels. */
   protected readonly errorLines = computed(() =>
@@ -128,6 +161,15 @@ export class DetailPage implements OnInit {
   readonly networkSuggestions = this.labels.networks;
   readonly composerSuggestions = this.labels.composers;
   readonly filmmakerSuggestions = this.labels.filmmakers;
+  /**
+   * The tag adder's suggestions (step 26): every tag the session may see (`/api/tags`, the edit form's session-filtered
+   * suggestions, with an empty query and the endpoint's largest limit), loaded whenever the adder opens; the adder
+   * matches them fuzzily itself.
+   */
+  protected readonly allTags = latestSuggestions((q: string) => this.labelService.search('tag', q, ALL_TAGS_LIMIT));
+  /** Tag changes wait for each other (each sends the whole list built on the one before). */
+  private readonly tagSaves = new Subject<{ id: string; tags: string[] }>();
+  private pendingTagSaves = 0;
   readonly watchEvents = signal<WatchEvent[]>([]);
   readonly watchthroughs = signal<Watchthrough[]>([]);
   readonly seasons = signal<Season[]>([]);
@@ -161,6 +203,8 @@ export class DetailPage implements OnInit {
           f.key !== 'title' &&
           // the poster is shown as the picture itself, not as a row of its path
           f.key !== 'posterPath' &&
+          // step 26: what the hero shows (known values only) has no row
+          !shownInHero(e, f.key) &&
           e.fieldStates[f.key],
       )
       .map((f) => {
@@ -174,42 +218,86 @@ export class DetailPage implements OnInit {
       });
   });
 
+  /** The selected tab: decided once when the entry loads, then only by the user (and the hero's primary action). */
+  readonly tab = signal<EntryTab>('overview');
+  protected readonly TAB_IDS = 'entry';
+  /** Overview (with a dot while a fact needs input), Cast (with the count), Watching. */
+  protected readonly tabs = computed<TabItem[]>(() => [
+    { id: 'overview', label: 'Overview', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
+    { id: 'cast', label: 'Cast', count: this.castLoaded() ? this.cast().length : null },
+    { id: 'watching', label: 'Watching' },
+  ]);
+
+  protected panelId(tab: EntryTab): string {
+    return tabPanelId(this.TAB_IDS, tab);
+  }
+
+  protected tabIdOf(tab: EntryTab): string {
+    return tabId(this.TAB_IDS, tab);
+  }
+
+  /** Shows a tab and writes it to the URL as `?tab=`, replacing the history entry. */
+  selectTab(id: string): void {
+    const tab = ENTRY_TABS.find((t) => t === id);
+    if (!tab) return;
+    this.tab.set(tab);
+    // no `relativeTo`: empty commands keep the current path and only change the query
+    void this.router.navigate([], { queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** The first tab: `?tab=` when it names one, else the entry's default. */
+  private initialTab(e: Entry): EntryTab {
+    const asked = this.route.snapshot.queryParamMap.get('tab');
+    return ENTRY_TABS.find((t) => t === asked) ?? defaultTab(e);
+  }
+
   /** Plays a trailer key in the overlay (step 16): the entry's, or a link typed in the edit form. */
   protected playTrailer(key: string | null | undefined): void {
     this.trailers.open(key, this.entry()?.title);
   }
 
   /**
-   * The label rows. Studios and (series) networks (step 21, plan.md → Feature 12 "Screens") link each name to the
-   * library with the advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
+   * The studio and network rows (the genres are in the hero, step 26; the tags row with its adder is always shown).
+   * Studios and (series) networks (step 21, plan.md → Feature 12 "Screens") link each name to the library with the
+   * advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
    */
-  protected readonly labelGroups = computed<
-    { title: string; labels: Label[]; browse?: 'studio' | 'network'; link?: 'tag' | 'genre' }[]
-  >(() => {
+  protected readonly labelGroups = computed<{ title: string; labels: Label[]; browse: 'studio' | 'network' }[]>(() => {
     const e = this.entry();
     return e
       ? [
-          // genres and tags open the library filtered by them (they have no options here: hiding them is not offered)
-          { title: 'Genres', labels: e.genres, link: 'genre' as const },
           { title: 'Studio', labels: e.studios ?? [], browse: 'studio' },
           ...(e.type === 'SERIES' ? [{ title: 'Network', labels: e.networks ?? [], browse: 'network' as const }] : []),
-          { title: 'Tags', labels: e.tags, link: 'tag' as const },
         ]
       : [];
   });
 
   /** The library's query parameters for "entries with this studio / network / tag" (the `adv` filter, Feature 8). */
-  protected browseParams(field: 'studio' | 'network' | 'tag' | 'genre', name: string): Record<string, string> {
+  protected browseParams(field: 'studio' | 'network' | 'tag', name: string): Record<string, string> {
     return toLibraryParams({ ...DEFAULT_STATE, adv: { field, cmp: 'IN', value: [name] } });
   }
 
   constructor() {
+    // the edit sheet belongs to the page: it does not outlive it
+    inject(DestroyRef).onDestroy(() => this.editRef?.close());
     // the rounds of any overlay (login, this entry's) may have changed the score: load the entry again (spec 16.3)
     this.rankingOverlay.closed.pipe(takeUntilDestroyed()).subscribe(() => {
       const e = this.entry();
       if (!e) return;
       this.entries.get(e.id).subscribe({ next: (fresh) => this.entry.set(fresh), error: () => undefined });
     });
+    // tag changes one after the other; the last answer is what the page shows (the earlier ones would drop the
+    // changes still on their way)
+    this.tagSaves
+      .pipe(
+        concatMap(({ id, tags }) =>
+          this.entries.update(id, { tags: tags.length ? tags : null }).pipe(
+            map((saved) => ({ saved, err: null as unknown })),
+            catchError((err: unknown) => of({ saved: null, err })),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ saved, err }) => this.tagSaved(saved, err));
   }
 
   ngOnInit(): void {
@@ -218,6 +306,7 @@ export class DetailPage implements OnInit {
     this.entries.get(id).subscribe({
       next: (e) => {
         this.entry.set(e);
+        this.tab.set(this.initialTab(e));
         this.loadWatchData(e);
         this.loadCast(e);
       },
@@ -231,7 +320,10 @@ export class DetailPage implements OnInit {
 
   private loadCast(e: Entry): void {
     this.castService.list(e.id).subscribe({
-      next: (roles) => this.cast.set(roles),
+      next: (roles) => {
+        this.cast.set(roles);
+        this.castLoaded.set(true);
+      },
       error: (err: unknown) => this.castErrors.set(errorsOf(err)),
     });
   }
@@ -421,6 +513,18 @@ export class DetailPage implements OnInit {
     this.withEntry((id) => this.change(this.watchService.deleteWatchthrough(id, wid)));
   }
 
+  /**
+   * The hero's primary action (step 26): switches to the Watching tab and opens its form there, i.e. focuses its first
+   * input (the movie's watch log, or the series' start or progress inputs).
+   */
+  openWatchForm(): void {
+    if (this.tab() !== 'watching') this.selectTab('watching');
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[data-section=watching] input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   private withEntry(run: (id: string) => void): void {
     const e = this.entry();
     if (e) {
@@ -428,6 +532,44 @@ export class DetailPage implements OnInit {
     }
   }
 
+  // -----------------------------------------------------------------------------------------------------------------
+  // The edit sheet (step 26, plan.md → Feature 18 "Edit")
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /**
+   * Edit: the entry form in a dialog, a side sheet at the right edge (520 px, full height) on a desktop and full screen
+   * on a phone (styles.scss `.edit-sheet`); the page stays behind it. Escape, the backdrop, the close button and Cancel
+   * close it without saving; the focus goes back to where it was (the hero's Edit button).
+   */
+  openEdit(): void {
+    if (this.editRef || !this.entry()) {
+      return;
+    }
+    this.editErrors.set({});
+    this.busy.set(false);
+    const ref = this.dialog.open(this.editSheet(), {
+      panelClass: 'edit-sheet',
+      position: { top: '0', right: '0' },
+      width: '520px',
+      maxWidth: '100vw',
+      height: '100dvh',
+      maxHeight: '100dvh',
+      ariaLabelledBy: EDIT_SHEET_TITLE,
+      autoFocus: 'app-entry-form input',
+      restoreFocus: true,
+    });
+    this.editRef = ref;
+    ref.afterClosed().subscribe(() => {
+      if (this.editRef === ref) this.editRef = null;
+    });
+  }
+
+  /** Closes the edit sheet (Cancel, the close button). */
+  closeEdit(): void {
+    this.editRef?.close();
+  }
+
+  /** Saves the edit form; the sheet closes and the page behind it shows the saved entry. Errors stay in the form. */
   save(request: EntryRequest): void {
     const e = this.entry();
     if (!e) {
@@ -437,13 +579,13 @@ export class DetailPage implements OnInit {
     this.entries.update(e.id, request).subscribe({
       next: (updated) => {
         this.entry.set(updated);
-        this.errors.set({});
-        this.editing.set(false);
+        this.editErrors.set({});
         this.busy.set(false);
+        this.closeEdit();
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.errors.set(errorsOf(err));
+        this.editErrors.set(errorsOf(err));
       },
     });
   }
@@ -470,6 +612,62 @@ export class DetailPage implements OnInit {
     }
   }
 
+  // -----------------------------------------------------------------------------------------------------------------
+  // Tags (step 26, plan.md → Feature 18 "Tags")
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** The tag adder opened: the tags the session may see are loaded again (a tag added elsewhere shows up). */
+  loadAllTags(): void {
+    this.allTags.search('');
+  }
+
+  /**
+   * Adds a tag (an existing tag's name or a new one) and saves at once. The entry's whole tag list goes through the
+   * entry update (there is no endpoint for one tag), as names, like the edit form sends them: the backend links each
+   * to the visible tag of that name or creates a visible one, and in normal mode leaves the hidden links untouched, so
+   * a name that only a hidden tag has never conflicts and nothing tells that one exists. The chip shows right away.
+   */
+  addTag(name: string): void {
+    const e = this.entry();
+    const wanted = name.trim();
+    if (!e || wanted === '' || e.tags.some((t) => sameName(t.name, wanted))) {
+      return;
+    }
+    const label = this.allTags.list().find((t) => sameName(t.name, wanted)) ?? { id: `new:${wanted}`, name: wanted };
+    this.saveTags(e, [...e.tags, label]);
+  }
+
+  /** Removes a tag from the entry (the chip's ×) and saves at once, like {@link addTag}. */
+  removeTag(label: Label): void {
+    const e = this.entry();
+    if (e && e.tags.some((t) => t.id === label.id)) {
+      this.saveTags(e, e.tags.filter((t) => t.id !== label.id));
+    }
+  }
+
+  private saveTags(e: Entry, tags: Label[]): void {
+    this.entry.set({ ...e, tags });
+    this.pendingTagSaves++;
+    this.tagSaves.next({ id: e.id, tags: tags.map((t) => t.name) });
+  }
+
+  /**
+   * A tag change answered. Once none is left on its way, the entry shows what is saved: the last answer, or after a
+   * failure the entry loaded again (the chips spring back), with the error under the page.
+   */
+  private tagSaved(saved: Entry | null, err: unknown): void {
+    this.pendingTagSaves--;
+    if (err) this.errors.set(errorsOf(err));
+    else this.errors.set({});
+    if (this.pendingTagSaves > 0) return;
+    if (saved) {
+      this.entry.set(saved);
+      return;
+    }
+    const e = this.entry();
+    if (e) this.entries.get(e.id).subscribe({ next: (fresh) => this.entry.set(fresh), error: () => undefined });
+  }
+
   searchLabels(search: LabelSearch): void {
     this.labels.search(search.kind, search.query);
   }
@@ -483,6 +681,19 @@ export class DetailPage implements OnInit {
       });
     }
   }
+}
+
+/**
+ * The tab an entry opens on (plan.md → Feature 18): Watching while a watchthrough runs or when it was never watched (no
+ * watch history: it takes no part in the ranking, the backend's same definition), otherwise Overview.
+ */
+export function defaultTab(e: Entry): EntryTab {
+  return e.watchthroughStatus === 'IN_PROGRESS' || !isRankable(e) ? 'watching' : 'overview';
+}
+
+/** Tag names compare ignoring case, as the backend links them (review R12). */
+function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 /** The add flow's start note from a navigation state, if it carries one. */

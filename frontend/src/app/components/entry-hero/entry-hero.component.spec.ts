@@ -1,0 +1,183 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { Entry, EntryRequest } from '../../models/entry.model';
+import { FieldDef } from '../../models/field.model';
+import { FULL_BUILD } from '../../testing/build-variant';
+import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
+import { HeroActionId } from '../../utils/quick-actions';
+import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
+import { EntryHeroComponent } from './entry-hero.component';
+
+describe('EntryHeroComponent', () => {
+  let fixture: ComponentFixture<EntryHeroComponent>;
+  let emitted: { trailer: string[]; primary: HeroActionId[]; edit: number; trash: number; options: EntryRequest[] };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
+  async function render(entry: Entry, fields: FieldDef[] = NORMAL_FIELDS) {
+    fixture = TestBed.createComponent(EntryHeroComponent);
+    fixture.componentRef.setInput('entry', entry);
+    fixture.componentRef.setInput('fields', fields);
+    emitted = { trailer: [], primary: [], edit: 0, trash: 0, options: [] };
+    const c = fixture.componentInstance;
+    c.trailer.subscribe((k) => emitted.trailer.push(k));
+    c.primary.subscribe((a) => emitted.primary.push(a));
+    c.edit.subscribe(() => emitted.edit++);
+    c.trash.subscribe(() => emitted.trash++);
+    c.optionChanged.subscribe((o) => emitted.options.push(o));
+    await fixture.whenStable();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const text = (selector: string) => el().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+  async function openMenu(): Promise<void> {
+    (el().querySelector('button.more-actions') as HTMLButtonElement).click();
+    await fixture.whenStable();
+  }
+  const menuItem = (selector: string) => document.querySelector(`.mat-mdc-menu-panel ${selector}`) as HTMLElement | null;
+  const series = (over: Partial<Entry> = {}): Entry => ({
+    ...normalEntry('e1', 'Lost'),
+    type: 'SERIES',
+    runtimeMinutes: undefined,
+    seasonCount: 6,
+    fieldStates: { ...normalEntry('e1', 'x').fieldStates, seasonCount: 'KNOWN' },
+    ...over,
+  });
+
+  it('shows the poster (page size), the title and a meta line with the year, runtime and status pill', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), posterPath: '/abc.jpg' });
+    const poster = el().querySelector('app-poster') as HTMLElement;
+    expect(poster.dataset['size']).toBe('page');
+    expect(poster.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w342/abc.jpg');
+    expect(text('h2')).toBe('Heat');
+    expect([...el().querySelectorAll('.meta-part')].map((p) => p.textContent)).toEqual(['1995', '2 h 50 min']);
+    expect(el().querySelector('.meta [data-field=runtimeMinutes]')?.textContent).toBe('2 h 50 min');
+    expect(el().querySelector('.meta app-status-pill')?.getAttribute('data-status')).toBe('watched');
+  });
+
+  it('a series shows its seasons; Watching while a watchthrough runs, Watchlist on the watchlist', async () => {
+    await render(series({ watchthroughStatus: 'IN_PROGRESS' }));
+    expect(el().querySelector('[data-field=seasonCount]')?.textContent).toBe('6 seasons');
+    expect(el().querySelector('app-status-pill')?.getAttribute('data-status')).toBe('watching');
+    await render(series({ status: 'WANT_TO_WATCH' }));
+    expect(el().querySelector('app-status-pill')?.getAttribute('data-status')).toBe('watchlist');
+  });
+
+  it('the score sits beside the title only for an entry in the ranking', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), score: 7.44, certainty: 65, scoreRange: { low: 6.9, high: 7.8 } });
+    expect(el().querySelector('.title-line app-score-badge')?.getAttribute('data-variant')).toBe('page');
+    await render(normalEntry('e1', 'Heat'));
+    expect(el().querySelector('app-score-badge')).toBeNull();
+  });
+
+  it('each genre chip opens the library filtered by it', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), genres: [{ id: 'g1', name: 'thriller' }] });
+    const link = el().querySelector('.genres [data-label=thriller] a.browse') as HTMLAnchorElement;
+    expect(new URL(link.href).pathname).toBe('/');
+    expect(JSON.parse(new URL(link.href).searchParams.get('adv') ?? 'null')).toEqual({
+      field: 'genre',
+      cmp: 'IN',
+      value: ['thriller'],
+    });
+    await render(normalEntry('e1', 'Heat'));
+    expect(el().querySelector('.genres')).toBeNull();
+  });
+
+  it('the overview is clamped to 3 lines, with More / Less only when it is cut; none when it needs input', async () => {
+    const known = { ...normalEntry('e1', 'x').fieldStates, description: 'KNOWN' as const };
+    await render({ ...normalEntry('e1', 'Heat'), description: 'A heist.', fieldStates: known });
+    const clipped = fixture.debugElement.query(By.directive(ClippedTextComponent));
+    expect(clipped.nativeElement.getAttribute('data-field')).toBe('description');
+    expect(clipped.nativeElement.textContent).toBe('A heist.');
+    expect((clipped.componentInstance as ClippedTextComponent).lines()).toBe(3);
+    expect(el().querySelector('.more-text')).toBeNull();
+
+    (clipped.componentInstance as ClippedTextComponent).cut.emit(true);
+    await fixture.whenStable();
+    const more = el().querySelector('.more-text') as HTMLButtonElement;
+    expect(more.textContent?.trim()).toBe('More');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.click();
+    await fixture.whenStable();
+    expect((clipped.componentInstance as ClippedTextComponent).lines()).toBe(0);
+    expect(more.textContent?.trim()).toBe('Less');
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+
+    await render(normalEntry('e1', 'Heat')); // description MISSING: its row on the Overview tab says so
+    expect(el().querySelector('[data-field=description]')).toBeNull();
+  });
+
+  it('Trailer only with a trailer; it emits the key', async () => {
+    await render(normalEntry('e1', 'Heat'));
+    expect(el().querySelector('button.trailer')).toBeNull();
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dQw4w9WgXcQ' });
+    (el().querySelector('button.trailer') as HTMLButtonElement).click();
+    expect(emitted.trailer).toEqual(['dQw4w9WgXcQ']);
+  });
+
+  it('the primary action follows the state and emits it', async () => {
+    await render(normalEntry('e1', 'Heat'));
+    const primary = () => el().querySelector('button.primary') as HTMLButtonElement;
+    expect(primary().textContent).toContain('Log viewing');
+    primary().click();
+    await render(series({ status: 'WANT_TO_WATCH' }));
+    expect(primary().textContent).toContain('Start watching');
+    primary().click();
+    await render(series({ watchthroughStatus: 'IN_PROGRESS' }));
+    expect(primary().textContent).toContain('Update progress');
+    primary().click();
+    expect(emitted.primary).toEqual(['update-progress']);
+  });
+
+  it('Edit emits; the more menu has Refresh from TMDB (with a TMDB id) and Move to trash last', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    (el().querySelector('button.edit') as HTMLButtonElement).click();
+    expect(emitted.edit).toBe(1);
+    expect(el().querySelector('button.more-actions')?.getAttribute('aria-label')).toBe('More actions');
+    expect(el().querySelector('a.refresh')).toBeNull(); // only in the opened menu
+    await openMenu();
+    expect(menuItem('a.refresh')?.getAttribute('href')).toBe('/entries/e1/refresh');
+    const items = [...document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item]')];
+    expect(items.at(-1)?.classList).toContain('delete');
+    (menuItem('button.delete') as HTMLButtonElement).click();
+    expect(emitted.trash).toBe(1);
+  });
+
+  it('no Refresh from TMDB without a TMDB id', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), tmdbId: undefined });
+    await openMenu();
+    expect(menuItem('a.refresh')).toBeNull();
+    expect(menuItem('button.delete')).not.toBeNull();
+  });
+
+  it('a normal session gets no extra menu item and nothing that names hiding', async () => {
+    await render(normalEntry('e1', 'Heat'));
+    await openMenu();
+    expect(menuItem('.menu-option')).toBeNull();
+    expect(el().textContent).not.toMatch(/hidden/i);
+  });
+
+  it.runIf(!FULL_BUILD)('the normal build has no extra menu item, even for full-mode data', async () => {
+    await render(fullEntry('e1', 'Secret', true), FULL_FIELDS);
+    await openMenu();
+    expect(menuItem('.menu-option')).toBeNull();
+    expect(el().querySelector('.hidden-icon')).toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('the full build: the Hidden checkbox item in the more menu emits the other value', async () => {
+    await render(fullEntry('e1', 'Secret', true), FULL_FIELDS);
+    expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
+    await openMenu();
+    const item = menuItem('.menu-option') as HTMLButtonElement;
+    expect(item.getAttribute('role')).toBe('menuitemcheckbox');
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    expect(item.textContent?.trim()).toBe('Hidden');
+    // between Refresh (none here) and Move to trash
+    expect(item.nextElementSibling?.classList).toContain('delete');
+    item.click();
+    expect(emitted.options).toEqual([{ hidden: false }]);
+  });
+});

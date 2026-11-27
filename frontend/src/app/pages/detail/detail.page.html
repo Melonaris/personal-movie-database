@@ -2,156 +2,192 @@
   <h2>Not found</h2>
   <p>This entry doesn't exist.</p>
 } @else if (entry(); as e) {
-  <div class="title-row">
-    <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
-    <!-- the ranking score (step 23.8): one decimal with the certainty popover, "Unranked", or nothing -->
-    @if (ranked()) {
-      <app-score-badge class="score-badge" variant="page" [entry]="e" />
-    }
-    @if (!editing()) {
-      <!-- Edit in line with the title; the rarer actions sit behind the ellipsis -->
-      <div class="title-actions">
-        <button mat-flat-button type="button" class="edit" (click)="editing.set(true)">Edit</button>
-        <button mat-icon-button type="button" class="more-actions" aria-label="More actions" [matMenuTriggerFor]="entryMenu">
-          <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
-        </button>
-        <mat-menu #entryMenu="matMenu" xPosition="before">
-          @if (e.tmdbId) {
-            <a mat-menu-item class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
+  <app-entry-hero
+    [entry]="e"
+    [fields]="fields()"
+    (trailer)="playTrailer($event)"
+    (primary)="openWatchForm()"
+    (edit)="openEdit()"
+    (trash)="moveToTrash()"
+    (optionChanged)="saveOptions($event)"
+  />
+  <!-- step 26: three tabs (plan.md → Feature 18 "Tabs"); only the selected tab's panel is rendered -->
+  <app-tab-strip
+    class="tabs"
+    label="Entry sections"
+    [idPrefix]="TAB_IDS"
+    [tabs]="tabs()"
+    [selected]="tab()"
+    (selectedChange)="selectTab($event)"
+  />
+  @switch (tab()) {
+    @case ('overview') {
+      <section
+        class="panel overview"
+        role="tabpanel"
+        tabindex="0"
+        data-section="overview"
+        [id]="panelId('overview')"
+        [attr.aria-labelledby]="tabIdOf('overview')"
+      >
+        <dl class="fields">
+          @for (row of rows(); track row.key) {
+            <dt>{{ row.label }}</dt>
+            <dd [class.needs-input]="row.needsInput" [attr.data-field]="row.key">{{ row.text }}</dd>
           }
-          <button mat-menu-item type="button" class="delete" (click)="moveToTrash()">Move to trash</button>
-        </mat-menu>
-      </div>
-    }
-  </div>
-  @if (editing()) {
-    <app-entry-form
-      [actionsFirst]="true"
-      [fields]="fields()"
-      [type]="e.type"
-      [initial]="initial()"
-      [source]="e"
-      [tagLabels]="e.tags"
-      [genreLabels]="e.genres"
-      [studioLabels]="e.studios"
-      [networkLabels]="e.networks"
-      [tagSuggestions]="tagSuggestions()"
-      [genreSuggestions]="genreSuggestions()"
-      [studioSuggestions]="studioSuggestions()"
-      [networkSuggestions]="networkSuggestions()"
-      [composerSuggestions]="composerSuggestions()"
-      [filmmakerSuggestions]="filmmakerSuggestions()"
-      (labelSearch)="searchLabels($event)"
-      [serverErrors]="errors()"
-      [busy]="busy()"
-      (saved)="save($event)"
-      (cancelled)="editing.set(false)"
-      (trailerPreview)="playTrailer($event)"
-    />
-  } @else {
-    <!-- Two columns from 900 px: the facts on the left, the people and the viewing on the right; one column on a phone -->
-    <div class="layout">
-    <div class="about">
-    <!-- the trailer button sits right under the picture, centred on it -->
-    <div class="poster-block">
-      <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
-      @if (e.trailer) {
-        <button mat-stroked-button type="button" class="trailer" (click)="playTrailer(e.trailer)">
-          <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
-          Trailer
-        </button>
-      }
-    </div>
-    <dl class="fields">
-      @for (row of rows(); track row.key) {
-        <dt>{{ row.label }}</dt>
-        <dd [class.needs-input]="row.needsInput" [attr.data-field]="row.key">{{ row.text }}</dd>
-      }
-    </dl>
-    <div class="labels">
-      @for (group of labelGroups(); track group.title) {
-        @if (group.labels.length) {
-          <div class="label-group">
-            <span class="label-title">{{ group.title }}</span>
-            <mat-chip-set>
-              @for (l of group.labels; track l.id) {
-                @if (group.browse) {
-                  <!-- step 21: a studio or network opens the library filtered by it; review R113: its options beside the chip -->
-                  <mat-chip [attr.data-label]="l.name">
-                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
+        </dl>
+        <div class="labels">
+          @for (group of labelGroups(); track group.title) {
+            @if (group.labels.length) {
+              <div class="label-group">
+                <span class="label-title">{{ group.title }}</span>
+                <mat-chip-set>
+                  @for (l of group.labels; track l.id) {
+                    <!-- step 21: a studio or network opens the library filtered by it; review R113: its options beside the chip -->
+                    <mat-chip [attr.data-label]="l.name">
+                      <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
+                      <app-item-badge [item]="l" />
+                    </mat-chip>
+                    <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
+                  }
+                </mat-chip-set>
+              </div>
+            }
+          }
+          <!-- step 26: the tags, each opening the library filtered by it, with a × to remove it, then the tag adder -->
+          <div class="label-group tags">
+            <span class="label-title">Tags</span>
+            <div class="label-values">
+            @if (e.tags.length) {
+              <mat-chip-set>
+                @for (l of e.tags; track l.id) {
+                  <mat-chip class="tag" [attr.data-label]="l.name">
+                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams('tag', l.name)">{{ l.name }}</a>
                     <app-item-badge [item]="l" />
+                    <button
+                      type="button"
+                      class="tag-remove"
+                      [attr.aria-label]="'Remove tag ' + l.name"
+                      (click)="removeTag(l)"
+                    >
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+                    </button>
                   </mat-chip>
-                  <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
-                } @else if (group.link) {
-                  <!-- a genre or tag opens the library filtered by it -->
-                  <mat-chip [attr.data-label]="l.name">
-                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.link, l.name)">{{ l.name }}</a>
-                    <app-item-badge [item]="l" />
-                  </mat-chip>
-                } @else {
-                  <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
                 }
-              }
-            </mat-chip-set>
+              </mat-chip-set>
+            }
+            <app-tag-adder [tags]="allTags.list()" [taken]="e.tags" (opened)="loadAllTags()" (added)="addTag($event)" />
+            </div>
           </div>
-        }
-      }
-    </div>
-    </div>
-    <div class="activity">
-    <section class="cast" data-section="cast">
-      <h3>Cast</h3>
-      <app-cast-list
-        [roles]="cast()"
-        [fromTmdb]="!!e.tmdbId"
-        [busy]="castBusy()"
-        [pictureErrors]="pictureErrors()"
-        (edited)="editRole($event)"
-        (removed)="removeRole($event)"
-        (pictureChange)="changePicture($event)"
-        (optionsChange)="savePersonOptions($event)"
-      />
-      <app-cast-add
-        [suggestions]="actors.list()"
-        [busy]="castBusy()"
-        [roles]="cast()"
-        (search)="searchActors($event)"
-        (added)="addRole($event)"
-        (duplicate)="duplicateRole($event)"
-      />
-      @for (line of castErrorLines(); track $index) {
-        <p class="page-error" role="alert">{{ line }}</p>
-      }
-    </section>
-    @if (e.type === 'MOVIE') {
-      <app-watch-log
-        [events]="watchEvents()"
-        [busy]="watchBusy()"
-        [errors]="watchErrors()"
-        (logged)="logViewing($event)"
-        (removed)="removeViewing($event)"
-      />
-    } @else {
-      @if (startNote(); as note) {
-        <p class="start-note" role="alert">{{ note }}</p>
-      }
-      <app-watchthrough-panel
-        [items]="watchthroughs()"
-        [seasons]="seasons()"
-        [busy]="watchBusy()"
-        [errors]="watchErrors()"
-        (started)="startWatching($event)"
-        (progressSet)="setProgress($event)"
-        (finished)="finishWatchthrough($event)"
-        (abandoned)="abandonWatchthrough($event)"
-        (removed)="removeWatchthrough($event)"
-      />
+        </div>
+      </section>
     }
-    <app-entry-options [fields]="fields()" [source]="e" (changed)="saveOptions($event)" />
-    </div>
-    </div>
-    @for (line of errorLines(); track $index) {
-      <p class="page-error" role="alert">{{ line }}</p>
+    @case ('cast') {
+      <section
+        class="panel cast"
+        role="tabpanel"
+        tabindex="0"
+        data-section="cast"
+        [id]="panelId('cast')"
+        [attr.aria-labelledby]="tabIdOf('cast')"
+      >
+        <app-cast-list
+          [roles]="cast()"
+          [fromTmdb]="!!e.tmdbId"
+          [busy]="castBusy()"
+          [pictureErrors]="pictureErrors()"
+          (edited)="editRole($event)"
+          (removed)="removeRole($event)"
+          (pictureChange)="changePicture($event)"
+          (optionsChange)="savePersonOptions($event)"
+        />
+        <app-cast-add
+          [suggestions]="actors.list()"
+          [busy]="castBusy()"
+          [roles]="cast()"
+          (search)="searchActors($event)"
+          (added)="addRole($event)"
+          (duplicate)="duplicateRole($event)"
+        />
+        @for (line of castErrorLines(); track $index) {
+          <p class="page-error" role="alert">{{ line }}</p>
+        }
+      </section>
+    }
+    @case ('watching') {
+      <section
+        class="panel watching"
+        role="tabpanel"
+        tabindex="0"
+        data-section="watching"
+        [id]="panelId('watching')"
+        [attr.aria-labelledby]="tabIdOf('watching')"
+      >
+        @if (e.type === 'MOVIE') {
+          <app-watch-log
+            [events]="watchEvents()"
+            [busy]="watchBusy()"
+            [errors]="watchErrors()"
+            (logged)="logViewing($event)"
+            (removed)="removeViewing($event)"
+          />
+        } @else {
+          @if (startNote(); as note) {
+            <p class="start-note" role="alert">{{ note }}</p>
+          }
+          <app-watchthrough-panel
+            [items]="watchthroughs()"
+            [seasons]="seasons()"
+            [busy]="watchBusy()"
+            [errors]="watchErrors()"
+            (started)="startWatching($event)"
+            (progressSet)="setProgress($event)"
+            (finished)="finishWatchthrough($event)"
+            (abandoned)="abandonWatchthrough($event)"
+            (removed)="removeWatchthrough($event)"
+          />
+        }
+      </section>
     }
   }
+  @for (line of errorLines(); track $index) {
+    <p class="page-error" role="alert">{{ line }}</p>
+  }
 }
+
+<!-- step 26: the edit sheet (plan.md → Feature 18 "Edit"), opened as a dialog by openEdit() -->
+<ng-template #editSheet>
+  @if (entry(); as e) {
+    <div class="sheet-head">
+      <h2 mat-dialog-title class="sheet-title" [id]="EDIT_SHEET_TITLE">Edit {{ e.title }} <app-item-badge [item]="e" /></h2>
+      <button mat-icon-button type="button" class="sheet-close" aria-label="Close" (click)="closeEdit()">
+        <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+      </button>
+    </div>
+    <mat-dialog-content class="sheet-content">
+      <app-entry-form
+        [actionsFirst]="true"
+        [fields]="fields()"
+        [type]="e.type"
+        [initial]="initial()"
+        [source]="e"
+        [tagLabels]="e.tags"
+        [genreLabels]="e.genres"
+        [studioLabels]="e.studios"
+        [networkLabels]="e.networks"
+        [tagSuggestions]="tagSuggestions()"
+        [genreSuggestions]="genreSuggestions()"
+        [studioSuggestions]="studioSuggestions()"
+        [networkSuggestions]="networkSuggestions()"
+        [composerSuggestions]="composerSuggestions()"
+        [filmmakerSuggestions]="filmmakerSuggestions()"
+        (labelSearch)="searchLabels($event)"
+        [serverErrors]="editErrors()"
+        [busy]="busy()"
+        (saved)="save($event)"
+        (cancelled)="closeEdit()"
+        (trailerPreview)="playTrailer($event)"
+      />
+    </mat-dialog-content>
+  }
+</ng-template>

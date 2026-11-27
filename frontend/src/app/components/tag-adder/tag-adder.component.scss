@@ -1,0 +1,99 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+}
+// The dashed "+ Tag" pill at the end of the tags row.
+.add-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 12px 0 8px;
+  border: 1px dashed var(--pmdb-border-input);
+  border-radius: var(--pmdb-radius-pill);
+  background: none;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+  transition:
+    border-color var(--pmdb-motion-fast) ease,
+    color var(--pmdb-motion-fast) ease;
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+  &:hover {
+    border-color: var(--pmdb-amber);
+    color: var(--pmdb-amber);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+.adder {
+  position: relative;
+}
+.adder-input {
+  width: 200px;
+  height: 28px;
+  border-radius: var(--pmdb-radius-pill);
+  padding: 4px 12px;
+}
+.suggestions {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--pmdb-border-menu);
+  border-radius: var(--pmdb-radius-dense);
+  background: var(--pmdb-menu-bg);
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--pmdb-text);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &.active {
+    background: var(--pmdb-menu-hover);
+    color: var(--pmdb-menu-hover-text);
+  }
+  &.new {
+    color: var(--pmdb-text-secondary);
+  }
+  &.new.active {
+    color: var(--pmdb-menu-hover-text);
+  }
+  mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+// The matched letters.
+mark {
+  background: var(--pmdb-mark-bg);
+  color: var(--pmdb-mark-text);
+  border-radius: 2px;
+}
+@media (forced-colors: active) {
+  .suggestion.active {
+    outline: 2px solid Highlight;
+  }
+  mark {
+    text-decoration: underline;
+  }
+}

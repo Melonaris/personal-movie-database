@@ -8,9 +8,12 @@ import { Label, LabelKind } from '../models/label.model';
 export class LabelService {
   private readonly http = inject(HttpClient);
 
-  /** Suggestions: only labels the session may see, used by entries it may see. */
-  search(kind: LabelKind, q: string): Observable<Label[]> {
-    return this.http.get<Label[]>(url(kind), { params: { q, limit: 20 } });
+  /**
+   * Suggestions: only labels the session may see, used by entries it may see; names containing `q`, by name, at most
+   * `limit` (the backend allows up to 500: the tag adder's whole list, step 26).
+   */
+  search(kind: LabelKind, q: string, limit = 20): Observable<Label[]> {
+    return this.http.get<Label[]>(url(kind), { params: { q, limit } });
   }
 }
 

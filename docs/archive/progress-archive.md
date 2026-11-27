@@ -1,6 +1,6 @@
 # Progress archive
 
-Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the checklists of the finished steps 1 to 12 (incl. 3R and R) and the session notes 1 to 29; on 2026-11-22 the checklists of steps 13 and 14 and the session notes 30 and 31, then the checklist of step 15 and the session notes 32 and 33, then the checklist of step 16 and the session note 34, then the checklist of step 17 and the session notes 35 and 36; on 2026-11-23 the checklist of step 18 and the session notes 37 to 58; on 2026-11-23 the checklist of step 19 and the session notes 59 to 65; on 2026-11-24 the checklist of step 20 and the session notes 66 to 70.; on 2026-11-25 the checklist of step 22 and the session notes 76 to 82; on 2026-11-26 the checklist of step 23 and the notes from session 83 to step 23.8. Nothing here is still open; open items live in progress.md ("Review notes", "Current position").
+Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the checklists of the finished steps 1 to 12 (incl. 3R and R) and the session notes 1 to 29; on 2026-11-22 the checklists of steps 13 and 14 and the session notes 30 and 31, then the checklist of step 15 and the session notes 32 and 33, then the checklist of step 16 and the session note 34, then the checklist of step 17 and the session notes 35 and 36; on 2026-11-23 the checklist of step 18 and the session notes 37 to 58; on 2026-11-23 the checklist of step 19 and the session notes 59 to 65; on 2026-11-24 the checklist of step 20 and the session notes 66 to 70.; on 2026-11-25 the checklist of step 22 and the session notes 76 to 82; on 2026-11-26 the checklist of step 23 and the notes from session 83 to step 23.8; on 2026-11-27 the checklists of steps 24, 25 and 26 and the notes of 2026-11-26 (step 23.9, step 24, the field configuration change). Nothing here is still open; open items live in progress.md ("Review notes", "Current position").
 
 ## Checklist of the finished steps
 
@@ -307,7 +307,7 @@ Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the c
 - [x] 23.8 Triggers and score display
 - [x] 23.9 Docs, full suites, demo check, self-review, archive
 
-### Step 24: Quick actions from the library (context menu; built beside step 23, merged into main)
+### Step 24: Quick actions from the library (context menu; opus, high, one session; built beside step 23, merged into main)
 - [x] 24.1 Utils (`quick-actions`, the shared `progressMiss`)
 - [x] 24.2 Service
 - [x] 24.3 Update progress dialog
@@ -315,7 +315,7 @@ Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the c
 - [x] 24.5 Library page (menu, actions, Undo, focus)
 - [x] 24.6 Docs, full suites
 
-### Step 25: Actor picture tasks (approved by the user 2026-11-26, built)
+### Step 27: Actor picture tasks (built as "step 25" on its branch; approved by the user 2026-11-26)
 - [x] 25.1 Data and answers (V13, `picture-unknown`, export version 8)
 - [x] 25.2 Task list (`GET /api/people/picture-tasks`, leak tests)
 - [x] 25.3 Service (frontend)
@@ -323,9 +323,25 @@ Moved out of [progress.md](../progress.md) on 2026-11-21 to keep it short: the c
 - [x] 25.5 Badge, summary, full-build marks
 - [x] 25.6 Demo seed, docs, full suites (the optional demo check not run)
 
+### Step 25: Genres page (plan.md Feature 16; built on claude/genres-page-design-9c0418, merged into main 2026-11-27)
+- [x] 25.1 Backend `GET /api/genres/browse`, its tests and the leak test cases
+- [x] 25.2 Frontend model, service, URL state, the label options' `genre` kind
+- [x] 25.3 The page, its cards, the full-build menu and the route
+- [x] 25.4 The user's review on screen: eye before the name, Only hidden chip, count placement, card fit, top-bar link; the library's Only hidden as a toggle button
+- [x] 25.5 Docs (plan.md Feature 16, architecture.md, the draft archived)
+
+### Step 26: Entry page as hero and tabs (plan.md Feature 18; opus, high, one subagent per sub-task; branch claude/entry-hero-tabs-17d23d)
+- [x] 26.1 Hero component
+- [x] 26.2 Tabs and the page's tab selection
+- [x] 26.3 Tag adder with fuzzy search and remove
+- [x] 26.4 Edit sheet
+- [x] 26.5 Docs, full suites, build check, the demo check in the browser
+
 ## Notes (newest first)
 
-### Steps 23.9 and 24: step 23 finish and library quick actions (newest first)
+### 2026-11-26: step 23.9, step 24 and the field configuration change (newest first)
+
+- **2026-11-26 (change outside the steps: tasks follow the field configuration, not the schema version; user-approved plan):** `needsInput` moved from the `field_definition` table into `@EntryField` (default false; hand-registered fields set it in `FieldMetadataService.handRegistered`, all false), with the same values the migrations had inserted. `V12__drop_field_definition.sql` drops the table and the foreign key `entry_unknown_field_field_key_fkey` (marker keys are checked in code, `FieldStateService`); the `FieldDefinition` entity, `FieldDefinitionRepository`, the rows-vs-code startup check and `FieldMetadataStartupTest` are gone; `FieldMetadataService` only rejects invalid annotations and duplicate keys. Changing `needsInput` in code needs no migration: tasks are computed, so existing empty entries get their task on the next start (`NeedsInputConfigurationTest`). **Deviation:** the plan named the migration V11, but `V11__ranking.sql` exists, so it is V12. V1, V3, V6 to V11 untouched. SchemaTest's `unknownMarkerNeedsAKnownField` (it relied on the dropped FK) was removed. plan.md Feature 1 / data model and architecture.md's field checklist describe the app as it is. Tests: backend `./mvnw test` 729 run, 0 failures, 0 errors, 6 skipped (demo-profile classes also green with `-Pdemo`); frontend `npm test -- --watch=false`: normal 996 passed / 61 skipped, full 1021 / 36, demo 1008 / 49, build checks passed. Not done: the manual check on a throwaway run.
 
 - **2026-11-26 (step 23.9, finish: docs, full suites, demo check, self-review, archive):** **Docs:** plan.md Feature 14 rewritten to describe the app as built (the "As built (step 23.x)" layers folded into Decisions, Closest readings, Data model, Picking and updating, Endpoints, Where rounds are asked for, a new "The overlay", Display, Export / import / demo; "Not in this step" → "Not built"); the Feature 3 leak-checklist line for the ranking merged into one; Build order step 23, Key files *(step 23)*, a Verification line for the ranking tests. architecture.md: "Entry ranking (step 23)" no longer says "built so far" or names sub-tasks, links to the new plan sections; `RoundSpecs` in the package tree and "Specifications compose", the step-23 model records listed. commands.md / README already name `APP_RANKING_TOKEN_SECRET`. **Full suites:** backend `./mvnw -q test -Pdemo`: 777 tests, 0 failures, 0 errors, 10 skipped; frontend `npm test -- --watch=false`: architecture check (248 files), normal 996 passed / 61 skipped, full 1021 / 36, demo 1008 / 49, both build checks and the `--demo` build check passed; initial bundle 457.0 kB (normal and full), 541.3 kB for the demo builds (over the 500 kB budget, accepted). **Demo check** (`docker compose --profile demo up -d --build db-demo app-demo`, 127.0.0.1:8081; afterwards `rm -sf app-demo db-demo`, `docker compose ps` showed `pmdb-app` / `pmdb-db` unchanged, `pmdb-pgdata` untouched): by API, 300 normal-mode picks (every third with a hidden entry as `include`) never had a hidden entry, full mode's did; a full session's token in a normal session and garbage got byte-identical 400s; a tied round (1, 2, 2, 4, 5) stored, its second submit the same 400; the normal search sorted by `score` had the 45 scored entries first in order, then the rest, no `rankRating` / `rankRd` / `rankRounds` / `hidden` / `rating` property, no hidden entry; every visible ranked score differed between the modes (residual risk 8 / the per-mode pool); normal export (version 7) 35 rounds naming only exported entries, full 59; import preview with a bad round entry → 400 `rounds[2].places[0].entry`; importing the full export gave 118 rounds and every copy the original's score (difference < 1e-14). In the browser: the login rounds after a login ("1 of 3", Later, the status read before each round), none after a reload; click in order plus the "=" tie stored as 1, 2, 2, 4, 5 (checked in the demo database); the ⋯ menu's "Rank entries" ("Rounds this session: 0", no Later, Escape closes); the "Score (best first)" sort with the badges and the hover popover ("Score 9.6", "Certainty 62 % (fairly settled)", "Likely between 9.1 and 9.8"); a first viewing on the entry page (status read first, one round with the entry, a drag onto an empty place and a drag onto a taken place for a tie, then the entry reloaded with its score); a movie added by hand as Watched (status read before the create, one round including it); keyboard Enter placing the focused entry; Escape sending nothing. Not reachable with the demo seed: the 6-round case and "Rank entries" disabled (see Review notes, step 23). **Self-review** of `9c37fbc..HEAD` (backend, frontend, docs) against Feature 3, Feature 14 and spec section 17: no hidden-mode leak found (every ranking read goes through `findEligibleForRanking(ctx)` / `findWholeRoundsOfLiveEntries(ctx)` / `updateRanking(ctx, …)`, every refusal the same 400, no mode in the token, no `rank_*` value in any DTO); `ArchitectureTest` green; secrets: the TMDB token from `backend/.env` is in no tracked or untracked file and nowhere in the history; `.env.example` is committed with an empty `APP_RANKING_TOKEN_SECRET`. No code change needed; four observations in Review notes (step 23). **Archive:** step 23's description → archive/build-steps-done.md (links fixed), its checklist and the notes from Session 83 to 23.8 → archive/progress-archive.md. No prompt or review file to archive (ranking-spec.md stays: plan.md Feature 14 refers to it). **Left alone:** the user's uncommitted changes (`.env.example`, `docs/future-features.md`, `docs/prompts/`) are not part of this commit; the working-tree `.env.example` has `APP_RANKING_TOKEN_SECRET==` (a stray `=`), the committed one is empty.
 

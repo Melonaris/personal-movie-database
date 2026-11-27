@@ -12,76 +12,117 @@ dd {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-// Two columns from 900 px (the facts 2 parts, the people and the viewing 3 parts), one column below. The actions and
-// the errors span both.
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+// The tab panels (step 26): on the page's background, under the tab row.
+.panel {
+  padding: 20px 8px 0;
+
+  &:focus-visible {
+    outline: none;
+    border-radius: var(--pmdb-radius-dense);
+    box-shadow: var(--pmdb-focus-ring);
+  }
 }
-.about,
-.activity {
+// Overview: the facts as two columns (label, value), then the label rows.
+// One grid for facts and label rows (subgrid), so the studio, network and tag chips start in the facts' value column.
+.overview {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
+  max-width: 720px;
+  box-sizing: content-box;
+}
+.overview .fields,
+.overview .labels,
+.overview .label-group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.overview .fields {
+  margin: 0 0 8px;
+}
+.overview .label-group {
+  align-items: center;
+}
+.overview .label-group > :not(.label-title) {
+  grid-column: 2;
   min-width: 0;
 }
-// The poster and, right under it, the trailer button, centred on the picture (the block is as wide as the picture).
-.poster-block {
+.overview .label-group > .label-title {
+  grid-column: 1;
+  color: var(--pmdb-text-muted);
+}
+
+// The edit sheet (step 26): the title and the close button on top, the form below, scrolling within the full-height
+// dialog (styles.scss `.edit-sheet` places and sizes it).
+.sheet-head {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  width: 200px;
-  margin-bottom: 16px;
-
-  @media (max-width: 599px) {
-    width: 140px;
-  }
+  justify-content: space-between;
+  padding-right: 8px;
 }
-@media (min-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 32px;
-  }
+.sheet-title {
+  overflow-wrap: anywhere;
 }
-
-// The edit form as a page block (the form itself has no width cap, review R80).
+.sheet-content {
+  flex: 1 1 auto;
+  max-height: none;
+}
 app-entry-form {
   display: block;
-  max-width: 720px;
 }
 .needs-input {
   color: var(--mat-sys-tertiary);
   font-style: italic;
 }
+.label-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .label-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
 }
-.page-error {
-  color: var(--mat-sys-error);
-}
-// The title with Edit in line behind it and the ellipsis menu (Refresh from TMDB, Move to trash) after that.
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
+// Step 26: the small round × on a tag chip (a small target, not a full button: it sits inside the chip).
+.tag-remove {
+  display: inline-flex;
   align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 16px;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 -6px 0 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+  vertical-align: middle;
+  transition:
+    background-color var(--pmdb-motion-fast) ease,
+    color var(--pmdb-motion-fast) ease;
 
-  h2 {
-    margin: 0;
+  mat-icon {
+    width: 12px;
+    height: 12px;
+    font-size: 12px;
+  }
+  &:hover {
+    background: var(--pmdb-menu-hover);
+    color: var(--pmdb-menu-hover-text);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
   }
 }
-// the ranking score beside the title (step 23.8)
-.score-badge {
-  flex: none;
-}
-.title-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.page-error {
+  color: var(--mat-sys-error);
 }
 // The add flow created the series but could not start its watchthrough (decision U7): a note over the panel.
 .start-note {

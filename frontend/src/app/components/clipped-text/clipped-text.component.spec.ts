@@ -137,3 +137,55 @@ describe('ClippedTextComponent highlight (step 22)', () => {
     expect(el.textContent).toBe('Val Kilmer');
   });
 });
+
+@Component({
+  imports: [ClippedTextComponent],
+  template: `<app-clipped-text [text]="text()" [lines]="lines()" (cut)="cuts.push($event)" />`,
+})
+class LinesHost {
+  readonly text = signal('A long overview');
+  readonly lines = signal(3);
+  readonly cuts: boolean[] = [];
+}
+
+describe('ClippedTextComponent lines (step 26)', () => {
+  /** jsdom has no layout: the text is one line (20 px) per ten characters, its box `box.height` pixels high. */
+  const box = { height: 60 };
+  beforeEach(() => {
+    box.height = 60;
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'APP-CLIPPED-TEXT' ? Math.ceil((this.textContent?.length ?? 0) / 10) * 20 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'APP-CLIPPED-TEXT' ? box.height : 0;
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  async function create(text: string, lines: number) {
+    const fixture = TestBed.createComponent(LinesHost);
+    fixture.componentInstance.text.set(text);
+    fixture.componentInstance.lines.set(lines);
+    await fixture.whenStable();
+    return fixture;
+  }
+  const el = (fixture: ComponentFixture<LinesHost>) => fixture.nativeElement.querySelector('app-clipped-text') as HTMLElement;
+
+  it('clamps to the lines and is cut only when the text is higher than its box', async () => {
+    const short = await create('Three short lines of text.', 3); // 3 lines of 3
+    expect(el(short).classList).toContain('clamped');
+    expect(el(short).style.getPropertyValue('--clip-lines')).toBe('3');
+    expect(short.componentInstance.cuts).toEqual([]);
+    const long = await create('x'.repeat(70), 3); // 7 lines of 3
+    expect(long.componentInstance.cuts).toEqual([true]);
+  });
+
+  it('with 0 lines shows the whole text, wrapped, and is no longer cut', async () => {
+    const fixture = await create('x'.repeat(70), 3);
+    fixture.componentInstance.lines.set(0);
+    await fixture.whenStable();
+    expect(el(fixture).classList).toContain('lines');
+    expect(el(fixture).classList).not.toContain('clamped');
+    expect(fixture.componentInstance.cuts).toEqual([true, false]);
+  });
+});

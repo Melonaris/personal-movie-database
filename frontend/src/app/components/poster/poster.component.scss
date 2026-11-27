@@ -43,16 +43,18 @@
   --initials-size: 36px;
 }
 
+// The entry page's hero (step 26, plan.md → Feature 18): 160 px wide, 110 px on a phone.
 :host([data-size='page']) {
-  width: 200px;
-  height: 300px;
+  width: 160px;
+  height: 240px;
   border-radius: 12px;
-  --initials-size: 48px;
+  --initials-size: 40px;
 
   @media (max-width: 599px) {
-    width: 140px;
-    height: 210px;
-    --initials-size: 34px;
+    width: 110px;
+    height: 165px;
+    border-radius: 10px;
+    --initials-size: 28px;
   }
 }
 

@@ -8,6 +8,20 @@
   text-overflow: ellipsis;
 }
 
+// Several lines (step 26: the entry page's overview): wrapped, line breaks kept; cut after `--clip-lines` lines with
+// "…" (`.clamped`), or shown whole.
+:host(.lines) {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+:host(.clamped) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--clip-lines);
+  line-clamp: var(--clip-lines);
+}
+
 // The search highlight (step 22: the Actors page's names): the matching part, amber on a faint amber fill.
 mark {
   border-radius: 2px;

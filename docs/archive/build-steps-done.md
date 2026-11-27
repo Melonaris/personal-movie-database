@@ -1,6 +1,6 @@
 # Finished build steps (archive)
 
-Moved out of [build-steps.md](../build-steps.md) on 2026-11-21: the step descriptions of steps 1 to 10, 3R and 12, all done (steps 13 to 17 added on 2026-11-22, steps 18 and 19 on 2026-11-23, later steps when they finished, step 23 on 2026-11-26). Their checklists and session notes are in [progress-archive.md](progress-archive.md). Read only when the history of a step matters.
+Moved out of [build-steps.md](../build-steps.md) on 2026-11-21: the step descriptions of steps 1 to 10, 3R and 12, all done (steps 13 to 17 added on 2026-11-22, steps 18 and 19 on 2026-11-23, later steps when they finished, step 23 on 2026-11-26, steps 24 and 26 on 2026-11-27). Their checklists and session notes are in [progress-archive.md](progress-archive.md). Read only when the history of a step matters.
 
 ## Step 1: Scaffold
 **Model:** sonnet · **Effort:** medium · **Plan sections:** Stack & repo layout, Configuration & secrets
@@ -460,6 +460,16 @@ Mainly frontend; the backend change is 18.2. Every feature and behaviour stays u
 
 **Done when:** normal mode lists and counts only what it can see (leak test), the full build hides and shows a genre in place, both frontend builds and the demo build pass their suites and build checks, and the backend suite is green.
 
+## Step 26: Entry page as hero and tabs
+**Model:** opus, high · **Source:** [plan.md → Feature 18](../plan.md#feature-18-entry-page-as-hero-and-tabs-step-26). Frontend only: no backend change and no new endpoint. Built on branch `claude/entry-hero-tabs-17d23d` beside other work; never pushed.
+
+- **26.1 Hero:** `components/entry-hero/` (poster, title and badges, meta line, genre chips, clamped overview, action bar with the primary action following the state, the more menu; the full-build `entry-options` slot becomes a menu item) with specs.
+- **26.2 Tabs:** the tab strip (accessible, arrow keys, the approved look) and the page's tab selection (defaults, `?tab=` with `replaceUrl`, the Cast count, the needs-input dot); Overview, Cast and Watching panels; `detail.page.spec.ts` selectors updated.
+- **26.3 Tags:** the "+ Tag" adder with the fuzzy dropdown and the × to remove, with specs (fuzzy matching, add, remove, hidden-mode rules).
+- **26.4 Edit sheet:** `entry-form` as a side sheet (desktop) / full-screen dialog (phone).
+- **26.5 Finish:** docs (plan.md, architecture.md component list, progress.md, archive per CLAUDE.md), full frontend suites and the build check.
+
+**Done when:** every item of plan.md Feature 18 works, the old two-column layout is gone, and `npm test -- --watch=false` (both spec variants, both builds, build check) is green.
 ## Step 27: Actor picture tasks (built as "step 25" on its branch)
 **Model:** opus, high · **Source:** [plan.md → Feature 19](../plan.md#feature-19-actor-picture-tasks-step-27). **Status: approved by the user 2026-11-26, built (25.1 to 25.6 done).** Backend and frontend; migration V12, export file version 8.
 

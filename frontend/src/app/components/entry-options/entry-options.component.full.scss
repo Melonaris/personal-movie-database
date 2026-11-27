@@ -2,3 +2,39 @@
   display: block;
   margin: 16px 0;
 }
+
+// Step 26: an item of the entry page's more menu, a checkbox drawn inside the hero's `mat-menu-item` (the item itself
+// has `role="menuitemcheckbox"`); the look of the Actors page's menu item (`person-menu-options`).
+:host(.menu-item) {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--pmdb-border-input);
+  border-radius: 3px;
+  box-sizing: border-box;
+
+  &.on {
+    border-color: var(--pmdb-amber);
+    background: var(--pmdb-amber);
+    color: var(--pmdb-on-amber);
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (forced-colors: active) {
+  .box.on {
+    background: Highlight;
+  }
+}

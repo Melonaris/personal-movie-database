@@ -19,15 +19,24 @@ import { DetailPage } from './detail.page';
 describe('DetailPage', () => {
   let fixture: ComponentFixture<DetailPage>;
   let http: HttpTestingController;
+  /** The page's query parameters (`?tab=`, step 26). */
+  let query: Record<string, string>;
 
   beforeEach(() => {
+    query = {};
+    const snapshot = {
+      paramMap: convertToParamMap({ id: 'e1' }),
+      get queryParamMap() {
+        return convertToParamMap(query);
+      },
+    };
     TestBed.configureTestingModule({
       imports: [DetailPage],
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'e1' }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -52,7 +61,8 @@ describe('DetailPage', () => {
   ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
-    http.expectOne('/api/fields').flush(fields);
+    // the field list is loaded once per test (the service keeps it, so a second render asks for it no more)
+    http.match('/api/fields').forEach((r) => r.flush(fields));
     const req = http.expectOne('/api/entries/e1');
     if (entry) {
       req.flush(entry);
@@ -70,7 +80,13 @@ describe('DetailPage', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  /** Opens the ellipsis menu beside the title; its items live in the overlay, not in the page. */
+  /** Picks a tab (step 26) like a click on it. */
+  async function showTab(id: 'overview' | 'cast' | 'watching'): Promise<void> {
+    (el().querySelector(`[role=tab][data-tab=${id}]`) as HTMLButtonElement).click();
+    await fixture.whenStable();
+  }
+
+  /** Opens the hero's more menu; its items live in the overlay, not in the page. */
   async function openMenu(): Promise<void> {
     (el().querySelector('button.more-actions') as HTMLButtonElement).click();
     await fixture.whenStable();
@@ -79,6 +95,7 @@ describe('DetailPage', () => {
 
   it('shows formatted fields, "needs input" for open tasks, and tags', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    await showTab('overview');
     expect(el().querySelector('h2')?.textContent).toContain('Heat');
     expect(el().querySelector('[data-field=runtimeMinutes]')?.textContent).toBe('2 h 50 min');
     expect(el().querySelector('[data-field=originalTitle]')?.textContent).toBe('unknown');
@@ -106,6 +123,7 @@ describe('DetailPage', () => {
       directors: ['Lana Wachowski', 'Lilly Wachowski'],
       fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: 'KNOWN' },
     });
+    await showTab('overview');
     expect(el().querySelector('[data-field=director]')?.textContent).toBe('Lana Wachowski, Lilly Wachowski');
     expect(el().querySelector('[data-field=creator]')).toBeNull();
   });
@@ -115,6 +133,7 @@ describe('DetailPage', () => {
       ...normalEntry('e1', 'Heat'),
       fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: 'MISSING' },
     });
+    await showTab('overview');
     expect(el().querySelector('[data-field=director]')?.textContent).toBe('–');
   });
 
@@ -129,6 +148,7 @@ describe('DetailPage', () => {
       ],
       networks: [{ id: 'n1', name: 'AMC' }],
     });
+    await showTab('overview');
     const link = (name: string) => el().querySelector(`[data-label="${name}"] a.browse`) as HTMLAnchorElement;
     const adv = (a: HTMLAnchorElement) => JSON.parse(new URL(a.href).searchParams.get('adv') ?? 'null');
     expect(new URL(link('Sony Pictures Television').href).pathname).toBe('/');
@@ -136,8 +156,8 @@ describe('DetailPage', () => {
     expect(adv(link('A & B Films'))).toEqual({ field: 'studio', cmp: 'IN', value: ['A & B Films'] });
     expect(adv(link('AMC'))).toEqual({ field: 'network', cmp: 'IN', value: ['AMC'] });
     const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
-    expect(titles).toEqual(['Genres', 'Studio', 'Network', 'Tags']);
-    // genres and tags link to the library filtered by them
+    expect(titles).toEqual(['Studio', 'Network', 'Tags']);
+    // genres (in the hero, step 26) and tags link to the library filtered by them
     expect(adv(link('thriller'))).toEqual({ field: 'genre', cmp: 'IN', value: ['thriller'] });
     expect(adv(link('crime'))).toEqual({ field: 'tag', cmp: 'IN', value: ['crime'] });
     expect(new URL(link('crime').href).pathname).toBe('/');
@@ -145,6 +165,7 @@ describe('DetailPage', () => {
 
   it('step 21: a movie has no Network group, and an empty studio list shows no group', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), networks: [{ id: 'n1', name: 'Odd' }] });
+    await showTab('overview');
     const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
     expect(titles).toEqual(['Tags']);
   });
@@ -156,7 +177,7 @@ describe('DetailPage', () => {
 
   it('shows the poster as the picture on the page, not as a row of its path', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), posterPath: '/abc.jpg' });
-    const poster = el().querySelector('.about app-poster') as HTMLElement;
+    const poster = el().querySelector('app-entry-hero app-poster') as HTMLElement;
     expect(poster.dataset['size']).toBe('page');
     expect(poster.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w342/abc.jpg');
     expect(el().querySelector('[data-field=posterPath]')).toBeNull();
@@ -164,34 +185,115 @@ describe('DetailPage', () => {
 
   it('shows the placeholder with the initials when there is no poster', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    const poster = el().querySelector('.about app-poster') as HTMLElement;
+    const poster = el().querySelector('app-entry-hero app-poster') as HTMLElement;
     expect(poster.querySelector('img')).toBeNull();
     expect(poster.textContent).toContain('H');
   });
 
-  it('Edit sits in line with the title; Refresh and Move to trash are behind the ellipsis menu', async () => {
+  it('step 26: the hero heads the page, with the more menu', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
-    const row = el().querySelector('.title-row') as HTMLElement;
-    expect(row.querySelector('h2')?.textContent).toContain('Heat');
-    expect(row.querySelector('button.edit')).not.toBeNull();
-    expect(row.querySelector('button.more-actions')?.getAttribute('aria-label')).toBe('More actions');
+    const hero = el().querySelector('app-entry-hero') as HTMLElement;
+    expect(hero.querySelector('h2')?.textContent).toContain('Heat');
+    expect(hero.querySelector('button.more-actions')?.getAttribute('aria-label')).toBe('More actions');
     // nothing of the menu is in the page until it is opened
     expect(el().querySelector('a.refresh')).toBeNull();
-    expect(el().querySelector('button.delete')).toBeNull();
     await openMenu();
     expect(menuItem('a.refresh')).not.toBeNull();
     expect(menuItem('button.delete')).not.toBeNull();
   });
 
-  it('the Trailer button sits right under the poster, in the same block', async () => {
-    await render([...NORMAL_FIELDS, TRAILER], {
-      ...normalEntry('e1', 'Heat'),
-      trailer: 'dQw4w9WgXcQ',
-      fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
+  describe('edit sheet (step 26)', () => {
+    const sheet = () => document.querySelector('.cdk-overlay-pane.edit-sheet') as HTMLElement | null;
+    const opened = () => vi.waitFor(() => expect(sheet()?.querySelector('app-entry-form') ?? null).not.toBeNull());
+    const closed = () => vi.waitFor(() => expect(sheet()).toBeNull());
+    const editButton = () => el().querySelector('app-entry-hero button.edit') as HTMLButtonElement;
+
+    /** Clicks Edit (focused first, as a real click would) and waits for the sheet. */
+    async function openSheet(): Promise<void> {
+      editButton().focus();
+      editButton().click();
+      await fixture.whenStable();
+      await opened();
+    }
+
+    it('Edit opens the form in a dialog at the right edge, named by its title; the page stays behind it', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      const dialog = sheet()!.querySelector('[role=dialog]') as HTMLElement;
+      const title = sheet()!.querySelector('h2.sheet-title') as HTMLElement;
+      expect(title.textContent).toContain('Edit Heat');
+      expect(dialog.getAttribute('aria-labelledby')).toBe(title.id);
+      // the sheet's place and size: right edge, full height, about 520 px (full screen on a phone: styles.scss)
+      expect(sheet()!.style.width).toBe('520px');
+      expect(sheet()!.style.height).toBe('100dvh');
+      expect(sheet()!.style.marginRight).toBe('0px');
+      // the page with its hero and tabs is still there
+      expect(el().querySelector('app-entry-hero')).not.toBeNull();
+      expect(el().querySelector('[role=tablist]')).not.toBeNull();
+      expect(el().querySelector('app-entry-form')).toBeNull();
     });
-    const block = el().querySelector('.about .poster-block') as HTMLElement;
-    expect(block.children[0].tagName.toLowerCase()).toBe('app-poster');
-    expect(block.children[1].classList).toContain('trailer');
+
+    it('Cancel closes it without saving; the focus goes back to Edit', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button.cancel') as HTMLButtonElement).click();
+      await closed();
+      await vi.waitFor(() => expect(document.activeElement).toBe(editButton()));
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('the close button closes it too, and it opens again', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button.sheet-close') as HTMLButtonElement).click();
+      await closed();
+      await openSheet();
+      expect(document.querySelectorAll('.cdk-overlay-pane.edit-sheet').length).toBe(1);
+    });
+
+    it('saving closes it and the page behind it shows the saved entry; the focus goes back to Edit', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button[type=submit]') as HTMLButtonElement).click();
+      const req = http.expectOne((r) => r.method === 'PATCH' && r.url === '/api/entries/e1');
+      req.flush({ ...normalEntry('e1', 'Heat 2'), tags: [{ id: 't5', name: 'heist' }] });
+      await closed();
+      await fixture.whenStable();
+      expect(el().querySelector('app-entry-hero h2')?.textContent).toContain('Heat 2');
+      await showTab('overview');
+      expect(el().querySelector('[data-label=heist]')).not.toBeNull();
+      await vi.waitFor(() => expect(document.activeElement).toBe(editButton()));
+    });
+
+    it('a rejected save keeps it open with the error in the form, not under the page', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      (sheet()!.querySelector('button[type=submit]') as HTMLButtonElement).click();
+      http
+        .expectOne((r) => r.method === 'PATCH' && r.url === '/api/entries/e1')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(sheet()?.querySelector('.form-error.general')?.textContent).toContain('failed'));
+      expect(el().querySelector('.page-error')).toBeNull();
+      expect(sheet()!.querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(false);
+    });
+  });
+
+  it('step 26: a fact the hero shows has no row; one it cannot show (needs input) keeps its row', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    await showTab('overview');
+    expect(el().querySelector('dd[data-field=runtimeMinutes]')).toBeNull();
+    expect(el().querySelector('app-entry-hero [data-field=runtimeMinutes]')?.textContent).toBe('2 h 50 min');
+    expect(el().querySelector('dd[data-field=status]')).toBeNull();
+    expect(el().querySelector('dd[data-field=description]')?.classList).toContain('needs-input');
+    expect(el().querySelector('dd[data-field=releaseDate]')).not.toBeNull();
+  });
+
+  it("step 26: the hero's primary action focuses the watch form", async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    (el().querySelector('app-entry-hero button.primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el().querySelector('.log-date'));
   });
 
   it('links entries with a TMDB id to the comparison screen', async () => {
@@ -211,26 +313,34 @@ describe('DetailPage', () => {
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().querySelector('.hidden-icon')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
-    fixture.componentInstance.editing.set(true);
-    await fixture.whenStable();
-    expect(el().querySelector('.hide-toggle')).toBeNull();
+    await openMenu();
+    expect(menuItem('.menu-option')).toBeNull();
+    fixture.componentInstance.openEdit();
+    await vi.waitFor(() => expect(document.querySelector('.edit-sheet app-entry-form')).not.toBeNull());
+    expect(document.querySelector('.edit-sheet .hide-toggle')).toBeNull();
   });
 
   it.runIf(!FULL_BUILD)('the normal build renders no hide toggle and no icon, even for full-mode data', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().querySelector('.hidden-icon')).toBeNull();
+    await openMenu();
+    expect(menuItem('.menu-option')).toBeNull();
   });
 
-  it.runIf(FULL_BUILD)('full mode shows the toggle, the icon on hidden entries and hidden tags', async () => {
+  it.runIf(FULL_BUILD)('full mode: the Hidden item of the more menu, the icon on hidden entries and hidden tags', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
+    await showTab('overview');
     expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=secret] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=crime] .hidden-icon')).toBeNull();
-    // the hidden field is the toggle, not one of the rows
+    // the hidden field is the menu item (step 26), not one of the rows nor a toggle on the page
     expect(el().querySelector('[data-field=hidden]')).toBeNull();
-    const toggle = el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
-    toggle.click();
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+    await openMenu();
+    const item = menuItem('.menu-option') as HTMLButtonElement;
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    item.click();
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ hidden: false });
@@ -247,6 +357,7 @@ describe('DetailPage', () => {
       studios: [secret, { id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
       networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
     });
+    await showTab('overview');
     expect(el().querySelector('[data-label="Velvet Room"] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label="Midnight"] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=Sony] .hidden-icon')).toBeNull();
@@ -259,6 +370,7 @@ describe('DetailPage', () => {
       studios: [{ id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
       networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
     });
+    await showTab('overview');
     const slots = [...el().querySelectorAll('app-label-options')];
     expect(slots.length).toBe(2);
     expect(slots.every((s) => s.innerHTML.trim() === '')).toBe(true);
@@ -273,6 +385,7 @@ describe('DetailPage', () => {
       networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
     };
     await render(FULL_FIELDS, entry);
+    await showTab('overview');
     const toggle = (name: string) =>
       el().querySelector(`[data-label="${name}"] + app-label-options [role=switch]`) as HTMLButtonElement;
     expect(toggle('Sony').getAttribute('aria-label')).toBe('Hidden: Sony');
@@ -306,6 +419,7 @@ describe('DetailPage', () => {
     const sony = { id: 's1', name: 'Sony', hidden: false } as { id: string; name: string };
     const entry: Entry = { ...fullEntry('e1', 'Secret', false), studios: [sony] };
     await render(FULL_FIELDS, entry);
+    await showTab('overview');
     const toggle = () => el().querySelector('[data-label=Sony] + app-label-options [role=switch]') as HTMLButtonElement;
     toggle().click();
     await fixture.whenStable();
@@ -317,27 +431,28 @@ describe('DetailPage', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('false');
   });
 
-  it.runIf(FULL_BUILD)('a failing hide toggle shows an error and springs back to the old value', async () => {
+  it.runIf(FULL_BUILD)('a failing Hidden item shows an error and springs back to the old value', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
-    const toggle = () => el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
-    toggle().click();
+    await openMenu();
+    menuItem('.menu-option')!.click();
     await fixture.whenStable();
-    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    // shown right away
+    expect(el().querySelector('h2 .hidden-icon')).toBeNull();
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.body).toEqual({ hidden: false });
     req.flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(el().querySelector('.page-error')?.textContent).toContain('failed');
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
+    await openMenu();
+    expect(menuItem('.menu-option')?.getAttribute('aria-checked')).toBe('true');
   });
 
   it.runIf(FULL_BUILD)('the edit form starts its toggle from the entry', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
-    fixture.componentInstance.editing.set(true);
-    await fixture.whenStable();
-    const form = el().querySelector('app-entry-form') as HTMLElement;
+    fixture.componentInstance.openEdit();
+    await vi.waitFor(() => expect(document.querySelector('.edit-sheet app-entry-form')).not.toBeNull());
+    const form = document.querySelector('.edit-sheet app-entry-form') as HTMLElement;
     expect(form.querySelector('.hide-toggle [role=switch]')?.getAttribute('aria-checked')).toBe('true');
   });
 
@@ -559,6 +674,7 @@ describe('DetailPage', () => {
 
     it('lists the roles with picture stand-in, character and voice mark', async () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Dr. Strangelove'), tmdbId: 935 }, { cast: roles });
+    await showTab('cast');
       expect(el().querySelectorAll('[data-section=cast] [data-role]').length).toBe(2);
       expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Mandrake');
       expect(el().querySelector('[data-role=r2] .voice-mark')).not.toBeNull();
@@ -568,11 +684,13 @@ describe('DetailPage', () => {
 
     it('says how to add actors when there are none', async () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    await showTab('cast');
       expect(el().querySelector('[data-section=cast]')?.textContent).toContain('Add them from TMDB on the comparison screen');
     });
 
     it('saves a role edit and loads the cast again', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+    await showTab('cast');
       (el().querySelector('[data-role=r1] button.edit') as HTMLButtonElement).click();
       fixture.detectChanges();
       const input = el().querySelector('[data-role=r1] .role-edit input') as HTMLInputElement;
@@ -590,6 +708,7 @@ describe('DetailPage', () => {
 
     it('removes a role only after asking', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+    await showTab('cast');
       const page = fixture.componentInstance;
       page.confirm = () => false;
       (el().querySelector('[data-role=r1] button.remove') as HTMLButtonElement).click();
@@ -606,6 +725,7 @@ describe('DetailPage', () => {
 
     it('sets a picture through the stand-in and shows the server error under it', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: [roles[0]] });
+    await showTab('cast');
       (el().querySelector('[data-role=r1] button.stand-in') as HTMLButtonElement).click();
       fixture.detectChanges();
       const input = el().querySelector('[data-role=r1] .editor input') as HTMLInputElement;
@@ -625,6 +745,7 @@ describe('DetailPage', () => {
 
     it('adds an actor by hand and loads the cast again (D4)', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Home video'));
+    await showTab('cast');
       fixture.componentInstance.addRole({ person: { name: 'Aunt Mary' }, character: null, voice: false });
       const post = http.expectOne('/api/entries/e1/cast');
       expect(post.request.method).toBe('POST');
@@ -641,6 +762,7 @@ describe('DetailPage', () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Dr. Strangelove'), tmdbId: 935 }, {
         cast: [...roles, { id: 'r3', person: sellers, voice: false }],
       });
+    await showTab('cast');
       const messages: string[] = [];
       fixture.componentInstance.alert = (m) => messages.push(m);
       const add = fixture.debugElement.query(By.directive(CastAddComponent)).componentInstance as CastAddComponent;
@@ -670,6 +792,7 @@ describe('DetailPage', () => {
       await render(FULL_FIELDS, fullEntry('e1', 'Heat', false), {
         cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
       });
+    await showTab('cast');
       const toggle = el().querySelector('[data-role=r1] .hide-actor button') as HTMLButtonElement;
       expect(toggle).not.toBeNull();
       toggle.click();
@@ -685,6 +808,7 @@ describe('DetailPage', () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
         cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
       });
+    await showTab('cast');
       expect(el().querySelector('app-person-options')?.innerHTML.trim()).toBe('');
     });
   });
@@ -699,14 +823,14 @@ describe('DetailPage', () => {
 
     it('shows the score beside the title as a button with the details in its popover', async () => {
       await render(NORMAL_FIELDS, scored());
-      const badge = el().querySelector('.title-row app-score-badge') as HTMLElement;
+      const badge = el().querySelector('app-entry-hero app-score-badge') as HTMLElement;
       expect(badge.getAttribute('data-variant')).toBe('page');
       expect(badge.querySelector('button.score')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Score 7.4');
     });
 
     it('"Unranked" for an eligible entry without rounds, nothing without watch history', async () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), unranked: true });
-      expect(el().querySelector('.title-row app-score-badge')?.textContent?.trim()).toBe('Unranked');
+      expect(el().querySelector('app-entry-hero app-score-badge')?.textContent?.trim()).toBe('Unranked');
       fixture.componentInstance.entry.set(normalEntry('e1', 'Heat'));
       await fixture.whenStable();
       expect(el().querySelector('app-score-badge')).toBeNull();
@@ -742,6 +866,7 @@ describe('DetailPage', () => {
 
     it('an entry that already takes part reads no status and opens nothing on another viewing', async () => {
       await render(NORMAL_FIELDS, scored());
+    await showTab('watching');
       const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry');
       (el().querySelector('.log-button') as HTMLButtonElement).click();
       http.expectNone('/api/ranking/status');
@@ -770,6 +895,267 @@ describe('DetailPage', () => {
       http.expectOne('/api/entries/e1').flush(scored());
       await fixture.whenStable();
       expect(el().querySelector('app-score-badge .value')?.textContent).toBe('7.4');
+    });
+  });
+  describe('tabs (step 26)', () => {
+    const scored = (): Entry => ({ ...normalEntry('e1', 'Heat'), score: 7.4, certainty: 65, scoreRange: { low: 7, high: 8 } });
+    const series = (over: Partial<Entry>): Entry => ({ ...normalEntry('e1', 'Lost'), type: 'SERIES', ...over });
+    const selected = () => el().querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab');
+    const panel = () => el().querySelector('[role=tabpanel]') as HTMLElement;
+
+    it('three tabs, Overview, Cast and Watching; one panel, the selected tab\'s, labelled by it', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const tablist = el().querySelector('[role=tablist]') as HTMLElement;
+      expect(tablist.getAttribute('aria-label')).toBe('Entry sections');
+      expect([...el().querySelectorAll('[role=tab] .label')].map((t) => t.textContent)).toEqual([
+        'Overview',
+        'Cast',
+        'Watching',
+      ]);
+      expect(el().querySelectorAll('[role=tabpanel]').length).toBe(1);
+      const tab = el().querySelector('[data-tab=watching]') as HTMLElement;
+      expect(panel().dataset['section']).toBe('watching');
+      expect(panel().getAttribute('aria-labelledby')).toBe(tab.id);
+      expect(tab.getAttribute('aria-controls')).toBe(panel().id);
+      // no Options tab: the options are in the hero's menu
+      expect(el().querySelector('[data-tab=options]')).toBeNull();
+    });
+
+    it('opens on Watching for an entry never watched (no watch history)', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(selected()).toBe('watching');
+      await render(NORMAL_FIELDS, series({ status: 'WANT_TO_WATCH' }));
+      expect(selected()).toBe('watching');
+      expect(panel().querySelector('app-watchthrough-panel')).not.toBeNull();
+    });
+
+    it('opens on Overview for a watched entry, on Watching while a watchthrough runs', async () => {
+      await render(NORMAL_FIELDS, scored());
+      expect(selected()).toBe('overview');
+      expect(panel().querySelector('dl.fields')).not.toBeNull();
+      await render(NORMAL_FIELDS, series({ unranked: true, watchthroughStatus: 'IN_PROGRESS' }));
+      expect(selected()).toBe('watching');
+      await render(NORMAL_FIELDS, series({ unranked: true, watchthroughStatus: 'FINISHED' }));
+      expect(selected()).toBe('overview');
+    });
+
+    it('?tab= overrides the default; a value that names no tab is ignored', async () => {
+      query = { tab: 'cast' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(selected()).toBe('cast');
+      expect(panel().dataset['section']).toBe('cast');
+      query = { tab: 'options' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(selected()).toBe('watching');
+    });
+
+    it('picking a tab shows its panel and writes ?tab= in place of the history entry', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await showTab('cast');
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { tab: 'cast' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      expect(selected()).toBe('cast');
+      expect(panel().dataset['section']).toBe('cast');
+      expect(el().querySelector('app-watch-log')).toBeNull();
+    });
+
+    it('the Cast tab shows the count of roles once the cast is loaded', async () => {
+      const role = (id: string): CastRole => ({ id, person: { id: 'p' + id, name: 'Al ' + id }, voice: false });
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: [role('r1'), role('r2')] });
+      expect(el().querySelector('[data-tab=cast] .count')?.textContent).toBe('2');
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(el().querySelector('[data-tab=cast] .count')?.textContent).toBe('0');
+    });
+
+    it('a dot on the Overview tab while a fact needs input', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat')); // the description needs input
+      expect(el().querySelector('[data-tab=overview] .marker')).not.toBeNull();
+      expect(el().querySelector('[data-tab=overview]')?.textContent).toContain('(needs input)');
+      const known = { ...normalEntry('e1', 'x').fieldStates, description: 'KNOWN' as const };
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), description: 'A heist.', fieldStates: known });
+      expect(el().querySelector('[data-tab=overview] .marker')).toBeNull();
+    });
+
+    it('the tab stays when the entry loads again after a watch change', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry').mockResolvedValue(0);
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      watchRequest('/api/entries/e1/watch-events').flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: 'x' });
+      // now with watch history: its default would be Overview
+      http.expectOne('/api/entries/e1').flush({ ...normalEntry('e1', 'Heat'), unranked: true });
+      watchRequest('/api/entries/e1/watch-events').flush([]);
+      await fixture.whenStable();
+      expect(selected()).toBe('watching');
+    });
+
+    it("the hero's primary action switches to Watching and focuses the form there", async () => {
+      await render(NORMAL_FIELDS, { ...series({ unranked: true, watchthroughStatus: 'FINISHED' }) });
+      expect(selected()).toBe('overview');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const primary = el().querySelector('app-entry-hero button.primary') as HTMLButtonElement;
+      expect(primary.textContent).toContain('Start watching');
+      primary.click();
+      await fixture.whenStable();
+      expect(selected()).toBe('watching');
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'watching' } }));
+      expect(document.activeElement).toBe(el().querySelector('[data-section=watching] .season'));
+    });
+  });
+
+  describe('tags (step 26)', () => {
+    const TAGS = [
+      { id: 't1', name: 'crime' },
+      { id: 't2', name: 'Comedy' },
+      { id: 't3', name: 'comfort' },
+      { id: 't4', name: 'sitcom' },
+    ];
+    const adderInput = () => el().querySelector('app-tag-adder input[role=combobox]') as HTMLInputElement | null;
+    const offered = () =>
+      [...el().querySelectorAll('app-tag-adder [role=option] .name')].map((o) => o.textContent?.trim());
+    const chips = () => [...el().querySelectorAll('mat-chip.tag')].map((c) => c.getAttribute('data-label'));
+
+    /** Opens the adder and answers its tag list with `tags`. */
+    async function openAdder(tags: object[] = TAGS): Promise<void> {
+      (el().querySelector('app-tag-adder button.add-pill') as HTMLButtonElement).click();
+      const req = http.expectOne((r) => r.url === '/api/tags');
+      expect(req.request.params.get('q')).toBe('');
+      expect(req.request.params.get('limit')).toBe('500');
+      req.flush(tags);
+      await fixture.whenStable();
+    }
+
+    async function type(text: string): Promise<void> {
+      adderInput()!.value = text;
+      adderInput()!.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    async function enter(): Promise<void> {
+      adderInput()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await fixture.whenStable();
+    }
+
+    function tagPatch(body: unknown) {
+      const req = http.expectOne((r) => r.method === 'PATCH' && r.url === '/api/entries/e1');
+      expect(req.request.body).toEqual(body);
+      return req;
+    }
+
+    it('the tags row is always there and ends with the + Tag pill, also without tags', async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tags: [] });
+      await showTab('overview');
+      expect(el().querySelector('.label-group.tags .label-title')?.textContent).toBe('Tags');
+      expect(el().querySelector('.label-group.tags button.add-pill')?.textContent).toContain('Tag');
+      expect(chips()).toEqual([]);
+    });
+
+    it('offers the tags of /api/tags fuzzily, without those on the entry; Enter adds one and saves at once', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('com');
+      expect(offered()).toEqual(['Comedy', 'comfort', 'sitcom', 'Add new tag "com"']);
+      await type('crim');
+      expect(offered()).toEqual(['Add new tag "crim"']);
+      await type('cmdy');
+      await enter();
+      // shown right away; the whole list goes through the entry update, as names
+      expect(chips()).toEqual(['crime', 'Comedy']);
+      const saved = { ...normalEntry('e1', 'Heat'), tags: [{ id: 't2', name: 'Comedy' }, { id: 't1', name: 'crime' }] };
+      tagPatch({ tags: ['crime', 'Comedy'] }).flush(saved);
+      await fixture.whenStable();
+      expect(chips()).toEqual(['Comedy', 'crime']);
+      // the adder stays open for the next one
+      expect(adderInput()).not.toBeNull();
+      expect(el().querySelector('.page-error')).toBeNull();
+    });
+
+    it('"Add new tag" creates a tag by its name; several in a row are saved one after the other', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('rainy day');
+      expect(offered()).toEqual(['Add new tag "rainy day"']);
+      await enter();
+      await type('sitc');
+      await enter();
+      expect(chips()).toEqual(['crime', 'rainy day', 'sitcom']);
+      // the second waits for the first and carries both
+      const first = tagPatch({ tags: ['crime', 'rainy day'] });
+      http.expectNone((r) => r.method === 'PATCH');
+      first.flush({ ...normalEntry('e1', 'Heat'), tags: [{ id: 't1', name: 'crime' }, { id: 't9', name: 'rainy day' }] });
+      await fixture.whenStable();
+      // an earlier answer does not take back the later tag
+      expect(chips()).toEqual(['crime', 'rainy day', 'sitcom']);
+      tagPatch({ tags: ['crime', 'rainy day', 'sitcom'] }).flush({
+        ...normalEntry('e1', 'Heat'),
+        tags: [{ id: 't1', name: 'crime' }, { id: 't9', name: 'rainy day' }, { id: 't4', name: 'sitcom' }],
+      });
+      await fixture.whenStable();
+      expect(chips()).toEqual(['crime', 'rainy day', 'sitcom']);
+    });
+
+    it("a chip's × removes the tag and saves at once; removing the last sends an empty list as null", async () => {
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tags: [TAGS[0], TAGS[1]] });
+      await showTab('overview');
+      const remove = (name: string) => el().querySelector(`[data-label="${name}"] button.tag-remove`) as HTMLButtonElement;
+      expect(remove('crime').getAttribute('aria-label')).toBe('Remove tag crime');
+      remove('crime').click();
+      await fixture.whenStable();
+      expect(chips()).toEqual(['Comedy']);
+      tagPatch({ tags: ['Comedy'] }).flush({ ...normalEntry('e1', 'Heat'), tags: [TAGS[1]] });
+      await fixture.whenStable();
+      remove('Comedy').click();
+      tagPatch({ tags: null }).flush({ ...normalEntry('e1', 'Heat'), tags: [] });
+      await fixture.whenStable();
+      expect(chips()).toEqual([]);
+    });
+
+    it('a failing save shows the error and loads the entry again, so the chips show what is saved', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('sitc');
+      await enter();
+      expect(chips()).toEqual(['crime', 'sitcom']);
+      tagPatch({ tags: ['crime', 'sitcom'] }).flush(null, { status: 500, statusText: 'Server Error' });
+      http.expectOne((r) => r.method === 'GET' && r.url === '/api/entries/e1').flush(normalEntry('e1', 'Heat'));
+      await fixture.whenStable();
+      expect(chips()).toEqual(['crime']);
+      expect(el().querySelector('.page-error')?.textContent).toContain('failed');
+    });
+
+    it('normal mode: a name only a hidden tag has is simply a new tag; nothing tells that one exists', async () => {
+      // /api/tags answers only what the session may see: the hidden "secret" is not among them
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await showTab('overview');
+      await openAdder();
+      await type('secret');
+      expect(offered()).toEqual(['Add new tag "secret"']);
+      await enter();
+      // the backend links a visible "secret" (created if needed) and leaves hidden links as they are
+      tagPatch({ tags: ['crime', 'secret'] }).flush({
+        ...normalEntry('e1', 'Heat'),
+        tags: [{ id: 't1', name: 'crime' }, { id: 't8', name: 'secret' }],
+      });
+      await fixture.whenStable();
+      expect(chips()).toEqual(['crime', 'secret']);
+      expect(el().querySelector('.page-error')).toBeNull();
+      expect(el().querySelector('.labels')?.textContent).not.toMatch(/hidden|exists/i);
+    });
+
+    it.runIf(FULL_BUILD)('full mode: the hidden tags are part of the list it sends, and offered with their mark', async () => {
+      await render(FULL_FIELDS, fullEntry('e1', 'Secret', false));
+      await showTab('overview');
+      await openAdder([{ id: 't7', name: 'velvet', hidden: true }]);
+      expect(el().querySelector('app-tag-adder [data-name=velvet] + app-item-badge .hidden-icon')).not.toBeNull();
+      (el().querySelector('[data-label=crime] button.tag-remove') as HTMLButtonElement).click();
+      tagPatch({ tags: ['secret'] }).flush(fullEntry('e1', 'Secret', false));
+      await fixture.whenStable();
     });
   });
 });
