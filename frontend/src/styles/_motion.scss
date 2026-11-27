@@ -25,6 +25,7 @@
   --pmdb-move-step-forward: translateX(16px); // the add dialog's next step slides in from the right
   --pmdb-move-step-back: translateX(-16px); // and a step back from the left
   --pmdb-move-pop: scale(0.4); // the Quick fill check mark pops in from small
+  --pmdb-move-panel: translateY(-8px); // the library's Advanced panel drops in from above while it grows
 
   // The segmented control's options that appear and disappear (step 18.4): appearing, the width grows, then the label
   // fades and rises in (after the label delay); disappearing, the label fades out first, then the width collapses
@@ -55,6 +56,7 @@
     --pmdb-move-step-forward: none;
     --pmdb-move-step-back: none;
     --pmdb-move-pop: none;
+    --pmdb-move-panel: none;
 
     --pmdb-motion-segment-width: 0ms;
     --pmdb-motion-segment-label: 0ms;

@@ -142,3 +142,13 @@
   height: 0;
   pointer-events: none;
 }
+
+// The quick filters fade back in when the Advanced panel closes (animate.enter); instant under reduced motion.
+.filter-enter {
+  animation: filter-enter var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+@keyframes filter-enter {
+  from {
+    opacity: 0;
+  }
+}
