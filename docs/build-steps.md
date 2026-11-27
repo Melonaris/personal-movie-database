@@ -35,7 +35,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 25 | Genres page | haiku design session, one opus subagent for the build, then the user's review fixes in the same session | high |
 | 26 | Entry page as hero and tabs | opus, one subagent per sub-task | high |
 | 27 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
-| 28 | Collections (design awaiting approval) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
+| 28 | Collections (design approved, not built) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -73,7 +73,7 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
 
 ## Step 28: Collections
-**Source:** [plan.md](plan.md) → Feature 20 (status: design awaiting approval; build only after the user's go-ahead) · **Branch:** `feature/collections` · **Model:** per sub-task, below. One subagent per sub-task (or a few consecutive sub-tasks of the same model together), like step 19; the coordinator verifies after each.
+**Source:** [plan.md](plan.md) → Feature 20 (status: design approved by the user, 2026-11-27; build when the user starts step 28) · **Branch:** `feature/collections` · **Model:** per sub-task, below. One subagent per sub-task (or a few consecutive sub-tasks of the same model together), like step 19; the coordinator verifies after each.
 
 Every sub-task leaves a working build and brings the leak tests for the code it adds: a new GET gets its `SAMPLE_QUERY` entry, a new non-GET its `WRITE_ENDPOINT_TESTS` line, and the `HiddenModeLeakTest` cases of plan.md Feature 20 → "Tests" go into the sub-task that builds what they test (named below). Frontend sub-tasks keep the architecture check (`check-architecture.mjs`, run as `pretest`) and the build check (`npm run check:build`) green.
 

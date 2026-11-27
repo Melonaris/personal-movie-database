@@ -446,7 +446,7 @@ plan.md → Feature 16. `/genres` lists the genres the session's live entries ca
 
 ### Collections (step 28, planned)
 
-plan.md → Feature 20 (design awaiting approval; this section is the plan until step 28 is built). Collections hold entries and other collections (several parents, no loops), with their own `hidden` flag and a stored `top_level`; a collection exists only while it has a live member the session sees (the labels' rule).
+plan.md → Feature 20 (design approved 2026-11-27; this section is the plan until step 28 is built). Collections hold entries and other collections (several parents, no loops), with their own `hidden` flag and a stored `top_level`; a collection exists only while it has a live member the session sees (the labels' rule).
 
 **Backend:**
 - **Naming:** the UI word, routes, API and tables say plain "collection"; the entity is **`EntryCollection`** (`@Table(name = "collection")`), because `Collection` clashes with `java.util.Collection`. Everything else keeps the plain word (`CollectionService`, `CollectionController`, `CollectionRepository`, `CollectionResponse` / `FullCollectionResponse`, `CollectionAggregates`). The existing generic use of the word is renamed to `association` (`FieldMetadata.collection()`, the `collection` parameters of `EntrySpecs.hasLabel` / `namesFilmmaker` and `VisibilitySpecs.labelVisibleTo`), so "collection" means one thing in the code.
