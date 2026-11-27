@@ -35,6 +35,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'studios',
+    loadComponent: () => import('./pages/studios-networks/studios-networks.page').then((m) => m.StudiosNetworksPage),
+    title: 'Studios & Networks',
+    canActivate: [authGuard],
+  },
+  {
     path: 'genres',
     loadComponent: () => import('./pages/genres/genres.page').then((m) => m.GenresPage),
     title: 'Genres',

@@ -1,0 +1,28 @@
+@let i = item();
+<div class="company" [attr.data-id]="i.label.id" (contextmenu)="onContextMenu($event)">
+  <a
+    class="company-link"
+    [routerLink]="['/']"
+    [queryParams]="libraryParams()"
+    [attr.aria-labelledby]="ids.name + ' ' + ids.count"
+    (keydown)="onKeydown($event)"
+  >
+    <span class="title-row">
+      <app-company-mark [item]="i" />
+      <span class="name" [id]="ids.name" [title]="i.label.name">{{ i.label.name }}</span>
+    </span>
+    <span class="count" [id]="ids.count">{{ countText() }}</span>
+  </a>
+  @if (canMenu()) {
+    <button
+      type="button"
+      class="more"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="actionsLabel()"
+      (click)="openFromButton($event)"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">more_vert</mat-icon>
+    </button>
+  }
+</div>

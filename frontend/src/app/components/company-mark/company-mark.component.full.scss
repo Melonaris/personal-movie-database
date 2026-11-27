@@ -1,0 +1,19 @@
+:host {
+  display: contents;
+}
+
+// Behind the link's text (the link is its own stacking context), over the card's surface.
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--pmdb-control);
+}
+
+.mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--pmdb-text-muted);
+}

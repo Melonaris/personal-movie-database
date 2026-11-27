@@ -1,0 +1,84 @@
+<div class="page-heading">
+  <h2>Studios &amp; Networks</h2>
+  <p class="page-count" role="status" aria-live="polite">{{ countText() }}</p>
+</div>
+
+<div class="kind-row">
+  <app-segmented-control
+    class="kind-switch"
+    label="Show"
+    [options]="kindOptions"
+    [value]="state().kind"
+    (changed)="setKind($event)"
+  />
+</div>
+
+<form class="search-row" role="search" (submit)="$event.preventDefault(); searchEntered()">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field pmdb-search-field">
+    <mat-label>Search by name</mat-label>
+    <input
+      #searchInput
+      matInput
+      type="search"
+      class="search-input"
+      name="q"
+      autocomplete="off"
+      [attr.maxlength]="maxText"
+      [value]="text()"
+      (input)="onSearchInput($event)"
+    />
+    @if (text()) {
+      <button mat-icon-button matSuffix type="button" class="clear-search" aria-label="Clear the search" (click)="clearSearch()">
+        <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+  <!-- With no other quick filter the Sort sits in the search row, at the right end -->
+  @if (!optionsOffered) {
+    <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+  }
+</form>
+
+@if (optionsOffered) {
+  <div class="controls">
+    <app-company-list-options [params]="optionParams()" (changed)="setOptions($event)" />
+    <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+  </div>
+}
+
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+@if (shown().length) {
+  <ul class="companies">
+    @for (item of shown(); track item.label.id) {
+      <li>
+        <app-company-card
+          [item]="item"
+          [kind]="state().kind"
+          [menuOpen]="menuIsOpen() && menuItem()?.label?.id === item.label.id"
+          (menuRequested)="openMenu(item, $event)"
+        />
+      </li>
+    }
+  </ul>
+} @else if (loaded()) {
+  <p class="empty">{{ emptyText() }}</p>
+}
+
+<!-- The menu's anchor: placed at the pointer, or below the card's link or ⋮ button, before the menu opens. -->
+<span
+  class="menu-anchor"
+  aria-hidden="true"
+  [style.left.px]="menuAt().x"
+  [style.top.px]="menuAt().y"
+  [matMenuTriggerFor]="actions"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="menuIsOpen.set(true)"
+  (menuClosed)="menuClosed()"
+></span>
+<mat-menu #actions="matMenu" class="company-menu" [overlapTrigger]="false" [aria-label]="menuLabel()">
+  @for (option of menuOptions(); track option.label) {
+    <button mat-menu-item type="button" class="menu-option" (click)="saveOption(option)">{{ option.label }}</button>
+  }
+</mat-menu>
