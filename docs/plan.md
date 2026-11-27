@@ -1003,6 +1003,28 @@ An ad-hoc feature outside the numbered steps (the user, 2026-11-27): one page th
 ### Hidden mode
 See the leak checklist (Feature 3) and Feature 12: no new residual risk, the page shows names and counts that normal mode already gets from visible entries. A network on a movie (the database does not check the type) is listed like any other.
 
+## Feature 18: Entry page as hero and tabs (step 26)
+The user's design (2026-11-27, agreed on interactive mockups): the entry (movie / series) page becomes a **hero header plus three tabs**. **Frontend only**: no backend change, no new endpoint (so `HiddenModeLeakTest` needs no change); a new `components/entry-hero/`, a tab strip and a tag adder; no backdrop image in v1; no Similar tab (Similar is not on this page).
+
+### Hero
+- Poster (160 px; 110 px on a phone), the title with the `item-badge` and the `score-badge` (as before), a meta line (year, runtime or seasons, the status pill), the genre chips (still linking to the library filter) and the overview clamped to 3 lines (`clipped-text`).
+- **Action bar:** *Trailer* (only when the entry has one); the **primary action** following the state (movie: *Log viewing*; series: *Start watching* or *Update progress*, from the `quick-actions` and `watch-format.progressMiss` rules); it switches to the Watching tab and opens the form there; *Edit*; a **more menu** (*Refresh from TMDB* when there is a TMDB id; in the full build the **Hidden** switch, through the `entry-options` slot, which renders a menu item instead of a toggle; *Move to trash* last). The normal stand-in of `entry-options` stays empty; the add flow and the entry form keep using `entry-options` as before.
+
+### Tabs
+- Three: **Overview**, **Cast** (the count in the label), **Watching**. No Options tab. An accessible tablist / tabpanel (arrow keys, Home / End); on a phone the tab bar scrolls horizontally.
+- **Overview:** the remaining facts (those the hero does not show) as a two-column `dl` with the `needs-input` styling, plus studios, networks and tags with their `label-options`. A small dot on the tab label while any fact needs input.
+- **Cast:** `cast-list`, `cast-add` and the cast errors, unchanged. **Watching:** `watch-log` (movie) or `watchthrough-panel` and the start note (series), unchanged.
+- **Default tab:** Watching when a watchthrough is active or the entry was never watched, otherwise Overview. `?tab=overview|cast|watching` overrides it and is written with `replaceUrl`.
+- **Look:** inactive tabs have straight bottom edges and no outline (the text colour changes on hover). The active tab has rounded top corners (8 px), a 1 px outline on top and sides, no bottom border, the panel's background and 8 px outward-curved "feet" at both bottom corners (radial-gradient pseudo-elements) so its outline flows into the separator line, which breaks under it (tab `margin-bottom: -1px` over a 1 px line). The tab row has 8 px left padding and no gap. Design tokens only, so dark mode works.
+
+### Tags
+- A dashed **+ Tag** pill ends the tags row. Clicking it turns it into an inline input with a fuzzy dropdown over the existing tags (subsequence match scored by consecutive and start matches, matched letters highlighted, tags already on the entry left out, at most 5). Arrow keys select, Enter adds the highlighted tag, or when nothing matches (or the text is new) the last row `Add new tag "<text>"` creates it. The input stays open to add several in a row; Escape or clicking away closes it.
+- Every tag chip has a small round **×** to remove it. Adding and removing each save at once, using the existing tag endpoints and suggestion data of the edit form (if only a whole-entry update exists, the full tag list is sent through it).
+- **Hidden mode:** the suggestions come from the existing session-filtered endpoints; normal mode never learns a hidden tag exists (no "already exists" error; a new tag whose name matches a hidden one is handled by the existing server rules unchanged).
+
+### Edit
+`entry-form` and its `serverErrors` mapping stay unchanged. It opens as a **right-hand side sheet** on desktop (about 480 to 560 px) and a **full-screen dialog** on a phone, reusing an existing dialog pattern if there is one; the page updates behind it after saving.
+
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
 
@@ -1029,6 +1051,7 @@ See the leak checklist (Feature 3) and Feature 12: no new residual risk, the pag
 21. **Studio and network:** Feature 12 (migration V9, the `studio` and `network` label fields, TMDB companies and networks with only the first pre-ticked, hiding in the full build, export file version 6).
 22. **Actors page:** Feature 13 (`/people` with search, sort by name or entry count, No picture yet, list / card views, paging, the picture set through a context menu; `GET /api/people/browse`).
 23. **Entry ranking:** Feature 14 (the manual rating removed by V10; V11 with the `rank_*` values and `round_entry`; Glicko-1 rounds of 5 with the session-bound round token; the score, certainty and `score` sort in every entry response; export file version 7 with the rounds; the ranking overlay with its login, new-entry and "Rank entries" triggers; the score badge).
+26. **Entry page as hero and tabs:** Feature 18 (frontend only: `entry-hero`, tabs with `?tab=`, the tag adder with fuzzy search, the edit sheet).
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.

@@ -33,6 +33,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 23 | Entry ranking (replaces the manual rating) | opus | high |
 | 24 | Quick actions from the library (context menu) | opus (one session, no subagents: the coordinator's brief) | high |
 | 25 | Genres page | haiku design session, one opus subagent for the build, then the user's review fixes in the same session | high |
+| 26 | Entry page as hero and tabs | opus, one subagent per sub-task | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -80,3 +81,14 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - R47 (wave 6) is replaced by step 12 (build-time variant instead of a lazy chunk).
 
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
+
+## Step 26: Entry page as hero and tabs
+**Model:** opus, high · **Source:** [plan.md → Feature 18](plan.md#feature-18-entry-page-as-hero-and-tabs-step-26). Frontend only: no backend change and no new endpoint. Built on branch `claude/entry-hero-tabs-17d23d` beside other work; never pushed.
+
+- **26.1 Hero:** `components/entry-hero/` (poster, title and badges, meta line, genre chips, clamped overview, action bar with the primary action following the state, the more menu; the full-build `entry-options` slot becomes a menu item) with specs.
+- **26.2 Tabs:** the tab strip (accessible, arrow keys, the approved look) and the page's tab selection (defaults, `?tab=` with `replaceUrl`, the Cast count, the needs-input dot); Overview, Cast and Watching panels; `detail.page.spec.ts` selectors updated.
+- **26.3 Tags:** the "+ Tag" adder with the fuzzy dropdown and the × to remove, with specs (fuzzy matching, add, remove, hidden-mode rules).
+- **26.4 Edit sheet:** `entry-form` as a side sheet (desktop) / full-screen dialog (phone).
+- **26.5 Finish:** docs (plan.md, architecture.md component list, progress.md, archive per CLAUDE.md), full frontend suites and the build check.
+
+**Done when:** every item of plan.md Feature 18 works, the old two-column layout is gone, and `npm test -- --watch=false` (both spec variants, both builds, build check) is green.
