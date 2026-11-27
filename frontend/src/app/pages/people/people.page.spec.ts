@@ -441,8 +441,6 @@ describe('PeoplePage', () => {
       expect(onlyHidden()!.getAttribute('aria-pressed')).toBe('true');
       expect(count()).toBe('7 hidden actors');
 
-      req = await answer(page([], 0));
-
       await harness.navigateByUrl('/people?hidden=1&q=zed');
       await answer(page([], 0));
       expect(empty()).toBe('No hidden actor matches "zed".');
