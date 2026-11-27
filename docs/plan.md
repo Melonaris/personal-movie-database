@@ -194,6 +194,7 @@ private Integer budget;
   - composers (Feature 6, step 15): a composer that only hidden or trashed entries use doesn't exist: not in the composer suggestions (`GET /api/composers`), not in the export, and a search condition on it matches nothing (a composer is reached only through entries the session sees); linking a typed or imported name of such a composer gives its existing spelling (residual risk 6)
   - directors and creators (Feature 11, step 20): the same as composers for a filmmaker that only hidden or trashed entries name (`GET /api/filmmakers`, the export, search; residual risk 6)
   - studios and networks (Feature 12, step 21): the same rules as genres (a hidden studio or network, and one only hidden or trashed entries carry, never appear in entries, suggestions, search, the TMDB preview, the comparison screen or the export; hiding them is full-only)
+  - the Genres page (Feature 16, step 25): `GET /api/genres/browse` lists only genres that are not hidden and that a visible live entry carries, and counts only visible live entries; its rows have no `hidden` property; any method but GET or HEAD on the path answers the bare 404 of an unknown path (test `HiddenModeLeakTest.theGenresPageListsAndCountsOnlyWhatNormalModeCanSee`)
   - the entry ranking (Feature 14, step 23): rounds, `needsRounds`, `canRank`, `unranked` and scores only ever use the session's eligible entries, so a hidden entry is never picked or sent (also not as `include`), one below 6 rounds never causes login rounds, and the `score`, `certainty`, `scoreRange` and `unranked` of every entry response only compare against the session's ranked eligible entries (a strong hidden entry lowers scores in full mode only); the search's `score` sort orders only the entries the session sees; the round token names no mode, user or `hidden`; a submit naming a hidden entry, a full session's token or an entry hidden since the pick is the same plain 400 as garbage; the normal-mode export has no round with a hidden entry (tests `HiddenModeLeakTest.theRankingInNormalModeNeverPicksCountsOrAcceptsAHiddenEntry` / `theNormalModeExportHasNoRoundWithAHiddenEntry`, `RankingApiTest`, `EntryScoreApiTest`, `RankingExportImportTest`; the shared rating is residual risk 8)
   - a role of a hidden actor, or of an entry the session can't see, answers 404 like a nonexistent role; normal-mode edits never list, change or remove a hidden actor's role (like hidden label links)
   - person DTOs have no `hidden` property (separate `PersonResponse` / `FullPersonResponse`); hiding an actor (`PATCH /api/people/{id}`) is full-only and answers exactly like an unknown path; its UI is only in the full build's `.full` files
@@ -437,7 +438,7 @@ Nothing new: the trailer is a column of the entry, so it is only in responses fo
 Browsing, searching and adding happen on one page; rarely used pages move into a menu. No feature is lost. Before step 17 the library, Search, Continue watching and Add were separate pages, each a link in the top bar. Step 18 restyles all of it and changes the quick filters, the rows and the add dialog (Feature 9); this section keeps the structure and the behaviour.
 
 ### Top bar
-`Library` · `Actors` · `Tasks` · `More` · spacer · `Logout` (decision U1; `Actors` since step 22, Feature 13).
+`Library` · `Actors` · `Genres` · `Tasks` · `More` · spacer · `Logout` (decision U1; `Actors` since step 22, Feature 13; `Genres` since step 25, Feature 16).
 - **Tasks** has a badge (an amber pill since step 18) with the number of entries with open tasks (`GET /api/tasks?size=1` → `total`, the same session-filtered data as the Tasks page, so normal mode never counts a hidden entry); no badge at 0. The count is loaded after login and again after every navigation to another page (so a quick fill, an add or an import shows up when you leave the page).
 - **More** is an Angular Material menu (`mat-menu`) with Trash, Export and Import, each with an icon. It opens on click / tap and on hover (pointer devices; leaving the trigger and the menu closes it), and with the keyboard as Material's menu does: Enter / Space opens it, the arrow keys move, Escape closes it and returns focus to More. More is highlighted while Trash, Export or Import is the active route.
 - At 375 px the bar keeps all four items (short words; the brand shrinks to an icon-sized "PMDB" if needed).
@@ -456,7 +457,7 @@ The list is always loaded with `POST /api/entries/search`. The page builds one f
 - title: `title CONTAINS <text>` (trimmed; left out when empty),
 - quick filter: Watchlist `status EQ WANT_TO_WATCH`, Watched `status EQ WATCHED`, Watching `watchthroughStatus EQ IN_PROGRESS` (equal to the list's "an IN_PROGRESS watchthrough exists": a running watchthrough is always the deciding one),
 - type: `type EQ MOVIE|SERIES`,
-- the list options' extra conditions (the slot emits filter conditions instead of list parameters; the full file emits `hidden EQ true` for "Only hidden", the stand-in nothing).
+- the list options' extra conditions (the slot emits filter conditions instead of list parameters; the full file emits `hidden EQ true` for "Only hidden", the stand-in nothing). Since 2026-11-27 "Only hidden" is a toggle button (the `.pmdb-chip` with `aria-pressed` and the eye-off icon), not a switch: the user's rule is that every search with an Only hidden filter uses this button (Actors, Genres and the library). The hide switches on single objects (entry, actor, studio, network) stay switches.
 
 All of these exist in the search today and go through `EntryRepository.findLive(ctx, ...)`, so hidden filtering needs no new query path. Error positions of the advanced conditions keep working (the advanced group is the first child; its request paths get the prefix `filter.children[0]`).
 - **Sort:** one select with the presets Title (A–Z), Recently added, Recently changed, Release date (newest first), Recently started, then every sortable field from `/api/fields` with an Ascending / Descending toggle. The search's sort check gets three **sort-only keys** that are not fields (not in `/api/fields`, not filterable): `createdAt` and `updatedAt` (entry columns) and `watchStarted` (the start day of the entry's IN_PROGRESS watchthrough, newest first, entries without one last; a read-only `@Formula` on `Entry`); step 23.5 adds a fourth, `score` (Feature 14 → "Display"). The default sort is Title, and **Recently started for Watching** (the order of Continue watching: `WatchthroughRepository.RECENTLY_STARTED`, start day newest first; ties then go by title instead of the watchthrough's creation time, closest reading). Picking a sort by hand keeps it when the quick filter changes.
@@ -801,7 +802,7 @@ Today an actor can only be reached through one of their entries. The page lists 
 - **Only hidden** (full build only): a toggle chip next to **No picture yet**, combinable with it. It lists every actor with a mark: hidden actors and actors with a hidden entry.
 
 ### Top bar and route
-- Top bar: `Library` · `Actors` · `Tasks` · `More` · spacer · `Logout` (Feature 8's bar with one more link, styled like the others). At 375 px all five items stay (the brand already shrinks; the link padding may tighten).
+- Top bar: `Library` · `Actors` · `Tasks` · `More` · spacer · `Logout` (Feature 8's bar with one more link, styled like the others). At 375 px all five items stay (the brand already shrinks; the link padding may tighten). Step 25 (Feature 16) adds `Genres` after `Actors`; on a phone the bar wraps what does not fit.
 - Route `/people` (`pages/people/`, lazy-loaded, `authGuard`), tab title "Actors". The existing `/people/:id` stays as it is; going back is the browser's Back.
 
 ### Page (top to bottom)
@@ -958,6 +959,32 @@ A context menu on the library's entries that logs watching quickly. Frontend onl
 **After an action:** the library reloads and a polite message with **Undo** shows for 15 s: "Viewing of <title> added for today.", "Watchthrough of <title> finished.", "<title> moved to S2 E5", "<title> jumped from S2 E4 to S3 E1. Episodes in between are skipped.", "Progress of <title> set to S3 E2", "New watchthrough of <title> started at S1 E1.", "Started and finished a watchthrough of <title>." Undo uses existing endpoints: delete the logged viewing, delete the created watchthrough(s), set the progress back, or (a finished running watchthrough) delete it and start a new one at the same start day and position. Where the action also moved a watchlist entry to Watched, Undo puts the status back (`PATCH` status `WANT_TO_WATCH`).
 
 **Rules.** Rows and cards never show "viewed N times", "finished" text or a Watched pill: only the Watchlist and Watching pills exist (unchanged). Which entries the library lists is unchanged. "Cards" are the library's cards (`library-item` in card view). Logic lives in `utils/quick-actions.ts`, the calls in `services/quick-actions.service.ts`; `library-item` only emits `menuRequested`; the page owns the menu, the dialog and the message.
+
+## Feature 16: Genres page (step 25)
+From future-features.md "Tags and genres pages" (the genres half; the user's decision of 2026-11-26: hiding belongs to the object's own view) and the user's review on screen (2026-11-26 and 27). The design draft with its open choices and the "As built" notes is in [archive/genres-page-design.md](archive/genres-page-design.md). The Tags page is not part of it.
+
+### Decisions (the user)
+- **Which genres:** only genres that at least one live entry the session can see carries; never every TMDB genre (the app does not read TMDB's genre list). Normal mode: not hidden, and carried by a visible live entry (`genreVisibleTo`). Full mode: every genre a live entry carries, hidden entries included; trashed entries never count.
+- **No paging:** the list is short (TMDB has about 35 genres, plus typed ones).
+- **Hiding on the page itself**, like actors on the Actors page; the entry page's genre chips stay links to the library with no hide switch. Studios and networks keep their switch beside the chip (Feature 12).
+- **Top bar:** `Genres` is a link between `Actors` and `Tasks` (not in More).
+- **Only hidden** (full build): a toggle button beside the sort; every search with an Only hidden filter uses this button (the library's became one too, see Feature 8).
+
+### Page
+Route `/genres` (`pages/genres/`, lazy, `authGuard`, title "Genres"), top to bottom:
+1. Heading "Genres".
+2. The search field "Search by name" (debounced 300 ms, a clear button).
+3. One row: the sort as a sliding `segmented-control` (**Name** · **Most entries**), in the full build the **Only hidden** chip, then the count ("23 genres" / "1 genre", a polite live region).
+4. A responsive grid of horizontal cards (`repeat(auto-fill, minmax(240px, 1fr))`), each one line high: the name (one line, cut with "…") on the left, the entry count ("12 entries", "1 entry") at the right end. The whole card links to the library filtered by the genre (`genre` IN [name], the entry page's chip link).
+- **Full build:** a hidden genre's card is shaded, with the eye-off icon before the name (no "Hidden" text). A ⋮ button, right-click, the menu key or Shift+F10 open a menu with **Hide genre** / **Show genre**, saved through the existing `PATCH /api/genres/{id}` `{hidden}`; the card changes in place (no reload). The normal build has no menu, keeps the browser's own right-click menu and draws no mark.
+- **Empty texts:** `No genre matches "<text>".`; `No genres yet.`; with Only hidden and nothing left, `Nothing matches these options.`
+- **URL state:** `/genres?q=&sort=entries`, in the full build also `hidden=1`; defaults are not written. Only hidden filters the loaded list in the browser (the full rows carry `hidden`), so it needs no request parameter.
+
+### Backend
+`GET /api/genres/browse?q=&sort=name|entries` → a list (no paging) of `{genre, entryCount}`; `genre` is the session's label shape (`LabelResponse`, full `FullLabelResponse` with `hidden`). `q`: the name contains the text ignoring case (trimmed; blank = none). `sort`: `name` (default; A–Z ignoring case, then id) or `entries` (count descending, then name, then id); anything else 400 `sort`. `entryCount` counts distinct live entries the session can see. `LabelController` → `LabelService.browseGenres` → the `GenreRepository` fragment `GenreAggregates` (Criteria, `VisibilitySpecs`). The path answers only GET and HEAD; any other method gets the unknown path's 404, like the full-only `PATCH /api/genres/{id}` beside it.
+
+### Hidden mode
+See the leak checklist (Feature 3). No new residual risk: the page shows names and counts that normal mode already gets from visible entries.
 
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
