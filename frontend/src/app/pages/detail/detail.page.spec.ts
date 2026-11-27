@@ -70,7 +70,7 @@ describe('DetailPage', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  /** Opens the ellipsis menu beside the title; its items live in the overlay, not in the page. */
+  /** Opens the hero's more menu; its items live in the overlay, not in the page. */
   async function openMenu(): Promise<void> {
     (el().querySelector('button.more-actions') as HTMLButtonElement).click();
     await fixture.whenStable();
@@ -136,8 +136,8 @@ describe('DetailPage', () => {
     expect(adv(link('A & B Films'))).toEqual({ field: 'studio', cmp: 'IN', value: ['A & B Films'] });
     expect(adv(link('AMC'))).toEqual({ field: 'network', cmp: 'IN', value: ['AMC'] });
     const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
-    expect(titles).toEqual(['Genres', 'Studio', 'Network', 'Tags']);
-    // genres and tags link to the library filtered by them
+    expect(titles).toEqual(['Studio', 'Network', 'Tags']);
+    // genres (in the hero, step 26) and tags link to the library filtered by them
     expect(adv(link('thriller'))).toEqual({ field: 'genre', cmp: 'IN', value: ['thriller'] });
     expect(adv(link('crime'))).toEqual({ field: 'tag', cmp: 'IN', value: ['crime'] });
     expect(new URL(link('crime').href).pathname).toBe('/');
@@ -156,7 +156,7 @@ describe('DetailPage', () => {
 
   it('shows the poster as the picture on the page, not as a row of its path', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), posterPath: '/abc.jpg' });
-    const poster = el().querySelector('.about app-poster') as HTMLElement;
+    const poster = el().querySelector('app-entry-hero app-poster') as HTMLElement;
     expect(poster.dataset['size']).toBe('page');
     expect(poster.querySelector('img')?.getAttribute('src')).toBe('https://image.tmdb.org/t/p/w342/abc.jpg');
     expect(el().querySelector('[data-field=posterPath]')).toBeNull();
@@ -164,34 +164,46 @@ describe('DetailPage', () => {
 
   it('shows the placeholder with the initials when there is no poster', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    const poster = el().querySelector('.about app-poster') as HTMLElement;
+    const poster = el().querySelector('app-entry-hero app-poster') as HTMLElement;
     expect(poster.querySelector('img')).toBeNull();
     expect(poster.textContent).toContain('H');
   });
 
-  it('Edit sits in line with the title; Refresh and Move to trash are behind the ellipsis menu', async () => {
+  it('step 26: the hero heads the page; Edit opens the form in place of it, Cancel brings it back', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
-    const row = el().querySelector('.title-row') as HTMLElement;
-    expect(row.querySelector('h2')?.textContent).toContain('Heat');
-    expect(row.querySelector('button.edit')).not.toBeNull();
-    expect(row.querySelector('button.more-actions')?.getAttribute('aria-label')).toBe('More actions');
+    const hero = el().querySelector('app-entry-hero') as HTMLElement;
+    expect(hero.querySelector('h2')?.textContent).toContain('Heat');
+    expect(hero.querySelector('button.more-actions')?.getAttribute('aria-label')).toBe('More actions');
     // nothing of the menu is in the page until it is opened
     expect(el().querySelector('a.refresh')).toBeNull();
-    expect(el().querySelector('button.delete')).toBeNull();
     await openMenu();
     expect(menuItem('a.refresh')).not.toBeNull();
     expect(menuItem('button.delete')).not.toBeNull();
+
+    (hero.querySelector('button.edit') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el().querySelector('app-entry-hero')).toBeNull();
+    expect(el().querySelector('h2.edit-title')?.textContent).toContain('Heat');
+    expect(el().querySelector('app-entry-form')).not.toBeNull();
+    fixture.componentInstance.editing.set(false);
+    await fixture.whenStable();
+    expect(el().querySelector('app-entry-hero')).not.toBeNull();
   });
 
-  it('the Trailer button sits right under the poster, in the same block', async () => {
-    await render([...NORMAL_FIELDS, TRAILER], {
-      ...normalEntry('e1', 'Heat'),
-      trailer: 'dQw4w9WgXcQ',
-      fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
-    });
-    const block = el().querySelector('.about .poster-block') as HTMLElement;
-    expect(block.children[0].tagName.toLowerCase()).toBe('app-poster');
-    expect(block.children[1].classList).toContain('trailer');
+  it('step 26: a fact the hero shows has no row; one it cannot show (needs input) keeps its row', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    expect(el().querySelector('dd[data-field=runtimeMinutes]')).toBeNull();
+    expect(el().querySelector('app-entry-hero [data-field=runtimeMinutes]')?.textContent).toBe('2 h 50 min');
+    expect(el().querySelector('dd[data-field=status]')).toBeNull();
+    expect(el().querySelector('dd[data-field=description]')?.classList).toContain('needs-input');
+    expect(el().querySelector('dd[data-field=releaseDate]')).not.toBeNull();
+  });
+
+  it("step 26: the hero's primary action focuses the watch form", async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    (el().querySelector('app-entry-hero button.primary') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el().querySelector('.log-date'));
   });
 
   it('links entries with a TMDB id to the comparison screen', async () => {
@@ -211,6 +223,8 @@ describe('DetailPage', () => {
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().querySelector('.hidden-icon')).toBeNull();
     expect(el().textContent).not.toMatch(/hidden/i);
+    await openMenu();
+    expect(menuItem('.menu-option')).toBeNull();
     fixture.componentInstance.editing.set(true);
     await fixture.whenStable();
     expect(el().querySelector('.hide-toggle')).toBeNull();
@@ -220,17 +234,22 @@ describe('DetailPage', () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
     expect(el().querySelector('.hide-toggle')).toBeNull();
     expect(el().querySelector('.hidden-icon')).toBeNull();
+    await openMenu();
+    expect(menuItem('.menu-option')).toBeNull();
   });
 
-  it.runIf(FULL_BUILD)('full mode shows the toggle, the icon on hidden entries and hidden tags', async () => {
+  it.runIf(FULL_BUILD)('full mode: the Hidden item of the more menu, the icon on hidden entries and hidden tags', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
     expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=secret] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=crime] .hidden-icon')).toBeNull();
-    // the hidden field is the toggle, not one of the rows
+    // the hidden field is the menu item (step 26), not one of the rows nor a toggle on the page
     expect(el().querySelector('[data-field=hidden]')).toBeNull();
-    const toggle = el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
-    toggle.click();
+    expect(el().querySelector('.hide-toggle')).toBeNull();
+    await openMenu();
+    const item = menuItem('.menu-option') as HTMLButtonElement;
+    expect(item.getAttribute('aria-checked')).toBe('true');
+    item.click();
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ hidden: false });
@@ -317,20 +336,21 @@ describe('DetailPage', () => {
     expect(toggle().getAttribute('aria-checked')).toBe('false');
   });
 
-  it.runIf(FULL_BUILD)('a failing hide toggle shows an error and springs back to the old value', async () => {
+  it.runIf(FULL_BUILD)('a failing Hidden item shows an error and springs back to the old value', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
-    const toggle = () => el().querySelector('.hide-toggle [role=switch]') as HTMLButtonElement;
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
-    toggle().click();
+    await openMenu();
+    menuItem('.menu-option')!.click();
     await fixture.whenStable();
-    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    // shown right away
+    expect(el().querySelector('h2 .hidden-icon')).toBeNull();
     const req = http.expectOne('/api/entries/e1');
     expect(req.request.body).toEqual({ hidden: false });
     req.flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     expect(el().querySelector('.page-error')?.textContent).toContain('failed');
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
+    await openMenu();
+    expect(menuItem('.menu-option')?.getAttribute('aria-checked')).toBe('true');
   });
 
   it.runIf(FULL_BUILD)('the edit form starts its toggle from the entry', async () => {
@@ -699,14 +719,14 @@ describe('DetailPage', () => {
 
     it('shows the score beside the title as a button with the details in its popover', async () => {
       await render(NORMAL_FIELDS, scored());
-      const badge = el().querySelector('.title-row app-score-badge') as HTMLElement;
+      const badge = el().querySelector('app-entry-hero app-score-badge') as HTMLElement;
       expect(badge.getAttribute('data-variant')).toBe('page');
       expect(badge.querySelector('button.score')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Score 7.4');
     });
 
     it('"Unranked" for an eligible entry without rounds, nothing without watch history', async () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), unranked: true });
-      expect(el().querySelector('.title-row app-score-badge')?.textContent?.trim()).toBe('Unranked');
+      expect(el().querySelector('app-entry-hero app-score-badge')?.textContent?.trim()).toBe('Unranked');
       fixture.componentInstance.entry.set(normalEntry('e1', 'Heat'));
       await fixture.whenStable();
       expect(el().querySelector('app-score-badge')).toBeNull();

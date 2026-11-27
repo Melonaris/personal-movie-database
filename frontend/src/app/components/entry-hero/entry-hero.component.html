@@ -1,0 +1,82 @@
+@let e = entry();
+<app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
+<div class="body">
+  <div class="title-line">
+    <h2 class="title">{{ e.title }} <app-item-badge [item]="e" /></h2>
+    <!-- the ranking score (step 23.8): one decimal with the certainty popover, "Unranked", or nothing -->
+    @if (ranked()) {
+      <app-score-badge class="score-badge" variant="page" [entry]="e" />
+    }
+  </div>
+  @if (meta().length || pill()) {
+    <p class="meta">
+      @for (part of meta(); track part.text) {
+        <span class="meta-part" [attr.data-field]="part.key">{{ part.text }}</span>
+      }
+      @if (pill(); as p) {
+        <app-status-pill [status]="p" />
+      }
+    </p>
+  }
+  @if (e.genres.length) {
+    <mat-chip-set class="genres" aria-label="Genres">
+      @for (g of e.genres; track g.id) {
+        <mat-chip [attr.data-label]="g.name">
+          <a class="browse" [routerLink]="['/']" [queryParams]="genreParams(g.name)">{{ g.name }}</a>
+          <app-item-badge [item]="g" />
+        </mat-chip>
+      }
+    </mat-chip-set>
+  }
+  @if (overview(); as text) {
+    <div class="overview">
+      <app-clipped-text
+        class="overview-text"
+        data-field="description"
+        [text]="text"
+        [lines]="expanded() ? 0 : 3"
+        (cut)="overviewCut.set($event)"
+      />
+      @if (overviewCut() || expanded()) {
+        <button type="button" class="more-text" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+          {{ expanded() ? 'Less' : 'More' }}
+        </button>
+      }
+    </div>
+  }
+  <div class="actions">
+    @if (e.trailer) {
+      <button mat-stroked-button type="button" class="trailer" (click)="trailer.emit(e.trailer)">
+        <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
+        Trailer
+      </button>
+    }
+    @let a = action();
+    <button mat-flat-button type="button" class="primary" [attr.data-action]="a.id" (click)="primary.emit(a.id)">
+      <mat-icon fontSet="material-symbols-outlined">{{ a.icon }}</mat-icon>
+      {{ a.label }}
+    </button>
+    <button mat-stroked-button type="button" class="edit" (click)="edit.emit()">Edit</button>
+    <button mat-icon-button type="button" class="more-actions" aria-label="More actions" [matMenuTriggerFor]="entryMenu">
+      <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
+    </button>
+    <mat-menu #entryMenu="matMenu" xPosition="before">
+      @if (e.tmdbId) {
+        <a mat-menu-item class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
+      }
+      @for (option of menuOptions(); track option.label) {
+        <button
+          mat-menu-item
+          type="button"
+          class="menu-option"
+          role="menuitemcheckbox"
+          [attr.aria-checked]="option.checked"
+          (click)="optionChanged.emit(option.change)"
+        >
+          <app-entry-options [menuItem]="option" />
+        </button>
+      }
+      <button mat-menu-item type="button" class="delete" (click)="trash.emit()">Move to trash</button>
+    </mat-menu>
+  </div>
+</div>

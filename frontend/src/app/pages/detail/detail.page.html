@@ -2,29 +2,8 @@
   <h2>Not found</h2>
   <p>This entry doesn't exist.</p>
 } @else if (entry(); as e) {
-  <div class="title-row">
-    <h2>{{ e.title }} <app-item-badge [item]="e" /></h2>
-    <!-- the ranking score (step 23.8): one decimal with the certainty popover, "Unranked", or nothing -->
-    @if (ranked()) {
-      <app-score-badge class="score-badge" variant="page" [entry]="e" />
-    }
-    @if (!editing()) {
-      <!-- Edit in line with the title; the rarer actions sit behind the ellipsis -->
-      <div class="title-actions">
-        <button mat-flat-button type="button" class="edit" (click)="editing.set(true)">Edit</button>
-        <button mat-icon-button type="button" class="more-actions" aria-label="More actions" [matMenuTriggerFor]="entryMenu">
-          <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
-        </button>
-        <mat-menu #entryMenu="matMenu" xPosition="before">
-          @if (e.tmdbId) {
-            <a mat-menu-item class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
-          }
-          <button mat-menu-item type="button" class="delete" (click)="moveToTrash()">Move to trash</button>
-        </mat-menu>
-      </div>
-    }
-  </div>
   @if (editing()) {
+    <h2 class="edit-title">{{ e.title }} <app-item-badge [item]="e" /></h2>
     <app-entry-form
       [actionsFirst]="true"
       [fields]="fields()"
@@ -49,19 +28,18 @@
       (trailerPreview)="playTrailer($event)"
     />
   } @else {
+    <app-entry-hero
+      [entry]="e"
+      [fields]="fields()"
+      (trailer)="playTrailer($event)"
+      (primary)="openWatchForm()"
+      (edit)="editing.set(true)"
+      (trash)="moveToTrash()"
+      (optionChanged)="saveOptions($event)"
+    />
     <!-- Two columns from 900 px: the facts on the left, the people and the viewing on the right; one column on a phone -->
     <div class="layout">
     <div class="about">
-    <!-- the trailer button sits right under the picture, centred on it -->
-    <div class="poster-block">
-      <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
-      @if (e.trailer) {
-        <button mat-stroked-button type="button" class="trailer" (click)="playTrailer(e.trailer)">
-          <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
-          Trailer
-        </button>
-      }
-    </div>
     <dl class="fields">
       @for (row of rows(); track row.key) {
         <dt>{{ row.label }}</dt>
@@ -123,6 +101,7 @@
         <p class="page-error" role="alert">{{ line }}</p>
       }
     </section>
+    <div data-section="watching">
     @if (e.type === 'MOVIE') {
       <app-watch-log
         [events]="watchEvents()"
@@ -147,7 +126,7 @@
         (removed)="removeWatchthrough($event)"
       />
     }
-    <app-entry-options [fields]="fields()" [source]="e" (changed)="saveOptions($event)" />
+    </div>
     </div>
     </div>
     @for (line of errorLines(); track $index) {

@@ -1,0 +1,80 @@
+// The entry page's head (step 26): the poster on the left, everything else beside it; on a phone the poster is
+// smaller (the poster's `page` size) and stays beside the title.
+:host {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  margin-bottom: 24px;
+
+  @media (max-width: 599px) {
+    gap: 16px;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+// the ranking score beside the title (step 23.8)
+.score-badge {
+  flex: none;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+
+.overview {
+  max-width: 72ch;
+  color: var(--pmdb-text);
+}
+
+// More / Less: a plain text button under the overview.
+.more-text {
+  margin-top: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--pmdb-amber);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-radius: 4px;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}

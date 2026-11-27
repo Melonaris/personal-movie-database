@@ -1,6 +1,14 @@
 import { Entry } from '../models/entry.model';
 import { normalEntry } from '../testing/test-entries';
-import { nextEpisode, nextSeason, positionText, quickActions, seasonCount, updateProgressProblem } from './quick-actions';
+import {
+  heroAction,
+  nextEpisode,
+  nextSeason,
+  positionText,
+  quickActions,
+  seasonCount,
+  updateProgressProblem,
+} from './quick-actions';
 import { progressMiss } from './watch-format';
 
 const seasons = [
@@ -75,5 +83,19 @@ describe('quick actions', () => {
     expect(progressMiss(seasons, 2, 9)).toEqual({ kind: 'episode', episodeCount: 8 });
     expect(progressMiss(seasons, 2, 8)).toBeNull();
     expect(progressMiss([], 5, 5)).toBeNull();
+  });
+});
+
+describe('hero action (step 26)', () => {
+  it('a movie logs a viewing, watched or not', () => {
+    expect(heroAction(movie('WANT_TO_WATCH'))).toEqual({ id: 'add-viewing', label: 'Log viewing', icon: 'add' });
+    expect(heroAction(movie('WATCHED')).id).toBe('add-viewing');
+  });
+
+  it('a series being watched updates its progress; any other starts watching', () => {
+    expect(heroAction(series({ watchthroughStatus: 'IN_PROGRESS' })).label).toBe('Update progress');
+    expect(heroAction(series({ status: 'WANT_TO_WATCH' })).label).toBe('Start watching');
+    expect(heroAction(series({ status: 'WATCHED', watchthroughStatus: 'FINISHED' })).id).toBe('start-watching');
+    expect(heroAction(series({ watchthroughStatus: 'ABANDONED' })).id).toBe('start-watching');
   });
 });

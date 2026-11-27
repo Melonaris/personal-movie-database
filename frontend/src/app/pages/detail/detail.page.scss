@@ -24,19 +24,6 @@ dd {
 .activity {
   min-width: 0;
 }
-// The poster and, right under it, the trailer button, centred on the picture (the block is as wide as the picture).
-.poster-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: 200px;
-  margin-bottom: 16px;
-
-  @media (max-width: 599px) {
-    width: 140px;
-  }
-}
 @media (min-width: 900px) {
   .layout {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -62,26 +49,9 @@ app-entry-form {
 .page-error {
   color: var(--mat-sys-error);
 }
-// The title with Edit in line behind it and the ellipsis menu (Refresh from TMDB, Move to trash) after that.
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 16px;
-
-  h2 {
-    margin: 0;
-  }
-}
-// the ranking score beside the title (step 23.8)
-.score-badge {
-  flex: none;
-}
-.title-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+// The title over the edit form (the hero is not shown while editing).
+.edit-title {
+  margin: 0 0 16px;
 }
 // The add flow created the series but could not start its watchthrough (decision U7): a note over the panel.
 .start-note {

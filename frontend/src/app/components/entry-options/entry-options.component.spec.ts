@@ -74,3 +74,28 @@ describe('EntryOptionsComponent', () => {
     expect(request()).toEqual({ title: 'Heat', hidden: true });
   });
 });
+
+describe('EntryOptionsComponent as a menu item (step 26)', () => {
+  async function render(item: { label: string; checked: boolean; change: EntryRequest } | null) {
+    const fixture = TestBed.createComponent(EntryOptionsComponent);
+    fixture.componentRef.setInput('fields', FULL_FIELDS);
+    fixture.componentRef.setInput('source', fullEntry('e1', 'Heat', true));
+    fixture.componentRef.setInput('menuItem', item);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it.runIf(!FULL_BUILD)('the normal build draws nothing, even when given an item', async () => {
+    const el = await render({ label: 'x', checked: true, change: {} as EntryRequest });
+    expect(el.innerHTML).toBe('');
+  });
+
+  it.runIf(FULL_BUILD)('the full build draws the item (box and text) instead of the toggle', async () => {
+    const el = await render({ label: 'Hidden', checked: true, change: { hidden: false } as EntryRequest });
+    expect(el.querySelector('.hide-toggle')).toBeNull();
+    expect(el.querySelector('.label')?.textContent).toBe('Hidden');
+    expect(el.querySelector('.box.on svg')).not.toBeNull();
+    const off = await render({ label: 'Hidden', checked: false, change: { hidden: true } as EntryRequest });
+    expect(off.querySelector('.box.on')).toBeNull();
+  });
+});

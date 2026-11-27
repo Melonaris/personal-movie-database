@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, of, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
@@ -14,10 +23,8 @@ import {
   RoleEdit,
 } from '../../components/cast-list/cast-list.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
-import { EntryOptionsComponent } from '../../components/entry-options/entry-options.component';
+import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
-import { PosterComponent } from '../../components/poster/poster.component';
-import { ScoreBadgeComponent } from '../../components/score-badge/score-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
@@ -39,6 +46,7 @@ import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
 import { Season } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
+import { shownInHero } from '../../utils/entry-hero';
 import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
 import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values';
@@ -48,9 +56,10 @@ import { isRankable } from '../../utils/score-format';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
 /**
- * One entry: all its fields (formatted per type, "needs input" for open tasks), tags and genres, an edit form generated
- * from /api/fields, the entry options (saved as soon as they change), and "move to trash". Entries with a TMDB id link
- * to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
+ * One entry: the hero (step 26: poster, title, score, meta line, genres, overview and the actions, `entry-hero`), the
+ * other fields (formatted per type, "needs input" for open tasks), studios, networks and tags, an edit form generated
+ * from /api/fields, the entry options (items of the hero's more menu, saved as soon as they change), and "move to
+ * trash". Entries with a TMDB id link to the comparison screen ("Refresh from TMDB"). Movies show their watch log, series their watchthrough panel; both
  * change the entry too (status, last watched), so it is reloaded after every watch change. The Cast section (step 13)
  * lists the roles with the actors' pictures; every change there loads the cast again. Each studio and network has the
  * `label-options` slot beside its chip (review R113); a change there loads the entry again. The ranking score (step
@@ -63,14 +72,11 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
-    MatMenuModule,
     RouterLink,
-    PosterComponent,
-    ScoreBadgeComponent,
     CastAddComponent,
     CastListComponent,
     EntryFormComponent,
-    EntryOptionsComponent,
+    EntryHeroComponent,
     ItemBadgeComponent,
     LabelOptionsComponent,
     WatchLogComponent,
@@ -94,6 +100,8 @@ export class DetailPage implements OnInit {
   private readonly trailers = inject(TrailerService);
   private readonly ranking = inject(RankingService);
   private readonly rankingOverlay = inject(RankingOverlayService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -108,11 +116,6 @@ export class DetailPage implements OnInit {
   protected readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
 
   readonly entry = signal<Entry | null>(null);
-  /** The entry takes part in the ranking: it shows its score or "Unranked" (step 23.8). */
-  protected readonly ranked = computed(() => {
-    const e = this.entry();
-    return e !== null && isRankable(e);
-  });
   readonly notFound = signal(false);
   readonly editing = signal(false);
   readonly busy = signal(false);
@@ -161,6 +164,8 @@ export class DetailPage implements OnInit {
           f.key !== 'title' &&
           // the poster is shown as the picture itself, not as a row of its path
           f.key !== 'posterPath' &&
+          // step 26: what the hero shows (known values only) has no row
+          !shownInHero(e, f.key) &&
           e.fieldStates[f.key],
       )
       .map((f) => {
@@ -184,13 +189,12 @@ export class DetailPage implements OnInit {
    * library with the advanced filter `studio` / `network` IN [that name] (`browse` is the field key).
    */
   protected readonly labelGroups = computed<
-    { title: string; labels: Label[]; browse?: 'studio' | 'network'; link?: 'tag' | 'genre' }[]
+    { title: string; labels: Label[]; browse?: 'studio' | 'network'; link?: 'tag' }[]
   >(() => {
     const e = this.entry();
     return e
       ? [
-          // genres and tags open the library filtered by them (they have no options here: hiding them is not offered)
-          { title: 'Genres', labels: e.genres, link: 'genre' as const },
+          // the genres are in the hero (step 26); tags open the library filtered by them (no options here)
           { title: 'Studio', labels: e.studios ?? [], browse: 'studio' },
           ...(e.type === 'SERIES' ? [{ title: 'Network', labels: e.networks ?? [], browse: 'network' as const }] : []),
           { title: 'Tags', labels: e.tags, link: 'tag' as const },
@@ -199,7 +203,7 @@ export class DetailPage implements OnInit {
   });
 
   /** The library's query parameters for "entries with this studio / network / tag" (the `adv` filter, Feature 8). */
-  protected browseParams(field: 'studio' | 'network' | 'tag' | 'genre', name: string): Record<string, string> {
+  protected browseParams(field: 'studio' | 'network' | 'tag', name: string): Record<string, string> {
     return toLibraryParams({ ...DEFAULT_STATE, adv: { field, cmp: 'IN', value: [name] } });
   }
 
@@ -419,6 +423,17 @@ export class DetailPage implements OnInit {
 
   removeWatchthrough(wid: string): void {
     this.withEntry((id) => this.change(this.watchService.deleteWatchthrough(id, wid)));
+  }
+
+  /**
+   * The hero's primary action (step 26): moves the focus into the watch form (the movie's watch log, or the series'
+   * start or progress inputs), whose first input it focuses.
+   */
+  openWatchForm(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[data-section=watching] input')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private withEntry(run: (id: string) => void): void {

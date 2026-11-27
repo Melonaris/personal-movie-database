@@ -19,6 +19,8 @@ import { highlightParts } from '../../utils/highlight';
  * then. Measured after every change of the text and when its box changes size (`ResizeObserver`; the window's resize
  * event only where there is none). With `highlight`, the matches of that text (ignoring case) are wrapped in `<mark>`
  * (step 22: the Actors page's search); the text itself stays one line.
+ * With `lines` above 1 (step 26: the entry page's overview) the text wraps and is cut after that many lines instead,
+ * measured by its height; `lines` 0 shows the whole text, wrapped, and is never cut.
  * Inputs and outputs only.
  */
 @Component({
@@ -26,11 +28,18 @@ import { highlightParts } from '../../utils/highlight';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './clipped-text.component.html',
   styleUrl: './clipped-text.component.scss',
+  host: {
+    '[class.lines]': 'lines() !== 1',
+    '[class.clamped]': 'lines() > 1',
+    '[style.--clip-lines]': 'lines() > 1 ? lines() : null',
+  },
 })
 export class ClippedTextComponent {
   readonly text = input.required<string>();
   /** A search text whose matches are marked (blank: none). */
   readonly highlight = input('');
+  /** How many lines are shown before the text is cut: 1 (one line, the default), more (wrapped), 0 (all, never cut). */
+  readonly lines = input(1);
   /** Whether the text is cut; emitted when that changes (it starts as not cut, so a first `false` is not emitted). */
   readonly cut = output<boolean>();
 
@@ -46,6 +55,7 @@ export class ClippedTextComponent {
   constructor() {
     effect(() => {
       this.parts();
+      this.lines();
       afterNextRender(() => this.measure(), { injector: this.injector });
     });
     afterNextRender(() => this.observe());
@@ -55,11 +65,12 @@ export class ClippedTextComponent {
     });
   }
 
-  /** Cut when the text's full width is more than its box's. */
+  /** Cut when the text's full width is more than its box's (or, over several lines, its full height). */
   measure(): void {
     if (this.destroyed) return;
     const box = this.host.nativeElement;
-    const cut = box.scrollWidth > box.clientWidth;
+    const lines = this.lines();
+    const cut = lines === 1 ? box.scrollWidth > box.clientWidth : lines > 1 && box.scrollHeight > box.clientHeight;
     if (cut !== this.isCut) {
       this.isCut = cut;
       this.cut.emit(cut);
