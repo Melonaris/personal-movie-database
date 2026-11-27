@@ -40,7 +40,7 @@
   box-sizing: border-box;
   height: 100%;
   min-width: 0;
-  padding: 8px 40px 8px 12px;
+  padding: 8px 12px;
   // Inside the card's 1px border; clips the full build's shade to the rounded corners (its own `inherit` would come
   // from the mark's host, which has no radius).
   border-radius: calc(var(--pmdb-radius-card) - 1px);
@@ -81,6 +81,11 @@
   font-size: 13px;
   line-height: 18px;
   white-space: nowrap;
+}
+
+// Room for the ⋮ button only on a card that has one (full build); in the normal build the count sits at the right edge.
+.tag:has(> .more) .tag-link {
+  padding-right: 40px;
 }
 
 // Above the link, so its click is the button's (a button can't be inside a link).

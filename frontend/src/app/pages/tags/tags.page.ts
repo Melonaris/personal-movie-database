@@ -16,11 +16,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { catchError, EMPTY, map, Subject, switchMap } from 'rxjs';
 import { TagCardComponent, TagMenuRequest } from '../../components/tag-card/tag-card.component';
 import { TagListOptionsComponent } from '../../components/tag-list-options/tag-list-options.component';
-import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { TagListItem, TagSort } from '../../models/tag.model';
 import { TagService } from '../../services/tag.service';
 import { LabelOptionsService } from '../../services/label-options.service';
@@ -46,8 +46,8 @@ interface FocusTarget {
   source: TagMenuRequest['source'];
 }
 
-const TAG_SORTS: SegmentedOption<TagSort>[] = [
-  { value: 'name', label: 'Name' },
+const TAG_SORTS: { value: TagSort; label: string }[] = [
+  { value: 'name', label: 'By name' },
   { value: 'entries', label: 'Most entries' },
 ];
 
@@ -70,7 +70,7 @@ const TAG_SORTS: SegmentedOption<TagSort>[] = [
     MatMenuModule,
     TagCardComponent,
     TagListOptionsComponent,
-    SegmentedControlComponent,
+    MatSelectModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tags.page.html',
@@ -86,7 +86,7 @@ export class TagsPage {
 
   /** The state the URL describes. */
   readonly state = signal<TagsState>(DEFAULT_TAGS_STATE);
-  protected readonly sortOptions: SegmentedOption<TagSort>[] = TAG_SORTS;
+  protected readonly sortOptions: { value: TagSort; label: string }[] = TAG_SORTS;
   protected readonly maxText = MAX_TAG_TEXT;
   /** The name input's text: ahead of the URL while the user types. */
   readonly text = signal('');
