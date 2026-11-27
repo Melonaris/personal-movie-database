@@ -52,11 +52,11 @@ describe('StudiosNetworksPage', () => {
     [...document.querySelectorAll<HTMLElement>('mat-option')].find((o) => o.textContent?.trim() === label)!.click();
     await harness.fixture.whenStable();
   };
-  const switchOptions = () => [...el().querySelectorAll('.kind-switch [role=radio]')] as HTMLElement[];
+  const kindText = () => el().querySelector('.kind-select .mat-mdc-select-value-text')?.textContent?.trim();
   const pickKind = async (label: string) => {
-    switchOptions()
-      .find((o) => o.textContent?.trim() === label)!
-      .click();
+    (el().querySelector('.kind-select') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    [...document.querySelectorAll<HTMLElement>('mat-option')].find((o) => o.textContent?.trim() === label)!.click();
     await harness.fixture.whenStable();
   };
   const input = () => el().querySelector('.search-input') as HTMLInputElement;
@@ -93,7 +93,7 @@ describe('StudiosNetworksPage', () => {
     expect(cards()[1].querySelector('.count')?.textContent?.trim()).toBe('12 entries');
     expect(count()).toBe('2 studios');
     expect(sortText()).toBe('By name');
-    expect(switchOptions().map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(kindText()).toBe('Studios');
   });
 
   it('says 1 studio and 1 entry for one of each', async () => {
@@ -133,7 +133,7 @@ describe('StudiosNetworksPage', () => {
     expect(params(req)).toEqual({ q: 'hb', sort: 'entries' });
     expect(input().value).toBe('hb');
     expect(sortText()).toBe('Most entries');
-    expect(switchOptions().map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    expect(kindText()).toBe('Networks');
     expect(count()).toBe('1 network');
   });
 

@@ -22,5 +22,9 @@ export interface SortSelectOption<T extends string = string> {
 export class SortSelectComponent<T extends string = string> {
   readonly options = input.required<readonly SortSelectOption<T>[]>();
   readonly value = input.required<T>();
+  /** The field label and accessible name (Sort by default; the Studios & Networks page also uses it for its kind). */
+  readonly label = input('Sort');
+  /** The select's own class, for tests and styles. */
+  readonly selectClass = input('sort-select');
   readonly changed = output<T>();
 }

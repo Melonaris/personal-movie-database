@@ -1,7 +1,12 @@
-// The Studios & Networks page: the Genres page's look (tokens only) with the Studios | Networks switch above the search.
+// The Studios & Networks page: the Genres page's look (tokens only) with the Studios | Networks dropdown below the search.
 .kind-row {
   display: flex;
   margin-bottom: 12px;
+
+  // the dropdown sits at the left, under the search (the Sort's host is right-aligned elsewhere)
+  app-sort-select {
+    margin-left: 0;
+  }
 }
 
 .search-row {

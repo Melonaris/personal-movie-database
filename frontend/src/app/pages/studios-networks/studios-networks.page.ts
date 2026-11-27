@@ -23,7 +23,6 @@ import {
   CompanyListOptionsComponent,
   LIST_OPTIONS_OFFERED,
 } from '../../components/company-list-options/company-list-options.component';
-import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { SortSelectComponent, SortSelectOption } from '../../components/sort-select/sort-select.component';
 import { CompanyKind, CompanyListItem, CompanySort } from '../../models/company.model';
 import { CompanyService } from '../../services/company.service';
@@ -55,14 +54,14 @@ const COMPANY_SORTS: SortSelectOption<CompanySort>[] = [
   { value: 'entries', label: 'Most entries' },
 ];
 
-const KINDS: SegmentedOption<CompanyKind>[] = [
+const KINDS: SortSelectOption<CompanyKind>[] = [
   { value: 'studio', label: 'Studios' },
   { value: 'network', label: 'Networks' },
 ];
 
 /**
- * The Studios & Networks page (plan.md → Feature 17): the Genres page's layout for two lists, switched by a segmented
- * control (**Studios** · **Networks**). Each lists every studio (or network) a live entry the session can see carries,
+ * The Studios & Networks page (plan.md → Feature 17): the Genres page's layout for two lists, switched by a dropdown
+ * below the search (**Studios**, the default, or **Networks**). Each lists every studio (or network) a live entry the session can see carries,
  * with its entry count, searchable by name and sorted by name or by entry count; a card opens the library filtered by it.
  * The state lives in the URL (`utils/companies-query`: `kind=networks`, `q`, `sort=entries`; defaults not written); the
  * page loads what the URL says from the kind's own endpoint (the last request wins).
@@ -80,7 +79,6 @@ const KINDS: SegmentedOption<CompanyKind>[] = [
     MatMenuModule,
     CompanyCardComponent,
     CompanyListOptionsComponent,
-    SegmentedControlComponent,
     SortSelectComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
