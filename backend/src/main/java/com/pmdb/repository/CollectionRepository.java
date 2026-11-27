@@ -75,8 +75,8 @@ public interface CollectionRepository extends JpaRepository<EntryCollection, UUI
 	/**
 	 * Whether {@code collection} holds something the session can't see (the delete rule: a normal-mode delete of such a
 	 * collection strips and hides it instead): in normal mode a hidden member entry (live or trashed), a hidden child,
-	 * or a parent that doesn't exist for the session; in full mode never. The caller got {@code collection} through a
-	 * {@code ctx} method.
+	 * or a parent the session can't reach ({@code VisibilitySpecs.collectionReachable}: hidden, or reached only through
+	 * hidden collections); in full mode never. The caller got {@code collection} through a {@code ctx} method.
 	 */
 	default boolean hasContentHiddenFrom(SessionContext ctx, EntryCollection collection) {
 		Specification<EntryCollection> hidden = collectionContentHiddenFrom(ctx);
