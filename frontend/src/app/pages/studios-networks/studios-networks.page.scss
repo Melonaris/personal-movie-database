@@ -1,14 +1,4 @@
 // The Studios & Networks page: the Genres page's look (tokens only) with the Studios | Networks dropdown below the search.
-.kind-row {
-  display: flex;
-  margin-bottom: 12px;
-
-  // the dropdown sits at the left, under the search (the Sort's host is right-aligned elsewhere)
-  app-sort-select {
-    margin-left: 0;
-  }
-}
-
 .search-row {
   display: flex;
   align-items: center;
@@ -16,8 +6,12 @@
   margin-bottom: 12px;
 }
 
-// The list options (the full build's Only hidden chip) on the left, the Sort at the right end.
+// The Type dropdown and the list options (the full build's Only hidden chip) on the left, the Sort at the right end.
 .controls {
+  app-sort-select:first-child {
+    margin-left: 0;
+  }
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;

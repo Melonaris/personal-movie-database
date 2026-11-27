@@ -23,22 +23,16 @@
       </button>
     }
   </mat-form-field>
-  <!-- With no other quick filter the Sort sits in the search row, at the right end -->
-  @if (!optionsOffered) {
-    <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
-  }
 </form>
 
-<div class="kind-row">
-  <app-sort-select label="Show" selectClass="kind-select" [options]="kindOptions" [value]="state().kind" (changed)="setKind($event)" />
-</div>
-
-@if (optionsOffered) {
-  <div class="controls">
+<!-- One row below the search: the Type, the list options (the full build's Only hidden chip), the Sort at the right end -->
+<div class="controls">
+  <app-sort-select label="Type" selectClass="kind-select" [options]="kindOptions" [value]="state().kind" (changed)="setKind($event)" />
+  @if (optionsOffered) {
     <app-company-list-options [params]="optionParams()" (changed)="setOptions($event)" />
-    <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
-  </div>
-}
+  }
+  <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
+</div>
 
 @if (error(); as message) {
   <p class="error" role="alert">{{ message }}</p>
