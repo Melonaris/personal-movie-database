@@ -2,8 +2,12 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionChild;
+import com.pmdb.model.entity.CollectionMember;
+import com.pmdb.model.entity.CollectionReach;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Network;
@@ -11,6 +15,7 @@ import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SavedSearch;
 import com.pmdb.model.entity.Studio;
 import com.pmdb.model.entity.Tag;
+import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.From;
@@ -42,6 +47,9 @@ import org.springframework.data.jpa.domain.Specification;
  * entry names it as director or creator ({@link #filmmakerVisibleTo}).</li>
  * <li>Studios and networks (step 21): exactly like genres ({@link #studioVisibleTo}, {@link #networkVisibleTo},
  * {@link #studioHiddenFrom}, {@link #networkHiddenFrom}).</li>
+ * <li>Collections (step 28): a collection exists only while it has a live member the session sees, recursively, and
+ * in normal mode only when it is not hidden and is reached from the top level through non-hidden collections
+ * ({@link #collectionVisibleTo}, over the derived {@code collection_reach}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */
@@ -253,6 +261,104 @@ public final class VisibilitySpecs {
 			.where(cb.equal(named.get("id"), root.get("id")), cb.isNull(entry.get("deletedAt")),
 					ownerVisibleTo(ctx, entry, cb));
 		return cb.exists(used);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Collections (step 28, plan.md → Feature 20, "Which collections exist")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Collections that exist for the session (the existence rule, the labels' behaviour): a collection exists only while
+	 * it has a member the session sees, recursively.
+	 * <ul>
+	 * <li>Full mode: some collection it reaches (itself included, {@code collection_reach}) has a <b>live</b> member
+	 * entry.</li>
+	 * <li>Normal mode: it is not hidden, it is reached through non-hidden collections from a {@code top_level} one (a
+	 * reach row with {@code visible_path}), and some collection it reaches through non-hidden collections has a live
+	 * member entry the session sees ({@link #ownerVisibleTo}).</li>
+	 * </ul>
+	 * So a collection whose only entries are in the trash exists in neither mode until one is restored, and in normal
+	 * mode a collection with only hidden members, only hidden children, or only hidden or invisible parents (not being
+	 * at the top level) doesn't exist.
+	 */
+	public static Specification<EntryCollection> collectionVisibleTo(SessionContext ctx) {
+		requireContext(ctx);
+		return (root, query, cb) -> collectionExists(ctx, root, query, cb);
+	}
+
+	/**
+	 * {@link #collectionVisibleTo} on a collection reached in another query ({@code collection} is a root or join of
+	 * {@code query}, which may be a subquery), for the questions about a collection's parents and children.
+	 */
+	public static Predicate collectionExists(SessionContext ctx, From<?, EntryCollection> collection,
+			CommonAbstractCriteria query, CriteriaBuilder cb) {
+		Predicate hasMember = reachesLiveMember(ctx, collection, query, cb);
+		if (requireContext(ctx).fullAccess()) {
+			return hasMember;
+		}
+		return cb.and(cb.isFalse(collection.get("hidden")), reachedFromTopLevel(collection, query, cb), hasMember);
+	}
+
+	/**
+	 * Collections that have content the session can't see (the normal-mode delete's inverse question, like
+	 * {@link #genreHiddenFrom}; {@code CollectionRepository.hasContentHiddenFrom}): in normal mode a member entry that is
+	 * hidden (live or trashed), a hidden child, or a parent that doesn't exist for the session; in full mode none.
+	 */
+	public static Specification<EntryCollection> collectionContentHiddenFrom(SessionContext ctx) {
+		if (requireContext(ctx).fullAccess()) {
+			return (root, query, cb) -> cb.disjunction();
+		}
+		return (root, query, cb) -> {
+			Subquery<Integer> members = query.subquery(Integer.class);
+			Root<CollectionMember> member = members.from(CollectionMember.class);
+			Join<CollectionMember, Entry> entry = member.join("entry");
+			members.select(cb.literal(1))
+				.where(cb.equal(member.get("collectionId"), root.get("id")), cb.not(ownerVisibleTo(ctx, entry, cb)));
+
+			Subquery<Integer> children = query.subquery(Integer.class);
+			Root<CollectionChild> down = children.from(CollectionChild.class);
+			Join<CollectionChild, EntryCollection> child = down.join("child");
+			children.select(cb.literal(1))
+				.where(cb.equal(down.get("parentId"), root.get("id")), cb.isTrue(child.get("hidden")));
+
+			Subquery<Integer> parents = query.subquery(Integer.class);
+			Root<CollectionChild> up = parents.from(CollectionChild.class);
+			Join<CollectionChild, EntryCollection> parent = up.join("parent");
+			parents.select(cb.literal(1))
+				.where(cb.equal(up.get("childId"), root.get("id")), cb.not(collectionExists(ctx, parent, parents, cb)));
+
+			return cb.or(cb.exists(members), cb.exists(children), cb.exists(parents));
+		};
+	}
+
+	/**
+	 * Some collection {@code collection} reaches (itself included) has a live member entry the session may see; in
+	 * normal mode only through non-hidden collections ({@code visible_path}).
+	 */
+	private static Predicate reachesLiveMember(SessionContext ctx, From<?, EntryCollection> collection,
+			CommonAbstractCriteria query, CriteriaBuilder cb) {
+		Subquery<Integer> sq = query.subquery(Integer.class);
+		Root<CollectionReach> reach = sq.from(CollectionReach.class);
+		Root<CollectionMember> member = sq.from(CollectionMember.class);
+		Join<CollectionMember, Entry> entry = member.join("entry");
+		Predicate path = ctx.fullAccess() ? cb.conjunction() : cb.isTrue(reach.get("visiblePath"));
+		sq.select(cb.literal(1))
+			.where(cb.equal(reach.get("ancestorId"), collection.get("id")),
+					cb.equal(member.get("collectionId"), reach.get("descendantId")), path,
+					cb.isNull(entry.get("deletedAt")), ownerVisibleTo(ctx, entry, cb));
+		return cb.exists(sq);
+	}
+
+	/** A {@code top_level} collection reaches {@code collection} through non-hidden collections (both ends included). */
+	private static Predicate reachedFromTopLevel(From<?, EntryCollection> collection, CommonAbstractCriteria query,
+			CriteriaBuilder cb) {
+		Subquery<Integer> sq = query.subquery(Integer.class);
+		Root<CollectionReach> reach = sq.from(CollectionReach.class);
+		Root<EntryCollection> top = sq.from(EntryCollection.class);
+		sq.select(cb.literal(1))
+			.where(cb.equal(reach.get("descendantId"), collection.get("id")), cb.isTrue(reach.get("visiblePath")),
+					cb.equal(top.get("id"), reach.get("ancestorId")), cb.isTrue(top.get("topLevel")));
+		return cb.exists(sq);
 	}
 
 	/**

@@ -4,7 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.model.entity.AuthSession;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionChild;
+import com.pmdb.model.entity.CollectionMember;
+import com.pmdb.model.entity.CollectionReach;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.SeriesSeason;
@@ -15,6 +19,7 @@ import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import com.pmdb.model.enums.WatchthroughStatus;
+import com.pmdb.repository.CollectionReachRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,6 +39,9 @@ class EntityMappingTest {
 
 	@Autowired
 	EntityManager em;
+
+	@Autowired
+	CollectionReachRepository reach;
 
 	@Test
 	void entryWithLinksAndMarkersRoundTrips() {
@@ -123,6 +131,51 @@ class EntityMappingTest {
 		assertThat(loaded.getTmdbProfilePath()).isEqualTo("/profile.jpg");
 		assertThat(loaded.isHidden()).isFalse();
 		assertThat(loaded.getCreatedAt()).isNotNull();
+	}
+
+	/** Step 28: a collection, its link rows and the read-only reach rows; {@code updatedAt} only for its own fields. */
+	@Test
+	void collectionsWithLinksAndMembersRoundTrip() {
+		Entry movie = new Entry(EntryType.MOVIE, "Thor");
+		em.persist(movie);
+		EntryCollection marvel = new EntryCollection("Marvel", "The saga", false, true);
+		EntryCollection phase = new EntryCollection("Phase One", null, true, false);
+		em.persist(marvel);
+		em.persist(phase);
+		em.persist(new CollectionChild(marvel.getId(), phase.getId()));
+		em.persist(new CollectionMember(phase.getId(), movie.getId()));
+		reach.rebuild();
+		em.clear();
+
+		EntryCollection loaded = em.find(EntryCollection.class, phase.getId());
+		assertThat(loaded.getName()).isEqualTo("Phase One");
+		assertThat(loaded.getDescription()).isNull();
+		assertThat(loaded.isHidden()).isTrue();
+		assertThat(loaded.isTopLevel()).isFalse();
+		assertThat(loaded.getCreatedAt()).isNotNull();
+		Instant updated = loaded.getUpdatedAt();
+		loaded.setTopLevel(true);
+		assertThat(loaded.getUpdatedAt()).as("top level is no edit").isEqualTo(updated);
+		loaded.setName("Phase One");
+		assertThat(loaded.getUpdatedAt()).as("the same name is no edit").isEqualTo(updated);
+		loaded.setName("Phase 1");
+		assertThat(loaded.getUpdatedAt()).as("a new name is an edit").isNotEqualTo(updated);
+		em.flush();
+		em.clear();
+
+		assertThat(em.find(EntryCollection.class, phase.getId()).isTopLevel()).isTrue();
+		CollectionChild link = em.find(CollectionChild.class, new CollectionChild.Key(marvel.getId(), phase.getId()));
+		assertThat(link.getChild().getName()).isEqualTo("Phase 1");
+		assertThat(link.getParent().getDescription()).isEqualTo("The saga");
+		CollectionMember member = em.find(CollectionMember.class,
+				new CollectionMember.Key(phase.getId(), movie.getId()));
+		assertThat(member.getEntry().getTitle()).isEqualTo("Thor");
+		assertThat(member.getCollection().getId()).isEqualTo(phase.getId());
+		// the reach table, rebuilt after the pending inserts were flushed: through the hidden phase no visible path
+		assertThat(em.find(CollectionReach.class, new CollectionReach.Key(marvel.getId(), phase.getId())).isVisiblePath())
+			.isFalse();
+		assertThat(em.find(CollectionReach.class, new CollectionReach.Key(marvel.getId(), marvel.getId()))
+			.isVisiblePath()).isTrue();
 	}
 
 	@Test

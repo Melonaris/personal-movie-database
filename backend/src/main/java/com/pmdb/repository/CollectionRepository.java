@@ -1,0 +1,84 @@
+package com.pmdb.repository;
+
+import static com.pmdb.repository.spec.VisibilitySpecs.collectionContentHiddenFrom;
+import static com.pmdb.repository.spec.VisibilitySpecs.collectionVisibleTo;
+
+import com.pmdb.model.SessionContext;
+import com.pmdb.model.entity.EntryCollection;
+import com.pmdb.repository.spec.CollectionSpecs;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+/**
+ * Collections (step 28, plan.md → Feature 20). Read only through the methods that take a {@link SessionContext}; they
+ * add the existence rule {@code VisibilitySpecs.collectionVisibleTo(ctx)}, so a collection without a member the
+ * session sees (recursively), and in normal mode a hidden one or one reached only through hidden ones, is simply not
+ * found, exactly like an unknown id. Every list is by name ignoring case, then id ({@link CollectionSpecs#BY_NAME}).
+ */
+public interface CollectionRepository extends JpaRepository<EntryCollection, UUID>,
+		JpaSpecificationExecutor<EntryCollection> {
+
+	/** A collection that exists for the session. */
+	default Optional<EntryCollection> find(SessionContext ctx, UUID id) {
+		return findOne(Specification.where(collectionVisibleTo(ctx)).and(CollectionSpecs.hasId(id)));
+	}
+
+	/** Every collection that exists for the session, flat. */
+	default List<EntryCollection> findAllVisible(SessionContext ctx) {
+		return findAll(collectionVisibleTo(ctx), CollectionSpecs.BY_NAME);
+	}
+
+	/** The direct sub-collections of {@code parentId} that exist for the session. */
+	default List<EntryCollection> childrenOf(SessionContext ctx, UUID parentId) {
+		return findAll(Specification.where(collectionVisibleTo(ctx)).and(CollectionSpecs.childOf(parentId)),
+				CollectionSpecs.BY_NAME);
+	}
+
+	/**
+	 * The direct parents of {@code childId} that exist for the session (hidden and invisible parents left out in normal
+	 * mode).
+	 */
+	default List<EntryCollection> visibleParentsOf(SessionContext ctx, UUID childId) {
+		return findAll(Specification.where(collectionVisibleTo(ctx)).and(CollectionSpecs.parentOf(childId)),
+				CollectionSpecs.BY_NAME);
+	}
+
+	/**
+	 * The collections that exist for the session and directly hold the entry, when it is a live entry the session sees
+	 * (the entry page's Collections tab); none for a trashed entry or, in normal mode, a hidden one.
+	 */
+	default List<EntryCollection> collectionsOfEntry(SessionContext ctx, UUID entryId) {
+		return findAll(Specification.where(collectionVisibleTo(ctx)).and(CollectionSpecs.holdsLiveEntry(ctx, entryId)),
+				CollectionSpecs.BY_NAME);
+	}
+
+	/**
+	 * Whether {@code collection} holds something the session can't see (the delete rule: a normal-mode delete of such a
+	 * collection strips and hides it instead): in normal mode a hidden member entry (live or trashed), a hidden child,
+	 * or a parent that doesn't exist for the session; in full mode never. The caller got {@code collection} through a
+	 * {@code ctx} method.
+	 */
+	default boolean hasContentHiddenFrom(SessionContext ctx, EntryCollection collection) {
+		Specification<EntryCollection> hidden = collectionContentHiddenFrom(ctx);
+		return exists(Specification.where(hidden).and(CollectionSpecs.hasId(collection.getId())));
+	}
+
+	/**
+	 * <b>For the loop check only:</b> whether {@code from} reaches {@code to} through child links (itself included, so
+	 * {@code reaches(ctx, c, c)} is true for every collection), on the <i>full</i> graph in both modes, hidden
+	 * collections on the way included. Adding child C to parent P is refused when {@code reaches(ctx, C, P)}: the
+	 * database must never hold a loop, so normal mode can't be given its own answer (plan.md → Feature 3, residual risk
+	 * 10). The answer is turned into the refusal and never returned as data; only {@code CollectionService} calls it
+	 * (ArchitectureTest, {@code LINK_ONLY_CALLERS}). {@code ctx} is only null-checked.
+	 */
+	default boolean reaches(SessionContext ctx, UUID from, UUID to) {
+		Objects.requireNonNull(ctx, "SessionContext is required");
+		return exists(Specification.where(CollectionSpecs.hasId(from)).and(CollectionSpecs.reaches(to)));
+	}
+
+}
