@@ -145,7 +145,7 @@ public final class SpecificationBuilder {
 	 * case; HAS_VALUE = the list names anyone, IS_MISSING = it is empty.
 	 */
 	private static Specification<Entry> filmmakers(CheckedFilter.Condition c) {
-		String list = c.field().collection();
+		String list = c.field().association();
 		return switch (c.op()) {
 			case IN -> EntrySpecs.namesFilmmaker(list, c.values().stream().map(String.class::cast).toList());
 			case HAS_VALUE -> EntrySpecs.namesFilmmaker(list, null);
@@ -174,13 +174,13 @@ public final class SpecificationBuilder {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	private static Specification<Entry> label(SessionContext ctx, CheckedFilter.Condition c) {
-		String collection = c.field().collection();
+		String association = c.field().association();
 		List<String> names = c.values().stream().map(String.class::cast).toList();
 		return switch (c.op()) {
-			case EQ, IN -> EntrySpecs.hasLabel(ctx, collection, names);
-			case NEQ -> Specification.not(EntrySpecs.hasLabel(ctx, collection, names));
-			case HAS_VALUE -> EntrySpecs.hasLabel(ctx, collection, null);
-			case IS_MISSING -> Specification.not(EntrySpecs.hasLabel(ctx, collection, null));
+			case EQ, IN -> EntrySpecs.hasLabel(ctx, association, names);
+			case NEQ -> Specification.not(EntrySpecs.hasLabel(ctx, association, names));
+			case HAS_VALUE -> EntrySpecs.hasLabel(ctx, association, null);
+			case IS_MISSING -> Specification.not(EntrySpecs.hasLabel(ctx, association, null));
 			default -> throw unsupported(c);
 		};
 	}

@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Step 28 (Collections, plan.md Feature 20): design approved by the user (2026-11-27), not built** (branch `feature/collections`, cut from main at 99def8c; docs only, nothing built). Revised with the user's second answers (2026-11-27; see that note). Next: the user approves Feature 20 with the closest readings of the second-round note; then the coordinator starts 28.1 per build-steps.md.
+- **Step 28 (Collections, plan.md Feature 20): being built** (branch `feature/collections`, cut from main at 99def8c; design approved by the user 2026-11-27). 28.1 in progress: the generic word is renamed to `association` (`FieldMetadata.association()`, the parameters of `EntrySpecs.hasLabel` / `namesFilmmaker` and `VisibilitySpecs.labelVisibleTo`); next the V14 migration, the entities and the repositories.
 - **Step 26 (Entry page as hero and tabs, plan.md Feature 18) is done and merged into main (2026-11-27), never pushed** (26.1 to 26.5, 2026-11-27; frontend only, no backend change). `components/entry-hero/` heads the entry page, `components/tab-strip/` and the Overview / Cast / Watching tabs replace the old two columns, the tags row has the fuzzy tag adder and a × per chip, Edit opens the entry form in a side sheet (full screen on a phone). The closest readings of 26.1 to 26.4 are folded into plan.md Feature 18 ("As built (step 26)"); architecture.md has "Entry page (step 26)". Full frontend suites green and the demo checked in the browser (see the 26.5 note). **Open:** the user's look at the page on screen (one observation in the 26.5 note: the Studio / Network / Tags rows don't line up with the facts' value column); merging the branch into main (docs/future-features.md and progress.md were also touched by main's sessions, so expect small doc conflicts).
 - **Step 25 (Actor picture tasks, plan.md Feature 16) is done and merged into main** (25.1 to 25.6; the user's go-ahead 2026-11-26; see the step 25 note). Its migration is **V13** (built as V12, renumbered at the merge because main's `V12__drop_field_definition.sql` came first). **Before the real app runs the new image:** take a backup as usual; V12 drops `field_definition` and V13 adds `person.picture_unknown` (default false, nothing else changes). The demo with the actors and the genres page together runs from the separate integration branch `demo-stage-actors-genres` (not merged).
 - **Step 23 (Entry ranking, plan.md Feature 14) is done** (23.0 to 23.9, 2026-11-26): the manual rating is gone (V10), the ranking is built (V11, rounds of 5, Glicko-1, the score and certainty in every entry response, the `score` sort, export file version 7 with the rounds, the overlay with its login, new-entry and "Rank entries" triggers, the score badge); full suites, the demo check and the self-review passed (see the 23.9 note). **Before the real app runs the new image:** take a backup (`scripts/backup.sh`): V10 drops the 99 manual ratings. `backend/.env` must have `APP_RANKING_TOKEN_SECRET` (at least 32 characters; the app refuses to start without it); on 2026-11-26 the user's `backend/.env` has one of 44 characters. Still open: one observation of 19.8 (the demo builds' initial bundle, 541 kB since step 23, over the 500 kB budget; accepted, demo only; the normal build is 457 kB). Next features are in future-features.md (only when the user picks one). **Step 24 (library quick actions, plan.md Feature 15) is done and merged** (frontend only; see its note); the library's ⋯ menu (Rank entries) and the entries' context menu are separate menus.
@@ -22,6 +22,22 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 ## Checklist
 
 Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as "step 25" on its branch); their checklists are in [progress-archive.md](archive/progress-archive.md).
+
+### Step 28: Collections (branch `feature/collections`)
+- [~] 28.1 Data model and repositories (the rename to `association` is done)
+- [ ] 28.2 Service and endpoints: collections and links
+- [ ] 28.3 Members, the removal rule, delete, the entry list, `collectionIds`
+- [ ] 28.4 Export and import, version 9
+- [ ] 28.5 Add dialog to `dialogs/add/`
+- [ ] 28.6 Frontend model, service and shared components
+- [ ] 28.7 Collections page
+- [ ] 28.8 Collection page
+- [ ] 28.9 Entry page tab and library row menu
+- [ ] 28.10 Add wizard and Fill step
+- [ ] 28.11 Collections row in the entry steps
+- [ ] 28.12 Demo seed
+- [ ] 28.13 Docs, full suites, demo check
+- [ ] 28.14 Self-review
 
 
 ## Review notes

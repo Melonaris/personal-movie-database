@@ -76,12 +76,12 @@ public record FieldMetadata(String key, String label, FieldType type, FieldType 
 	}
 
 	/**
-	 * The collection of {@code Entry} a label or reference-list field lives in: the part of the path before the dot
+	 * The association of {@code Entry} a label or reference-list field lives in: the part of the path before the dot
 	 * ({@code "tags.name"} → {@code "tags"}, {@code "directors.name"} → {@code "directors"}).
 	 *
 	 * @throws IllegalStateException for a field that is not a JOIN (label) or REFERENCE_LIST field
 	 */
-	public String collection() {
+	public String association() {
 		if (kind != FieldKind.JOIN && kind != FieldKind.REFERENCE_LIST) {
 			throw new IllegalStateException("field " + key + " is not a label or reference-list field");
 		}

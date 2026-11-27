@@ -256,17 +256,17 @@ public final class VisibilitySpecs {
 	}
 
 	/**
-	 * {@code collection} is the attribute of {@link Entry} that holds the label ("tags", "genres", "studios" or
+	 * {@code association} is the attribute of {@link Entry} that holds the label ("tags", "genres", "studios" or
 	 * "networks").
 	 */
-	private static <L> Specification<L> labelVisibleTo(SessionContext ctx, String collection) {
+	private static <L> Specification<L> labelVisibleTo(SessionContext ctx, String association) {
 		if (requireContext(ctx).fullAccess()) {
 			return Specification.unrestricted();
 		}
 		return (root, query, cb) -> {
 			Subquery<Integer> used = query.subquery(Integer.class);
 			Root<Entry> entry = used.from(Entry.class);
-			Join<Entry, L> label = entry.join(collection);
+			Join<Entry, L> label = entry.join(association);
 			used.select(cb.literal(1))
 				.where(cb.equal(label.get("id"), root.get("id")), cb.isNull(entry.get("deletedAt")),
 						visibleTo(ctx).toPredicate(entry, cb));
