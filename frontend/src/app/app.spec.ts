@@ -30,7 +30,7 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter(
-          ['', 'people', 'people/:id', 'genres', 'tags', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({
+          ['', 'people', 'people/:id', 'genres', 'tags', 'studios', 'tasks', 'trash', 'export', 'import', 'entries/:id'].map((path) => ({
             path,
             component: Stub,
           })),
@@ -220,7 +220,7 @@ describe('App', () => {
       expect(more().getAttribute('aria-haspopup')).toBe('menu');
     });
 
-    it('is highlighted while Trash, Export or Import is the active route, the stand-in too', async () => {
+    it('is highlighted while Studios & Networks, Trash, Export or Import is the active route, the stand-in too', async () => {
       await loggedIn();
       const router = TestBed.inject(Router);
       const visit = async (url: string) => {
@@ -235,7 +235,7 @@ describe('App', () => {
       expect(more().classList.contains('active')).toBe(true);
       await idle();
       expect(more().classList.contains('active')).toBe(true);
-      for (const url of ['/export', '/import']) {
+      for (const url of ['/studios', '/export', '/import']) {
         await visit(url);
         expect(more().classList.contains('active'), url).toBe(true);
       }

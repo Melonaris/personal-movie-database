@@ -1,6 +1,6 @@
 <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
-  <mat-label>Sort</mat-label>
-  <mat-select class="sort-select" aria-label="Sort" [value]="value()" (selectionChange)="changed.emit($event.value)">
+  <mat-label>{{ label() }}</mat-label>
+  <mat-select [class]="selectClass()" [attr.aria-label]="label()" [value]="value()" (selectionChange)="changed.emit($event.value)">
     @for (o of options(); track o.value) {
       <mat-option [value]="o.value">{{ o.label }}</mat-option>
     }

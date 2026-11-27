@@ -116,6 +116,22 @@
                   "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
                 },
                 {
+                  "replace": "src/app/components/company-mark/company-mark.component.ts",
+                  "with": "src/app/components/company-mark/company-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/company-options.ts",
+                  "with": "src/app/utils/company-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/company-list-options.ts",
+                  "with": "src/app/utils/company-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/company-list-options/company-list-options.component.ts",
+                  "with": "src/app/components/company-list-options/company-list-options.component.full.ts"
+                },
+                {
                   "replace": "src/app/components/tag-mark/tag-mark.component.ts",
                   "with": "src/app/components/tag-mark/tag-mark.component.full.ts"
                 },
@@ -224,6 +240,22 @@
                 {
                   "replace": "src/app/components/genre-list-options/genre-list-options.component.ts",
                   "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/company-mark/company-mark.component.ts",
+                  "with": "src/app/components/company-mark/company-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/company-options.ts",
+                  "with": "src/app/utils/company-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/company-list-options.ts",
+                  "with": "src/app/utils/company-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/components/company-list-options/company-list-options.component.ts",
+                  "with": "src/app/components/company-list-options/company-list-options.component.full.ts"
                 },
                 {
                   "replace": "src/app/components/tag-mark/tag-mark.component.ts",

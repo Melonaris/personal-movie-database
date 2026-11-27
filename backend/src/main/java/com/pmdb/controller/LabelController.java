@@ -1,5 +1,6 @@
 package com.pmdb.controller;
 
+import com.pmdb.controller.dto.label.CompanyUsageResponse;
 import com.pmdb.controller.dto.label.GenreUsageResponse;
 import com.pmdb.controller.dto.label.LabelView;
 import com.pmdb.controller.dto.label.TagUsageResponse;
@@ -83,6 +84,33 @@ public class LabelController {
 	public List<LabelView> studios(SessionContext ctx, @RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "50") int limit) {
 		return mapper.toViews(ctx, labels.search(ctx, LabelKind.STUDIO, q, limit));
+	}
+
+	/**
+	 * The Studios and Networks page: {@code GET /api/studios/browse?q=&sort=name|entries}, like {@link #browseGenres}
+	 * for studios (same method handling: any method but GET and HEAD answers the bare 404 of an unknown path, like
+	 * {@code PATCH /api/studios/{id}}, the full-only one).
+	 */
+	@RequestMapping("/api/studios/browse")
+	public List<CompanyUsageResponse> browseStudios(HttpServletRequest request, SessionContext ctx,
+			@RequestParam(required = false) String q, @RequestParam(required = false) String sort) throws Exception {
+		requireRead(request);
+		return mapper.toCompanyUsages(ctx, labels.browseStudios(ctx, mapper.toCompanyBrowseQuery(q, sort)));
+	}
+
+	/** The Studios and Networks page's networks: {@code GET /api/networks/browse}, like {@link #browseStudios}. */
+	@RequestMapping("/api/networks/browse")
+	public List<CompanyUsageResponse> browseNetworks(HttpServletRequest request, SessionContext ctx,
+			@RequestParam(required = false) String q, @RequestParam(required = false) String sort) throws Exception {
+		requireRead(request);
+		return mapper.toCompanyUsages(ctx, labels.browseNetworks(ctx, mapper.toCompanyBrowseQuery(q, sort)));
+	}
+
+	private static void requireRead(HttpServletRequest request) throws NoResourceFoundException {
+		if (!HttpMethod.GET.matches(request.getMethod()) && !HttpMethod.HEAD.matches(request.getMethod())) {
+			throw new NoResourceFoundException(HttpMethod.valueOf(request.getMethod()), request.getRequestURI(),
+					request.getRequestURI());
+		}
 	}
 
 	/** Step 21: networks, like {@code /api/genres}. */

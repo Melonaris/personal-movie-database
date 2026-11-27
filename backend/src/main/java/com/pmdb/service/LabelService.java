@@ -3,6 +3,8 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryInput;
+import com.pmdb.model.CompanyBrowseQuery;
+import com.pmdb.model.CompanyUsage;
 import com.pmdb.model.GenreBrowseQuery;
 import com.pmdb.model.GenreUsage;
 import com.pmdb.model.ImportedEntry;
@@ -160,6 +162,22 @@ public class LabelService {
 	@Transactional(readOnly = true)
 	public List<GenreUsage> browseGenres(SessionContext ctx, GenreBrowseQuery query) {
 		return genres.browse(ctx, query);
+	}
+
+	/**
+	 * The Studios and Networks page (plan.md → Feature 17): every studio a live entry the session can see carries, with
+	 * the count of those entries, like {@link #browseGenres}. Normal mode never lists a hidden studio or one only hidden
+	 * or trashed entries carry.
+	 */
+	@Transactional(readOnly = true)
+	public List<CompanyUsage<Studio>> browseStudios(SessionContext ctx, CompanyBrowseQuery query) {
+		return studios.browse(ctx, query);
+	}
+
+	/** The Studios and Networks page's networks, like {@link #browseStudios}. */
+	@Transactional(readOnly = true)
+	public List<CompanyUsage<Network>> browseNetworks(SessionContext ctx, CompanyBrowseQuery query) {
+		return networks.browse(ctx, query);
 	}
 
 	/**
