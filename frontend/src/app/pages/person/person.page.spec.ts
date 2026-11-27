@@ -11,6 +11,7 @@ import { PersonPage } from './person.page';
 describe('PersonPage', () => {
   let fixture: ComponentFixture<PersonPage>;
   let http: HttpTestingController;
+  let query: Record<string, string> = {};
 
   const page: PersonEntries<Entry> = {
     person: { id: 'p1', name: 'Peter Sellers', tmdbPersonId: 12446 },
@@ -22,7 +23,10 @@ describe('PersonPage', () => {
           { id: 'r2', character: 'Dr. Strangelove', voice: true, order: 0 },
         ],
       },
-      { entry: { ...normalEntry('e2', 'The Show'), releaseDate: undefined }, roles: [{ id: 'r3', voice: false, episodeCount: 3 }] },
+      {
+        entry: { ...normalEntry('e2', 'The Show'), type: 'SERIES', releaseDate: undefined },
+        roles: [{ id: 'r3', voice: false, episodeCount: 3 }],
+      },
     ],
   };
 
@@ -33,13 +37,26 @@ describe('PersonPage', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'p1' }) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ id: 'p1' }),
+              get queryParamMap() {
+                return convertToParamMap(query);
+              },
+            },
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    query = {};
+  });
 
   async function render(response: PersonEntries<Entry> | null) {
     fixture = TestBed.createComponent(PersonPage);
@@ -55,15 +72,48 @@ describe('PersonPage', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  it("lists the actor's entries with the roles, each linking to its entry", async () => {
+  it("shows the actor's entries as cards with the roles, each linking to its entry", async () => {
     await render(page);
     expect(el().querySelector('h2')?.textContent).toContain('Peter Sellers');
-    const links = Array.from(el().querySelectorAll('a[data-entry]'));
+    expect(el().querySelector('.counts')?.textContent).toBe('2 entries · 1 movie · 1 series');
+    const links = Array.from(el().querySelectorAll('.cards a[data-id]'));
     expect(links.map((a) => a.getAttribute('href'))).toEqual(['/entries/e1', '/entries/e2']);
-    expect(links[0].textContent).toContain('Dr. Strangelove (1964)');
-    expect(links[0].textContent).toContain('as Mandrake');
-    expect(links[0].textContent).toContain('as Dr. Strangelove · voice');
-    expect(links[1].textContent).toContain('no character · 3 episodes');
+    expect(links[0].textContent).toContain('Dr. Strangelove');
+    expect(links[0].textContent).toContain('Movie · 1964');
+    expect(links[0].querySelector('.note')?.textContent).toBe('as Mandrake, as Dr. Strangelove · voice');
+    expect(links[1].querySelector('.note')?.textContent).toBe('no character · 3 episodes');
+  });
+
+  it('the Type dropdown shows only movies or only series, All by default', async () => {
+    await render(page);
+    const titles = () => Array.from(el().querySelectorAll('.cards a[data-id]')).map((a) => a.getAttribute('data-id'));
+    expect(el().querySelector('.type-select')).not.toBeNull();
+    expect(titles()).toEqual(['e1', 'e2']);
+    fixture.componentInstance.setType('series');
+    await fixture.whenStable();
+    expect(titles()).toEqual(['e2']);
+    fixture.componentInstance.setType('movie');
+    await fixture.whenStable();
+    expect(titles()).toEqual(['e1']);
+  });
+
+  it('takes the type from the URL', async () => {
+    query = { type: 'series' };
+    await render(page);
+    expect(Array.from(el().querySelectorAll('.cards a[data-id]')).map((a) => a.getAttribute('data-id'))).toEqual(['e2']);
+  });
+
+  it('says so when the actor has no entries of the chosen type', async () => {
+    query = { type: 'series' };
+    await render({ ...page, entries: [page.entries[0]] });
+    expect(el().querySelector('.empty')?.textContent).toContain('No entries of this type with this actor.');
+  });
+
+  it("a right-click on a card leaves the browser's menu alone (the page has no entry menu)", async () => {
+    await render(page);
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+    el().querySelector('app-library-item')!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('a hidden or missing actor is just not found', async () => {

@@ -32,7 +32,8 @@
 }
 
 .meta,
-.episode {
+.episode,
+.note {
   min-width: 0;
   overflow: hidden;
   color: var(--pmdb-text-secondary);
@@ -145,8 +146,19 @@
   }
 
   .meta,
-  .episode {
+  .episode,
+  .note {
     font-size: 12px;
+  }
+
+  // an actor's roles: up to two lines, then cut
+  .note {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   // pinned to the card's bottom, so the bars of one grid row line up

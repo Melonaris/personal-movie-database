@@ -96,6 +96,13 @@ export class LibraryItemComponent {
   readonly progress = input<ItemProgress | null | undefined>(null);
   /** The page's context menu is open for this entry (the ⋮ button's `aria-expanded`). */
   readonly menuOpen = input(false);
+  /**
+   * Whether the item asks for a context menu at all (right-click, long-press, menu key); false where the page has none
+   * (an actor's page), so the browser's own menu shows and a long-press is an ordinary tap.
+   */
+  readonly menu = input(true);
+  /** An extra line of a card below the type and year (an actor's roles on the actor page). */
+  readonly note = input<string | null | undefined>(null);
   /** The item asks for its context menu. */
   readonly menuRequested = output<LibraryMenuRequest>();
 
@@ -107,6 +114,7 @@ export class LibraryItemComponent {
     name: `${this.id}-name`,
     meta: `${this.id}-meta`,
     episode: `${this.id}-episode`,
+    note: `${this.id}-note`,
     pill: `${this.id}-pill`,
     score: `${this.id}-score`,
   };
@@ -145,6 +153,7 @@ export class LibraryItemComponent {
   protected readonly describedBy = computed(() => {
     const ids = [this.ids.meta];
     if (this.view() === 'card' && this.episode()) ids.push(this.ids.episode);
+    if (this.view() === 'card' && this.note()) ids.push(this.ids.note);
     if (this.pill()) ids.push(this.ids.pill);
     if (this.ranked()) ids.push(this.ids.score);
     return ids.join(' ');
@@ -187,6 +196,7 @@ export class LibraryItemComponent {
    * ends with doesn't open the entry either.
    */
   protected onContextMenu(event: MouseEvent): void {
+    if (!this.menu()) return;
     event.preventDefault();
     if (this.pressStart) this.swallowClick = true;
     this.cancelPress();
@@ -200,6 +210,7 @@ export class LibraryItemComponent {
 
   /** The menu key or Shift+F10 on the focused link. */
   protected onKeydown(event: KeyboardEvent): void {
+    if (!this.menu()) return;
     if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
       event.preventDefault();
       this.requestBelowLink();
@@ -209,7 +220,7 @@ export class LibraryItemComponent {
   protected onPointerDown(event: PointerEvent): void {
     // a new gesture: a long-press that ended without a click leaves nothing to swallow
     this.swallowClick = false;
-    if (event.pointerType !== 'touch') return;
+    if (!this.menu() || event.pointerType !== 'touch') return;
     this.cancelPress();
     this.pressStart = { x: event.clientX, y: event.clientY };
     this.pressTimer = setTimeout(() => {
