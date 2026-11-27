@@ -60,7 +60,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  // the Actors page's gap between the Sort and the view switch
+  gap: 12px;
   margin-left: auto;
 }
 .view mat-form-field {

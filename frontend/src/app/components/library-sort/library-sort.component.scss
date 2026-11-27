@@ -17,7 +17,10 @@
 }
 
 mat-form-field {
-  flex: 0 0 180px;
+  // a set width, not only a flex basis: the container's fit-content width counts the field's intrinsic width
+  // (Material's 180 px infix plus its padding), which left free room after the button
+  flex: none;
+  width: 180px;
   // the focused or hovered outline (amber) is drawn over the button's border
   &:hover,
   &:focus-within {
@@ -35,7 +38,8 @@ mat-form-field {
   margin: 0 0 0 -1px;
   padding: 0;
   border: 1px solid var(--pmdb-border-input);
-  border-radius: 0 var(--pmdb-radius-control) var(--pmdb-radius-control) 0;
+  // the same corner as the select's outline (Material's form-field shape)
+  border-radius: 0 var(--mat-form-field-outlined-container-shape, var(--mat-sys-corner-extra-small, 4px)) var(--mat-form-field-outlined-container-shape, var(--mat-sys-corner-extra-small, 4px)) 0;
   background: var(--pmdb-control);
   color: var(--pmdb-text);
   cursor: pointer;
@@ -70,6 +74,7 @@ mat-form-field {
   }
   mat-form-field {
     flex: 1 1 100px;
+    width: auto;
     min-width: 0;
   }
 }
