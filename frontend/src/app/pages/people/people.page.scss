@@ -61,6 +61,11 @@
 }
 .sort-field {
   flex: 0 0 150px;
+  // as high as the library's Sort (40 px, 14 px text): the field adds its padding and the text's line height to the height
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-container-text-line-height: 20px;
+  --mat-form-field-container-text-size: 14px;
 }
 
 .error {
