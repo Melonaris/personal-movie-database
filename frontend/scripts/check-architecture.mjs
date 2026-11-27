@@ -44,11 +44,11 @@ function targetFolder(file, spec) {
   return resolved.split('/')[0];
 }
 
-/** The page folder (`pages/<name>`) a relative import from `file` points into, or null. */
+/** The page or dialog folder (`pages/<name>`, `dialogs/<name>`) a relative import from `file` points into, or null. */
 function targetPage(file, spec) {
   if (!spec.startsWith('.')) return null;
   const parts = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec)).split('/');
-  return parts[0] === 'pages' && parts.length > 2 ? `pages/${parts[1]}` : null;
+  return (parts[0] === 'pages' || parts[0] === 'dialogs') && parts.length > 2 ? `${parts[0]}/${parts[1]}` : null;
 }
 
 const files = walk(root);
@@ -56,22 +56,24 @@ const sources = files.filter((f) => f.endsWith('.ts'));
 const isSpec = (f) => f.endsWith('.spec.ts');
 const violations = [];
 const fail = (file, rule) => violations.push(`${file}: ${rule}`);
-/** Dialog content (review R72): page folder → the page folders outside it that import it. */
+/** Dialog content (review R72): page or dialog folder → the page folders outside it that import it. */
 const pageImporters = new Map();
 
 for (const file of sources) {
   const folder = file.split('/')[0];
   const imports = importsOf(file);
-  const ownPage = folder === 'pages' ? file.split('/').slice(0, 2).join('/') : null;
+  const ownPage = folder === 'pages' || folder === 'dialogs' ? file.split('/').slice(0, 2).join('/') : null;
 
   for (const { spec, text, kind } of imports) {
     // Pages are imported only by app.routes.ts (routes) and by the page that opens one as dialog content (review R72):
     // that page imports it lazily (a type-only import and a dynamic import()), and it is the only page doing so.
+    // A `dialogs/<name>/` folder (step 28.5) is dialog content by definition: any number of pages open it, only lazily
+    // (type-only import plus import()), and it is never a route. Only pages import dialogs.
     const page = targetPage(file, spec);
     if (page && page !== ownPage && !isSpec(file) && file !== 'app.routes.ts') {
-      if (folder !== 'pages') fail(file, `${folder}/ must not import from pages/ (${spec})`);
+      if (folder !== 'pages') fail(file, `${folder}/ must not import from pages/ or dialogs/ (${spec})`);
       else {
-        if (kind === 'static') fail(file, `imports the page ${page} statically; dialog content is loaded with import() (and import type)`);
+        if (kind === 'static') fail(file, `imports ${page} statically; dialog content is loaded with import() (and import type)`);
         if (!pageImporters.has(page)) pageImporters.set(page, new Set());
         pageImporters.get(page).add(ownPage);
       }
@@ -104,7 +106,7 @@ for (const file of sources) {
 // ... and dialog content is opened by one page only and is not a route itself.
 const routedPages = new Set(importsOf('app.routes.ts').map(({ spec }) => targetPage('app.routes.ts', spec)).filter(Boolean));
 for (const [page, importers] of pageImporters) {
-  if (importers.size > 1) fail(page, `dialog content is imported by more than one page (${[...importers].join(', ')})`);
+  if (importers.size > 1 && page.startsWith('pages/')) fail(page, `dialog content is imported by more than one page (${[...importers].join(', ')})`);
   if (routedPages.has(page)) fail(page, `is a route in app.routes.ts and imported by ${[...importers].join(', ')}; dialog content is not routed`);
 }
 
@@ -264,8 +266,9 @@ for (const hit of filesNamed(architect, 'architect', /\.demo(?:\.|$)/, [demoRepl
 }
 
 // Every page and component folder has .ts, .html, .scss and .spec.ts.
-for (const [folder, kind] of [['pages', 'page'], ['components', 'component']]) {
+for (const [folder, kind] of [['pages', 'page'], ['dialogs', 'page'], ['components', 'component']]) {
   const dir = path.join(root, folder);
+  if (!fs.existsSync(dir)) continue;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const base = `${folder}/${entry.name}/${entry.name}.${kind}`;

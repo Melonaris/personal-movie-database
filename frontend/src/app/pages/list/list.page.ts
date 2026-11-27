@@ -75,7 +75,7 @@ import { Position, QuickAction, nextEpisode, nextSeason, quickActions } from '..
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { readView, writeView } from '../../utils/view-storage';
 import { START_NOTE_STATE } from '../../utils/watch-format';
-import type { AddPage, AddResult } from '../add/add.page';
+import type { AddPage, AddResult } from '../../dialogs/add/add.page';
 
 /** How long the title input and the advanced conditions wait after the last change before they filter the list. */
 export const TYPING_DELAY_MS = 300;
@@ -540,7 +540,7 @@ export class ListPage implements OnInit {
   private syncAddDialog(open: boolean): void {
     if (open && !this.addRef && !this.opening) {
       this.opening = true;
-      void import('../add/add.page').then(({ AddPage }) => {
+      void import('../../dialogs/add/add.page').then(({ AddPage }) => {
         this.opening = false;
         if (this.destroyed || !this.state().add || this.addRef) return;
         const ref = this.dialog.open<AddPage, undefined, AddResult>(AddPage, {

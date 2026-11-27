@@ -278,3 +278,75 @@ describe('demo login box: constants match docker/demo.env', () => {
     }
   });
 });
+
+describe('check-architecture.mjs: dialog content (review R72, step 28.5)', () => {
+  function project() {
+    const dir = tempDir();
+    fs.cpSync(path.join(frontend, 'src'), path.join(dir, 'src'), { recursive: true });
+    fs.copyFileSync(path.join(frontend, 'angular.json'), path.join(dir, 'angular.json'));
+    const app = (file) => path.join(dir, 'src', 'app', file);
+    return {
+      check: () => run('check-architecture.mjs', ['--project', dir]),
+      append: (file, text) => fs.appendFileSync(app(file), text),
+      write: (file, text) => {
+        fs.mkdirSync(path.dirname(app(file)), { recursive: true });
+        fs.writeFileSync(app(file), text);
+      },
+      remove: (file) => fs.rmSync(app(file)),
+    };
+  }
+
+  it('passes on the real tree: the library opens dialogs/add lazily', () => {
+    assertPasses(project().check());
+  });
+
+  it('allows several pages to open the same dialog (type-only import plus import())', () => {
+    const p = project();
+    p.append('pages/people/people.page.ts', "\nimport type { AddPage } from '../../dialogs/add/add.page';\nconst open = () => import('../../dialogs/add/add.page');\n");
+    p.append('pages/genres/genres.page.ts', "\nconst open = () => import('../../dialogs/add/add.page');\n");
+    assertPasses(p.check());
+  });
+
+  it('fails when a page imports a dialog statically', () => {
+    const p = project();
+    p.append('pages/people/people.page.ts', "\nimport { AddPage } from '../../dialogs/add/add.page';\n");
+    assertFails(p.check(), 'pages/people/people.page.ts: imports dialogs/add statically');
+  });
+
+  it('fails when a dialog is a route', () => {
+    const p = project();
+    p.append('app.routes.ts', "\nconst add = () => import('./dialogs/add/add.page');\n");
+    assertFails(p.check(), 'dialogs/add: is a route in app.routes.ts');
+  });
+
+  it('fails when a component, util, service or another dialog imports a dialog or a page from dialogs/', () => {
+    const p = project();
+    p.append('components/item-badge/item-badge.component.ts', "\nimport type { AddPage } from '../../dialogs/add/add.page';\n");
+    p.append('services/entry.service.ts', "\nimport type { AddPage } from '../dialogs/add/add.page';\n");
+    p.write('dialogs/other/other.page.ts', "import type { AddPage } from '../add/add.page';\n");
+    p.write('dialogs/other/other.page.html', '');
+    p.write('dialogs/other/other.page.scss', '');
+    p.write('dialogs/other/other.page.spec.ts', '');
+    p.append('dialogs/add/add.page.ts', "\nimport type { ListPage } from '../../pages/list/list.page';\n");
+    assertFails(
+      p.check(),
+      'components/item-badge/item-badge.component.ts: components/ must not import from pages/ or dialogs/',
+      'services/entry.service.ts: services/ must not import from pages/ or dialogs/',
+      'dialogs/other/other.page.ts: dialogs/ must not import from pages/ or dialogs/',
+      'dialogs/add/add.page.ts: dialogs/ must not import from pages/ or dialogs/',
+    );
+  });
+
+  it('keeps the one-importer rule for page folders opened as dialog content', () => {
+    const p = project();
+    p.append('pages/people/people.page.ts', "\nconst open = () => import('../tasks/tasks.page');\n");
+    p.append('pages/genres/genres.page.ts', "\nconst open = () => import('../tasks/tasks.page');\n");
+    assertFails(p.check(), 'pages/tasks: dialog content is imported by more than one page');
+  });
+
+  it('wants the four files in every dialogs/<name>/ folder', () => {
+    const p = project();
+    p.remove('dialogs/add/add.page.scss');
+    assertFails(p.check(), 'dialogs/add: missing add.page.scss');
+  });
+});
