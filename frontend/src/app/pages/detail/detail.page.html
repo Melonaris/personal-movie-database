@@ -37,98 +37,133 @@
       (trash)="moveToTrash()"
       (optionChanged)="saveOptions($event)"
     />
-    <!-- Two columns from 900 px: the facts on the left, the people and the viewing on the right; one column on a phone -->
-    <div class="layout">
-    <div class="about">
-    <dl class="fields">
-      @for (row of rows(); track row.key) {
-        <dt>{{ row.label }}</dt>
-        <dd [class.needs-input]="row.needsInput" [attr.data-field]="row.key">{{ row.text }}</dd>
-      }
-    </dl>
-    <div class="labels">
-      @for (group of labelGroups(); track group.title) {
-        @if (group.labels.length) {
-          <div class="label-group">
-            <span class="label-title">{{ group.title }}</span>
-            <mat-chip-set>
-              @for (l of group.labels; track l.id) {
-                @if (group.browse) {
-                  <!-- step 21: a studio or network opens the library filtered by it; review R113: its options beside the chip -->
-                  <mat-chip [attr.data-label]="l.name">
-                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
-                    <app-item-badge [item]="l" />
-                  </mat-chip>
-                  <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
-                } @else if (group.link) {
-                  <!-- a genre or tag opens the library filtered by it -->
-                  <mat-chip [attr.data-label]="l.name">
-                    <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.link, l.name)">{{ l.name }}</a>
-                    <app-item-badge [item]="l" />
-                  </mat-chip>
-                } @else {
-                  <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
-                }
+    <!-- step 26: three tabs (plan.md → Feature 18 "Tabs"); only the selected tab's panel is rendered -->
+    <app-tab-strip
+      class="tabs"
+      label="Entry sections"
+      [idPrefix]="TAB_IDS"
+      [tabs]="tabs()"
+      [selected]="tab()"
+      (selectedChange)="selectTab($event)"
+    />
+    @switch (tab()) {
+      @case ('overview') {
+        <section
+          class="panel overview"
+          role="tabpanel"
+          tabindex="0"
+          data-section="overview"
+          [id]="panelId('overview')"
+          [attr.aria-labelledby]="tabIdOf('overview')"
+        >
+          <dl class="fields">
+            @for (row of rows(); track row.key) {
+              <dt>{{ row.label }}</dt>
+              <dd [class.needs-input]="row.needsInput" [attr.data-field]="row.key">{{ row.text }}</dd>
+            }
+          </dl>
+          <div class="labels">
+            @for (group of labelGroups(); track group.title) {
+              @if (group.labels.length) {
+                <div class="label-group">
+                  <span class="label-title">{{ group.title }}</span>
+                  <mat-chip-set>
+                    @for (l of group.labels; track l.id) {
+                      @if (group.browse) {
+                        <!-- step 21: a studio or network opens the library filtered by it; review R113: its options beside the chip -->
+                        <mat-chip [attr.data-label]="l.name">
+                          <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
+                          <app-item-badge [item]="l" />
+                        </mat-chip>
+                        <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
+                      } @else if (group.link) {
+                        <!-- a tag opens the library filtered by it -->
+                        <mat-chip [attr.data-label]="l.name">
+                          <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.link, l.name)">{{ l.name }}</a>
+                          <app-item-badge [item]="l" />
+                        </mat-chip>
+                      } @else {
+                        <mat-chip [attr.data-label]="l.name">{{ l.name }} <app-item-badge [item]="l" /></mat-chip>
+                      }
+                    }
+                  </mat-chip-set>
+                </div>
               }
-            </mat-chip-set>
+            }
           </div>
-        }
+          @if (!rows().length && !hasLabels()) {
+            <p class="empty">Nothing more to show.</p>
+          }
+        </section>
       }
-    </div>
-    </div>
-    <div class="activity">
-    <section class="cast" data-section="cast">
-      <h3>Cast</h3>
-      <app-cast-list
-        [roles]="cast()"
-        [fromTmdb]="!!e.tmdbId"
-        [busy]="castBusy()"
-        [pictureErrors]="pictureErrors()"
-        (edited)="editRole($event)"
-        (removed)="removeRole($event)"
-        (pictureChange)="changePicture($event)"
-        (optionsChange)="savePersonOptions($event)"
-      />
-      <app-cast-add
-        [suggestions]="actors.list()"
-        [busy]="castBusy()"
-        [roles]="cast()"
-        (search)="searchActors($event)"
-        (added)="addRole($event)"
-        (duplicate)="duplicateRole($event)"
-      />
-      @for (line of castErrorLines(); track $index) {
-        <p class="page-error" role="alert">{{ line }}</p>
+      @case ('cast') {
+        <section
+          class="panel cast"
+          role="tabpanel"
+          tabindex="0"
+          data-section="cast"
+          [id]="panelId('cast')"
+          [attr.aria-labelledby]="tabIdOf('cast')"
+        >
+          <app-cast-list
+            [roles]="cast()"
+            [fromTmdb]="!!e.tmdbId"
+            [busy]="castBusy()"
+            [pictureErrors]="pictureErrors()"
+            (edited)="editRole($event)"
+            (removed)="removeRole($event)"
+            (pictureChange)="changePicture($event)"
+            (optionsChange)="savePersonOptions($event)"
+          />
+          <app-cast-add
+            [suggestions]="actors.list()"
+            [busy]="castBusy()"
+            [roles]="cast()"
+            (search)="searchActors($event)"
+            (added)="addRole($event)"
+            (duplicate)="duplicateRole($event)"
+          />
+          @for (line of castErrorLines(); track $index) {
+            <p class="page-error" role="alert">{{ line }}</p>
+          }
+        </section>
       }
-    </section>
-    <div data-section="watching">
-    @if (e.type === 'MOVIE') {
-      <app-watch-log
-        [events]="watchEvents()"
-        [busy]="watchBusy()"
-        [errors]="watchErrors()"
-        (logged)="logViewing($event)"
-        (removed)="removeViewing($event)"
-      />
-    } @else {
-      @if (startNote(); as note) {
-        <p class="start-note" role="alert">{{ note }}</p>
+      @case ('watching') {
+        <section
+          class="panel watching"
+          role="tabpanel"
+          tabindex="0"
+          data-section="watching"
+          [id]="panelId('watching')"
+          [attr.aria-labelledby]="tabIdOf('watching')"
+        >
+          @if (e.type === 'MOVIE') {
+            <app-watch-log
+              [events]="watchEvents()"
+              [busy]="watchBusy()"
+              [errors]="watchErrors()"
+              (logged)="logViewing($event)"
+              (removed)="removeViewing($event)"
+            />
+          } @else {
+            @if (startNote(); as note) {
+              <p class="start-note" role="alert">{{ note }}</p>
+            }
+            <app-watchthrough-panel
+              [items]="watchthroughs()"
+              [seasons]="seasons()"
+              [busy]="watchBusy()"
+              [errors]="watchErrors()"
+              (started)="startWatching($event)"
+              (progressSet)="setProgress($event)"
+              (finished)="finishWatchthrough($event)"
+              (abandoned)="abandonWatchthrough($event)"
+              (removed)="removeWatchthrough($event)"
+            />
+          }
+        </section>
       }
-      <app-watchthrough-panel
-        [items]="watchthroughs()"
-        [seasons]="seasons()"
-        [busy]="watchBusy()"
-        [errors]="watchErrors()"
-        (started)="startWatching($event)"
-        (progressSet)="setProgress($event)"
-        (finished)="finishWatchthrough($event)"
-        (abandoned)="abandonWatchthrough($event)"
-        (removed)="removeWatchthrough($event)"
-      />
     }
-    </div>
-    </div>
-    </div>
     @for (line of errorLines(); track $index) {
       <p class="page-error" role="alert">{{ line }}</p>
     }

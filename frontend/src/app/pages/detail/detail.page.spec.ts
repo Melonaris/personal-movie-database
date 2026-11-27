@@ -19,15 +19,24 @@ import { DetailPage } from './detail.page';
 describe('DetailPage', () => {
   let fixture: ComponentFixture<DetailPage>;
   let http: HttpTestingController;
+  /** The page's query parameters (`?tab=`, step 26). */
+  let query: Record<string, string>;
 
   beforeEach(() => {
+    query = {};
+    const snapshot = {
+      paramMap: convertToParamMap({ id: 'e1' }),
+      get queryParamMap() {
+        return convertToParamMap(query);
+      },
+    };
     TestBed.configureTestingModule({
       imports: [DetailPage],
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'e1' }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -52,7 +61,8 @@ describe('DetailPage', () => {
   ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
-    http.expectOne('/api/fields').flush(fields);
+    // the field list is loaded once per test (the service keeps it, so a second render asks for it no more)
+    http.match('/api/fields').forEach((r) => r.flush(fields));
     const req = http.expectOne('/api/entries/e1');
     if (entry) {
       req.flush(entry);
@@ -70,6 +80,12 @@ describe('DetailPage', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
+  /** Picks a tab (step 26) like a click on it. */
+  async function showTab(id: 'overview' | 'cast' | 'watching'): Promise<void> {
+    (el().querySelector(`[role=tab][data-tab=${id}]`) as HTMLButtonElement).click();
+    await fixture.whenStable();
+  }
+
   /** Opens the hero's more menu; its items live in the overlay, not in the page. */
   async function openMenu(): Promise<void> {
     (el().querySelector('button.more-actions') as HTMLButtonElement).click();
@@ -79,6 +95,7 @@ describe('DetailPage', () => {
 
   it('shows formatted fields, "needs input" for open tasks, and tags', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    await showTab('overview');
     expect(el().querySelector('h2')?.textContent).toContain('Heat');
     expect(el().querySelector('[data-field=runtimeMinutes]')?.textContent).toBe('2 h 50 min');
     expect(el().querySelector('[data-field=originalTitle]')?.textContent).toBe('unknown');
@@ -106,6 +123,7 @@ describe('DetailPage', () => {
       directors: ['Lana Wachowski', 'Lilly Wachowski'],
       fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: 'KNOWN' },
     });
+    await showTab('overview');
     expect(el().querySelector('[data-field=director]')?.textContent).toBe('Lana Wachowski, Lilly Wachowski');
     expect(el().querySelector('[data-field=creator]')).toBeNull();
   });
@@ -115,6 +133,7 @@ describe('DetailPage', () => {
       ...normalEntry('e1', 'Heat'),
       fieldStates: { ...normalEntry('e1', 'x').fieldStates, director: 'MISSING' },
     });
+    await showTab('overview');
     expect(el().querySelector('[data-field=director]')?.textContent).toBe('–');
   });
 
@@ -129,6 +148,7 @@ describe('DetailPage', () => {
       ],
       networks: [{ id: 'n1', name: 'AMC' }],
     });
+    await showTab('overview');
     const link = (name: string) => el().querySelector(`[data-label="${name}"] a.browse`) as HTMLAnchorElement;
     const adv = (a: HTMLAnchorElement) => JSON.parse(new URL(a.href).searchParams.get('adv') ?? 'null');
     expect(new URL(link('Sony Pictures Television').href).pathname).toBe('/');
@@ -145,6 +165,7 @@ describe('DetailPage', () => {
 
   it('step 21: a movie has no Network group, and an empty studio list shows no group', async () => {
     await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), networks: [{ id: 'n1', name: 'Odd' }] });
+    await showTab('overview');
     const titles = [...el().querySelectorAll('.label-title')].map((t) => t.textContent?.trim());
     expect(titles).toEqual(['Tags']);
   });
@@ -192,6 +213,7 @@ describe('DetailPage', () => {
 
   it('step 26: a fact the hero shows has no row; one it cannot show (needs input) keeps its row', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    await showTab('overview');
     expect(el().querySelector('dd[data-field=runtimeMinutes]')).toBeNull();
     expect(el().querySelector('app-entry-hero [data-field=runtimeMinutes]')?.textContent).toBe('2 h 50 min');
     expect(el().querySelector('dd[data-field=status]')).toBeNull();
@@ -240,6 +262,7 @@ describe('DetailPage', () => {
 
   it.runIf(FULL_BUILD)('full mode: the Hidden item of the more menu, the icon on hidden entries and hidden tags', async () => {
     await render(FULL_FIELDS, fullEntry('e1', 'Secret', true));
+    await showTab('overview');
     expect(el().querySelector('h2 .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=secret] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=crime] .hidden-icon')).toBeNull();
@@ -266,6 +289,7 @@ describe('DetailPage', () => {
       studios: [secret, { id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
       networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
     });
+    await showTab('overview');
     expect(el().querySelector('[data-label="Velvet Room"] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label="Midnight"] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=Sony] .hidden-icon')).toBeNull();
@@ -278,6 +302,7 @@ describe('DetailPage', () => {
       studios: [{ id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
       networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
     });
+    await showTab('overview');
     const slots = [...el().querySelectorAll('app-label-options')];
     expect(slots.length).toBe(2);
     expect(slots.every((s) => s.innerHTML.trim() === '')).toBe(true);
@@ -292,6 +317,7 @@ describe('DetailPage', () => {
       networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
     };
     await render(FULL_FIELDS, entry);
+    await showTab('overview');
     const toggle = (name: string) =>
       el().querySelector(`[data-label="${name}"] + app-label-options [role=switch]`) as HTMLButtonElement;
     expect(toggle('Sony').getAttribute('aria-label')).toBe('Hidden: Sony');
@@ -325,6 +351,7 @@ describe('DetailPage', () => {
     const sony = { id: 's1', name: 'Sony', hidden: false } as { id: string; name: string };
     const entry: Entry = { ...fullEntry('e1', 'Secret', false), studios: [sony] };
     await render(FULL_FIELDS, entry);
+    await showTab('overview');
     const toggle = () => el().querySelector('[data-label=Sony] + app-label-options [role=switch]') as HTMLButtonElement;
     toggle().click();
     await fixture.whenStable();
@@ -579,6 +606,7 @@ describe('DetailPage', () => {
 
     it('lists the roles with picture stand-in, character and voice mark', async () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Dr. Strangelove'), tmdbId: 935 }, { cast: roles });
+    await showTab('cast');
       expect(el().querySelectorAll('[data-section=cast] [data-role]').length).toBe(2);
       expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Mandrake');
       expect(el().querySelector('[data-role=r2] .voice-mark')).not.toBeNull();
@@ -588,11 +616,13 @@ describe('DetailPage', () => {
 
     it('says how to add actors when there are none', async () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    await showTab('cast');
       expect(el().querySelector('[data-section=cast]')?.textContent).toContain('Add them from TMDB on the comparison screen');
     });
 
     it('saves a role edit and loads the cast again', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+    await showTab('cast');
       (el().querySelector('[data-role=r1] button.edit') as HTMLButtonElement).click();
       fixture.detectChanges();
       const input = el().querySelector('[data-role=r1] .role-edit input') as HTMLInputElement;
@@ -610,6 +640,7 @@ describe('DetailPage', () => {
 
     it('removes a role only after asking', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+    await showTab('cast');
       const page = fixture.componentInstance;
       page.confirm = () => false;
       (el().querySelector('[data-role=r1] button.remove') as HTMLButtonElement).click();
@@ -626,6 +657,7 @@ describe('DetailPage', () => {
 
     it('sets a picture through the stand-in and shows the server error under it', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: [roles[0]] });
+    await showTab('cast');
       (el().querySelector('[data-role=r1] button.stand-in') as HTMLButtonElement).click();
       fixture.detectChanges();
       const input = el().querySelector('[data-role=r1] .editor input') as HTMLInputElement;
@@ -645,6 +677,7 @@ describe('DetailPage', () => {
 
     it('adds an actor by hand and loads the cast again (D4)', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Home video'));
+    await showTab('cast');
       fixture.componentInstance.addRole({ person: { name: 'Aunt Mary' }, character: null, voice: false });
       const post = http.expectOne('/api/entries/e1/cast');
       expect(post.request.method).toBe('POST');
@@ -661,6 +694,7 @@ describe('DetailPage', () => {
       await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Dr. Strangelove'), tmdbId: 935 }, {
         cast: [...roles, { id: 'r3', person: sellers, voice: false }],
       });
+    await showTab('cast');
       const messages: string[] = [];
       fixture.componentInstance.alert = (m) => messages.push(m);
       const add = fixture.debugElement.query(By.directive(CastAddComponent)).componentInstance as CastAddComponent;
@@ -690,6 +724,7 @@ describe('DetailPage', () => {
       await render(FULL_FIELDS, fullEntry('e1', 'Heat', false), {
         cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
       });
+    await showTab('cast');
       const toggle = el().querySelector('[data-role=r1] .hide-actor button') as HTMLButtonElement;
       expect(toggle).not.toBeNull();
       toggle.click();
@@ -705,6 +740,7 @@ describe('DetailPage', () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
         cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
       });
+    await showTab('cast');
       expect(el().querySelector('app-person-options')?.innerHTML.trim()).toBe('');
     });
   });
@@ -762,6 +798,7 @@ describe('DetailPage', () => {
 
     it('an entry that already takes part reads no status and opens nothing on another viewing', async () => {
       await render(NORMAL_FIELDS, scored());
+    await showTab('watching');
       const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry');
       (el().querySelector('.log-button') as HTMLButtonElement).click();
       http.expectNone('/api/ranking/status');
@@ -790,6 +827,114 @@ describe('DetailPage', () => {
       http.expectOne('/api/entries/e1').flush(scored());
       await fixture.whenStable();
       expect(el().querySelector('app-score-badge .value')?.textContent).toBe('7.4');
+    });
+  });
+  describe('tabs (step 26)', () => {
+    const scored = (): Entry => ({ ...normalEntry('e1', 'Heat'), score: 7.4, certainty: 65, scoreRange: { low: 7, high: 8 } });
+    const series = (over: Partial<Entry>): Entry => ({ ...normalEntry('e1', 'Lost'), type: 'SERIES', ...over });
+    const selected = () => el().querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab');
+    const panel = () => el().querySelector('[role=tabpanel]') as HTMLElement;
+
+    it('three tabs, Overview, Cast and Watching; one panel, the selected tab\'s, labelled by it', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const tablist = el().querySelector('[role=tablist]') as HTMLElement;
+      expect(tablist.getAttribute('aria-label')).toBe('Entry sections');
+      expect([...el().querySelectorAll('[role=tab] .label')].map((t) => t.textContent)).toEqual([
+        'Overview',
+        'Cast',
+        'Watching',
+      ]);
+      expect(el().querySelectorAll('[role=tabpanel]').length).toBe(1);
+      const tab = el().querySelector('[data-tab=watching]') as HTMLElement;
+      expect(panel().dataset['section']).toBe('watching');
+      expect(panel().getAttribute('aria-labelledby')).toBe(tab.id);
+      expect(tab.getAttribute('aria-controls')).toBe(panel().id);
+      // no Options tab: the options are in the hero's menu
+      expect(el().querySelector('[data-tab=options]')).toBeNull();
+    });
+
+    it('opens on Watching for an entry never watched (no watch history)', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(selected()).toBe('watching');
+      await render(NORMAL_FIELDS, series({ status: 'WANT_TO_WATCH' }));
+      expect(selected()).toBe('watching');
+      expect(panel().querySelector('app-watchthrough-panel')).not.toBeNull();
+    });
+
+    it('opens on Overview for a watched entry, on Watching while a watchthrough runs', async () => {
+      await render(NORMAL_FIELDS, scored());
+      expect(selected()).toBe('overview');
+      expect(panel().querySelector('dl.fields')).not.toBeNull();
+      await render(NORMAL_FIELDS, series({ unranked: true, watchthroughStatus: 'IN_PROGRESS' }));
+      expect(selected()).toBe('watching');
+      await render(NORMAL_FIELDS, series({ unranked: true, watchthroughStatus: 'FINISHED' }));
+      expect(selected()).toBe('overview');
+    });
+
+    it('?tab= overrides the default; a value that names no tab is ignored', async () => {
+      query = { tab: 'cast' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(selected()).toBe('cast');
+      expect(panel().dataset['section']).toBe('cast');
+      query = { tab: 'options' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(selected()).toBe('watching');
+    });
+
+    it('picking a tab shows its panel and writes ?tab= in place of the history entry', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await showTab('cast');
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { tab: 'cast' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      expect(selected()).toBe('cast');
+      expect(panel().dataset['section']).toBe('cast');
+      expect(el().querySelector('app-watch-log')).toBeNull();
+    });
+
+    it('the Cast tab shows the count of roles once the cast is loaded', async () => {
+      const role = (id: string): CastRole => ({ id, person: { id: 'p' + id, name: 'Al ' + id }, voice: false });
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: [role('r1'), role('r2')] });
+      expect(el().querySelector('[data-tab=cast] .count')?.textContent).toBe('2');
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(el().querySelector('[data-tab=cast] .count')?.textContent).toBe('0');
+    });
+
+    it('a dot on the Overview tab while a fact needs input', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat')); // the description needs input
+      expect(el().querySelector('[data-tab=overview] .marker')).not.toBeNull();
+      expect(el().querySelector('[data-tab=overview]')?.textContent).toContain('(needs input)');
+      const known = { ...normalEntry('e1', 'x').fieldStates, description: 'KNOWN' as const };
+      await render(NORMAL_FIELDS, { ...normalEntry('e1', 'Heat'), description: 'A heist.', fieldStates: known });
+      expect(el().querySelector('[data-tab=overview] .marker')).toBeNull();
+    });
+
+    it('the tab stays when the entry loads again after a watch change', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry').mockResolvedValue(0);
+      (el().querySelector('.log-button') as HTMLButtonElement).click();
+      watchRequest('/api/entries/e1/watch-events').flush({ id: 'w1', watchedOn: '2024-06-01', createdAt: 'x' });
+      // now with watch history: its default would be Overview
+      http.expectOne('/api/entries/e1').flush({ ...normalEntry('e1', 'Heat'), unranked: true });
+      watchRequest('/api/entries/e1/watch-events').flush([]);
+      await fixture.whenStable();
+      expect(selected()).toBe('watching');
+    });
+
+    it("the hero's primary action switches to Watching and focuses the form there", async () => {
+      await render(NORMAL_FIELDS, { ...series({ unranked: true, watchthroughStatus: 'FINISHED' }) });
+      expect(selected()).toBe('overview');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const primary = el().querySelector('app-entry-hero button.primary') as HTMLButtonElement;
+      expect(primary.textContent).toContain('Start watching');
+      primary.click();
+      await fixture.whenStable();
+      expect(selected()).toBe('watching');
+      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'watching' } }));
+      expect(document.activeElement).toBe(el().querySelector('[data-section=watching] .season'));
     });
   });
 });

@@ -26,6 +26,7 @@ import { EntryFormComponent, LabelSearch } from '../../components/entry-form/ent
 import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
+import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
@@ -55,6 +56,10 @@ import { DEFAULT_STATE, toLibraryParams } from '../../utils/library-query';
 import { isRankable } from '../../utils/score-format';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
+/** The entry page's tabs (step 26, plan.md → Feature 18 "Tabs"), also the values of `?tab=`. */
+export type EntryTab = 'overview' | 'cast' | 'watching';
+const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
+
 /**
  * One entry: the hero (step 26: poster, title, score, meta line, genres, overview and the actions, `entry-hero`), the
  * other fields (formatted per type, "needs input" for open tasks), studios, networks and tags, an edit form generated
@@ -65,6 +70,9 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
  * `label-options` slot beside its chip (review R113); a change there loads the entry again. The ranking score (step
  * 23.8) sits beside the title; a first watch log or watchthrough makes the entry eligible and opens its ranking rounds,
  * and the entry is loaded again whenever a ranking overlay closed.
+ * Below the hero, three tabs (step 26): Overview (the other facts, studios, networks and tags), Cast and Watching. The
+ * first tab follows `?tab=`, else the entry's state when it loaded ({@link defaultTab}); picking a tab writes `?tab=`
+ * (replacing the history entry).
  */
 @Component({
   selector: 'app-detail-page',
@@ -79,6 +87,7 @@ import { START_NOTE_STATE } from '../../utils/watch-format';
     EntryHeroComponent,
     ItemBadgeComponent,
     LabelOptionsComponent,
+    TabStripComponent,
     WatchLogComponent,
     WatchthroughPanelComponent,
   ],
@@ -108,6 +117,8 @@ export class DetailPage implements OnInit {
   /** Tells that an actor is already in the cast (replaceable in specs). */
   alert: (message: string) => void = (message) => window.alert(message);
   readonly cast = signal<CastRole[]>([]);
+  /** The cast was loaded once (the Cast tab shows its count from then on). */
+  private readonly castLoaded = signal(false);
   readonly castBusy = signal(false);
   readonly castErrors = signal<FieldErrors>({});
   readonly pictureErrors = signal<Record<string, string>>({});
@@ -179,6 +190,40 @@ export class DetailPage implements OnInit {
       });
   });
 
+  /** The selected tab: decided once when the entry loads, then only by the user (and the hero's primary action). */
+  readonly tab = signal<EntryTab>('overview');
+  protected readonly TAB_IDS = 'entry';
+  /** Overview (with a dot while a fact needs input), Cast (with the count), Watching. */
+  protected readonly tabs = computed<TabItem[]>(() => [
+    { id: 'overview', label: 'Overview', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
+    { id: 'cast', label: 'Cast', count: this.castLoaded() ? this.cast().length : null },
+    { id: 'watching', label: 'Watching' },
+  ]);
+  protected readonly hasLabels = computed(() => this.labelGroups().some((g) => g.labels.length > 0));
+
+  protected panelId(tab: EntryTab): string {
+    return tabPanelId(this.TAB_IDS, tab);
+  }
+
+  protected tabIdOf(tab: EntryTab): string {
+    return tabId(this.TAB_IDS, tab);
+  }
+
+  /** Shows a tab and writes it to the URL as `?tab=`, replacing the history entry. */
+  selectTab(id: string): void {
+    const tab = ENTRY_TABS.find((t) => t === id);
+    if (!tab) return;
+    this.tab.set(tab);
+    // no `relativeTo`: empty commands keep the current path and only change the query
+    void this.router.navigate([], { queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** The first tab: `?tab=` when it names one, else the entry's default. */
+  private initialTab(e: Entry): EntryTab {
+    const asked = this.route.snapshot.queryParamMap.get('tab');
+    return ENTRY_TABS.find((t) => t === asked) ?? defaultTab(e);
+  }
+
   /** Plays a trailer key in the overlay (step 16): the entry's, or a link typed in the edit form. */
   protected playTrailer(key: string | null | undefined): void {
     this.trailers.open(key, this.entry()?.title);
@@ -222,6 +267,7 @@ export class DetailPage implements OnInit {
     this.entries.get(id).subscribe({
       next: (e) => {
         this.entry.set(e);
+        this.tab.set(this.initialTab(e));
         this.loadWatchData(e);
         this.loadCast(e);
       },
@@ -235,7 +281,10 @@ export class DetailPage implements OnInit {
 
   private loadCast(e: Entry): void {
     this.castService.list(e.id).subscribe({
-      next: (roles) => this.cast.set(roles),
+      next: (roles) => {
+        this.cast.set(roles);
+        this.castLoaded.set(true);
+      },
       error: (err: unknown) => this.castErrors.set(errorsOf(err)),
     });
   }
@@ -426,10 +475,11 @@ export class DetailPage implements OnInit {
   }
 
   /**
-   * The hero's primary action (step 26): moves the focus into the watch form (the movie's watch log, or the series'
-   * start or progress inputs), whose first input it focuses.
+   * The hero's primary action (step 26): switches to the Watching tab and opens its form there, i.e. focuses its first
+   * input (the movie's watch log, or the series' start or progress inputs).
    */
   openWatchForm(): void {
+    if (this.tab() !== 'watching') this.selectTab('watching');
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>('[data-section=watching] input')?.focus(),
       { injector: this.injector },
@@ -498,6 +548,14 @@ export class DetailPage implements OnInit {
       });
     }
   }
+}
+
+/**
+ * The tab an entry opens on (plan.md → Feature 18): Watching while a watchthrough runs or when it was never watched (no
+ * watch history: it takes no part in the ranking, the backend's same definition), otherwise Overview.
+ */
+export function defaultTab(e: Entry): EntryTab {
+  return e.watchthroughStatus === 'IN_PROGRESS' || !isRankable(e) ? 'watching' : 'overview';
 }
 
 /** The add flow's start note from a navigation state, if it carries one. */
