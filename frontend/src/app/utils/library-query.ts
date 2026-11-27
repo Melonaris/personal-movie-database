@@ -1,4 +1,5 @@
 import { EntryType } from '../models/field.model';
+import { EXTRA_FIELD_SORTS } from './sort-options';
 import { FilterCondition, FilterNode, SearchRequest, SearchSort, SortDir } from '../models/search.model';
 
 /**
@@ -37,22 +38,74 @@ export function viewParam(params: ParamSource): LibraryView | null {
   return view === 'cards' || view === 'list' ? view : null;
 }
 
-/** A sort the select offers by name: a key and the search sort it stands for. */
-export interface SortPreset {
-  key: string;
+/** One entry of the sort select: the sort field (a sortable field of /api/fields or a sort-only key) and its label. */
+export interface SortOption {
+  field: string;
   label: string;
-  sort: SearchSort[];
 }
 
-export const SORT_PRESETS: SortPreset[] = [
-  { key: 'title', label: 'Title (A–Z)', sort: [{ field: 'title', dir: 'ASC' }] },
-  { key: 'added', label: 'Recently added', sort: [{ field: 'createdAt', dir: 'DESC' }] },
-  { key: 'changed', label: 'Recently changed', sort: [{ field: 'updatedAt', dir: 'DESC' }] },
-  { key: 'release', label: 'Release date (newest first)', sort: [{ field: 'releaseDate', dir: 'DESC' }] },
-  { key: 'started', label: 'Recently started', sort: [{ field: 'watchStarted', dir: 'DESC' }] },
-  // step 23.8: the search's sort-only key `score` (step 23.5); entries without a score come last
-  { key: 'score', label: 'Score (best first)', sort: [{ field: 'score', dir: 'DESC' }] },
+/** The select's first options, "Recently ...": sort-only keys of the search (not in /api/fields), newest first by default. */
+export const RECENT_SORTS: SortOption[] = [
+  { field: 'createdAt', label: 'Recently added' },
+  { field: 'updatedAt', label: 'Recently changed' },
+  { field: 'watchStarted', label: 'Recently started' },
 ];
+
+/**
+ * The select's "Field" group in its order. The full build adds Hidden between Score and Composer (`sort-options`);
+ * `score` is a sort-only key (step 23.5), always there.
+ */
+export const FIELD_SORTS: SortOption[] = [
+  { field: 'title', label: 'Title' },
+  { field: 'type', label: 'Type' },
+  { field: 'status', label: 'Status' },
+  { field: 'releaseDate', label: 'Release date' },
+  { field: 'runtimeMinutes', label: 'Runtime' },
+  { field: 'score', label: 'Score' },
+  ...EXTRA_FIELD_SORTS,
+  { field: 'composer', label: 'Composer' },
+];
+
+/** The sort keys of the search that are not fields (not in /api/fields, so never checked against it). */
+const SORT_ONLY = new Set(['createdAt', 'updatedAt', 'watchStarted', 'score']);
+
+/** The keys of the former presets, still valid in old URLs and bookmarks: each stands for a field sort key. */
+const LEGACY_SORT_KEYS: Record<string, string> = {
+  title: 'title.asc',
+  added: 'createdAt.desc',
+  changed: 'updatedAt.desc',
+  release: 'releaseDate.desc',
+  started: 'watchStarted.desc',
+  score: 'score.desc',
+};
+
+/**
+ * Whether the select offers a sort field for the type shown: Recently started not for Movies only, Type only for All
+ * (it is the same for every entry of one type), Runtime only for Movies (series have none).
+ */
+export function sortOffered(field: string, type: EntryType | null): boolean {
+  switch (field) {
+    case 'watchStarted':
+      return type !== 'MOVIE';
+    case 'type':
+      return type === null;
+    case 'runtimeMinutes':
+      return type === 'MOVIE';
+    default:
+      return RECENT_SORTS.some((o) => o.field === field) || FIELD_SORTS.some((o) => o.field === field);
+  }
+}
+
+/** The direction a field starts with when picked in the select: newest, latest and best first, hidden entries first. */
+export function defaultSortDir(field: string): SortDir {
+  const desc = ['createdAt', 'updatedAt', 'watchStarted', 'releaseDate', 'score'].includes(field);
+  return desc || EXTRA_FIELD_SORTS.some((o) => o.field === field && o.desc) ? 'DESC' : 'ASC';
+}
+
+/** A sort key in its field form: a former preset key (`added`) becomes `createdAt.desc`; any other key stays. */
+export function normalizeSortKey(key: string): string {
+  return LEGACY_SORT_KEYS[key] ?? key;
+}
 
 export const DEFAULT_SIZE = 50;
 export const MAX_SIZE = 200;
@@ -160,7 +213,7 @@ function integer(raw: string | null): number | null {
 }
 
 function isSortKey(raw: string): boolean {
-  return SORT_PRESETS.some((p) => p.key === raw) || FIELD_SORT.test(raw);
+  return Object.hasOwn(LEGACY_SORT_KEYS, raw) || FIELD_SORT.test(raw);
 }
 
 function parseFilter(raw: string | null): FilterNode | null {
@@ -208,33 +261,32 @@ function isSearchValue(v: unknown): boolean {
 
 /** The sort of a state: its own, or Title (Recently started under Watching). */
 export function defaultSort(filter: QuickFilter): string {
-  return filter === 'watching' ? 'started' : 'title';
+  return filter === 'watching' ? 'watchStarted.desc' : 'title.asc';
 }
 
 /**
- * The sort key in effect. A field sort of a field the session can't sort by (when the sortable keys are known) falls
- * back to the default, so a stale bookmark doesn't leave an error on the page.
+ * The sort key in effect, in its field form. It falls back to the default when the select doesn't offer the sort for
+ * the type shown (Recently started for Movies, Runtime for Series, ...) or, when the sortable keys are known, the
+ * session can't sort by the field, so a stale bookmark or a type change doesn't leave an error on the page.
  */
 export function effectiveSort(state: LibraryState, sortable?: ReadonlySet<string>): string {
-  const own = state.sort;
-  if (own === null) return defaultSort(state.filter);
-  const field = FIELD_SORT.exec(own);
-  if (field && sortable && !sortable.has(field[1])) return defaultSort(state.filter);
-  return own;
+  if (state.sort === null) return defaultSort(state.filter);
+  const key = normalizeSortKey(state.sort);
+  const field = FIELD_SORT.exec(key)?.[1];
+  if (!field || !sortOffered(field, state.type)) return defaultSort(state.filter);
+  if (sortable && !SORT_ONLY.has(field) && !sortable.has(field)) return defaultSort(state.filter);
+  return key;
 }
 
 /** The search sort of a sort key; an unknown key sorts by title. */
 export function sortOf(key: string): SearchSort[] {
-  const preset = SORT_PRESETS.find((p) => p.key === key);
-  if (preset) return preset.sort;
-  const field = FIELD_SORT.exec(key);
-  if (field) return [{ field: field[1], dir: field[2] === 'desc' ? 'DESC' : 'ASC' }];
-  return SORT_PRESETS[0].sort;
+  const field = fieldSortOf(key);
+  return field ? [field] : [{ field: 'title', dir: 'ASC' }];
 }
 
-/** The field and direction of a field sort key (`releaseDate.desc`), or null for a preset. */
+/** The field and direction of a sort key (`releaseDate.desc`, or a former preset key), or null for any other. */
 export function fieldSortOf(key: string): { field: string; dir: SortDir } | null {
-  const field = FIELD_SORT.exec(key);
+  const field = FIELD_SORT.exec(normalizeSortKey(key));
   return field ? { field: field[1], dir: field[2] === 'desc' ? 'DESC' : 'ASC' } : null;
 }
 
@@ -304,13 +356,8 @@ export function sameFilter(a: FilterNode | null, b: FilterNode | null): boolean 
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/**
- * The sort key for a saved search's sort (its first order): the preset it equals, else the field sort; null when the
- * saved search has none (the default applies).
- */
+/** The sort key for a saved search's sort (its first order); null when it has none (the default applies). */
 export function sortKeyOf(sort: SearchSort[] | undefined): string | null {
   const first = sort?.[0];
-  if (!first) return null;
-  const preset = SORT_PRESETS.find((p) => p.sort[0].field === first.field && p.sort[0].dir === first.dir);
-  return preset ? preset.key : fieldSortKey(first.field, first.dir);
+  return first ? fieldSortKey(first.field, first.dir) : null;
 }

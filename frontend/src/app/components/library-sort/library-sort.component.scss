@@ -1,10 +1,71 @@
-// The select and the direction toggle are items of the page's row of controls, as if they were written there.
+// The select and the direction button are one element: one 1 px border (the button overlaps the select's by 1 px),
+// only the outer corners rounded (the select's left, the button's right; the select's right corners are squared by a
+// global rule in styles.scss, since Material's outline is outside this component's styles). The host is an item of the
+// page's row of controls, as if the control were written there.
 :host {
   display: contents;
 }
 
+.sort-control {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+
+mat-form-field {
+  flex: 0 0 180px;
+  // the focused or hovered outline (amber) is drawn over the button's border
+  &:hover,
+  &:focus-within {
+    z-index: 1;
+  }
+}
+
+.sort-dir {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  margin: 0 0 0 -1px;
+  padding: 0;
+  border: 1px solid var(--pmdb-border-input);
+  border-radius: 0 var(--pmdb-radius-control) var(--pmdb-radius-control) 0;
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+  cursor: pointer;
+  transition: background-color var(--pmdb-motion-fast) var(--pmdb-ease-out);
+
+  // only a subtle tint, the icon stays
+  &:hover {
+    background: color-mix(in srgb, var(--pmdb-amber) 12%, var(--pmdb-control));
+  }
+  // keyboard focus: the amber border, no ring (the global ring would follow the rounded corners)
+  &:focus-visible {
+    z-index: 2;
+    border-color: var(--pmdb-amber);
+    box-shadow: none;
+  }
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    transition: transform var(--pmdb-motion-turn) var(--pmdb-ease-out);
+  }
+  &.asc mat-icon {
+    transform: rotate(180deg);
+  }
+}
+
 @media (max-width: 599px) {
-  mat-form-field {
+  // the select takes the room, the button stays 40 px
+  .sort-control {
     flex: 1 1 140px;
+  }
+  mat-form-field {
+    flex: 1 1 100px;
+    min-width: 0;
   }
 }

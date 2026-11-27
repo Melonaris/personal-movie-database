@@ -100,7 +100,7 @@
     }
   </div>
   <div class="view">
-    <app-library-sort [sortKey]="sortKey()" [fields]="sortableFields()" (changed)="setSort($event)" />
+    <app-library-sort [sortKey]="sortKey()" [fields]="sortableFields()" [type]="state().type" (changed)="setSort($event)" />
     <app-segmented-control
       class="view-switch"
       label="View"
