@@ -67,4 +67,32 @@ describe('CollectionService', () => {
     expect(bulk.request.body).toEqual({ entryIds: ['e1', 'e2'] });
     bulk.flush(null);
   });
+
+  it('encodes every id in its URLs, so an id with "/" or ".." stays one path segment', () => {
+    const odd = '../x/..';
+    const enc = encodeURIComponent(odd);
+    expect(enc).toBe('..%2Fx%2F..');
+    service.get(odd).subscribe();
+    http.expectOne({ method: 'GET', url: `/api/collections/${enc}` }).flush({});
+    service.entries(odd).subscribe();
+    http
+      .expectOne((r) => r.method === 'GET' && r.url === `/api/collections/${enc}/entries`)
+      .flush({ items: [], total: 0, page: 0, size: 25 });
+    service.ofEntry(odd).subscribe();
+    http.expectOne({ method: 'GET', url: `/api/entries/${enc}/collections` }).flush([]);
+    service.update(odd, {}).subscribe();
+    http.expectOne({ method: 'PATCH', url: `/api/collections/${enc}` }).flush({});
+    service.remove(odd).subscribe();
+    http.expectOne({ method: 'DELETE', url: `/api/collections/${enc}` }).flush(null);
+    service.addChild(odd, 'a/b').subscribe();
+    http.expectOne({ method: 'PUT', url: `/api/collections/${enc}/children/a%2Fb` }).flush(null);
+    service.removeChild(odd, 'a/b').subscribe();
+    http.expectOne({ method: 'DELETE', url: `/api/collections/${enc}/children/a%2Fb` }).flush(null);
+    service.addEntry(odd, 'a/b').subscribe();
+    http.expectOne({ method: 'PUT', url: `/api/collections/${enc}/entries/a%2Fb` }).flush(null);
+    service.removeEntry(odd, 'a/b').subscribe();
+    http.expectOne({ method: 'DELETE', url: `/api/collections/${enc}/entries/a%2Fb` }).flush(null);
+    service.addEntries(odd, ['e1']).subscribe();
+    http.expectOne({ method: 'POST', url: `/api/collections/${enc}/entries` }).flush(null);
+  });
 });
