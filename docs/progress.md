@@ -41,6 +41,7 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 - [x] 28.14 Self-review
 - [x] 28.15 Review fixes (the user's decisions on the review list)
 - [x] 28.16 The user's demo feedback (plan.md Feature 20 "The user's demo feedback (2026-11-28, step 28.16)")
+- [ ] 28.17 The user's second round of demo feedback (plan.md Feature 20, same list, items 11 to 16)
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
