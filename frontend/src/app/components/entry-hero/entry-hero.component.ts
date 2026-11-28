@@ -23,7 +23,7 @@ import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.comp
  * ranking score, a meta line (year, runtime or seasons, the status pill), the genre chips (each opens the library
  * filtered by it), the overview cut after 3 lines (with More / Less when it is longer), and the action bar: Trailer
  * (only with one), the primary action following the state (`quick-actions.heroAction`), Edit, and the more menu
- * (Refresh from TMDB with a TMDB id, the extra items of `entryMenuOptions`, Move to trash last). No backdrop.
+ * (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of `entryMenuOptions`, Move to trash last). No backdrop.
  * Inputs and outputs only: the page plays the trailer, opens the forms and saves.
  */
 @Component({
@@ -58,6 +58,8 @@ export class EntryHeroComponent {
   readonly edit = output<void>();
   /** Move the entry to the trash. */
   readonly trash = output<void>();
+  /** Add to collection… was picked (step 28.9): the page opens the pick dialog. */
+  readonly addToCollection = output<void>();
   /** An extra item of the more menu was picked: the request properties to save. */
   readonly optionChanged = output<EntryRequest>();
 

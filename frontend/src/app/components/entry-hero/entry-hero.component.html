@@ -64,6 +64,7 @@
       @if (e.tmdbId) {
         <a mat-menu-item class="refresh" [routerLink]="['/entries', e.id, 'refresh']">Refresh from TMDB</a>
       }
+      <button mat-menu-item type="button" class="add-to-collection" (click)="addToCollection.emit()">Add to collection…</button>
       @for (option of menuOptions(); track option.label) {
         <button
           mat-menu-item

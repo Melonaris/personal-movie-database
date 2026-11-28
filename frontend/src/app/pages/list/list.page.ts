@@ -16,6 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -42,6 +43,7 @@ import { LabelService } from '../../services/label.service';
 import { PersonService } from '../../services/person.service';
 import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { RankingService } from '../../services/ranking.service';
+import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { QuickActionsService, QuickResult, RunningWatch } from '../../services/quick-actions.service';
 import { SavedSearchService } from '../../services/saved-search.service';
 import { SearchService } from '../../services/search.service';
@@ -106,6 +108,7 @@ interface FocusTarget {
   selector: 'app-list-page',
   imports: [
     MatButtonModule,
+    MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -143,6 +146,7 @@ export class ListPage implements OnInit {
   protected readonly cannotRank = computed(() => this.canRank() === false);
 
   private readonly quick = inject(QuickActionsService);
+  private readonly entryCollections = inject(EntryCollectionsService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -681,6 +685,27 @@ export class ListPage implements OnInit {
     }
     if (call) this.perform(call, origin);
     else this.focus(origin);
+  }
+
+  /**
+   * Add to collection… (step 28.9): the pick dialog, then the call; the message with Undo and the reload are the quick
+   * actions' (a cancelled dialog puts the focus back).
+   */
+  protected addToCollection(): void {
+    const entry = this.menuEntry();
+    const origin = this.menuOrigin;
+    if (!entry || !origin) return;
+    this.menuActed = true;
+    this.entryCollections.addTo(entry).subscribe({
+      next: (added) => {
+        if (added) this.perform(of({ message: added.message, undo: added.undo }), origin);
+        else this.focus(origin);
+      },
+      error: (err: unknown) => {
+        this.errors.set([failureMessage(err, 'The entry could not be added to the collection.')]);
+        this.focus(origin);
+      },
+    });
   }
 
   /** Update progress…: the dialog; what it returns is saved like the other progress moves. */

@@ -207,7 +207,7 @@ describe('CollectionPage', () => {
   it('an entry row menu has the library quick actions, a divider and Remove from the collection', async () => {
     await render('p1', [phase1], detailOf(phase1), [movie('e1', 'Thor')]);
     await openRowMenu();
-    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['checkMark as watched', 'link_offRemove from Phase 1']);
+    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['checkMark as watched', 'collections_bookmarkAdd to collection…', 'link_offRemove from Phase 1']);
     expect(document.querySelector('.collection-page-menu mat-divider')).not.toBeNull();
   });
 
@@ -374,5 +374,31 @@ describe('CollectionPage', () => {
     await harness.fixture.whenStable();
     expect(el().querySelector('.error[role=alert]')).not.toBeNull();
     expect(el().textContent).not.toContain('does not exist');
+  });
+
+  it('an entry row menu has Add to collection… too: it puts the entry into the picked collection, with Undo', async () => {
+    const comfort = col('c', 'Comfort watches', 9);
+    await render('p1', [comfort, phase1], detailOf(phase1), [movie('e1', 'Thor')]);
+    await openRowMenu();
+    menuItem('Add to collection…').click();
+    http.expectOne(LIST).flush([comfort, phase1]);
+    http.expectOne('/api/entries/e1/collections').flush([phase1]);
+    await harness.fixture.whenStable();
+    const dlg = document.querySelector('.cdk-overlay-container [role=dialog]') as HTMLElement;
+    // the collection the entry is in is not offered
+    const field = dlg.querySelector('input') as HTMLInputElement;
+    field.value = 'phase';
+    field.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(dlg.querySelector('[role=option]')?.textContent).not.toContain('Phase 1');
+    field.value = 'comf';
+    field.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    (dlg.querySelector('[role=option]') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    http.expectOne((r) => r.method === 'PUT' && r.url === `${LIST}/c/entries/e1`).flush(null, { status: 204, statusText: 'No Content' });
+    await harness.fixture.whenStable();
+    await answer('p1', [comfort, phase1], detailOf(phase1), [movie('e1', 'Thor')]);
+    expect(snack()).toBe('Added "Thor" to Comfort watches.');
   });
 });

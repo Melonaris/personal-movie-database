@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { CastRole } from '../../models/cast.model';
+import { Collection } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
@@ -57,7 +58,7 @@ describe('DetailPage', () => {
   async function render(
     fields: object[],
     entry: Entry | null,
-    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs; cast?: CastRole[] } = {},
+    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs; cast?: CastRole[]; collections?: Collection[] } = {},
   ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
@@ -72,6 +73,7 @@ describe('DetailPage', () => {
         http.expectOne(`/api/entries/${entry.id}/watchthroughs`).flush(watch.watchthroughs ?? noWatchthroughs);
       }
       http.expectOne(`/api/entries/${entry.id}/cast`).flush(watch.cast ?? []);
+      http.expectOne(`/api/entries/${entry.id}/collections`).flush(watch.collections ?? []);
     } else {
       req.flush(null, { status: 404, statusText: 'Not Found' });
     }

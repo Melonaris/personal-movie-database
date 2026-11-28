@@ -174,4 +174,9 @@
       <span class="menu-label">{{ a.label }}</span>
     </button>
   }
+  <mat-divider />
+  <button mat-menu-item type="button" class="menu-add" data-action="add-to-collection" (click)="addToCollection()">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">collections_bookmark</mat-icon>
+    <span class="menu-label">Add to collection…</span>
+  </button>
 </mat-menu>

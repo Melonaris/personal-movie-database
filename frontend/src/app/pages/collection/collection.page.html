@@ -136,6 +136,11 @@
         </button>
       }
       <mat-divider />
+      <button mat-menu-item type="button" class="menu-add" data-action="add-to-collection" (click)="addEntryToCollection(t.entry)">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">collections_bookmark</mat-icon>
+        <span class="menu-label">Add to collection…</span>
+      </button>
+      <mat-divider />
       <button mat-menu-item type="button" class="menu-remove" data-action="remove-from-collection" (click)="removeEntry(t.entry)">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">link_off</mat-icon>
         <span class="menu-label">Remove from {{ collection()?.name }}</span>

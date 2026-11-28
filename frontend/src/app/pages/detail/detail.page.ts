@@ -16,7 +16,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
@@ -26,8 +29,15 @@ import {
   PictureEdit,
   RoleEdit,
 } from '../../components/cast-list/cast-list.component';
+import { CollectionCardComponent, CollectionMenuRequest } from '../../components/collection-card/collection-card.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.component';
+import {
+  EntryHideWarningComponent,
+  EntryHideWarningData,
+  EntryHideWarningResult,
+  entryHideWarningConfig,
+} from '../../components/entry-hide-warning/entry-hide-warning.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
@@ -35,10 +45,13 @@ import { TagAdderComponent } from '../../components/tag-adder/tag-adder.componen
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
 import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/watchthrough-panel/watchthrough-panel.component';
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
+import { Collection } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { Label } from '../../models/label.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
+import { CollectionService } from '../../services/collection.service';
+import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { EntryService } from '../../services/entry.service';
 import { PersonOptionsService } from '../../services/person-options.service';
 import { PersonService } from '../../services/person.service';
@@ -52,6 +65,8 @@ import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
 import { Season } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
+import { emptiedByRemoval, lastMemberQuestion } from '../../utils/collection-graph';
+import { HideConflict, hideConflictOf } from '../../utils/entry-hide';
 import { shownInHero } from '../../utils/entry-hero';
 import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
@@ -62,8 +77,10 @@ import { isRankable } from '../../utils/score-format';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
 /** The entry page's tabs (step 26, plan.md → Feature 18 "Tabs"), also the values of `?tab=`. */
-export type EntryTab = 'overview' | 'cast' | 'watching';
-const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching'];
+export type EntryTab = 'overview' | 'cast' | 'watching' | 'collections';
+const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching', 'collections'];
+/** How long the message after adding to or removing from a collection stays: 15 s, like the other pages. */
+const MESSAGE_MS = 15000;
 /** The edit sheet's heading, which names its dialog. */
 const EDIT_SHEET_TITLE = 'edit-sheet-title';
 /** The tag adder's list: as many tags as `/api/tags` gives at once (its cap). */
@@ -90,10 +107,13 @@ const ALL_TAGS_LIMIT = 500;
     MatButtonModule,
     MatChipsModule,
     MatDialogModule,
+    MatDividerModule,
     MatIconModule,
+    MatMenuModule,
     RouterLink,
     CastAddComponent,
     CastListComponent,
+    CollectionCardComponent,
     EntryFormComponent,
     EntryHeroComponent,
     ItemBadgeComponent,
@@ -124,6 +144,9 @@ export class DetailPage implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly dialog = inject(MatDialog);
+  private readonly collectionService = inject(CollectionService);
+  private readonly entryCollections = inject(EntryCollectionsService);
+  private readonly snackBar = inject(MatSnackBar);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -218,6 +241,25 @@ export class DetailPage implements OnInit {
       });
   });
 
+  /** The collections the entry is directly in (`GET /api/entries/{id}/collections`); the Collections tab exists while there are some. */
+  readonly collections = signal<Collection[]>([]);
+  /** The user (or an action) picked a tab: `?tab=collections` no longer selects it when the collections arrive. */
+  private tabPicked = false;
+  /** The collection a card's menu is open for, where it opens (viewport coordinates), and whether it is open. */
+  protected readonly menuCollection = signal<Collection | null>(null);
+  protected readonly menuAt = signal({ x: 0, y: 0 });
+  protected readonly menuIsOpen = signal(false);
+  protected readonly menuTrigger = viewChild.required(MatMenuTrigger);
+  private menuOrigin: { id: string; source: CollectionMenuRequest['source'] } | null = null;
+  private menuActed = false;
+  /** The edit form's `source`: a copy that is renewed to put its options back to what is saved (a cancelled warning). */
+  private readonly sourceEpoch = signal(0);
+  protected readonly formSource = computed(() => {
+    this.sourceEpoch();
+    const e = this.entry();
+    return e ? { ...e } : null;
+  });
+
   /** The selected tab: decided once when the entry loads, then only by the user (and the hero's primary action). */
   readonly tab = signal<EntryTab>('overview');
   protected readonly TAB_IDS = 'entry';
@@ -226,6 +268,10 @@ export class DetailPage implements OnInit {
     { id: 'overview', label: 'Overview', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
     { id: 'cast', label: 'Cast', count: this.castLoaded() ? this.cast().length : null },
     { id: 'watching', label: 'Watching' },
+    // absent while the entry is in no collection the session sees (plan.md → Feature 20, the entry page)
+    ...(this.collections().length > 0
+      ? [{ id: 'collections', label: 'Collections', count: this.collections().length }]
+      : []),
   ]);
 
   protected panelId(tab: EntryTab): string {
@@ -239,7 +285,8 @@ export class DetailPage implements OnInit {
   /** Shows a tab and writes it to the URL as `?tab=`, replacing the history entry. */
   selectTab(id: string): void {
     const tab = ENTRY_TABS.find((t) => t === id);
-    if (!tab) return;
+    if (!tab || (tab === 'collections' && this.collections().length === 0)) return;
+    this.tabPicked = true;
     this.tab.set(tab);
     // no `relativeTo`: empty commands keep the current path and only change the query
     void this.router.navigate([], { queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
@@ -248,7 +295,8 @@ export class DetailPage implements OnInit {
   /** The first tab: `?tab=` when it names one, else the entry's default. */
   private initialTab(e: Entry): EntryTab {
     const asked = this.route.snapshot.queryParamMap.get('tab');
-    return ENTRY_TABS.find((t) => t === asked) ?? defaultTab(e);
+    // the Collections tab can only be asked for once the collections are known (applyCollections)
+    return ENTRY_TABS.find((t) => t === asked && t !== 'collections') ?? defaultTab(e);
   }
 
   /** Plays a trailer key in the overlay (step 16): the entry's, or a link typed in the edit form. */
@@ -309,9 +357,162 @@ export class DetailPage implements OnInit {
         this.tab.set(this.initialTab(e));
         this.loadWatchData(e);
         this.loadCast(e);
+        this.loadCollections(e, true);
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Collections (step 28.9, plan.md → Feature 20 "Entry page")
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** Loads the entry's collections; a failure leaves the tab as it was. */
+  private loadCollections(e: Entry, initial = false): void {
+    this.collectionService.ofEntry(e.id).subscribe({
+      next: (list) => this.applyCollections(list, initial),
+      error: () => undefined,
+    });
+  }
+
+  /**
+   * The collections arrived. First load: `?tab=collections` selects the tab when there is one and nothing was picked
+   * meanwhile (else the entry's default tab stays). Later: when the tab is selected and the last collection is gone,
+   * Overview is selected and its tab gets the focus.
+   */
+  private applyCollections(list: Collection[], initial: boolean): void {
+    this.collections.set(list);
+    if (initial) {
+      if (list.length > 0 && !this.tabPicked && this.route.snapshot.queryParamMap.get('tab') === 'collections') {
+        this.tab.set('collections');
+      }
+      return;
+    }
+    if (list.length === 0 && this.tab() === 'collections') {
+      this.selectTab('overview');
+      this.focusTab('overview');
+    }
+  }
+
+  private focusTab(tab: EntryTab): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${this.tabIdOf(tab)}`)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** The message at the bottom, with its one action (Undo, or Show after the first add). */
+  private notify(message: string, action?: { label: string; run: () => void }): void {
+    const ref = this.snackBar.open(message, action?.label, { duration: MESSAGE_MS, politeness: 'polite' });
+    if (action) ref.onAction().subscribe(action.run);
+  }
+
+  /**
+   * Add to collection… (the hero's menu and the tab's button): the pick dialog, then the call, then the tab shows the
+   * new collection. The first add makes the tab appear, so its message offers **Show** (select the tab); every other
+   * message offers **Undo**.
+   */
+  addToCollection(): void {
+    const e = this.entry();
+    if (!e) return;
+    const first = this.collections().length === 0;
+    this.entryCollections.addTo(e).subscribe({
+      next: (added) => {
+        if (!added) return;
+        this.errors.set({});
+        this.loadCollections(e);
+        this.notify(
+          added.message,
+          first
+            ? { label: 'Show', run: () => this.selectTab('collections') }
+            : { label: 'Undo', run: () => this.undoCollectionChange(e, added.undo) },
+        );
+      },
+      error: (err: unknown) => this.errors.set(errorsOf(err, 'The entry could not be added to the collection.')),
+    });
+  }
+
+  private undoCollectionChange(e: Entry, undo: () => Observable<unknown>): void {
+    undo().subscribe({
+      next: () => this.loadCollections(e),
+      error: (err: unknown) => this.errors.set(errorsOf(err, 'The change could not be undone.')),
+    });
+  }
+
+  /** A card asked for its menu. */
+  protected openCollectionMenu(collection: Collection, request: CollectionMenuRequest): void {
+    this.menuCollection.set(collection);
+    this.menuAt.set({ x: request.x, y: request.y });
+    this.menuOrigin = { id: collection.id, source: request.source };
+    this.menuActed = false;
+    const trigger = this.menuTrigger();
+    if (trigger.menuOpen) trigger.closeMenu();
+    // the anchor moves first, so the menu opens at its new place
+    afterNextRender(() => trigger.openMenu(), { injector: this.injector });
+  }
+
+  /** The menu closed: without an action the focus goes back to the card. */
+  protected collectionMenuClosed(): void {
+    this.menuIsOpen.set(false);
+    const origin = this.menuOrigin;
+    if (!this.menuActed && origin) this.focusCard(origin);
+  }
+
+  /** The Remove item's text: `Remove "Dune" from Marvel`. */
+  protected removeLabel(collection: Collection | null): string {
+    return collection ? `Remove "${this.entry()?.title ?? ''}" from ${collection.name}` : '';
+  }
+
+  /**
+   * Remove "Dune" from Marvel: the last-member confirmation first where it applies (the collection, and the parents
+   * it leaves empty, would be deleted: the flat list of all collections is read for that), else at once with Undo.
+   */
+  protected removeFromCollection(collection: Collection): void {
+    const e = this.entry();
+    if (!e) return;
+    this.menuActed = true;
+    const origin = this.menuOrigin;
+    const failed = (err: unknown) =>
+      this.errors.set(errorsOf(err, 'The entry could not be removed from the collection.'));
+    this.collectionService.list().subscribe({
+      next: (all) => {
+        const emptied = emptiedByRemoval(all, collection.id);
+        if (emptied.length > 0 && !this.confirm(lastMemberQuestion(e.title, emptied))) {
+          if (origin) this.focusCard(origin);
+          return;
+        }
+        this.collectionService.removeEntry(collection.id, e.id).subscribe({
+          next: () => {
+            this.errors.set({});
+            this.loadCollections(e);
+            const gone = emptied.length > 0;
+            this.notify(
+              `Removed "${e.title}" from ${collection.name}.${gone ? ` ${collection.name} was deleted.` : ''}`,
+              gone
+                ? undefined
+                : {
+                    label: 'Undo',
+                    run: () => this.undoCollectionChange(e, () => this.collectionService.addEntry(collection.id, e.id)),
+                  },
+            );
+            this.focusAddButton();
+          },
+          error: failed,
+        });
+      },
+      error: failed,
+    });
+  }
+
+  private focusAddButton(): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.add-collection')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  private focusCard(target: { id: string; source: CollectionMenuRequest['source'] }): void {
+    const card = this.host.nativeElement.querySelector(`.collection[data-id="${CSS.escape(target.id)}"]`);
+    const el = card?.querySelector<HTMLElement>(target.source === 'button' ? '.more' : '.collection-link');
+    (el ?? this.host.nativeElement.querySelector<HTMLElement>('.add-collection'))?.focus();
   }
 
   // -----------------------------------------------------------------------------------------------------------------
@@ -570,43 +771,74 @@ export class DetailPage implements OnInit {
   }
 
   /** Saves the edit form; the sheet closes and the page behind it shows the saved entry. Errors stay in the form. */
-  save(request: EntryRequest): void {
+  save(request: EntryRequest, query: Record<string, string> = {}): void {
     const e = this.entry();
     if (!e) {
       return;
     }
     this.busy.set(true);
-    this.entries.update(e.id, request).subscribe({
+    this.entries.update(e.id, request, query).subscribe({
       next: (updated) => {
         this.entry.set(updated);
         this.editErrors.set({});
         this.busy.set(false);
         this.closeEdit();
+        if (Object.keys(query).length > 0) this.loadCollections(e);
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.editErrors.set(errorsOf(err));
+        const conflict = hideConflictOf(err);
+        if (!conflict) {
+          this.editErrors.set(errorsOf(err));
+          return;
+        }
+        // refused (full build): the warning over the sheet; Cancel puts the options back to what is saved, the rest of
+        // the form stays as it is
+        this.warnHide(e, conflict).subscribe((force) => {
+          if (force) this.save(request, conflict.retry);
+          else this.sourceEpoch.update((n) => n + 1);
+        });
       },
     });
+  }
+
+  /** The warning that the entry is in collections it must not be in: true when the change is to be sent again over them. */
+  private warnHide(e: Entry, conflict: HideConflict): Observable<boolean> {
+    return this.dialog
+      .open<EntryHideWarningComponent, EntryHideWarningData, EntryHideWarningResult>(
+        EntryHideWarningComponent,
+        entryHideWarningConfig({ title: e.title, conflict }),
+      )
+      .afterClosed()
+      .pipe(map((result) => result === true));
   }
 
   /**
    * Saves a changed entry option. The entry shows the new value right away; if saving fails it is set back, so the
    * option springs back to what is actually saved.
    */
-  saveOptions(change: EntryRequest): void {
+  saveOptions(change: EntryRequest, query: Record<string, string> = {}): void {
     const e = this.entry();
     if (e) {
       // the options are properties of the entry under the same names
       this.entry.set(Object.assign({}, e, change));
-      this.entries.update(e.id, change).subscribe({
+      this.entries.update(e.id, change, query).subscribe({
         next: (updated) => {
           this.entry.set(updated);
           this.errors.set({});
+          if (Object.keys(query).length > 0) this.loadCollections(e);
         },
         error: (err: unknown) => {
           this.entry.set(e);
-          this.errors.set(errorsOf(err));
+          const conflict = hideConflictOf(err);
+          if (!conflict) {
+            this.errors.set(errorsOf(err));
+            return;
+          }
+          // refused (full build): the item is back; the warning asks whether to send the change again over them
+          this.warnHide(e, conflict).subscribe((force) => {
+            if (force) this.saveOptions(change, conflict.retry);
+          });
         },
       });
     }

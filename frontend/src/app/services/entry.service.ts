@@ -30,9 +30,12 @@ export class EntryService {
     return this.http.post<Entry>('/api/entries', body);
   }
 
-  /** Changes only the properties present in `body`. */
-  update(id: string, body: EntryRequest): Observable<Entry> {
-    return this.http.patch<Entry>(`/api/entries/${encodeURIComponent(id)}`, body);
+  /**
+   * Changes only the properties present in `body`. `query` are extra query parameters (what a refused change asks to
+   * be sent again with, `utils/entry-hide`).
+   */
+  update(id: string, body: EntryRequest, query: Record<string, string> = {}): Observable<Entry> {
+    return this.http.patch<Entry>(`/api/entries/${encodeURIComponent(id)}`, body, { params: query });
   }
 
   /** Moves the entry to the trash. */

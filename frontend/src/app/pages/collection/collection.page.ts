@@ -34,6 +34,7 @@ import { SegmentedControlComponent, SegmentedOption } from '../../components/seg
 import { Collection, CollectionDetail, CollectionUpdateRequest } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
 import { CollectionService } from '../../services/collection.service';
+import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { QuickActionsService, QuickResult, RunningWatch } from '../../services/quick-actions.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
 import {
@@ -111,6 +112,7 @@ interface AfterChange {
 export class CollectionPage {
   private readonly collections = inject(CollectionService);
   private readonly quick = inject(QuickActionsService);
+  private readonly entryCollections = inject(EntryCollectionsService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -577,6 +579,19 @@ export class CollectionPage {
     call.subscribe({
       next: (result) => this.loadEntries({ message: result.message, undo: result.undo, focus: origin }),
       error: (err: unknown) => this.fail(err, 'The action could not be done.', origin),
+    });
+  }
+
+  /** Add to collection… on an entry row (step 28.9): the library row menu's item; the page loads again after it. */
+  protected addEntryToCollection(entry: Entry): void {
+    this.menuActed = true;
+    const origin = this.menuOrigin ?? { kind: 'title' as const };
+    this.entryCollections.addTo(entry).subscribe({
+      next: (added) => {
+        if (added) this.reload({ message: added.message, undo: added.undo, focus: origin });
+        else this.focus(origin);
+      },
+      error: (err: unknown) => this.fail(err, 'The entry could not be added to the collection.', origin),
     });
   }
 

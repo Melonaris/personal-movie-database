@@ -136,6 +136,14 @@
                   "with": "src/app/utils/collection-flag.full.ts"
                 },
                 {
+                  "replace": "src/app/utils/entry-hide.ts",
+                  "with": "src/app/utils/entry-hide.full.ts"
+                },
+                {
+                  "replace": "src/app/components/entry-hide-warning/entry-hide-warning.component.ts",
+                  "with": "src/app/components/entry-hide-warning/entry-hide-warning.component.full.ts"
+                },
+                {
                   "replace": "src/app/components/company-mark/company-mark.component.ts",
                   "with": "src/app/components/company-mark/company-mark.component.full.ts"
                 },
@@ -280,6 +288,14 @@
                 {
                   "replace": "src/app/utils/collection-flag.ts",
                   "with": "src/app/utils/collection-flag.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/entry-hide.ts",
+                  "with": "src/app/utils/entry-hide.full.ts"
+                },
+                {
+                  "replace": "src/app/components/entry-hide-warning/entry-hide-warning.component.ts",
+                  "with": "src/app/components/entry-hide-warning/entry-hide-warning.component.full.ts"
                 },
                 {
                   "replace": "src/app/components/company-mark/company-mark.component.ts",
