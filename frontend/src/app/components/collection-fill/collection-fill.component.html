@@ -1,0 +1,153 @@
+<div class="fill">
+  @if (part() !== 'collections') {
+  <section class="part new-part" [attr.aria-labelledby]="id + '-new'">
+    <h4 class="part-heading" [id]="id + '-new'">Add a new entry</h4>
+    <p class="part-hint">A movie or series that is not in your library yet.</p>
+    <button mat-stroked-button type="button" class="new-entry" [disabled]="busy()" (click)="newEntry.emit()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      Add a new entry
+    </button>
+  </section>
+
+  <section class="part library-part" [attr.aria-labelledby]="id + '-library'">
+    <h4 class="part-heading" [id]="id + '-library'">Add from your library</h4>
+    <form class="search" role="search" (submit)="$event.preventDefault(); searchNow()">
+      <input
+        class="pmdb-input library-search"
+        type="search"
+        name="librarySearch"
+        autocomplete="off"
+        aria-label="Search your library by title"
+        placeholder="Search your library by title"
+        [attr.maxlength]="maxSearch"
+        [value]="text()"
+        (input)="onSearch($event)"
+      />
+    </form>
+    <div class="results-region" role="status">
+      @if (searching()) {
+        <p class="searching">Searching…</p>
+      } @else if (results(); as rows) {
+        @if (rows.length === 0) {
+          <p class="no-results">No entry matches "{{ text().trim() }}".</p>
+        }
+      }
+    </div>
+    @if (results(); as rows) {
+      @if (rows.length) {
+        <ul class="results" [attr.aria-label]="'Entries matching ' + text().trim()">
+          @for (e of rows; track e.id) {
+            <li class="result" [attr.data-id]="e.id">
+              @if (isIn(e)) {
+                <span class="result-text">
+                  <span class="result-title">{{ e.title }}</span>
+                  <span class="result-meta">{{ detailOf(e) }}</span>
+                </span>
+                <span class="already-in">{{ alreadyText() }}</span>
+              } @else {
+                <label class="result-label">
+                  <input type="checkbox" class="result-check" [checked]="isChecked(e)" (change)="toggle(e, $event)" />
+                  <span class="result-text">
+                    <span class="result-title">{{ e.title }}</span>
+                    <span class="result-meta">{{ detailOf(e) }}</span>
+                  </span>
+                </label>
+              }
+            </li>
+          }
+        </ul>
+        <div class="part-actions">
+          <button mat-stroked-button type="button" class="choose" [disabled]="!canChoose()" (click)="choose()">
+            {{ chooseLabel() }}
+          </button>
+        </div>
+      }
+    }
+  </section>
+  }
+
+  @if (part() !== 'entries') {
+  <section class="part collections-part" [attr.aria-labelledby]="id + '-collections'">
+    <h4 class="part-heading" [id]="id + '-collections'">Add collections</h4>
+    <app-collection-picker
+      label="Add a collection"
+      [collections]="collections()"
+      [exclude]="exclude()"
+      [taken]="taken()"
+      [(value)]="pickerText"
+      (picked)="collectionPicked.emit($event)"
+    />
+    @if (canCreateCollection()) {
+      <button mat-stroked-button type="button" class="new-collection" [disabled]="busy()" (click)="newCollection.emit()">
+        <mat-icon fontSet="material-symbols-outlined">create_new_folder</mat-icon>
+        New sub-collection
+      </button>
+    }
+  </section>
+  }
+
+  <section class="part chosen-part" [attr.aria-labelledby]="id + '-chosen'">
+    <h4 class="part-heading" [id]="id + '-chosen'">
+      {{ listHeading() }} <span class="chosen-count" role="status" aria-live="polite">{{ chosen().length }}</span>
+    </h4>
+    @if (chosen().length) {
+      <ul class="chosen">
+        @for (item of chosen(); track item.kind + item.id) {
+          <li class="chosen-item" [attr.data-kind]="item.kind" [attr.data-id]="item.id">
+            <span class="chosen-text">
+              <span class="chosen-name">{{ item.name }}</span>
+              <span class="chosen-meta"
+                >{{ item.detail }}@if (item.isNew) {<span class="new"> · new</span>}@if (item.made) {<span class="made"> · new in your library</span>}</span
+              >
+              @if (item.note) {
+                <span class="start-note" role="alert">{{ item.note }}</span>
+              }
+              @if (item.error) {
+                <span class="item-error" role="alert">{{ item.error }}</span>
+              }
+            </span>
+            @if (!item.done) {
+            <button
+              mat-icon-button
+              type="button"
+              class="leave-out"
+              [disabled]="busy()"
+              [attr.aria-label]="removeLabel(item)"
+              (click)="leftOut.emit(item)"
+            >
+              <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+            </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="nothing">{{ existing() ? 'Nothing added yet.' : 'Nothing chosen yet.' }}</p>
+    }
+  </section>
+
+  @if (error(); as message) {
+    <p class="fill-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    @if (existing()) {
+      <button mat-flat-button type="button" class="done" [disabled]="busy()" (click)="done.emit()">Done</button>
+    } @else {
+      <button mat-button type="button" class="fill-back" [disabled]="busy()" (click)="back.emit()">Back</button>
+      <button
+        mat-flat-button
+        type="button"
+        class="create-collection"
+        [disabled]="!canCreate()"
+        [attr.aria-describedby]="chosen().length ? null : id + '-reason'"
+        (click)="created.emit()"
+      >
+        Create collection
+      </button>
+    }
+  </div>
+  @if (!existing() && !chosen().length) {
+    <p class="create-reason" [id]="id + '-reason'">Choose at least one entry or collection.</p>
+  }
+</div>

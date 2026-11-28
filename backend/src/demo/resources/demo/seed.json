@@ -1,5 +1,5 @@
 {
-"version":8,
+"version":9,
 "exportedAt":"2026-11-26T00:00:00Z",
 "people":[
 {"id":"p01","name":"Amara Dorsey","hidden":false,"tmdbPersonId":52000,"pictureUrl":"https://img.example.org/people/p01.jpg"},
@@ -301,5 +301,19 @@
 {"id":"r056","submittedAt":"2026-10-18T11:54:00Z","places":[{"entry":"e030","place":1},{"entry":"e043","place":2},{"entry":"e020","place":2},{"entry":"e082","place":4},{"entry":"e135","place":5}]},
 {"id":"r057","submittedAt":"2026-10-18T11:58:00Z","places":[{"entry":"e068","place":1},{"entry":"e088","place":1},{"entry":"e155","place":3},{"entry":"e149","place":4},{"entry":"e079","place":5}]},
 {"id":"r058","submittedAt":"2026-10-18T12:04:00Z","places":[{"entry":"e165","place":1},{"entry":"e106","place":2},{"entry":"e131","place":3},{"entry":"e024","place":4},{"entry":"e085","place":5}]}
+],
+"collections":[
+{"id":"c01","name":"Starfall Saga","description":"One long story told in two phases, with a side road through the interludes. Start with the two openers here, then work through Phase One in order. Phase Two picks up a few years later and is slower, so leave some room for it. The interludes can wait until the end: nothing in the main phases depends on them, but they explain where the harbor and the island come from and why the last scene looks so familiar.","hidden":false,"entries":["e010","e004"]},
+{"id":"c02","name":"Phase One","description":"Where the saga begins.","hidden":false,"parents":["c01"],"entries":["e021","e024","e027"]},
+{"id":"c03","name":"Phase Two","hidden":false,"parents":["c01"],"entries":["e050","e052"]},
+{"id":"c04","name":"Starfall Interludes","description":"Side stories between the chapters of Phase Two.","hidden":false,"parents":["c03"],"entries":["e062","e065"]},
+{"id":"c05","name":"Weekend Picks","description":"Nothing of its own: only the lists to choose a weekend from.","hidden":false},
+{"id":"c06","name":"Comfort Watches","description":"For evenings that should hold no surprises.","hidden":false,"parents":["c05","c08"],"entries":["e013","e044","e134","e139"]},
+{"id":"c07","name":"Short Evenings","hidden":false,"parents":["c05"],"entries":["e038","e139"]},
+{"id":"c08","name":"Rainy Days","hidden":false,"entries":["e006","e037","e139","e153"]},
+{"id":"c09","name":"Carnival Nights","description":"Its only film is in the trash: restore it and the collection is back.","hidden":false,"entries":["e090"]},
+{"id":"c10","name":"Private Shelf","description":"Kept off the normal shelves.","hidden":true,"entries":["e001","e002","e013","e057"]},
+{"id":"c11","name":"After Midnight","hidden":true,"parents":["c10"],"entries":["e012","e159"]},
+{"id":"c12","name":"Big Screen Backlog","description":"Every film here asked for a cinema seat: more than a page of them, so the list turns pages.","hidden":false,"entries":["e074","e075","e077","e079","e080","e081","e083","e084","e085","e086","e088","e092","e093","e095","e101","e103","e104","e106","e107","e108","e109","e110","e113","e115","e116","e117","e118","e120","e122","e127"]}
 ]
 }

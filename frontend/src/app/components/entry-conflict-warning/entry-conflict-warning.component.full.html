@@ -1,0 +1,8 @@
+<h2 mat-dialog-title class="heading">{{ heading }}</h2>
+<mat-dialog-content>
+  <p class="text">{{ text }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
+  <button mat-flat-button type="button" class="force" (click)="force()">Force hidden</button>
+</mat-dialog-actions>

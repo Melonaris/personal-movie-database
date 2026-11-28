@@ -16,7 +16,8 @@ interface SummaryLine {
  * `app-entry-card` and a summary list of what will be saved: title, release date in full, runtime (seasons for a
  * series), trailer ("Watch trailer" opens the overlay, else "Unknown"), cast (the number of picked roles,
  * "None" without), studios and (series) networks (step 21, the names, "None" without), and with Watched the Last watched
- * date; any other empty value reads
+ * date, and (step 28.11) the collections it goes into ("None" without; no line in the add dialog's collection mode);
+ * any other empty value reads
  * "Unknown". A failed create's errors show as lines. "Create" (primary)
  * and "Back". Inputs and outputs only: the page creates and plays the trailer.
  */
@@ -32,6 +33,10 @@ export class AddPreviewComponent {
   /** A failed create's errors, one line each. */
   readonly errors = input<string[]>([]);
   readonly busy = input(false);
+  /** The primary button's label: Add where the entry only joins the dialog's list (the runs, step 28.17). */
+  readonly createLabel = input('Create');
+  /** The names of the collections the entry goes into (step 28.11); null for no line (collection mode). */
+  readonly collections = input<string[] | null>(null);
 
   readonly created = output<void>();
   readonly back = output<void>();
@@ -58,6 +63,8 @@ export class AddPreviewComponent {
       { key: 'cast', label: 'Cast', text: cast },
       // Watched: the day the new entry's one viewing is logged on
       ...(c.lastWatched ? [{ key: 'lastWatched', label: 'Last watched', text: c.lastWatched }] : []),
+      // step 28.11: the collections row of the Check step
+      ...(this.collections() !== null ? [{ key: 'collections', label: 'Collections', text: list(this.collections() ?? []) }] : []),
     ];
   });
 }

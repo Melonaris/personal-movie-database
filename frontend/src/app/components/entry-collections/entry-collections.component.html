@@ -1,0 +1,27 @@
+@if (chips().length > 0) {
+  <ul class="chips" aria-label="Chosen collections">
+    @for (chip of chips(); track chip.collection.id) {
+      <li class="chip" [class.misfit]="chip.misfit" [attr.data-id]="chip.collection.id">
+        <span class="chip-name">{{ chip.collection.name }}</span>
+        <button
+          type="button"
+          class="chip-remove"
+          [attr.aria-label]="'Remove from ' + chip.collection.name"
+          (click)="remove(chip.collection.id)"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+}
+@if (atLimit()) {
+  <p class="limit" role="status">At most {{ max }} collections.</p>
+} @else {
+  <app-collection-picker
+    [collections]="offered()"
+    [taken]="value()"
+    [(value)]="pickerText"
+    (picked)="add($event)"
+  />
+}

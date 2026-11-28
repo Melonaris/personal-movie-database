@@ -70,7 +70,7 @@ describe('ListPage quick actions (the entries\' context menu)', () => {
 
   const el = () => harness.routeNativeElement as HTMLElement;
   const moreOf = (title: string) => el().querySelector(`button.more[aria-label="Actions for ${title}"]`) as HTMLButtonElement;
-  const menuItems = () => [...document.querySelectorAll('.library-menu .mat-mdc-menu-item')] as HTMLButtonElement[];
+  const menuItems = () => [...document.querySelectorAll('.library-menu .mat-mdc-menu-item.menu-action')] as HTMLButtonElement[];
   const menuTexts = () => menuItems().map((b) => b.querySelector('.menu-label')?.textContent?.trim());
   const icons = () => menuItems().map((b) => b.querySelector('mat-icon')?.textContent?.trim());
   const snack = () => document.querySelector('.mat-mdc-simple-snack-bar .mat-mdc-snack-bar-label')?.textContent?.trim();
@@ -346,5 +346,70 @@ describe('ListPage quick actions (the entries\' context menu)', () => {
     await render([movie('WATCHED'), series('WATCHED', 'FINISHED')]);
     expect(el().textContent).not.toMatch(/viewed|finished/i);
     expect(el().querySelector('app-status-pill')).toBeNull();
+  });
+
+  describe('Add to collection… (step 28.9)', () => {
+    const comfort = { id: 'c', name: 'Comfort', parentIds: [], topLevel: true, memberCount: 2, childCount: 0, entryCount: 2 };
+
+    /** Picks Comfort in the dialog the item opened (after the two reads it starts with). */
+    async function pickComfort(): Promise<void> {
+      call('GET', '/api/collections').flush([comfort]);
+      call('GET', '/api/entries/m1/collections').flush([]);
+      await settle();
+      const field = inDialog<HTMLInputElement>('input')!;
+      field.value = 'comf';
+      field.dispatchEvent(new Event('input'));
+      await settle();
+      inDialog<HTMLElement>('[role=option]')!.click();
+      await settle();
+    }
+
+    it('is the last item, after a divider, with the quick actions before it', async () => {
+      await render([movie()]);
+      await openMenu('Heat');
+      const items = [...document.querySelectorAll('.library-menu .mat-mdc-menu-item')].map((b) => b.textContent?.trim());
+      expect(items).toEqual(['checkMark as watched', 'collections_bookmarkAdd to collection…']);
+      expect(document.querySelector('.library-menu mat-divider')).not.toBeNull();
+      expect(document.querySelector('.library-menu [data-action=add-to-collection]')).not.toBeNull();
+    });
+
+    it('puts the entry into the picked collection with a message and Undo, and the focus goes back to the row', async () => {
+      await render([movie()]);
+      await openMenu('Heat');
+      (document.querySelector('.library-menu .menu-add') as HTMLButtonElement).click();
+      await pickComfort();
+      call('PUT', '/api/collections/c/entries/m1').flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      expect(snack()).toBe('Added "Heat" to Comfort.');
+      await reloaded([movie()]);
+      expect(document.activeElement).toBe(moreOf('Heat'));
+
+      undoButton()!.click();
+      call('DELETE', '/api/collections/c/entries/m1').flush(null, { status: 204, statusText: 'No Content' });
+      await reloaded([movie()]);
+    });
+
+    it('cancelling the dialog changes nothing and puts the focus back', async () => {
+      await render([movie()]);
+      await openMenu('Heat');
+      (document.querySelector('.library-menu .menu-add') as HTMLButtonElement).click();
+      call('GET', '/api/collections').flush([comfort]);
+      call('GET', '/api/entries/m1/collections').flush([]);
+      await settle();
+      inDialog<HTMLButtonElement>('.cancel')!.click();
+      await settle();
+      expect(snack()).toBeUndefined();
+      expect(document.activeElement).toBe(moreOf('Heat'));
+    });
+
+    it('a failing call is listed above the results', async () => {
+      await render([movie()]);
+      await openMenu('Heat');
+      (document.querySelector('.library-menu .menu-add') as HTMLButtonElement).click();
+      await pickComfort();
+      call('PUT', '/api/collections/c/entries/m1').flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(el().textContent).toContain('could not be added');
+    });
   });
 });

@@ -157,6 +157,22 @@ class ExportImportTest {
 		companyLabel("network", SECRET + " network", true, null, lost);
 		companyLabel("studio", SECRET + " only-hidden studio", false, null, secretMovie);
 		companyLabel("studio", SECRET + " only-trashed studio", false, 77, trashed);
+
+		// step 28: collections, made in full mode by the kept-apart rules. Normal: Crime (Heat, Ronin), Favourites
+		// (Heat), Mann films in both (Heat: two parents, and Heat in three collections), All time holding only Crime.
+		// Hidden: a tree holding the hidden movie and Lost (a normal entry), with a hidden child holding the hidden
+		// series. In neither mode: a normal one whose only entry is in the trash.
+		CollectionApi collections = new CollectionApi(mvc);
+		UUID crime = collections.createId(full, CollectionApi.named("Crime", heat, ronin));
+		UUID favourites = collections.createId(full, CollectionApi.named("Favourites", heat));
+		collections.createId(full, CollectionApi.named("Mann films", heat).parents(crime, favourites));
+		collections.createId(full, CollectionApi.named("All time").children(crime));
+		UUID tree = collections.createId(full,
+				CollectionApi.named(SECRET + " tree", secretMovie, lost).with("hidden", true));
+		collections.createId(full, CollectionApi.named(SECRET + " sub", secretSeries).parents(tree).with("hidden", true));
+		// a create needs a live member, so the trashed one is swapped in afterwards (members are not in the reach table)
+		UUID onlyTrashed = collections.createId(full, CollectionApi.named(SECRET + " only-trashed collection", ronin));
+		jdbc.update("update collection_entry set entry_id = ? where collection_id = ?", trashed, onlyTrashed);
 	}
 
 	private void companyLabel(String table, String name, boolean hidden, Integer tmdbId, UUID... entries) {
@@ -204,7 +220,8 @@ class ExportImportTest {
 	/**
 	 * The export without its timestamp and with the actors' ids replaced by their position in {@code people} (the ids
 	 * are only references inside the file; an import creates new actors with new ids); likewise the composers,
-	 * filmmakers, entries and rounds (step 23.6). Package-private for {@code RankingExportImportTest}.
+	 * filmmakers, entries and rounds (step 23.6) and collections (step 28). Package-private for
+	 * {@code RankingExportImportTest}.
 	 */
 	static JsonNode comparable(JsonNode export) {
 		ObjectNode copy = (ObjectNode) withoutTimestamp(export);
@@ -261,6 +278,23 @@ class ExportImportTest {
 				((ObjectNode) e).put("composer", ids.get(e.get("composer").asString()));
 			}
 		}
+		// step 28: the collections' ids by position, their parents and entries by the positions they name
+		JsonNode fileCollections = copy.get("collections");
+		for (int i = 0; fileCollections != null && i < fileCollections.size(); i++) {
+			ObjectNode c = (ObjectNode) fileCollections.get(i);
+			ids.put(c.get("id").asString(), "collection " + i);
+			c.put("id", "collection " + i);
+		}
+		for (int i = 0; fileCollections != null && i < fileCollections.size(); i++) {
+			ObjectNode c = (ObjectNode) fileCollections.get(i);
+			for (String list : List.of("parents", "entries")) {
+				if (c.has(list)) {
+					tools.jackson.databind.node.ArrayNode refs = JSON.createArrayNode();
+					c.get(list).forEach(r -> refs.add(ids.get(r.asString())));
+					c.set(list, refs);
+				}
+			}
+		}
 		return copy;
 	}
 
@@ -295,7 +329,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(8);
+		assertThat(export.get("version").asInt()).isEqualTo(9);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -427,6 +461,7 @@ class ExportImportTest {
 		assertThat(preview.get("series").asInt()).isEqualTo(2);
 		assertThat(preview.get("watchEvents").asInt()).isEqualTo(3);
 		assertThat(preview.get("watchthroughs").asInt()).isEqualTo(3);
+		assertThat(preview.get("collections").asInt()).as("step 28").isEqualTo(6);
 		assertThat(preview.get("duplicates")).isEmpty();
 		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).as("preview writes nothing").isZero();
 
@@ -462,6 +497,15 @@ class ExportImportTest {
 						SECRET + " only-hidden studio:0:false", SECRET + " studio:99:true");
 		assertThat(jdbc.queryForObject("select count(*) from network where hidden", Integer.class)).isEqualTo(1);
 		assertThat(jdbc.queryForObject("select count(*) from entry_studio", Integer.class)).isEqualTo(5);
+		// step 28: the six existing collections (two hidden), their links and members, the reach table rebuilt
+		assertThat(jdbc.queryForObject("select count(*) from collection", Integer.class)).isEqualTo(6);
+		assertThat(jdbc.queryForList("select name from collection where hidden order by name", String.class))
+			.containsExactly(SECRET + " sub", SECRET + " tree");
+		assertThat(jdbc.queryForObject("select count(*) from collection_child", Integer.class)).isEqualTo(4);
+		assertThat(jdbc.queryForObject("select count(*) from collection_entry", Integer.class)).isEqualTo(7);
+		assertThat(jdbc.queryForObject("select count(*) from collection_reach", Integer.class))
+			.as("(c, c) for six, Crime and Favourites to Mann films, All time to Crime and Mann films, the tree to sub")
+			.isEqualTo(11);
 	}
 
 	@Test
@@ -476,9 +520,13 @@ class ExportImportTest {
 		jdbc.update("delete from genre");
 		jdbc.update("delete from studio");
 		jdbc.update("delete from network");
+		jdbc.update("delete from collection");
 
 		assertThat(post(normal, "/api/import", before).getStatus()).isEqualTo(200);
 		assertThat(comparable(export(normal))).isEqualTo(comparable(before));
+		assertThat(before.get("collections").findValuesAsString("name")).as("step 28")
+			.containsExactly("All time", "Crime", "Favourites", "Mann films");
+		assertThat(jdbc.queryForObject("select count(*) from collection where hidden", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from person where hidden", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from entry where hidden", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from tag where hidden", Integer.class)).isZero();
@@ -675,7 +723,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":9,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":10,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -977,6 +1025,196 @@ class ExportImportTest {
 
 	private static JsonNode fileOf(String... entries) {
 		return JSON.readTree("{\"version\":1,\"entries\":[" + String.join(",", entries) + "]}");
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Collections (step 28, file version 9)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private static JsonNode fileV9(String entries, String collections) {
+		return JSON.readTree("{\"version\":9,\"entries\":[" + entries + "],\"collections\":[" + collections + "]}");
+	}
+
+	private static List<String> strings(JsonNode array) {
+		List<String> result = new ArrayList<>();
+		array.forEach(n -> result.add(n.asString()));
+		return result;
+	}
+
+	private static JsonNode collectionOf(JsonNode export, String name) {
+		for (JsonNode c : export.get("collections")) {
+			if (c.get("name").asString().equals(name)) {
+				return c;
+			}
+		}
+		throw new AssertionError("no collection " + name);
+	}
+
+	/** Plan: the existing collections, by name, with their parents and live members; no {@code topLevel}. */
+	@Test
+	void theExportHasTheCollectionsThatExistForTheSession() throws Exception {
+		seed();
+		JsonNode export = export(full);
+		assertThat(export.get("collections").findValuesAsString("name")).as("by name; not the one with only a trashed entry")
+			.containsExactly("All time", "Crime", "Favourites", "Mann films", SECRET + " sub", SECRET + " tree");
+		Map<String, String> entryIds = new java.util.HashMap<>();
+		export.get("entries").forEach(e -> entryIds.put(e.get("title").asString(), e.get("id").asString()));
+		JsonNode crime = collectionOf(export, "Crime");
+		JsonNode favourites = collectionOf(export, "Favourites");
+		JsonNode mann = collectionOf(export, "Mann films");
+		assertThat(mann.toString()).isEqualTo("{\"id\":\"" + mann.get("id").asString() + "\",\"name\":\"Mann films\","
+				+ "\"hidden\":false,\"parents\":[\"" + crime.get("id").asString() + "\",\"" + favourites.get("id").asString()
+				+ "\"],\"entries\":[\"" + entryIds.get("Heat") + "\"]}");
+		assertThat(strings(crime.get("entries"))).as("by title")
+			.containsExactly(entryIds.get("Heat"), entryIds.get("Ronin"));
+		JsonNode allTime = collectionOf(export, "All time");
+		assertThat(allTime.has("entries")).as("only a sub-collection").isFalse();
+		assertThat(allTime.has("parents")).as("top level").isFalse();
+		assertThat(allTime.has("topLevel")).isFalse();
+		assertThat(crime.get("parents").get(0).asString()).isEqualTo(allTime.get("id").asString());
+		JsonNode tree = collectionOf(export, SECRET + " tree");
+		assertThat(tree.get("hidden").asBoolean()).isTrue();
+		assertThat(strings(tree.get("entries")))
+			.containsExactly(entryIds.get("Lost"), entryIds.get(SECRET + " movie"));
+		assertThat(collectionOf(export, SECRET + " sub").get("parents").get(0).asString())
+			.isEqualTo(tree.get("id").asString());
+
+		JsonNode normalExport = export(normal);
+		assertThat(normalExport.get("collections").findValuesAsString("name"))
+			.containsExactly("All time", "Crime", "Favourites", "Mann films");
+		assertThat(collectionOf(normalExport, "Mann films").has("hidden")).isFalse();
+		assertThat(collectionOf(normalExport, "Mann films").get("parents")).hasSize(2);
+	}
+
+	@Test
+	void anExportWithoutCollectionsHasNoCollectionsProperty() throws Exception {
+		api.createId(normal, movie("Alone"));
+		assertThat(export(full).has("collections")).isFalse();
+		assertThat(export(normal).has("collections")).isFalse();
+	}
+
+	/** Plan: "a normal import makes everything not hidden, which always fits". */
+	@Test
+	void aNormalImportOfAFullFileMakesEveryCollectionVisible() throws Exception {
+		seed();
+		JsonNode before = export(full);
+		TestData.wipe(jdbc);
+		normal = AuthTestSupport.normal(mvc);
+
+		assertThat(read(post(normal, "/api/import/preview", before)).get("collections").asInt()).isEqualTo(6);
+		assertThat(post(normal, "/api/import", before).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from collection where hidden", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from collection_child where hidden", Integer.class)).isZero();
+		assertThat(export(normal).get("collections").findValuesAsString("name")).containsExactly("All time", "Crime",
+				"Favourites", "Mann films", SECRET + " sub", SECRET + " tree");
+	}
+
+	/** Plan: the file checks, all or nothing, the same in the preview; the kept-apart ones in a full import only. */
+	@Test
+	void badCollectionsAreA400KeyedByPositionAndWriteNothing() throws Exception {
+		JsonNode file = fileV9("{\"id\":\"a\",\"type\":\"MOVIE\",\"title\":\"A\"},"
+				+ "{\"id\":\"h\",\"type\":\"MOVIE\",\"title\":\"H\",\"hidden\":true}",
+				"{\"id\":\"c0\",\"name\":\"Zero\",\"entries\":[\"a\"]},"
+						+ "{\"id\":\"c0\",\"name\":\" \",\"entries\":[\"x\"]},"
+						+ "{\"name\":\"No id\",\"parents\":[\"nope\",null]},"
+						+ "{\"id\":\"h1\",\"name\":\"Hidden\",\"hidden\":true,\"entries\":[\"h\",\"a\"],\"parents\":[\"c0\"]},"
+						+ "{\"id\":\"n1\",\"name\":\"Normal\",\"entries\":[\"h\"]},"
+						+ "{\"id\":\"l1\",\"name\":\"Loop 1\",\"parents\":[\"l2\"],\"entries\":[\"a\"]},"
+						+ "{\"id\":\"l2\",\"name\":\"Loop 2\",\"parents\":[\"l1\"]},"
+						+ "{\"id\":\"self\",\"name\":\"Self\",\"parents\":[\"self\"],\"entries\":[\"a\"]},"
+						+ "{\"id\":\"long\",\"name\":\"" + "x".repeat(101) + "\",\"description\":\"" + "y".repeat(2001)
+						+ "\",\"entries\":[\"a\"]}");
+		for (String url : List.of("/api/import/preview", "/api/import")) {
+			MockHttpServletResponse r = post(full, url, file);
+			assertThat(r.getStatus()).as(url).isEqualTo(400);
+			JsonNode errors = read(r).get("errors");
+			assertThat(errors.get("collections[1].id").asString()).isEqualTo("is used by another collection of the file");
+			assertThat(errors.get("collections[1].name").asString()).isEqualTo("is required");
+			assertThat(errors.get("collections[1].entries[0]").asString()).isEqualTo("is not an entry of the file");
+			assertThat(errors.get("collections[2].id").asString()).isEqualTo("is required");
+			assertThat(errors.get("collections[2].parents[0]").asString()).isEqualTo("is not a collection of the file");
+			assertThat(errors.get("collections[2].parents[1]").asString()).isEqualTo("is not a collection of the file");
+			assertThat(errors.get("collections[3].parents[0]").asString())
+				.isEqualTo("can't be linked: one is hidden and the other is not");
+			assertThat(errors.has("collections[3].entries[0]")).as("a hidden collection holds hidden entries").isFalse();
+			assertThat(errors.get("collections[4].entries[0]").asString())
+				.isEqualTo("is hidden; only a hidden collection can hold it");
+			assertThat(errors.has("collections[5].parents[0]")).as("the first link of the loop").isFalse();
+			assertThat(errors.get("collections[6].parents[0]").asString()).isEqualTo("would put the collection inside itself");
+			assertThat(errors.get("collections[7].parents[0]").asString()).isEqualTo("would put the collection inside itself");
+			assertThat(errors.get("collections[8].name").asString()).isEqualTo("must be at most 100 characters");
+			assertThat(errors.get("collections[8].description").asString()).isEqualTo("must be at most 2000 characters");
+			assertThat(errors.has("collections[0].id")).isFalse();
+		}
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from collection", Integer.class)).isZero();
+
+		// normal mode: everything comes in not hidden, so the kept-apart refusals can't happen; the rest stays
+		JsonNode errors = read(post(normal, "/api/import", file)).get("errors");
+		assertThat(errors.has("collections[3].parents[0]")).isFalse();
+		assertThat(errors.has("collections[4].entries[0]")).isFalse();
+		assertThat(errors.get("collections[6].parents[0]").asString()).isEqualTo("would put the collection inside itself");
+		assertThat(errors.toString()).doesNotContainIgnoringCase("hidden");
+		assertThat(jdbc.queryForObject("select count(*) from collection", Integer.class)).isZero();
+	}
+
+	@Test
+	void aMalformedCollectionHiddenFlagIsA400InFullModeOnly() throws Exception {
+		JsonNode file = fileV9("{\"id\":\"a\",\"type\":\"MOVIE\",\"title\":\"A\"}",
+				"{\"id\":\"c\",\"name\":\"C\",\"hidden\":\"garbage\",\"entries\":[\"a\"]}");
+		MockHttpServletResponse r = post(full, "/api/import", file);
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").has("collections[0].hidden")).isTrue();
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from collection where not hidden", Integer.class)).isEqualTo(1);
+	}
+
+	/**
+	 * Plan: a collection that ends up with no member (none in the file, or all skipped; recursively) is left out
+	 * silently with its links; the preview counts only the collections it creates. A parent named twice counts once, a
+	 * {@code topLevel} in the file is ignored, and top level is "no parent".
+	 */
+	@Test
+	void collectionsWithoutMembersAreLeftOutAndTheRestIsLinked() throws Exception {
+		JsonNode file = fileV9("{\"id\":\"a\",\"type\":\"MOVIE\",\"title\":\"A\"},"
+				+ "{\"id\":\"b\",\"type\":\"MOVIE\",\"title\":\"B\"},{\"type\":\"MOVIE\",\"title\":\"No id\"}",
+				"{\"id\":\"empty\",\"name\":\"Empty\",\"topLevel\":true},"
+						+ "{\"id\":\"onlyB\",\"name\":\"Only B\",\"entries\":[\"b\",\"b\"]},"
+						+ "{\"id\":\"aboveB\",\"name\":\"Above only B\"},"
+						+ "{\"id\":\"kept\",\"name\":\"Kept\",\"entries\":[\"a\",\"b\",\"a\"],"
+						+ "\"parents\":[\"top\",\"top\",\"aboveB\"],\"topLevel\":true},"
+						+ "{\"id\":\"top\",\"name\":\"Top\",\"parents\":[]},"
+						+ "{\"id\":\"underEmpty\",\"name\":\"Under empty\",\"parents\":[\"onlyB\"]}");
+		((ObjectNode) file.get("collections").get(1)).putArray("parents").add("aboveB");
+		JsonNode preview = read(post(normal, "/api/import/preview", file));
+		assertThat(preview.get("collections").asInt()).as("Kept, Top, Above only B and Only B").isEqualTo(4);
+
+		((ObjectNode) file).putArray("skip").add(1);
+		MockHttpServletResponse r = post(normal, "/api/import", file);
+		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+		assertThat(jdbc.queryForList("select name from collection order by name", String.class))
+			.as("Above only B stays: Kept is in it").containsExactly("Above only B", "Kept", "Top");
+		JsonNode list = read(api.get(normal, "/api/collections"));
+		Map<String, JsonNode> byName = new java.util.HashMap<>();
+		list.forEach(c -> byName.put(c.get("name").asString(), c));
+		assertThat(strings(byName.get("Kept").get("parentIds")))
+			.containsExactlyInAnyOrder(byName.get("Top").get("id").asString(),
+					byName.get("Above only B").get("id").asString());
+		assertThat(byName.get("Kept").get("topLevel").asBoolean()).isFalse();
+		assertThat(byName.get("Kept").get("entryCount").asInt()).isEqualTo(1);
+		assertThat(byName.get("Top").get("topLevel").asBoolean()).isTrue();
+		assertThat(byName.get("Top").get("memberCount").asInt()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from collection_reach", Integer.class))
+			.as("(c, c) for three, Top and Above only B to Kept").isEqualTo(5);
+	}
+
+	/** Plan: "Versions 1 to 8 import unchanged": an older file has no collections, and none are created. */
+	@Test
+	void aVersion8FileImportsWithoutCollections() throws Exception {
+		JsonNode file = JSON.readTree("{\"version\":8,\"entries\":[{\"id\":\"a\",\"type\":\"MOVIE\",\"title\":\"A\"}]}");
+		assertThat(read(post(normal, "/api/import/preview", file)).get("collections").asInt()).isZero();
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select count(*) from collection", Integer.class)).isZero();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

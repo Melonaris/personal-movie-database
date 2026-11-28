@@ -5,6 +5,7 @@ import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.repository.CollectionReachRepository;
 import com.pmdb.repository.EntryRepository;
 import java.time.Instant;
 import java.util.UUID;
@@ -27,12 +28,22 @@ public class TrashService {
 
 	private final EntryService entryService;
 
-	public TrashService(EntryRepository entries, EntryService entryService) {
+	private final CollectionService collections;
+
+	private final CollectionReachRepository collectionMaintenance;
+
+	public TrashService(EntryRepository entries, EntryService entryService, CollectionService collections,
+			CollectionReachRepository collectionMaintenance) {
 		this.entries = entries;
 		this.entryService = entryService;
+		this.collections = collections;
+		this.collectionMaintenance = collectionMaintenance;
 	}
 
-	/** Soft delete: the entry moves to the trash and disappears from lists, search, tasks and counts. */
+	/**
+	 * Soft delete: the entry moves to the trash and disappears from lists, search, tasks and counts. It keeps its
+	 * collection memberships (step 28), like its tags; a restore brings them back.
+	 */
 	public void moveToTrash(SessionContext ctx, UUID id) {
 		entryService.load(ctx, id).setDeletedAt(Instant.now());
 	}
@@ -45,23 +56,38 @@ public class TrashService {
 		return entryService.withStates(ctx, entries.findTrash(ctx, request));
 	}
 
+	/**
+	 * Takes the entry out of the trash, with its collection memberships. It takes the collections' lock first (step
+	 * 28.15, review note 24): a removal that runs at the same moment and finds a collection whose only entry is this one
+	 * still in the trash either finishes (and deletes it) before the restore reads the entry, or waits until the restore
+	 * has committed and then sees the entry live, so no collection is deleted under a restore that commits.
+	 */
 	public EntryWithStates restore(SessionContext ctx, UUID id) {
+		collectionMaintenance.lock();
 		Entry entry = entries.findInTrash(ctx, id).orElseThrow(NotFoundException::new);
 		entry.setDeletedAt(null);
 		entry.touch();
 		return entryService.withStates(ctx, entry);
 	}
 
-	/** Deletes an entry in the trash for good, with everything attached to it. */
+	/**
+	 * Deletes an entry in the trash for good, with everything attached to it; a collection it leaves empty is deleted
+	 * by the removal rule, hidden ones included (step 28, plan.md → Feature 20, decision 5).
+	 */
 	public void deletePermanently(SessionContext ctx, UUID id) {
-		if (!entries.deletePermanently(ctx, id)) {
-			throw new NotFoundException();
-		}
+		collections.deleteFromTrash(ctx, id, () -> {
+			if (!entries.deletePermanently(ctx, id)) {
+				throw new NotFoundException();
+			}
+		});
 	}
 
-	/** Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. */
+	/**
+	 * Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. Collections
+	 * left empty go by the removal rule, hidden ones included (whichever mode empties them).
+	 */
 	public void empty(SessionContext ctx) {
-		entries.emptyTrash(ctx);
+		collections.deleteFromTrash(ctx, null, () -> entries.emptyTrash(ctx));
 	}
 
 }

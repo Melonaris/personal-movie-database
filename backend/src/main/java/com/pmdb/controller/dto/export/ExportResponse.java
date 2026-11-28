@@ -1,5 +1,6 @@
 package com.pmdb.controller.dto.export;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -11,17 +12,19 @@ import java.util.Set;
  * (the YouTube key). Version 5 (step 20): the directors and creators ({@code filmmakers}) and a movie's
  * {@code directors} / a series' {@code creators} (references to them, in order). 6 since step 21, with the entries' {@code studios} / {@code networks}. 7 since step 23.6, with
  * every entry's {@code id} and the ranking {@code rounds} (each naming its 5 entries by that id); an older file imports
- * unranked. 8 since step 25, with every actor's {@code pictureUnknown} (an older file's actors have no mark). The
- * import reads versions 1 to 8.
+ * unranked. 8 since step 25, with every actor's {@code pictureUnknown} (an older file's actors have no mark). 9 since
+ * step 28, with the {@code collections} (left out when there are none; an older file has none). The import reads
+ * versions 1 to 9.
  */
 public record ExportResponse(int version, Instant exportedAt, List<ExportPersonView> people,
 		List<ExportComposer> composers, List<ExportFilmmaker> filmmakers,
-		List<ExportEntryView> entries, List<ExportRound> rounds) {
+		List<ExportEntryView> entries, List<ExportRound> rounds,
+		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExportCollectionView> collections) {
 
 	/** The file format version the export writes. */
-	public static final int VERSION = 8;
+	public static final int VERSION = 9;
 
 	/** The file format versions the import accepts. */
-	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8);
+	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
 
 }

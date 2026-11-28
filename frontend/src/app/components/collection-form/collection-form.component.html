@@ -1,0 +1,66 @@
+<form class="collection-form" novalidate (submit)="$event.preventDefault(); submit()">
+  <div class="row" data-row="name">
+    <label class="row-label" [attr.for]="id + '-name'">Name</label>
+    <div class="row-value">
+      <input
+        class="pmdb-input"
+        type="text"
+        name="name"
+        autocomplete="off"
+        required
+        [id]="id + '-name'"
+        [attr.maxlength]="nameMax"
+        [attr.aria-invalid]="nameError() ? 'true' : null"
+        [attr.aria-describedby]="nameError() ? id + '-name-error' : sameName() ? id + '-name-note' : null"
+        [value]="name()"
+        (input)="typeName($event)"
+      />
+      @if (sameName(); as note) {
+        <p class="note" role="status" [id]="id + '-name-note'">{{ note }}</p>
+      }
+    </div>
+    @if (nameError(); as message) {
+      <div class="form-error" role="alert" [id]="id + '-name-error'" data-error-for="name">{{ message }}</div>
+    }
+  </div>
+
+  <div class="row tall" data-row="description">
+    <label class="row-label" [attr.for]="id + '-description'">Description</label>
+    <div class="row-value">
+      <textarea
+        class="pmdb-input"
+        name="description"
+        rows="4"
+        [id]="id + '-description'"
+        [attr.maxlength]="descriptionMax"
+        [attr.aria-invalid]="descriptionError() ? 'true' : null"
+        [value]="description()"
+        (input)="typeDescription($event)"
+      ></textarea>
+    </div>
+    @if (descriptionError(); as message) {
+      <div class="form-error" role="alert" data-error-for="description">{{ message }}</div>
+    }
+  </div>
+
+  <!-- step 28.16: no parent field; a new sub-collection names the collection it is created in -->
+  @if (parent(); as p) {
+    <div class="row" data-row="parents">
+      <span class="row-label">In</span>
+      <p class="row-value in-parent">{{ p.name }}</p>
+    </div>
+  }
+
+  @if (creating()) {
+    <app-collection-form-options [preset]="parent()" [locked]="parent() !== null" (changed)="optionsChanged($event)" />
+  }
+
+  @if (generalError(); as message) {
+    <div class="form-error general" role="alert">{{ message }}</div>
+  }
+
+  <div class="actions">
+    <button mat-button type="button" class="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
+    <button mat-flat-button type="submit" class="submit" [disabled]="busy()">{{ submitLabel() }}</button>
+  </div>
+</form>

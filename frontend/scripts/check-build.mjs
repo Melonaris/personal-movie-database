@@ -25,8 +25,11 @@ const BUILD_COMMANDS = DEMO
   ? '`ng build --configuration production,demo` and `ng build --configuration production,full-demo`'
   : '`ng build` and `ng build --configuration production,full`';
 
-/** Words that tell a reader a full mode or hiding exists. Matched ignoring case, anywhere (also inside identifiers). */
-const MARKERS = /hidden|canhide|adult|softcore|visibility_off/gi;
+/**
+ * Words that tell a reader a full mode or hiding exists. Matched ignoring case, anywhere (also inside identifiers).
+ * `hide` since step 28.15 (review note 21; it also covers the former `canhide`): the app's own code never names hiding.
+ */
+const MARKERS = /hidden|hide|adult|softcore|visibility_off/gi;
 const MARKER = new RegExp(MARKERS.source, 'i');
 
 /**
@@ -57,9 +60,40 @@ const ALLOWLIST = [
     pattern: /\._animationState={1,3}[`'"]hidden[`'"]/g,
     why: "MatSnackBarContainer's animation state (`visible` / `hidden`), set and compared",
   },
+  // step 28.15: `hide`. Exact words only (case-sensitive, the whole identifier or class name), each one the framework's
+  // own; a new Material version may add one, which then fails here until someone looks at it
+  {
+    pattern: words(
+      'hideDelay', '_hideDelay', 'matTooltipHideDelay', 'touchendHideDelay', '_mouseLeaveHideDelay', '_hideTimeoutId',
+      '_hideAnimation', 'mat-mdc-tooltip-hide', '_onHide',
+    ),
+    why: "MatTooltip's members, its input and its CSS class",
+  },
+  {
+    pattern: /(?<![\w$-])(?:this|[\w$]{1,2})\.hide\((?=[\w$.?)])|\}hide\((?=[\w$]{1,2}[=)])/g,
+    why: "MatTooltip's hide() method: its calls (`this.hide(0)`, `e.hide(t)`) and definitions (`}hide(t){`); a method of the app called hide would look the same, so the app names none",
+  },
+  { pattern: words('hideSingleSelectionIndicator', '_hideSingleSelectionIndicator'), why: "MatOption / MatSelect's option" },
+  {
+    pattern: words('hideRequiredMarker', '_hideRequiredMarker', 'mdc-floating-label--hide-required-marker'),
+    why: "MatFormField's required marker option and its CSS class",
+  },
+  { pattern: words('mat-form-field-hide-placeholder'), why: "MatSelect's placeholder CSS class" },
+  { pattern: words('hidePageSize'), why: "MatPaginator's input" },
+  {
+    pattern: words('_hideNonDialogContentFromAssistiveTechnology'),
+    why: "the CDK dialog's aria-hidden of the rest of the page",
+  },
+  { pattern: words('hide_image'), why: "the app's normal-mode icon for an actor whose picture is marked unknown" },
   // step 19: the demo builds only; the demo's own login button (step 19.6) names the full mode on purpose
   ...(DEMO ? [{ pattern: /Full \(hidden\)/g, why: "the demo login button's text (demo builds only)" }] : []),
 ];
+
+/** An allowlist pattern of exact words: each one only as a whole identifier or class name, case-sensitive. */
+function words(...list) {
+  if (list.some((w) => !/^[\w-]+$/.test(w))) throw new Error(`not a plain word: ${list.join(', ')}`);
+  return new RegExp(String.raw`(?<![\w$-])(?:${list.join('|')})(?![\w$-])`, 'g');
+}
 
 /** Words that tell a reader the demo exists (step 19). The real builds must not contain them; ignoring case. */
 const DEMO_MARKERS = /demo/gi;

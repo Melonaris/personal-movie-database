@@ -1,0 +1,52 @@
+// The Collections page: the Genres page's look (tokens only) with the Show dropdown beside the sort.
+// The search grows (up to its 640 px), + New collection sits at the right end of the same row (step 28.16).
+.search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.search-form {
+  display: flex;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.new-collection {
+  flex: none;
+  margin-left: auto;
+}
+
+// Show and the list options (the full build's Only hidden chip) on the left, the Sort at the right end.
+.controls {
+  app-sort-select:first-child {
+    margin-left: 0;
+  }
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+// A responsive grid of cards.
+.collections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-anchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}

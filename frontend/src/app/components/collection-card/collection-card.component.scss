@@ -1,0 +1,146 @@
+// A collection card of the Collections page and the collection page: the collage over the name, the parents and the
+// count. Tokens only; the look of the library's cards.
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+// border-box: `height: 100%` plus the border or padding would make the card taller than its grid cell (no global rule).
+.collection {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-raised);
+  transition:
+    border-color var(--pmdb-motion-fast) var(--pmdb-ease-out),
+    box-shadow var(--pmdb-motion-base) var(--pmdb-ease-out);
+
+  &:hover {
+    border-color: var(--pmdb-border-warm);
+  }
+
+  // the focus ring is drawn on the whole card (the link is the card's content)
+  &:has(> .collection-link:focus-visible) {
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+.collection-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  padding: 8px;
+  border-radius: calc(var(--pmdb-radius-card) - 1px);
+  color: var(--pmdb-text);
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+}
+
+.cover {
+  margin-bottom: 6px;
+}
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+// A row of the collection page's list view (step 28.17): a small cover beside the texts, the ⋮ centred at the end.
+:host(.row) {
+  height: auto;
+  .collection-link {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 48px 6px 6px;
+  }
+  .cover {
+    flex: none;
+    width: 40px;
+    margin: 0;
+  }
+  .title-row {
+    padding-right: 0;
+  }
+  .more {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  // room for the ⋮ button on the same line
+  padding-right: 28px;
+}
+
+.mark {
+  display: contents;
+}
+
+.name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pmdb-text-title);
+  font-size: 16px;
+  font-weight: var(--pmdb-weight-medium);
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.parents,
+.count {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pmdb-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// Above the link, so its click is the button's (a button can't be inside a link).
+.more {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--pmdb-amber);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}

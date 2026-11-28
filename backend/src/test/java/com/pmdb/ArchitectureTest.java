@@ -16,6 +16,10 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.repository.AuthSessionRepository;
 import com.pmdb.repository.CastRoleRepository;
+import com.pmdb.repository.CollectionChildRepository;
+import com.pmdb.repository.CollectionMemberRepository;
+import com.pmdb.repository.CollectionReachRepository;
+import com.pmdb.repository.CollectionRepository;
 import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.repository.EntryRepository;
@@ -215,7 +219,8 @@ class ArchitectureTest {
 					WatchthroughRepository.class, SeriesSeasonRepository.class, SavedSearchRepository.class,
 					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class,
 					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class,
-					RoundEntryRepository.class)
+					RoundEntryRepository.class, CollectionRepository.class, CollectionChildRepository.class,
+					CollectionMemberRepository.class)
 			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
@@ -282,11 +287,12 @@ class ArchitectureTest {
 		.notBeMetaAnnotatedWith(org.springframework.stereotype.Controller.class);
 
 	/**
-	 * Repositories that hold nothing hidden-relevant: login sessions (plus those a build profile adds through
-	 * {@link TestSupplement#UNGUARDED_REPOSITORIES}).
+	 * Repositories that hold nothing hidden-relevant: login sessions, and the collections' reach table, whose repository
+	 * has no read method at all (only the maintenance write {@code rebuild}, see {@link #MAINTENANCE_CALLERS}); plus
+	 * those a build profile adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}.
 	 */
 	static final Set<String> UNGUARDED_REPOSITORIES = Stream
-		.concat(Stream.of(AuthSessionRepository.class).map(Class::getName),
+		.concat(Stream.of(AuthSessionRepository.class, CollectionReachRepository.class).map(Class::getName),
 				TestSupplement.lines(TestSupplement.UNGUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
@@ -339,31 +345,60 @@ class ArchitectureTest {
 		});
 
 	/**
-	 * The link-only repository methods return hidden rows unfiltered, so only the services that link may call them
-	 * (R54): method (owner simple name + "." + name) to the allowed caller classes.
+	 * The link-only repository methods return hidden rows unfiltered (or, for the {@code CollectionRepository} ones,
+	 * answer on the whole collection graph in both modes for the service's rules), so only the services that link may
+	 * call them (R54): method (owner simple name + "." + name) to the allowed caller classes.
 	 */
-	static final java.util.Map<String, Set<String>> LINK_ONLY_CALLERS = java.util.Map.of(
-			"GenreRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
-			"PersonRepository.findForLinking", Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService"),
-			"CastRoleRepository.rolePairsOf", Set.of("com.pmdb.service.CastService"),
-			"ComposerRepository.findForLinking", Set.of("com.pmdb.service.ComposerService"),
-			"FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService"),
-			"StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService"),
-			"NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService"));
+	static final java.util.Map<String, Set<String>> LINK_ONLY_CALLERS = java.util.Map.ofEntries(
+			java.util.Map.entry("GenreRepository.findForLinking", Set.of("com.pmdb.service.LabelService")),
+			java.util.Map.entry("PersonRepository.findForLinking",
+					Set.of("com.pmdb.service.CastService", "com.pmdb.service.ImportService")),
+			java.util.Map.entry("CastRoleRepository.rolePairsOf", Set.of("com.pmdb.service.CastService")),
+			java.util.Map.entry("ComposerRepository.findForLinking", Set.of("com.pmdb.service.ComposerService")),
+			java.util.Map.entry("FilmmakerRepository.findForLinking", Set.of("com.pmdb.service.FilmmakerService")),
+			java.util.Map.entry("StudioRepository.findForLinking", Set.of("com.pmdb.service.LabelService")),
+			java.util.Map.entry("NetworkRepository.findForLinking", Set.of("com.pmdb.service.LabelService")),
+			// step 28: the loop check and the removal rule (28.3a: on the whole graph, whichever mode empties it)
+			java.util.Map.entry("CollectionRepository.reaches", Set.of("com.pmdb.service.CollectionService")),
+			java.util.Map.entry("CollectionRepository.parentsOf", Set.of("com.pmdb.service.CollectionService")),
+			java.util.Map.entry("CollectionRepository.holdersOfTrashed", Set.of("com.pmdb.service.CollectionService")),
+			java.util.Map.entry("CollectionRepository.isEmpty", Set.of("com.pmdb.service.CollectionService")));
 
-	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = classes().should(
-			new ArchCondition<JavaClass>("call the link-only repository methods only from the services that link") {
-				@Override
-				public void check(JavaClass item, ConditionEvents events) {
-					for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
-						String key = call.getTargetOwner().getSimpleName() + "." + call.getName();
-						Set<String> allowed = LINK_ONLY_CALLERS.get(key);
-						if (allowed != null && !allowed.contains(item.getName())) {
-							events.add(SimpleConditionEvent.violated(call, call.getDescription()));
-						}
+	static final ArchRule LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK = onlyCalledFrom(LINK_ONLY_CALLERS,
+			"call the link-only repository methods only from the services that link");
+
+	/**
+	 * The maintenance writes of derived data (step 28): the collections' reach table is rebuilt only by the services that
+	 * change links or collections, in the same transaction ({@code CollectionService} after every such
+	 * write, {@code ImportService} once after an import; plan.md → Feature 20, "Data model").
+	 */
+	static final java.util.Map<String, Set<String>> MAINTENANCE_CALLERS = java.util.Map.of(
+			"CollectionReachRepository.rebuild",
+			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"),
+			// step 28.2: the collections' advisory lock, the same writers; 28.15: and the trash's restore, which brings
+			// back memberships a concurrent removal could otherwise count as empty
+			"CollectionReachRepository.lock",
+			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService",
+					"com.pmdb.service.TrashService"));
+
+	static final ArchRule MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE = onlyCalledFrom(MAINTENANCE_CALLERS,
+			"call the maintenance writes only from the services that change what they derive from");
+
+	/** The methods in {@code callers} (owner simple name + "." + name) are called only from their listed classes. */
+	static ArchRule onlyCalledFrom(java.util.Map<String, Set<String>> callers, String description) {
+		return classes().should(new ArchCondition<JavaClass>(description) {
+			@Override
+			public void check(JavaClass item, ConditionEvents events) {
+				for (JavaMethodCall call : item.getMethodCallsFromSelf()) {
+					String key = call.getTargetOwner().getSimpleName() + "." + call.getName();
+					Set<String> allowed = callers.get(key);
+					if (allowed != null && !allowed.contains(item.getName())) {
+						events.add(SimpleConditionEvent.violated(call, call.getDescription()));
 					}
 				}
-			});
+			}
+		});
+	}
 
 	@Test
 	void noFeaturePackages() {
@@ -452,6 +487,11 @@ class ArchitectureTest {
 		LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK.check(MAIN);
 	}
 
+	@Test
+	void maintenanceWritesAreOnlyCalledWhereCollectionsChange() {
+		MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE.check(MAIN);
+	}
+
 	/** The system property the demo profile sets for its test run (pom.xml, profile {@code demo}). */
 	static final String DEMO_RUN = "pmdb.demo";
 
@@ -507,6 +547,11 @@ class ArchitectureTest {
 			.hasMessageContaining("takes boolean fullAccess");
 		assertThatThrownBy(() -> LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("PersonRepository.findForLinking");
+		assertThatThrownBy(() -> LINK_ONLY_METHODS_ONLY_WHERE_THEY_LINK.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("CollectionRepository.reaches");
+		assertThatThrownBy(() -> MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE.check(bad))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("CollectionReachRepository.rebuild");
 		JavaClasses badSecurity = new ClassFileImporter().importClasses(com.pmdb.security.BadSecurity.class);
 		JavaClasses badException = new ClassFileImporter().importClasses(com.pmdb.exception.BadException.class);
 		JavaClasses badUnlisted = new ClassFileImporter().importClasses(com.pmdb.repository.BadUnlistedRepository.class);
@@ -565,6 +610,14 @@ class ArchitectureTest {
 
 		Object link(PersonRepository people, SessionContext ctx) {
 			return people.findForLinking(ctx, 1);
+		}
+
+		boolean loop(CollectionRepository collections, SessionContext ctx, UUID from, UUID to) {
+			return collections.reaches(ctx, from, to);
+		}
+
+		void rebuild(CollectionReachRepository reach) {
+			reach.rebuild();
 		}
 
 		Object leak(EntryRepository entries, UUID id) {

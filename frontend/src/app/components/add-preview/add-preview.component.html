@@ -23,6 +23,6 @@
   }
   <div class="actions">
     <button mat-button type="button" class="back" (click)="back.emit()">Back</button>
-    <button mat-flat-button type="button" class="create" [disabled]="busy()" (click)="created.emit()">Create</button>
+    <button mat-flat-button type="button" class="create" [disabled]="busy()" (click)="created.emit()">{{ createLabel() }}</button>
   </div>
 </div>

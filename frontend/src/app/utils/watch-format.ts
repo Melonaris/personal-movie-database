@@ -121,10 +121,11 @@ function wholeNumber(text: string): number | null {
 
 /**
  * The note the entry page shows when the add flow created the entry but could not start its watchthrough (decision
- * U7): the entry stays on the watchlist, nothing is deleted or retried.
+ * U7): the entry stays on the watchlist, nothing is deleted or retried. `where` ends it (the add wizard's lists of
+ * several new entries, step 28.10: "Start it on its page.").
  */
-export function startFailedNote(cause: string): string {
-  return `Added to your watchlist, but the watchthrough could not be started (${cause.replace(/\.\s*$/, '')}). Start it below.`;
+export function startFailedNote(cause: string, where = 'Start it below.'): string {
+  return `Added to your watchlist, but the watchthrough could not be started (${cause.replace(/\.\s*$/, '')}). ${where}`;
 }
 
 /** The navigation state key that carries `startFailedNote` to the entry page (`router.navigate(..., {state})`). */

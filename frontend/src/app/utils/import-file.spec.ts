@@ -61,3 +61,21 @@ describe('parseExportFile: version 7 (step 23.6)', () => {
     expect(parseExportFile('{"version":7,"entries":[],"rounds":"x"}')).toEqual({ file: { version: 7, entries: [] } });
   });
 });
+
+describe('parseExportFile: version 9 (step 28)', () => {
+  it('sends the collections back as they are', () => {
+    const file = {
+      version: 9,
+      entries: [{ id: 'e1' }],
+      collections: [
+        { id: 'c1', name: 'Saga', entries: ['e1'] },
+        { id: 'c2', name: 'Phase One', parents: ['c1'], entries: ['e1'] },
+      ],
+    };
+    expect(parseExportFile(JSON.stringify(file))).toEqual({ file });
+  });
+
+  it('leaves out collections that are not a list', () => {
+    expect(parseExportFile('{"version":9,"entries":[],"collections":{}}')).toEqual({ file: { version: 9, entries: [] } });
+  });
+});

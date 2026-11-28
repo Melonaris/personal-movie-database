@@ -53,6 +53,20 @@
   font-weight: var(--pmdb-weight-medium);
   white-space: nowrap;
 }
+.already-in {
+  flex: none;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+  white-space: nowrap;
+}
+.add-to-collection {
+  flex: none;
+}
+@media (max-width: 599px) {
+  .match {
+    flex-wrap: wrap;
+  }
+}
 .actions {
   display: flex;
   flex-wrap: wrap;

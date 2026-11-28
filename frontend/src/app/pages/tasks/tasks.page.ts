@@ -36,6 +36,7 @@ import { FieldService } from '../../services/field.service';
 import { PersonService } from '../../services/person.service';
 import { TaskService } from '../../services/task.service';
 import { failureMessage, readableErrors } from '../../utils/api-error';
+import { conflictLine, conflictOf } from '../../utils/entry-conflict';
 import { errorsOf, fieldValuesOf } from '../../utils/field-values';
 
 /** Actor picture tasks per page (step 25). */
@@ -384,7 +385,10 @@ export class TasksPage implements OnInit {
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.errors.set(errorsOf(err));
+        // refused because the entry is in collections it must not be in (full build): a task answer has no way to send
+        // the change again over them, so the line only says so and the answer stays in the form
+        const conflict = conflictOf(err);
+        this.errors.set(conflict ? { request: conflictLine(task.entry.title, conflict) } : errorsOf(err));
       },
     });
   }

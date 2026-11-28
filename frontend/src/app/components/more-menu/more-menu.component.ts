@@ -29,7 +29,7 @@ export interface MoreStart {
 }
 
 /**
- * More in the top bar (plan.md → Feature 8): a Material menu with Trash, Export and Import. It opens on click, tap and
+ * More in the top bar (plan.md → Feature 8): a Material menu with Collections, Studios & Networks, Trash, Export and Import. It opens on click, tap and
  * keyboard like any Material menu, and also while a mouse hovers over it, without moving the keyboard focus (R66).
  * Inputs only (review R71): the shell says whether one of its routes is active. The shell loads it with `@defer`
  * (review R97) and hands over what happened to its stand-in (`start`), which is replayed once after the first render.

@@ -17,6 +17,13 @@
             <span class="meta">{{ describe(m) }}</span>
           }
         </div>
+        @if (isIn(m)) {
+          <span class="already-in">{{ alreadyText() }}</span>
+        } @else if (canAdd(m)) {
+          <button mat-stroked-button type="button" class="add-to-collection" (click)="added.emit(m)">
+            {{ actionLabel() }}<span class="sr-only">: {{ m.title }}</span>
+          </button>
+        }
         <a class="open-existing" [routerLink]="['/entries', m.id]"
           >Open it<span class="sr-only">: {{ m.title }}</span></a
         >

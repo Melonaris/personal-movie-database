@@ -10,6 +10,7 @@
     (edit)="openEdit()"
     (trash)="moveToTrash()"
     (optionChanged)="saveOptions($event)"
+    (addToCollection)="addToCollection()"
   />
   <!-- step 26: three tabs (plan.md → Feature 18 "Tabs"); only the selected tab's panel is rendered -->
   <app-tab-strip
@@ -114,6 +115,33 @@
         }
       </section>
     }
+    @case ('collections') {
+      <!-- step 28.9: the collections the entry is directly in (only while there are some), plan.md → Feature 20 -->
+      <section
+        class="panel collections"
+        role="tabpanel"
+        tabindex="0"
+        data-section="collections"
+        [id]="panelId('collections')"
+        [attr.aria-labelledby]="tabIdOf('collections')"
+      >
+        <button mat-stroked-button type="button" class="add-collection" (click)="addToCollection()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">collections_bookmark</mat-icon>
+          Add to collection…
+        </button>
+        <ul class="entry-collections">
+          @for (c of collections(); track c.id) {
+            <li>
+              <app-collection-card
+                [collection]="c"
+                [menuOpen]="menuIsOpen() && menuCollection()?.id === c.id"
+                (menuRequested)="openCollectionMenu(c, $event)"
+              />
+            </li>
+          }
+        </ul>
+      </section>
+    }
     @case ('watching') {
       <section
         class="panel watching"
@@ -160,7 +188,7 @@
   @if (entry(); as e) {
     <div class="sheet-head">
       <h2 mat-dialog-title class="sheet-title" [id]="EDIT_SHEET_TITLE">Edit {{ e.title }} <app-item-badge [item]="e" /></h2>
-      <button mat-icon-button type="button" class="sheet-close" aria-label="Close" (click)="closeEdit()">
+      <button mat-icon-button type="button" class="sheet-close dialog-close" aria-label="Close" (click)="closeEdit()">
         <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
       </button>
     </div>
@@ -170,7 +198,7 @@
         [fields]="fields()"
         [type]="e.type"
         [initial]="initial()"
-        [source]="e"
+        [source]="formSource()"
         [tagLabels]="e.tags"
         [genreLabels]="e.genres"
         [studioLabels]="e.studios"
@@ -191,3 +219,23 @@
     </mat-dialog-content>
   }
 </ng-template>
+
+<!-- step 28.9: the one menu of the collection cards: the anchor is placed at the pointer or below the card's button before it opens -->
+<span
+  class="menu-anchor"
+  aria-hidden="true"
+  [style.left.px]="menuAt().x"
+  [style.top.px]="menuAt().y"
+  [matMenuTriggerFor]="collectionMenu"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="menuIsOpen.set(true)"
+  (menuClosed)="collectionMenuClosed()"
+></span>
+<mat-menu #collectionMenu="matMenu" class="entry-collection-menu" [overlapTrigger]="false" [aria-label]="removeLabel(menuCollection())">
+  @if (menuCollection(); as c) {
+    <button mat-menu-item type="button" class="menu-remove" data-action="remove-from-collection" (click)="removeFromCollection(c)">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">link_off</mat-icon>
+      <span class="menu-label">{{ removeLabel(c) }}</span>
+    </button>
+  }
+</mat-menu>

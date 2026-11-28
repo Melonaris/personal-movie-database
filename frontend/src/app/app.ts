@@ -16,12 +16,12 @@ import { TaskService } from './services/task.service';
 import { takeLoginMark } from './utils/login-mark';
 
 /** The routes the More menu holds; the button is highlighted on them. */
-const MORE_ROUTES = ['/studios', '/trash', '/export', '/import'];
+const MORE_ROUTES = ['/collections', '/studios', '/trash', '/export', '/import'];
 
 /**
  * The top bar (plan.md → Feature 8): Library, Actors (step 22), Tasks (with the number of open tasks: entries that need
  * input plus actors that need a picture, step 25),
- * More (Studios & Networks, Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97):
+ * More (Collections, Studios & Networks, Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97):
  * until it has loaded, a stand-in button that looks the same holds its place and remembers what happened to it
  * (`moreEarly`). Right after a login (this tab's, `utils/login-mark`) it opens the ranking's login rounds (step 23.8:
  * up to 3 while the list is in build-up, ranking-spec 14.1); the pages load their scores again when they close.

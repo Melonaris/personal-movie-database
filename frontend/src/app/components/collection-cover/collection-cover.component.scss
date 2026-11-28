@@ -1,0 +1,30 @@
+// The collage: 1 poster fills, 2 or 3 split into columns, 4 a 2 x 2 grid. 2 : 3 by default; a page sets its own size.
+:host {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--pmdb-radius-dense);
+  background: var(--pmdb-control);
+  gap: 1px;
+  grid-template-columns: 1fr;
+}
+
+:host([data-count='2']) {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+:host([data-count='3']) {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+:host([data-count='4']) {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+
+.tile {
+  min-width: 0;
+  min-height: 0;
+}

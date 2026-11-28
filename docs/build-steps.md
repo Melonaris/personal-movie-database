@@ -35,6 +35,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 25 | Genres page | haiku design session, one opus subagent for the build, then the user's review fixes in the same session | high |
 | 26 | Entry page as hero and tabs | opus, one subagent per sub-task | high |
 | 27 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
+| 28 | Collections (built and self-reviewed; branch not merged) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -42,7 +43,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R and 12 to 27 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R and 12 to 27, and of 28.1 to 28.13, are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
@@ -70,3 +71,6 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 - R47 (wave 6) is replaced by step 12 (build-time variant instead of a lazy chunk).
 
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
+
+## Step 28: Collections (done: 28.1 to 28.14)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 28: Collections"; the source is [plan.md](plan.md) → Feature 20 (as built). Open: the user's manual review list (progress.md → "Review notes → Step 28") and the merge.

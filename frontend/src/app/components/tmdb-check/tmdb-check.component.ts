@@ -15,12 +15,19 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { CastPick } from '../../models/cast.model';
+import { Collection } from '../../models/collection.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
 import { Label, LabelKind } from '../../models/label.model';
 import { TmdbCompany, TmdbFilmmaker, TmdbValues } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
+import {
+  COLLECTIONS_KEY,
+  chosenProblems,
+  collectionsErrorLine,
+  withoutCollectionErrors,
+} from '../../utils/entry-collections';
 import {
   CheckStatus,
   LAST_WATCHED_DEFAULT,
@@ -46,6 +53,7 @@ import {
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
+import { EntryCollectionsComponent } from '../entry-collections/entry-collections.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
@@ -130,6 +138,7 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
     StartProgressComponent,
     LastWatchedComponent,
     ToggleSwitchComponent,
+    EntryCollectionsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-check.component.html',
@@ -150,6 +159,11 @@ export class TmdbCheckComponent {
   readonly filmmakerSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
+  /**
+   * The collections row (step 28.11): every collection the session sees, or null for no row (the add dialog's
+   * collection mode). The chosen ones go into the request as `collectionIds`.
+   */
+  readonly collections = input<Collection[] | null>(null);
 
   readonly checked = output<CheckResult>();
   readonly cancelled = output<void>();
@@ -183,6 +197,18 @@ export class TmdbCheckComponent {
   /** The ticked TMDB ids of the studio / network row (step 21), by field key. */
   protected readonly companyTicks = signal<Record<string, number[]>>({});
   private readonly options = viewChild(EntryOptionsComponent);
+  /** The collections row's chosen ids (step 28.11). */
+  readonly collectionIds = signal<string[]>([]);
+  /** The entry being made as far as the collections row cares: the entry options' part of the request. */
+  protected readonly optionsPart = computed(() => {
+    const part = {} as EntryRequest;
+    this.options()?.addTo(part);
+    return part;
+  });
+  /** The collections row's error: a chosen one that can't hold the entry, else the refused create's lines. */
+  protected readonly collectionsError = computed(
+    () => this.localErrors()[COLLECTIONS_KEY] ?? collectionsErrorLine(this.serverErrors()),
+  );
 
   protected readonly type = computed(() => this.tmdb().type);
   protected readonly seasons = computed(() => (this.type() === 'SERIES' ? (this.tmdb().seasons ?? []) : []));
@@ -274,7 +300,7 @@ export class TmdbCheckComponent {
 
   protected readonly generalError = computed(() => {
     const known = new Set(this.formFields().map((f) => f.key));
-    const other = Object.entries(this.serverErrors()).filter(([k]) => !known.has(k));
+    const other = Object.entries(withoutCollectionErrors(this.serverErrors())).filter(([k]) => !known.has(k));
     return other.length ? readableErrors(Object.fromEntries(other)).join(' ') : null;
   });
 
@@ -306,6 +332,7 @@ export class TmdbCheckComponent {
         // step 21: only the first of TMDB's studios and networks is ticked (the user's choice, 2026-11-24)
         this.companyTicks.set({ studio: firstOnly(tmdb.studios), network: firstOnly(tmdb.networks) });
         this.genreQuery.set('');
+        this.collectionIds.set([]);
         this.localErrors.set({});
       });
     });
@@ -482,6 +509,11 @@ export class TmdbCheckComponent {
         errors[f.key] = `${f.label} ${NEEDS_VALUE_OR_UNKNOWN}`;
       }
     }
+    const list = this.collections();
+    const misfits = list ? chosenProblems(list, this.collectionIds(), this.optionsPart()) : null;
+    if (misfits) {
+      errors[COLLECTIONS_KEY] = misfits;
+    }
     this.localErrors.set(errors);
     if (Object.keys(errors).length) {
       // review R86: to the first row with an error once it is rendered
@@ -524,6 +556,9 @@ export class TmdbCheckComponent {
       request.lastWatchedOn = this.lastWatched();
     }
     this.options()?.addTo(request);
+    if (this.collections() && this.collectionIds().length) {
+      request.collectionIds = [...this.collectionIds()];
+    }
     this.checked.emit({
       request,
       card: this.card(),

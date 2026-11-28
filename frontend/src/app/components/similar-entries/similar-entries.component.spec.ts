@@ -54,6 +54,43 @@ describe('SimilarEntriesComponent', () => {
     expect(open.querySelector('.sr-only')?.textContent).toBe(': The Lord of the Rings');
   });
 
+  describe('collection mode (step 28.10)', () => {
+    const rings: SimilarEntry = { id: 'e2', type: 'SERIES', title: 'Rings', watching: false, sameTmdbId: false };
+    const dune: SimilarEntry = { id: 'e3', type: 'MOVIE', title: 'Dune', watching: false, sameTmdbId: false };
+
+    it('offers the action per match, "Already in" for one that is, nothing for one not offered', async () => {
+      fixture = TestBed.createComponent(SimilarEntriesComponent);
+      fixture.componentRef.setInput('matches', [lotr, rings, dune]);
+      fixture.componentRef.setInput('actionLabel', 'Add it to Phase 1');
+      fixture.componentRef.setInput('alreadyIn', ['e2']);
+      fixture.componentRef.setInput('alreadyText', 'Already in Phase 1');
+      fixture.componentRef.setInput('offered', ['e1', 'e2']);
+      const added: string[] = [];
+      fixture.componentInstance.added.subscribe((m) => added.push(m.id));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const first = el().querySelector('[data-id=e1] button.add-to-collection') as HTMLButtonElement;
+      expect(first.textContent?.trim()).toBe('Add it to Phase 1: The Lord of the Rings');
+      expect(el().querySelector('[data-id=e2] button')).toBeNull();
+      expect(el().querySelector('[data-id=e2] .already-in')?.textContent).toBe('Already in Phase 1');
+      expect(el().querySelector('[data-id=e3] button')).toBeNull();
+      expect(el().querySelector('[data-id=e3] .already-in')).toBeNull();
+      first.click();
+      expect(added).toEqual(['e1']);
+    });
+
+    it('in the strong warning too, beside "This is a new entry"', async () => {
+      fixture = TestBed.createComponent(SimilarEntriesComponent);
+      fixture.componentRef.setInput('matches', [{ ...lotr, sameTmdbId: true }]);
+      fixture.componentRef.setInput('strong', true);
+      fixture.componentRef.setInput('actionLabel', 'Add it to Phase 1');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(el().querySelector('[data-id=e1] button.add-to-collection')).not.toBeNull();
+      expect(el().querySelector('button.proceed')).not.toBeNull();
+    });
+  });
+
   it('the title note has no buttons of its own (the page\'s button reads "This is a new entry")', async () => {
     await render([lotr]);
     expect(el().querySelector('button')).toBeNull();

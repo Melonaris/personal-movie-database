@@ -96,6 +96,9 @@
       item-icon-color: var(--pmdb-text-secondary),
       item-hover-state-layer-color: var(--pmdb-menu-hover),
       item-focus-state-layer-color: var(--pmdb-menu-hover),
+      // step 28.16: compact menus (the user found them too tall); the item height is in styles.scss
+      divider-top-spacing: 4px,
+      divider-bottom-spacing: 4px,
     )
   );
   @include mat.dialog-overrides(

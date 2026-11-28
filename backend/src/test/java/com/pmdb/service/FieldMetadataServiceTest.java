@@ -71,7 +71,7 @@ class FieldMetadataServiceTest {
 		}
 		assertThat(registry.find("director", false).orElseThrow().path()).isEqualTo("directors.name");
 		assertThat(registry.find("director", false).orElseThrow().appliesTo()).isEqualTo(AppliesTo.MOVIE);
-		assertThat(registry.find("creator", false).orElseThrow().collection()).isEqualTo("creators");
+		assertThat(registry.find("creator", false).orElseThrow().association()).isEqualTo("creators");
 		assertThat(registry.find("creator", false).orElseThrow().appliesTo()).isEqualTo(AppliesTo.SERIES);
 		FieldMetadata releaseDate = registry.find("releaseDate", false).orElseThrow();
 		assertThat(releaseDate.type()).isEqualTo(FieldType.DATE);
@@ -126,9 +126,9 @@ class FieldMetadataServiceTest {
 
 	@Test
 	void labelFieldsNameTheirCollection() {
-		assertThat(registry.find("tag", false).orElseThrow().collection()).isEqualTo("tags");
-		assertThat(registry.find("genre", false).orElseThrow().collection()).isEqualTo("genres");
-		assertThatThrownBy(() -> registry.find("title", false).orElseThrow().collection())
+		assertThat(registry.find("tag", false).orElseThrow().association()).isEqualTo("tags");
+		assertThat(registry.find("genre", false).orElseThrow().association()).isEqualTo("genres");
+		assertThatThrownBy(() -> registry.find("title", false).orElseThrow().association())
 			.isInstanceOf(IllegalStateException.class);
 	}
 

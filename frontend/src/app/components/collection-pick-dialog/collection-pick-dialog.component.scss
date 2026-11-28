@@ -1,0 +1,5 @@
+// The picker's list drops below the input and may reach past the content box.
+mat-dialog-content {
+  min-height: 280px;
+  overflow: visible;
+}

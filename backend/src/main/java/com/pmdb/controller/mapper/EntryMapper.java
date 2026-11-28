@@ -11,6 +11,7 @@ import com.pmdb.controller.dto.entry.ScoreRangeResponse;
 import com.pmdb.controller.dto.entry.SeasonDto;
 import com.pmdb.controller.dto.entry.SimilarEntryResponse;
 import com.pmdb.controller.dto.entry.SimilarEntryView;
+import com.pmdb.exception.FieldValidationException;
 import com.pmdb.model.CastPick;
 import com.pmdb.model.EntryInput;
 import com.pmdb.model.EntryScore;
@@ -100,6 +101,22 @@ public interface EntryMapper {
 	 */
 	default Boolean hiddenFilterOf(SessionContext ctx, String raw) {
 		return ctx.fullAccess() ? HiddenFlag.parseParameter(raw) : null;
+	}
+
+	/**
+	 * The entry PATCH's {@code ?forceHidden=} (step 28). It only has a meaning in full mode, so a normal session's value
+	 * is ignored whatever it is, exactly like an unknown parameter (always false there). In full mode: absent =
+	 * false, {@code true} / {@code false}, anything else is a 400 {@code forceHidden}.
+	 */
+	default boolean forceHiddenOf(SessionContext ctx, String raw) {
+		if (!ctx.fullAccess() || raw == null) {
+			return false;
+		}
+		return switch (raw) {
+			case "true" -> true;
+			case "false" -> false;
+			default -> throw new FieldValidationException("forceHidden", "must be true or false");
+		};
 	}
 
 	@Mapping(target = "present", source = "request.presentFields")

@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 0 0;
+  padding: 8px 64px 0 0; // room for the close button (styles.scss `.dialog-close`)
 }
 .heading {
   flex: 1 1 auto;

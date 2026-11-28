@@ -15,6 +15,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.VisibleLabels;
 import com.pmdb.model.SimilarEntry;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
@@ -81,11 +82,14 @@ public class EntryService {
 
 	private final RankingService ranking;
 
+	private final CollectionService collections;
+
 	public EntryService(EntryRepository entries, FieldStateService fieldStates, LabelService labels,
 			ComputedValuesService computedValues, SeriesSeasonRepository seasons, CastService cast,
 			ComposerService composers, FilmmakerService filmmakers, WatchthroughRepository watchthroughs,
-			WatchEventRepository watchEvents, RankingService ranking) {
+			WatchEventRepository watchEvents, RankingService ranking, CollectionService collections) {
 		this.ranking = ranking;
+		this.collections = collections;
 		this.watchEvents = watchEvents;
 		this.composers = composers;
 		this.filmmakers = filmmakers;
@@ -113,6 +117,22 @@ public class EntryService {
 		Page<Entry> page = entries.findLive(ctx, filter,
 				PageRequest.of(query.page(), query.size(), EntrySorts.of(query.sort())));
 		return withStates(ctx, page);
+	}
+
+	/**
+	 * One page of a collection's entries (step 28, plan.md → Feature 20, "Endpoints"): its live direct members the
+	 * session sees, movies or series only with {@code type}, by title ignoring case, then id; 25 per page by default, 1
+	 * to 200. A collection that doesn't exist for the session is a bare 404.
+	 */
+	@Transactional(readOnly = true)
+	public Page<EntryWithStates> listInCollection(SessionContext ctx, UUID collectionId, EntryType type, int page,
+			int size) {
+		collections.requireExisting(ctx, collectionId);
+		Specification<Entry> filter = Specification.where(EntrySpecs.ofType(type))
+			.and(EntrySpecs.inCollection(collectionId));
+		Page<Entry> found = entries.findLive(ctx, filter, PageRequest.of(Math.max(0, page),
+				Math.clamp(size, 1, EntryListQuery.MAX_SIZE), EntrySorts.BY_TITLE));
+		return withStates(ctx, found);
 	}
 
 	/**
@@ -173,6 +193,18 @@ public class EntryService {
 	 * event for a movie, one FINISHED watchthrough ending that day (no start date, no progress) for a series.
 	 */
 	public EntryWithStates create(SessionContext ctx, EntryInput input, LocalDate lastWatchedOn) {
+		return create(ctx, input, lastWatchedOn, List.of());
+	}
+
+	/**
+	 * Creates an entry like {@link #create(SessionContext, EntryInput, LocalDate)} and puts it into the collections
+	 * {@code collectionIds} (step 28, plan.md → Feature 20; create only, at most 20) in the same transaction: an id the
+	 * session can't use is 400 {@code collectionIds[n]} "is not a collection" with the other field errors, and nothing
+	 * is written; an entry created hidden only goes into hidden collections ({@code collectionIds[n]} "is not hidden, so
+	 * it can't hold a hidden entry").
+	 */
+	public EntryWithStates create(SessionContext ctx, EntryInput input, LocalDate lastWatchedOn,
+			List<UUID> collectionIds) {
 		boolean full = ctx.fullAccess();
 		if (input.type() == null) {
 			throw new FieldValidationException("type", "Type is required");
@@ -188,6 +220,8 @@ public class EntryService {
 		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
 		Optional<ComposerPick> composer = composers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
 		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
+		List<EntryCollection> into = collections.resolveForNewEntry(ctx, collectionIds,
+				full && Boolean.TRUE.equals(input.hidden()), errors);
 		if (errors.isEmpty()) {
 			columns.run();
 			labels.apply(ctx, entry, input);
@@ -207,6 +241,7 @@ public class EntryService {
 		entries.save(entry);
 		applySeasons(ctx, entry, input);
 		cast.attach(ctx, entry, roles);
+		collections.addNewEntry(ctx, entry, into);
 		if (lastWatchedOn != null) {
 			logLastWatched(entry, lastWatchedOn);
 		}
@@ -227,9 +262,21 @@ public class EntryService {
 
 	/**
 	 * Changes the fields the input mentions; all others stay as they are. A MISSING result is allowed (it is an open
-	 * task). {@code hidden} only changes for a full session.
+	 * task). {@code hidden} only changes for a full session; hiding an entry that is in collections that are not hidden
+	 * is refused (409, {@code HideConflictException}; step 28, plan.md → Feature 20, "Hiding an entry that is in
+	 * collections"), see {@link #update(SessionContext, UUID, EntryInput, boolean)}.
 	 */
 	public EntryWithStates update(SessionContext ctx, UUID id, EntryInput input) {
+		return update(ctx, id, input, false);
+	}
+
+	/**
+	 * {@link #update(SessionContext, UUID, EntryInput)}; with {@code forceHidden} a full-mode hide of an entry that is
+	 * in collections that are not hidden first takes it out of them (the collections it leaves empty are deleted,
+	 * upward) instead of being refused, in the same transaction. A normal session can't hide, so {@code forceHidden}
+	 * changes nothing for it.
+	 */
+	public EntryWithStates update(SessionContext ctx, UUID id, EntryInput input, boolean forceHidden) {
 		Entry entry = load(ctx, id);
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, ctx.fullAccess(), false, errors);
@@ -241,6 +288,10 @@ public class EntryService {
 		Map<String, List<FilmmakerPick>> lists = filmmakers.resolve(ctx, entry.getType(), tmdbId, input, errors);
 		if (!errors.isEmpty()) {
 			throw new FieldValidationException(errors);
+		}
+		if (ctx.fullAccess() && Boolean.TRUE.equals(input.hidden()) && !entry.isHidden()) {
+			// hidden content only goes into hidden collections: refused (409) or, forced, taken out of the others first
+			collections.beforeHiding(ctx, entry, forceHidden);
 		}
 		columns.run();
 		labels.apply(ctx, entry, input);

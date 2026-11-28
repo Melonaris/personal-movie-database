@@ -1,0 +1,5 @@
+// The form's rows wrap inside the dialog's width; the picker's list may reach below the content.
+mat-dialog-content {
+  padding-bottom: 16px;
+  overflow: visible;
+}

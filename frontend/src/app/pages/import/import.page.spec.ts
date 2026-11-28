@@ -18,6 +18,7 @@ describe('ImportPage', () => {
     series: 1,
     watchEvents: 4,
     watchthroughs: 1,
+    collections: 0,
     duplicates: [
       {
         index: 1,
@@ -70,6 +71,13 @@ describe('ImportPage', () => {
     expect(q('.duplicates mat-checkbox').classList).toContain('mat-mdc-checkbox-checked');
     expect(q('.confirm').textContent).toContain('Import 2 entries');
     expect(q('.hidden-icon')).toBeNull();
+  });
+
+  it('names the collections the import creates (step 28)', async () => {
+    await choose('export.json', FILE);
+    http.expectOne('/api/import/preview').flush({ ...preview, collections: 2 });
+    fixture.detectChanges();
+    expect(q('.counts').textContent).toContain('1 watchthroughs, 2 collections.');
   });
 
   it('imports with the skipped positions and shows the result', async () => {

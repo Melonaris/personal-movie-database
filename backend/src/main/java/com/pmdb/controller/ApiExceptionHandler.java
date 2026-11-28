@@ -1,7 +1,9 @@
 package com.pmdb.controller;
 
 import com.pmdb.controller.dto.ErrorResponse;
+import com.pmdb.controller.dto.entry.HideConflictResponse;
 import com.pmdb.exception.FieldValidationException;
+import com.pmdb.exception.HideConflictException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.exception.TmdbUnavailableException;
 import com.pmdb.service.FieldMetadataService;
@@ -35,6 +37,8 @@ import tools.jackson.databind.exc.MismatchedInputException;
  * <li>400 {@code {"errors": {key: message}}} for anything the client sent that doesn't fit: service validation
  * ({@link FieldValidationException}), Bean Validation, unreadable or mistyped JSON and bad parameters. Keys are field
  * keys (a request property {@code tags} / {@code genres} is reported as {@code tag} / {@code genre}).</li>
+ * <li>409 {@code {"errors": {"hidden": ...}, "collections": [...]}} when a full session hides an entry that is in
+ * collections that are not hidden ({@link HideConflictException}, step 28); never for a normal session.</li>
  * <li>a bare 404 for anything the session can't see: a nonexistent id and a hidden entry in normal mode get exactly
  * the same response (never 403)</li>
  * <li>401 and 429 come bare from the security layer and the login.</li>
@@ -145,6 +149,18 @@ public class ApiExceptionHandler {
 	ResponseEntity<ErrorResponse> tmdbUnavailable(TmdbUnavailableException e) {
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
 			.body(new ErrorResponse(Map.of("tmdb", e.getMessage())));
+	}
+
+	/**
+	 * 409: a full session asked to hide an entry that is in collections that are not hidden (step 28, plan.md → Feature
+	 * 20, "Hiding an entry that is in collections"); the body names them, so the client can offer Force hidden. Never
+	 * for a normal session (it can't hide).
+	 */
+	@ExceptionHandler(HideConflictException.class)
+	ResponseEntity<HideConflictResponse> hideConflict(HideConflictException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+			.body(new HideConflictResponse(Map.of("hidden", HideConflictException.MESSAGE),
+					e.collections().stream().map(c -> new HideConflictResponse.HeldIn(c.id(), c.name())).toList()));
 	}
 
 	/** A bare 404, the same for "doesn't exist" and "hidden in normal mode". */

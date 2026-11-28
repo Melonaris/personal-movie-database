@@ -1,0 +1,15 @@
+<h2 mat-dialog-title class="heading">{{ heading }}</h2>
+<mat-dialog-content>
+  <app-collection-picker
+    label="Find or create a collection"
+    [collections]="offered()"
+    [exclude]="exclude"
+    [offerNew]="true"
+    [(value)]="text"
+    (picked)="pick($event)"
+    (newRequested)="create($event)"
+  />
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
+</mat-dialog-actions>

@@ -40,6 +40,54 @@ export interface RankingOverlayOptions {
   rounds?: number;
   /** Before every round, the first included, ask the status and stop once nothing needs rounds (the login rounds). */
   whileNeedsRounds?: boolean;
+  /**
+   * Several entries that just became eligible (step 28.10, the add dialog's Several entries and collection mode): each
+   * in turn gets `roundsEach` rounds, every round including its entry, counted "1 of n" over all of them; "Later" ends
+   * the whole run. An entry for which no round can be had is passed over. Replaces `include` and `rounds`.
+   */
+  entries?: { ids: readonly string[]; roundsEach: number };
+}
+
+/** Where a run over several new entries stands: the entry whose rounds run, and its rounds so far. */
+class EntryRun {
+  private index = 0;
+  private done = 0;
+
+  constructor(
+    private readonly ids: readonly string[],
+    private readonly each: number,
+  ) {}
+
+  /** The entry the next round includes. */
+  get current(): string | null {
+    return this.ids[this.index] ?? null;
+  }
+
+  get finished(): boolean {
+    return this.index >= this.ids.length;
+  }
+
+  /** Every round the run can ask for. */
+  get total(): number {
+    return this.ids.length * this.each;
+  }
+
+  /** The rounds behind it (stored, or passed over with their entry). */
+  get position(): number {
+    return this.index * this.each + this.done;
+  }
+
+  /** A round of the current entry was stored. */
+  stored(): void {
+    this.done++;
+    if (this.done >= this.each) this.skip();
+  }
+
+  /** On to the next entry. */
+  skip(): void {
+    this.index++;
+    this.done = 0;
+  }
 }
 
 /**
@@ -79,11 +127,24 @@ export class RankingOverlayService {
     return this.open({ include: entryId, rounds: newEntryRounds(before) });
   }
 
+  /**
+   * The deferred rounds of the add dialog's Several entries and collection mode (step 28.10, plan.md → Feature 20 "Ranking
+   * prompt deferred"): one overlay runs each entry's rounds in turn (1 each, or up to 6 each in maintenance, by the one
+   * status read `before` the dialog's first create), counted over all of them; "Later" ends the whole run. One entry
+   * is the same as `openForNewEntry`; none opens nothing.
+   */
+  openForNewEntries(entryIds: readonly string[], before: RankingStatus | null): Promise<number> {
+    if (entryIds.length === 0) return Promise.resolve(0);
+    if (entryIds.length === 1) return this.openForNewEntry(entryIds[0], before);
+    return this.open({ entries: { ids: entryIds, roundsEach: newEntryRounds(before) } });
+  }
+
   async open(options: RankingOverlayOptions = {}): Promise<number> {
     if (this.running) return 0;
     this.running = true;
+    const run = options.entries ? new EntryRun(options.entries.ids, options.entries.roundsEach) : null;
     try {
-      const first = await firstValueFrom(this.nextRound(options)).catch(() => null);
+      const first = await firstValueFrom(this.nextRound(options, run)).catch(() => null);
       if (!first) return 0;
       const [{ MatDialog }, { RankingOverlayComponent }] = await Promise.all([
         import('@angular/material/dialog'),
@@ -93,11 +154,11 @@ export class RankingOverlayService {
         width: '820px',
         maxWidth: 'calc(100vw - 32px)',
         panelClass: 'ranking-dialog',
-        disableClose: true, // Escape closes (the component), a click beside the dialog doesn't lose the order
+        disableClose: true, // the component closes it: Escape and a click beside it ask first when the order would be lost
         autoFocus: false, // the component focuses the first entry
         restoreFocus: true,
       });
-      const stored = await this.run(ref, options, first);
+      const stored = await this.run(ref, options, run, first);
       this.running = false; // a page that reacts to `closed` may open the next one
       this.closedSubject.next(stored);
       return stored;
@@ -106,8 +167,22 @@ export class RankingOverlayService {
     }
   }
 
-  /** The next round, after the status check of the login rounds; `null` when there is none to rank. */
-  private nextRound(options: RankingOverlayOptions): Observable<RankingRound | null> {
+  /**
+   * The next round, after the status check of the login rounds; `null` when there is none to rank. A run over several
+   * entries asks for the current entry's round and passes over an entry that gets none.
+   */
+  private nextRound(options: RankingOverlayOptions, run: EntryRun | null): Observable<RankingRound | null> {
+    if (run) {
+      const include = run.current;
+      if (include === null) return of(null);
+      return this.ranking.round(include).pipe(
+        switchMap((round) => {
+          if (round) return of(round);
+          run.skip();
+          return this.nextRound(options, run);
+        }),
+      );
+    }
     const wanted = options.whileNeedsRounds
       ? this.ranking.status().pipe(map((s) => s.needsRounds))
       : of(true);
@@ -117,9 +192,10 @@ export class RankingOverlayService {
   private run(
     ref: MatDialogRef<RankingOverlayComponent>,
     options: RankingOverlayOptions,
+    entryRun: EntryRun | null,
     first: RankingRound,
   ): Promise<number> {
-    const limit = options.rounds;
+    const limit = entryRun ? entryRun.total : options.rounds;
     let stored = 0;
     let round = first;
     let closed = false;
@@ -134,7 +210,7 @@ export class RankingOverlayService {
       limit === undefined
         ? `Rounds this session: ${stored}`
         : limit > 1
-          ? `${Math.min(stored + 1, limit)} of ${limit}`
+          ? `${Math.min((entryRun ? entryRun.position : stored) + 1, limit)} of ${limit}`
           : null;
 
     const show = (next: RankingRound, notice: string | null) => {
@@ -148,14 +224,14 @@ export class RankingOverlayService {
     };
     const loadNext = (notice: string | null = null) => {
       if (closed) return;
-      if (limit !== undefined && stored >= limit) {
+      if (entryRun ? entryRun.finished : limit !== undefined && stored >= limit) {
         ref.close();
         return;
       }
       set('busy', true);
       set('pause', false);
       loading?.unsubscribe();
-      loading = this.nextRound(options).subscribe({
+      loading = this.nextRound(options, entryRun).subscribe({
         next: (next) => (next ? show(next, notice) : ref.close()),
         error: (err: unknown) => {
           set('round', null);
@@ -175,6 +251,7 @@ export class RankingOverlayService {
             sending = null;
             done();
             stored++;
+            entryRun?.stored();
             if (limit === undefined && stored % BREAK_EVERY === 0) {
               set('progress', progress());
               set('busy', false);

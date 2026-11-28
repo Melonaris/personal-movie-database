@@ -214,6 +214,18 @@
     </section>
   }
   <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />
+  @if (collections(); as list) {
+    <div class="row tall" data-row="collections">
+      <span class="row-label">Collections</span>
+      <div class="row-value">
+        <app-entry-collections [collections]="list" [entry]="optionsPart()" [(value)]="collectionIds" />
+      </div>
+      <div class="row-switch"></div>
+      @if (collectionsError(); as message) {
+        <div class="form-error" role="alert" data-error-for="collectionIds">{{ message }}</div>
+      }
+    </div>
+  }
   @if (generalError(); as message) {
     <div class="form-error" role="alert">{{ message }}</div>
   }

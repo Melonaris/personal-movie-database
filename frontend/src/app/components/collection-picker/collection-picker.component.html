@@ -1,0 +1,57 @@
+<div class="picker">
+  <input
+    #input
+    class="pmdb-input picker-input"
+    role="combobox"
+    autocomplete="off"
+    aria-autocomplete="list"
+    [attr.aria-label]="label()"
+    [placeholder]="label()"
+    [attr.aria-expanded]="expanded()"
+    [attr.aria-controls]="listId"
+    [attr.aria-activedescendant]="expanded() ? optionId(active()) : null"
+    [value]="value()"
+    (input)="onType($event)"
+    (keydown)="onKeydown($event)"
+    (focus)="openList()"
+    (click)="openList()"
+    (blur)="onBlur($event)"
+  />
+  @if (expanded()) {
+    <ul class="suggestions" role="listbox" [id]="listId" aria-label="Collections">
+      @for (row of rows(); track row.kind === 'collection' ? row.collection.id : 'new'; let i = $index) {
+        <li
+          role="option"
+          class="suggestion"
+          [class.new]="row.kind === 'new'"
+          [id]="optionId(i)"
+          [attr.aria-selected]="i === active()"
+          [attr.aria-label]="row.kind === 'collection' ? row.label : 'New collection ' + row.name"
+          [class.active]="i === active()"
+          (pointerdown)="$event.preventDefault()"
+          (pointerenter)="active.set(i)"
+          (click)="pick(i)"
+        >
+          @if (row.kind === 'collection') {
+            <span class="name" [attr.data-name]="row.collection.name">
+              @for (part of row.parts; track $index) {
+                @if (part.matched) {
+                  <mark>{{ part.text }}</mark>
+                } @else {
+                  <span>{{ part.text }}</span>
+                }
+              }
+            </span>
+            <app-collection-mark [collection]="row.collection" />
+            @if (row.inLine) {
+              <span class="in-line">{{ row.inLine }}</span>
+            }
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">create_new_folder</mat-icon>
+            <span class="name">New collection "{{ row.name }}"</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

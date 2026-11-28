@@ -2,8 +2,11 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionMember;
+import com.pmdb.model.entity.CollectionReach;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Network;
@@ -11,6 +14,7 @@ import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SavedSearch;
 import com.pmdb.model.entity.Studio;
 import com.pmdb.model.entity.Tag;
+import jakarta.persistence.criteria.CommonAbstractCriteria;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.From;
@@ -42,6 +46,9 @@ import org.springframework.data.jpa.domain.Specification;
  * entry names it as director or creator ({@link #filmmakerVisibleTo}).</li>
  * <li>Studios and networks (step 21): exactly like genres ({@link #studioVisibleTo}, {@link #networkVisibleTo},
  * {@link #studioHiddenFrom}, {@link #networkHiddenFrom}).</li>
+ * <li>Collections (step 28): a collection exists only while it has a live member the session sees, recursively, and
+ * in normal mode only when it is not hidden (a normal collection only reaches normal ones and holds no hidden entry)
+ * ({@link #collectionVisibleTo}, over the derived {@code collection_reach}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
  */
@@ -255,18 +262,68 @@ public final class VisibilitySpecs {
 		return cb.exists(used);
 	}
 
+	// -----------------------------------------------------------------------------------------------------------------
+	// Collections (step 28, plan.md → Feature 20, "Which collections exist")
+	// -----------------------------------------------------------------------------------------------------------------
+
 	/**
-	 * {@code collection} is the attribute of {@link Entry} that holds the label ("tags", "genres", "studios" or
+	 * Collections that exist for the session (the existence rule, the labels' behaviour): a collection exists only while
+	 * it has a member the session sees, recursively.
+	 * <ul>
+	 * <li>Full mode: some collection it reaches (itself included, {@code collection_reach}) has a <b>live</b> member
+	 * entry.</li>
+	 * <li>Normal mode: it is not hidden, and some collection it reaches has a live member entry the session sees
+	 * ({@link #ownerVisibleTo}, the rule for every row reached through its entry).</li>
+	 * </ul>
+	 * Hidden and normal collections are never linked and a normal collection holds no hidden entry (plan.md → Feature
+	 * 20, decision 4), so a normal collection reaches only normal ones and exists in normal mode exactly when it exists
+	 * in full mode; a hidden one never exists in normal mode. A collection whose only entries are in the trash exists in
+	 * neither mode until one is restored.
+	 */
+	public static Specification<EntryCollection> collectionVisibleTo(SessionContext ctx) {
+		requireContext(ctx);
+		return (root, query, cb) -> collectionExists(ctx, root, query, cb);
+	}
+
+	/**
+	 * {@link #collectionVisibleTo} on a collection reached in another query ({@code collection} is a root or join of
+	 * {@code query}, which may be a subquery), for the questions about a collection's parents and children.
+	 */
+	public static Predicate collectionExists(SessionContext ctx, From<?, EntryCollection> collection,
+			CommonAbstractCriteria query, CriteriaBuilder cb) {
+		Predicate hasMember = reachesLiveMember(ctx, collection, query, cb);
+		if (requireContext(ctx).fullAccess()) {
+			return hasMember;
+		}
+		return cb.and(cb.isFalse(collection.get("hidden")), hasMember);
+	}
+
+	/** Some collection {@code collection} reaches (itself included) has a live member entry the session may see. */
+	private static Predicate reachesLiveMember(SessionContext ctx, From<?, EntryCollection> collection,
+			CommonAbstractCriteria query, CriteriaBuilder cb) {
+		Subquery<Integer> sq = query.subquery(Integer.class);
+		Root<CollectionReach> reach = sq.from(CollectionReach.class);
+		Root<CollectionMember> member = sq.from(CollectionMember.class);
+		Join<CollectionMember, Entry> entry = member.join("entry");
+		sq.select(cb.literal(1))
+			.where(cb.equal(reach.get("ancestorId"), collection.get("id")),
+					cb.equal(member.get("collectionId"), reach.get("descendantId")), cb.isNull(entry.get("deletedAt")),
+					ownerVisibleTo(ctx, entry, cb));
+		return cb.exists(sq);
+	}
+
+	/**
+	 * {@code association} is the attribute of {@link Entry} that holds the label ("tags", "genres", "studios" or
 	 * "networks").
 	 */
-	private static <L> Specification<L> labelVisibleTo(SessionContext ctx, String collection) {
+	private static <L> Specification<L> labelVisibleTo(SessionContext ctx, String association) {
 		if (requireContext(ctx).fullAccess()) {
 			return Specification.unrestricted();
 		}
 		return (root, query, cb) -> {
 			Subquery<Integer> used = query.subquery(Integer.class);
 			Root<Entry> entry = used.from(Entry.class);
-			Join<Entry, L> label = entry.join(collection);
+			Join<Entry, L> label = entry.join(association);
 			used.select(cb.literal(1))
 				.where(cb.equal(label.get("id"), root.get("id")), cb.isNull(entry.get("deletedAt")),
 						visibleTo(ctx).toPredicate(entry, cb));

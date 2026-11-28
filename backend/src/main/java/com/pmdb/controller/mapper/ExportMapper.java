@@ -1,6 +1,8 @@
 package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.entry.SeasonDto;
+import com.pmdb.controller.dto.export.ExportCollection;
+import com.pmdb.controller.dto.export.ExportCollectionView;
 import com.pmdb.controller.dto.export.ExportCompany;
 import com.pmdb.controller.dto.export.ExportComposer;
 import com.pmdb.controller.dto.export.ExportFilmmaker;
@@ -14,10 +16,12 @@ import com.pmdb.controller.dto.export.ExportRole;
 import com.pmdb.controller.dto.export.ExportRound;
 import com.pmdb.controller.dto.export.ExportWatchEvent;
 import com.pmdb.controller.dto.export.ExportWatchthrough;
+import com.pmdb.controller.dto.export.FullExportCollection;
 import com.pmdb.controller.dto.export.FullExportCompany;
 import com.pmdb.controller.dto.export.FullExportEntry;
 import com.pmdb.controller.dto.export.FullExportLabel;
 import com.pmdb.controller.dto.export.FullExportPerson;
+import com.pmdb.model.ExportedCollection;
 import com.pmdb.model.ExportedData;
 import com.pmdb.model.ExportedEntry;
 import com.pmdb.model.ExportedRound;
@@ -26,6 +30,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Composer;
+import com.pmdb.model.entity.EntryCollection;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
@@ -53,7 +58,21 @@ public interface ExportMapper {
 				data.people().stream().map(p -> toPersonView(ctx, p)).toList(), toComposers(data.composers()),
 				toFilmmakers(data.filmmakers()),
 				data.entries().stream().map(e -> toView(ctx, e)).toList(),
-				data.rounds().stream().map(ExportMapper::toRound).toList());
+				data.rounds().stream().map(ExportMapper::toRound).toList(),
+				data.collections().stream().map(c -> toCollectionView(ctx, c)).toList());
+	}
+
+	/**
+	 * Step 28: a collection in the session's shape (normal mode: no {@code hidden} property); its parents and entries by
+	 * their ids, which are their ids in the file.
+	 */
+	default ExportCollectionView toCollectionView(SessionContext ctx, ExportedCollection exported) {
+		EntryCollection c = exported.collection();
+		return ctx.fullAccess()
+				? new FullExportCollection(c.getId(), c.getName(), c.getDescription(), c.isHidden(), exported.parentIds(),
+						exported.entryIds())
+				: new ExportCollection(c.getId(), c.getName(), c.getDescription(), exported.parentIds(),
+						exported.entryIds());
 	}
 
 	/** Step 23.6: a whole round; its places name the entries by their id, which is their {@code id} in the file. */

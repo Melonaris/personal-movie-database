@@ -1,7 +1,7 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
-import { Subject } from 'rxjs';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { Subject, of } from 'rxjs';
 import { RankingRound, RoundPlace } from '../../models/ranking.model';
 import { RankingOverlayComponent } from './ranking-overlay.component';
 
@@ -19,15 +19,26 @@ const ROUND: RankingRound = {
 describe('RankingOverlayComponent', () => {
   let fixture: ComponentFixture<RankingOverlayComponent>;
   let keydown: Subject<KeyboardEvent>;
+  let backdrop: Subject<MouseEvent>;
+  let answer: string | undefined;
+  const confirmOpen = vi.fn(() => ({ afterClosed: () => of(answer) }));
+  afterEach(() => vi.restoreAllMocks());
   const close = vi.fn();
   let sent: RoundPlace[][];
 
   beforeEach(async () => {
     close.mockReset();
     keydown = new Subject<KeyboardEvent>();
+    backdrop = new Subject<MouseEvent>();
+    confirmOpen.mockClear();
+    answer = undefined;
     TestBed.configureTestingModule({
-      providers: [{ provide: MatDialogRef, useValue: { close, keydownEvents: () => keydown } }],
+      providers: [
+        { provide: MatDialogRef, useValue: { close, keydownEvents: () => keydown, backdropClick: () => backdrop } },
+      ],
     });
+    // the component's own MatDialogModule provides its MatDialog, so the confirmation is caught on the class
+    vi.spyOn(MatDialog.prototype, 'open').mockImplementation(confirmOpen as never);
     fixture = TestBed.createComponent(RankingOverlayComponent);
     fixture.componentRef.setInput('round', ROUND);
     sent = [];
@@ -218,6 +229,22 @@ describe('RankingOverlayComponent', () => {
     expect(escape.defaultPrevented).toBe(true);
     keydown.next(new KeyboardEvent('keydown', { key: 'a' }));
     expect(close).toHaveBeenCalledTimes(2);
+    backdrop.next(new MouseEvent('click'));
+    expect(close).toHaveBeenCalledTimes(3);
+    expect(confirmOpen).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it('asks before Escape or a click beside it drops a round with places filled (step 28.16)', async () => {
+    await click(pick('d'));
+    keydown.next(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    expect(confirmOpen).toHaveBeenCalledTimes(1);
+    expect(confirmOpen.mock.calls[0]).toBeDefined();
+    expect(close).not.toHaveBeenCalled(); // Keep ranking (the safe answer)
+    answer = 'stop';
+    backdrop.next(new MouseEvent('click'));
+    expect(confirmOpen).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(1);
     expect(sent).toEqual([]);
   });
 

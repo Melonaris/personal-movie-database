@@ -180,4 +180,23 @@ describe('EntryHeroComponent', () => {
     item.click();
     expect(emitted.options).toEqual([{ hidden: false }]);
   });
+
+  it('step 28.9: the more menu has Add to collection… after Refresh from TMDB, and picking it emits', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    const added: number[] = [];
+    fixture.componentInstance.addToCollection.subscribe(() => added.push(1));
+    await openMenu();
+    const items = [...document.querySelectorAll('.mat-mdc-menu-panel .mat-mdc-menu-item')].map((i) => i.textContent?.trim());
+    expect(items.slice(0, 2)).toEqual(['Refresh from TMDB', 'Add to collection…']);
+    expect(items[items.length - 1]).toBe('Move to trash');
+    (menuItem('.add-to-collection') as HTMLButtonElement).click();
+    expect(added).toEqual([1]);
+  });
+
+  it('step 28.9: Add to collection… is there for an entry without a TMDB id too', async () => {
+    await render(normalEntry('e1', 'Heat'));
+    await openMenu();
+    expect(menuItem('a.refresh')).toBeNull();
+    expect(menuItem('.add-to-collection')).not.toBeNull();
+  });
 });

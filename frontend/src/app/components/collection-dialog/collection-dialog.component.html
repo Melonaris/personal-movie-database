@@ -1,0 +1,13 @@
+<h2 mat-dialog-title class="heading">{{ heading }}</h2>
+<mat-dialog-content>
+  <app-collection-form
+    [collection]="data.collection"
+    [collections]="data.collections"
+    [errors]="errors()"
+    [busy]="busy()"
+    submitLabel="Save"
+    (submitted)="submit($event)"
+    (cancelled)="cancel()"
+    (edited)="edited($event)"
+  />
+</mat-dialog-content>

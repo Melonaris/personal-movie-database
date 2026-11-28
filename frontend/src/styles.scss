@@ -46,6 +46,15 @@ a {
   color: var(--pmdb-text-placeholder);
 }
 
+// The close button of every dialog that has one (step 28.16, docs/plan.md → Feature 20 "Closing dialogs"): as far
+// from the top as from the right edge, the same in every dialog; the dialog's head leaves room for it.
+.mat-mdc-dialog-surface .dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+
 // The dialog's backdrop (the CDK's own is a fixed translucent black).
 .cdk-overlay-dark-backdrop {
   background: var(--pmdb-backdrop-dim);
@@ -127,11 +136,20 @@ mat-toolbar .mat-mdc-button {
     --mat-menu-item-icon-color: var(--pmdb-menu-hover-text);
   }
 }
-// The library's context menu (step 24): a visible 4 px gap between the items, so the hover highlights don't touch.
+// Every menu is compact (step 28.16, the user's feedback: the items sat too far apart): 36 px items instead of
+// Material's 48 px and 4 px above and below the list; the divider spacing is a theme token (styles/_theme.scss). The
+// panel's class raises the rule over Material's own, which is loaded later.
+.mat-mdc-menu-panel .mat-mdc-menu-item {
+  min-height: 36px;
+}
+.mat-mdc-menu-panel .mat-mdc-menu-content {
+  padding: 4px 0;
+}
+// The library's context menu (step 24): a small 2 px gap between the items, so the hover highlights don't touch.
 .mat-mdc-menu-panel.library-menu .mat-mdc-menu-content {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 // The Actors page's context menu (step 22): the actor's name as a decorative header above the items.
 .mat-mdc-menu-panel.person-menu .menu-header {
@@ -195,10 +213,12 @@ mat-toolbar .mat-mdc-button {
 
 // Step 17: the add dialog is full screen at phone width (the dialog's size is set per call; the pane's inline limits
 // need !important to be overridden). Step 23.7: the ranking overlay too. Step 26: the edit sheet too.
+// Step 28: the collection dialogs (edit, Add to collection…) too.
 @media (max-width: 599px) {
   .cdk-overlay-pane.add-dialog,
   .cdk-overlay-pane.ranking-dialog,
-  .cdk-overlay-pane.edit-sheet {
+  .cdk-overlay-pane.edit-sheet,
+  .cdk-overlay-pane.collection-dialog {
     width: 100vw !important;
     max-width: 100vw !important;
     height: 100dvh !important;
@@ -206,7 +226,8 @@ mat-toolbar .mat-mdc-button {
   }
   .add-dialog .mat-mdc-dialog-surface,
   .ranking-dialog .mat-mdc-dialog-surface,
-  .edit-sheet .mat-mdc-dialog-surface {
+  .edit-sheet .mat-mdc-dialog-surface,
+  .collection-dialog .mat-mdc-dialog-surface {
     border-radius: 0;
   }
 }

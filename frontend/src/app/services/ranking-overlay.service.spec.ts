@@ -172,6 +172,67 @@ describe('RankingOverlayService', () => {
     expect(await result).toBe(1);
   });
 
+  describe('several new entries in one run (step 28.10)', () => {
+    const BUILD_UP = { needsRounds: true, canRank: true, unranked: 3 };
+    const MAINTENANCE = { needsRounds: false, canRank: true, unranked: 0 };
+
+    it('runs each entry in turn, one round each in build-up, counted over all of them', async () => {
+      const result = service.openForNewEntries(['n1', 'n2', 'n3'], BUILD_UP);
+      flushRound('t1', 'n1');
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      expect(ref.inputs).toMatchObject({ round: round('t1'), progress: '1 of 3', later: true });
+      ref.componentInstance.submitted.next(PLACES);
+      expectSubmit('t1').flush(null, ok);
+      flushRound('t2', 'n2');
+      expect(ref.inputs['progress']).toBe('2 of 3');
+      ref.componentInstance.submitted.next(PLACES);
+      expectSubmit('t2').flush(null, ok);
+      flushRound('t3', 'n3');
+      expect(ref.inputs['progress']).toBe('3 of 3');
+      ref.componentInstance.submitted.next(PLACES);
+      expectSubmit('t3').flush(null, ok);
+      expect(ref.close).toHaveBeenCalled();
+      expect(await result).toBe(3);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('up to 6 rounds each in maintenance; Later ends the whole run', async () => {
+      const result = service.openForNewEntries(['n1', 'n2'], MAINTENANCE);
+      flushRound('t1', 'n1');
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      expect(ref.inputs['progress']).toBe('1 of 12');
+      ref.componentInstance.submitted.next(PLACES);
+      expectSubmit('t1').flush(null, ok);
+      flushRound('t2', 'n1');
+      expect(ref.inputs['progress']).toBe('2 of 12');
+      ref.close(); // Later
+      expect(await result).toBe(1);
+      http.expectNone('/api/ranking/round');
+    });
+
+    it('an entry that gets no round is passed over; one entry is the single-entry run; none opens nothing', async () => {
+      const result = service.openForNewEntries(['n1', 'n2'], BUILD_UP);
+      http.expectOne((r) => r.url === '/api/ranking/round' && r.params.get('include') === 'n1').flush(null, ok);
+      flushRound('t2', 'n2');
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+      expect(ref.inputs['progress']).toBe('2 of 2');
+      ref.componentInstance.submitted.next(PLACES);
+      expectSubmit('t2').flush(null, ok);
+      expect(await result).toBe(1);
+
+      ref = new FakeRef();
+      const single = service.openForNewEntries(['n9'], BUILD_UP);
+      flushRound('t9', 'n9');
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+      expect(ref.inputs['progress']).toBeNull();
+      ref.close();
+      expect(await single).toBe(0);
+
+      expect(await service.openForNewEntries([], BUILD_UP)).toBe(0);
+      expect(open).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('"Rank entries": rounds until the person leaves, counted, with a break every 8', async () => {
     const { result } = await opened({});
     expect(ref.inputs).toMatchObject({ progress: 'Rounds this session: 0', later: false });

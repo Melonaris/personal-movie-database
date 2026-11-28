@@ -148,6 +148,10 @@ class DemoControllerTest {
 			api.createId(full, movie("Mine, made in the demo"));
 			jdbc.update("delete from entry where deleted_at is not null");
 			jdbc.update("insert into saved_search (id, name, definition, full_access) values (gen_random_uuid(), 'mine', '{}', false)");
+			UUID member = api.createId(full, movie("Mine, in my collection"));
+			assertThat(api.send(full, HttpMethod.POST, "/api/collections",
+					"{\"name\":\"Mine, a collection\",\"entryIds\":[\"" + member + "\"]}")
+				.getStatus()).isEqualTo(201);
 			assertThat(count("entry")).isNotEqualTo(DemoSeedTest.ENTRIES);
 
 			MockHttpServletResponse r = api.post(session, RESET);
@@ -163,6 +167,10 @@ class DemoControllerTest {
 			assertThat(count("composer")).isEqualTo(DemoSeedTest.COMPOSERS);
 			assertThat(count("filmmaker")).isEqualTo(DemoSeedTest.FILMMAKERS);
 			assertThat(count("saved_search")).isZero();
+			assertThat(count("collection")).isEqualTo(DemoSeedTest.COLLECTIONS);
+			assertThat(count("collection where name like 'Mine%'")).isZero();
+			assertThat(count("collection_child")).isEqualTo(DemoSeedTest.COLLECTION_LINKS);
+			assertThat(count("collection_entry")).isEqualTo(DemoSeedTest.COLLECTION_MEMBERS);
 			// the schema's own tables stay, and the session that asked still works (its row was not touched)
 			assertThat(count("flyway_schema_history")).isEqualTo(migrations);
 			assertThat(api.get(session, "/api/auth/session").getStatus()).isEqualTo(204);
@@ -194,8 +202,11 @@ class DemoControllerTest {
 	@Test
 	void resetInNormalModeWithHiddenDataSeededAnswersTheSame204AndLeavesNoHiddenRows() throws Exception {
 		Cookie creator = AuthTestSupport.full(mvc);
-		api.createId(creator, movie(SECRET + " movie").with("hidden", true));
+		UUID secret = api.createId(creator, movie(SECRET + " movie").with("hidden", true));
 		api.createId(creator, movie("Heat"));
+		assertThat(api.send(creator, HttpMethod.POST, "/api/collections",
+				"{\"name\":\"" + SECRET + " collection\",\"hidden\":true,\"entryIds\":[\"" + secret + "\"]}")
+			.getStatus()).isEqualTo(201);
 		Cookie normal = AuthTestSupport.normal(mvc);
 		Cookie full = AuthTestSupport.full(mvc);
 
@@ -208,6 +219,12 @@ class DemoControllerTest {
 		}
 		assertThat(normalAnswer.getHeaderNames()).containsExactlyInAnyOrderElementsOf(fullAnswer.getHeaderNames());
 		assertThat(count("entry where title like '%" + SECRET + "%' or title = 'Heat'")).isZero();
+		assertThat(count("collection where name like '%" + SECRET + "%'")).isZero();
+		assertThat(count("collection where hidden")).isEqualTo(DemoSeedTest.COLLECTIONS_HIDDEN);
+		JsonNode collections = EntryApi.ok(api.get(normal, "/api/collections"));
+		assertThat(collections.size()).isEqualTo(DemoSeedTest.COLLECTIONS - DemoSeedTest.COLLECTIONS_HIDDEN
+				- DemoSeedTest.COLLECTIONS_TRASHED_ONLY);
+		assertThat(collections.toString()).doesNotContain("\"hidden\"", "Private Shelf", "After Midnight", SECRET);
 
 		// the seed's hidden rows are there for full mode, and not a trace of them for normal mode
 		assertThat(count("entry where hidden and deleted_at is null")).isEqualTo(DemoSeedTest.LIVE_HIDDEN);

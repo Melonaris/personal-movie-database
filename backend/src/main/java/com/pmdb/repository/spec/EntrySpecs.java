@@ -2,6 +2,7 @@ package com.pmdb.repository.spec;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.CastRole;
+import com.pmdb.model.entity.CollectionMember;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
@@ -79,6 +80,22 @@ public final class EntrySpecs {
 			case WATCHED -> Specification.where(hasStatus(EntryStatus.WATCHED));
 			case STATUS_NEEDS_INPUT -> Specification.where(statusIsMissing());
 			case WATCHING -> currentlyWatching();
+		};
+	}
+
+	/**
+	 * Direct members of the collection {@code collectionId} (step 28, the collection page's entry list; EXISTS a
+	 * {@code collection_entry} row, so no duplicate rows). No session needed: the membership belongs to the entry, which
+	 * the caller filters, and the caller checked that the collection exists for the session.
+	 */
+	public static Specification<Entry> inCollection(UUID collectionId) {
+		return (root, query, cb) -> {
+			Subquery<Integer> sq = query.subquery(Integer.class);
+			Root<CollectionMember> member = sq.from(CollectionMember.class);
+			sq.select(cb.literal(1))
+				.where(cb.equal(member.get("collectionId"), collectionId),
+						cb.equal(member.get("entryId"), root.get("id")));
+			return cb.exists(sq);
 		};
 	}
 
@@ -164,9 +181,9 @@ public final class EntrySpecs {
 	public static Specification<Entry> fieldIsMissing(SessionContext ctx, FieldMetadata field) {
 		Specification<Entry> missing = switch (field.kind()) {
 			case COLUMN -> Specification.where(isMissing(field.key(), field.path()));
-			case JOIN -> Specification.not(hasLabel(ctx, field.collection(), null));
+			case JOIN -> Specification.not(hasLabel(ctx, field.association(), null));
 			case REFERENCE -> Specification.not(hasComposer(null));
-			case REFERENCE_LIST -> Specification.not(namesFilmmaker(field.collection(), null));
+			case REFERENCE_LIST -> Specification.not(namesFilmmaker(field.association(), null));
 			case COMPUTED, SEARCH -> throw new IllegalArgumentException("field " + field.key() + " has no tasks");
 		};
 		return Specification.where(appliesTo(field.appliesTo())).and(missing);
@@ -191,16 +208,16 @@ public final class EntrySpecs {
 	}
 
 	/**
-	 * The entry's list {@code list} ("directors" or "creators") names a filmmaker whose name is one of {@code names},
+	 * The entry's list {@code association} ("directors" or "creators") names a filmmaker whose name is one of {@code names},
 	 * ignoring case (lowered by the database on both sides, like the unique index); {@code names} null = anyone. A
 	 * correlated {@code EXISTS}, so there are no duplicate rows. Filmmakers have no hidden flag, and the entry itself is
 	 * filtered by the caller, so nothing hidden is reached.
 	 */
-	public static Specification<Entry> namesFilmmaker(String list, Collection<String> names) {
+	public static Specification<Entry> namesFilmmaker(String association, Collection<String> names) {
 		return (root, query, cb) -> {
 			Subquery<Integer> sq = query.subquery(Integer.class);
 			Root<Entry> entry = sq.correlate(root);
-			Join<Entry, Filmmaker> f = entry.join(list);
+			Join<Entry, Filmmaker> f = entry.join(association);
 			Predicate match = names == null ? cb.conjunction()
 					: cb.or(names.stream()
 						.map(n -> cb.equal(cb.lower(f.get("name")), cb.lower(cb.literal(n))))
@@ -211,16 +228,16 @@ public final class EntrySpecs {
 	}
 
 	/**
-	 * The entry carries at least one label of {@code collection} ("tags" or "genres") that the session may see and
+	 * The entry carries at least one label of {@code association} ("tags" or "genres") that the session may see and
 	 * whose name is one of {@code names} (ignoring case); {@code names} null = any visible label. An {@code EXISTS}
 	 * subquery, so there are no duplicate rows. In normal mode hidden labels never match
 	 * ({@link VisibilitySpecs#linkedLabelVisibleTo}).
 	 */
-	public static Specification<Entry> hasLabel(SessionContext ctx, String collection, Collection<String> names) {
+	public static Specification<Entry> hasLabel(SessionContext ctx, String association, Collection<String> names) {
 		return (root, query, cb) -> {
 			Subquery<Integer> sq = query.subquery(Integer.class);
 			Root<Entry> entry = sq.correlate(root);
-			Join<Entry, ?> label = entry.join(collection);
+			Join<Entry, ?> label = entry.join(association);
 			Predicate visible = VisibilitySpecs.linkedLabelVisibleTo(ctx, label, cb);
 			Predicate named = names == null ? cb.conjunction()
 					: cb.lower(label.get("name")).in(names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());

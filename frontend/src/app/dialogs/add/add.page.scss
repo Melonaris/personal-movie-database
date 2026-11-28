@@ -97,7 +97,6 @@
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  max-width: 720px;
 }
 .type-switch {
   align-self: flex-start;
@@ -123,6 +122,93 @@
   justify-content: flex-end;
   gap: 8px;
   margin: 12px 0 8px;
+}
+.actions .spacer {
+  flex: 1;
+}
+
+// The line under the dialog's title on the entry steps of a run (step 28.10): "Adding several entries" or "Adding to
+// Phase 1".
+.mode-line {
+  margin: 0 0 8px;
+  color: var(--pmdb-amber);
+  font: var(--mat-sys-body-small);
+  font-weight: var(--pmdb-weight-medium);
+}
+
+// Step 28.16: every step uses the dialog's full width (the content's even 24 px padding); the choice's three cards
+// are `app-add-choice`.
+
+// Several entries' Added so far list under the action row (step 28.16: no divider; the pills name the collections).
+.added {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.added-heading {
+  margin: 0;
+  color: var(--pmdb-text-title);
+  font: var(--mat-sys-title-small);
+}
+.added-count {
+  color: var(--pmdb-text-secondary);
+  font-weight: normal;
+}
+.added-list,
+.pills {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.added-list {
+  flex-direction: column;
+  gap: 6px;
+}
+.added-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.added-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.added-title {
+  color: var(--pmdb-text-title);
+}
+.added-meta {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.pills {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.pill {
+  padding: 0 8px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.added-error,
+.pending-duplicates {
+  color: var(--pmdb-note-error-text);
+  font: var(--mat-sys-body-small);
+}
+.pending-duplicates {
+  margin: 0;
+}
+.start-note {
+  margin-top: 2px;
+  color: var(--pmdb-note-error-text);
+  font: var(--mat-sys-body-small);
 }
 
 // TMDB not reachable (search or the picked title's data): the error note with the cause.
@@ -169,11 +255,14 @@
   color: var(--pmdb-text-muted);
   font: var(--mat-sys-body-small);
 }
+.dialog-title:focus {
+  outline: none;
+}
 .add-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: 8px;
+  padding-right: 64px; // room for the close button (styles.scss `.dialog-close`)
 }
 .add-content {
   max-height: calc(100vh - 160px);
