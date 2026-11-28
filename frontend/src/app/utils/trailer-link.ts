@@ -13,13 +13,10 @@ export const TRAILER_MAX_LENGTH = 2000;
 export const TRAILER_LINK_ERROR = 'Not a YouTube or Dailymotion video link';
 
 /**
- * The only origins the app frames, in the order of the backend's CSP `frame-src`: YouTube's no-cookie embed and
- * Dailymotion's player.
+ * The only origins the app frames: the frontend's copy of the backend's CSP `frame-src` (YouTube's no-cookie embed).
+ * Dailymotion is never framed: its trailers open Dailymotion's own page in a new tab (step 29.7).
  */
-export const TRAILER_EMBED_ORIGINS = [
-  'https://www.youtube-nocookie.com',
-  'https://geo.dailymotion.com',
-] as const;
+export const TRAILER_EMBED_ORIGINS = ['https://www.youtube-nocookie.com'] as const;
 
 export type TrailerSite = 'YOUTUBE' | 'DAILYMOTION';
 
@@ -131,17 +128,14 @@ export function watchUrl(key: string): string {
 }
 
 /**
- * The overlay's player URL for a stored key; throws for anything that isn't one, so nothing but a key ever reaches
- * the iframe (the one place that bypasses Angular's resource-URL sanitizing, `components/trailer-dialog`). Always
- * under one of {@link TRAILER_EMBED_ORIGINS}.
+ * The overlay's player URL for a YouTube key; throws for anything else (a Dailymotion key included: those open
+ * `watchUrl` in a new tab, see `TrailerService`), so nothing but a YouTube key ever reaches the iframe (the one place
+ * that bypasses Angular's resource-URL sanitizing, `components/trailer-dialog`). Always under
+ * {@link TRAILER_EMBED_ORIGINS}.
  */
 export function embedUrl(key: string): string {
-  const dailymotion = typeof key === 'string' ? STORED_DAILYMOTION.exec(key) : null;
-  if (dailymotion) {
-    return `${TRAILER_EMBED_ORIGINS[1]}/player.html?video=${dailymotion[1]}`;
-  }
-  if (!isTrailerKey(key)) {
-    throw new Error('not a YouTube or Dailymotion trailer key');
+  if (trailerSite(key) !== 'YOUTUBE') {
+    throw new Error('not a YouTube trailer key (Dailymotion trailers are not embedded)');
   }
   return `${TRAILER_EMBED_ORIGINS[0]}/embed/${key}?autoplay=1&rel=0`;
 }

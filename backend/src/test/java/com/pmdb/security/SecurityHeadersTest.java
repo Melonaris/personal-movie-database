@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * The security headers ({@code SecurityConfig}, step 16, plan.md → Feature 7 "Security headers") on the built
- * frontend, an API answer, a 401 and a 400: only the trailer embed origins (YouTube no-cookie, Dailymotion) may be
+ * frontend, an API answer, a 401 and a 400: only the trailer embed origin (YouTube no-cookie) may be
  * framed, nothing may frame the app, and the referrer is the origin only.
  */
 @Import(TestcontainersConfiguration.class)
@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 class SecurityHeadersTest {
 
-	static final String CSP = "frame-src https://www.youtube-nocookie.com https://geo.dailymotion.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+	static final String CSP = "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 	@Autowired
 	MockMvc mvc;
@@ -41,7 +41,7 @@ class SecurityHeadersTest {
 	}
 
 	@Test
-	void theOnlyFrameSourcesAreTheTrailerEmbedOrigins() throws Exception {
+	void theOnlyFrameSourceIsTheTrailerEmbedOrigin() throws Exception {
 		String csp = call(get("/")).getHeader("Content-Security-Policy");
 		assertThat(csp).isNotNull();
 		String frameSrc = null;
@@ -52,8 +52,7 @@ class SecurityHeadersTest {
 			}
 		}
 		assertThat(frameSrc).isNotNull();
-		assertThat(frameSrc.split(" +")).containsExactly("frame-src", "https://www.youtube-nocookie.com",
-				"https://geo.dailymotion.com");
+		assertThat(frameSrc.split(" +")).containsExactly("frame-src", "https://www.youtube-nocookie.com");
 		assertThat(csp).doesNotContain("child-src").doesNotContain("default-src").doesNotContain("*");
 	}
 

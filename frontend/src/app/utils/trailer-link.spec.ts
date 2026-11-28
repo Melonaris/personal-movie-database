@@ -185,22 +185,19 @@ describe('trailer links', () => {
     }
   });
 
-  it('builds the embed URL per site, under one of the framed origins, and only from a stored key', () => {
+  it('builds the embed URL for a YouTube key only, under the framed origin', () => {
     expect(embedUrl('dQw4w9WgXcQ')).toBe(
       'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0',
     );
-    expect(embedUrl('dailymotion:x8abc12')).toBe(
-      'https://geo.dailymotion.com/player.html?video=x8abc12',
-    );
-    for (const key of ['dQw4w9WgXcQ', 'a-b_c-d_e-f', 'dailymotion:x8abc12', 'dailymotion:k1AbC9']) {
+    for (const key of ['dQw4w9WgXcQ', 'a-b_c-d_e-f']) {
       expect(TRAILER_EMBED_ORIGINS.some((origin) => embedUrl(key).startsWith(origin + '/'))).toBe(
         true,
       );
     }
-    expect(TRAILER_EMBED_ORIGINS).toEqual([
-      'https://www.youtube-nocookie.com',
-      'https://geo.dailymotion.com',
-    ]);
+    expect(TRAILER_EMBED_ORIGINS).toEqual(['https://www.youtube-nocookie.com']);
+    // Dailymotion is never embedded (step 29.7): its trailers open the watch page in a new tab
+    expect(() => embedUrl('dailymotion:x8abc12')).toThrow(/not a YouTube trailer key/);
+    expect(() => embedUrl('dailymotion:k1AbC9')).toThrow();
     expect(() => embedUrl('"><script>')).toThrow();
     expect(() => embedUrl('https://evil.example/x')).toThrow();
     expect(() => embedUrl('https://www.dailymotion.com/video/x8abc12')).toThrow();

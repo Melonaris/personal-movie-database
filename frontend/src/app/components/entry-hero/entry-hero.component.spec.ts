@@ -116,9 +116,20 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dQw4w9WgXcQ']);
   });
 
-  it('step 29: Trailer shows for a Dailymotion trailer and emits its stored key', async () => {
+  it('step 29.7: a Dailymotion Trailer emits its stored key and shows the open-in-new icon and hint; YouTube does not', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dQw4w9WgXcQ' });
+    let button = el().querySelector('button.trailer') as HTMLButtonElement;
+    expect(button.querySelector('mat-icon.external')).toBeNull();
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(button.hasAttribute('aria-description')).toBe(false);
+
     await render({ ...normalEntry('e1', 'Heat'), trailer: 'dailymotion:x8abc12' });
-    (el().querySelector('button.trailer') as HTMLButtonElement).click();
+    button = el().querySelector('button.trailer') as HTMLButtonElement;
+    const icon = button.querySelector('mat-icon.external') as HTMLElement;
+    expect(icon.textContent?.trim()).toBe('open_in_new');
+    expect(button.getAttribute('title')).toBe('Opens on Dailymotion in a new tab');
+    expect(button.getAttribute('aria-description')).toBe('Opens on Dailymotion in a new tab');
+    button.click();
     expect(emitted.trailer).toEqual(['dailymotion:x8abc12']);
   });
 

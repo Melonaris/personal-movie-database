@@ -61,22 +61,6 @@ describe('TrailerDialogComponent', () => {
     expect(frames()).toHaveLength(0);
   });
 
-  it('plays a Dailymotion key from the Dailymotion player origin and closing removes the iframe (step 29)', async () => {
-    expect(trailers.open('dailymotion:x8abc12', 'Heat')).not.toBeNull();
-    await settle();
-    expect(frames()).toHaveLength(1);
-    const [frame] = frames();
-    expect(frame.getAttribute('src')).toBe('https://geo.dailymotion.com/player.html?video=x8abc12');
-    expect(frame.getAttribute('allow')).toContain('autoplay');
-    expect(frame.hasAttribute('allowfullscreen')).toBe(true);
-    expect(frame.getAttribute('title')).toBe('Trailer: Heat');
-    document.querySelector<HTMLButtonElement>('.cdk-overlay-container .trailer-close')!.click();
-    await settle();
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    TestBed.tick();
-    expect(frames()).toHaveLength(0);
-  });
-
   it('opens nothing for anything but a key', () => {
     expect(trailers.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
     expect(trailers.open('javascript:alert(1)')).toBeNull();
