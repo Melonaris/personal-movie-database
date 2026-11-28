@@ -1039,6 +1039,8 @@ describe('ListPage', () => {
     /** The dialog is open; the session's collections it reads when it opens (step 28.11) are answered with none. */
     const opened = async () => {
       await vi.waitFor(() => expect(dialogEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
+      // The component exists before its first change detection has run: wait until it has rendered its title.
+      await vi.waitFor(() => expect(dialogEl()?.querySelector('h2.dialog-title')?.textContent?.trim()).toBeTruthy());
       http.match('/api/collections').forEach((r) => r.flush([]));
     };
     const closed = () => vi.waitFor(() => expect(dialogEl()).toBeNull());
