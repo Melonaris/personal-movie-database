@@ -235,6 +235,27 @@ describe('check-build.mjs: demo markers and --demo', () => {
     assertFails(real({ shared: { 'chunk-xDEMOx.js': 'x=1' } }), 'normal chunk-xDEMOx.js: demo marker in the file name');
   });
 
+  it('fails on an app-made "hide" word, passes the allowlisted framework words (step 28.15)', () => {
+    assertFails(real({ normal: { 'chunk-H2.js': 'x.warnHide(1)' } }), 'normal chunk-H2.js: marker "Hide"');
+    assertFails(real({ normal: { 'chunk-H3.js': 'selector:`app-entry-hide-warning`' } }), 'normal chunk-H3.js: marker "hide"');
+    assertFails(real({ normal: { 'chunk-H4.js': 'x=`Hide "Thor"?`' } }), 'normal chunk-H4.js: marker "Hide"');
+    // the allowlist takes exact words only: not a longer word that contains one
+    assertFails(real({ normal: { 'chunk-H5.js': 'x=`hide_images`' } }), 'normal chunk-H5.js: marker "hide"');
+    assertFails(real({ normal: { 'chunk-H6.js': 'x.hidePageSizeOfHidden=1' } }), 'normal chunk-H6.js: marker "hide"');
+    assertFails(real({ normal: { 'chunk-H7.js': 'x.hideEntry(e)' } }), 'normal chunk-H7.js: marker "hide"');
+    assertPasses(
+      real({
+        normal: {
+          'chunk-T1.js':
+            'class T{_hideTimeoutId;_onHide=1;_hideAnimation=`mat-mdc-tooltip-hide`;get hideDelay(){return this._hideDelay}' +
+            'hide(t=this.hideDelay){e.hide(t);this.hide(0);this.hide()}x(){a={touchendHideDelay:1500}}}' +
+            'b={hidePageSize:!1,hideSingleSelectionIndicator:!1,hideRequiredMarker:!1};c=`hide_image`',
+          'styles-T2.css': '.mdc-floating-label--hide-required-marker{} .mat-form-field-hide-placeholder{}',
+        },
+      }),
+    );
+  });
+
   it("allowlists the demo login button's text only in --demo", () => {
     assertFails(real({ normal: { 'chunk-L1.js': 'x="Full (hidden)"' } }), 'normal chunk-L1.js: marker "hidden"');
     assertPasses(demo({ shared: { ...DEMO_TEXT, 'chunk-L1.js': 'x="Full (hidden)"' } }));
