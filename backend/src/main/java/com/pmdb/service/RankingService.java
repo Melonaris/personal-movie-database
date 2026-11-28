@@ -50,8 +50,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class RankingService {
 
-	/** Entries per round; with fewer eligible entries there is no round. */
+	/** Entries per picked and submitted round; with fewer eligible entries there is no round. */
 	public static final int ROUND_SIZE = RankingMath.ROUND_SIZE;
+
+	/**
+	 * The fewest entries a stored (and so an imported) round may have (step 30): a permanent delete shortens a round,
+	 * so stored rounds have 2 to {@link #ROUND_SIZE} entries.
+	 */
+	public static final int MIN_STORED_ROUND_SIZE = RankingMath.MIN_STORED_ROUND_SIZE;
 
 	/**
 	 * The one answer to every refused submit (400 {@code {"errors": {"round": ...}}}): a bad, expired or foreign token,
@@ -204,8 +210,9 @@ public class RankingService {
 	}
 
 	/**
-	 * Whether these are the places of a round (spec 6.1): 5 places, place 1 best, in competition numbering (tied
-	 * entries share a place and the next place skips: 1, 2, 2, 4, 5), in any order.
+	 * Whether these are the places of a stored round (spec 6.1): 2 to 5 places (step 30), place 1 best, in competition
+	 * numbering over their number (tied entries share a place and the next place skips: 1, 2, 2, 4, 5 or 1, 2, 2, 4), in
+	 * any order. {@link #submit} also demands exactly 5.
 	 */
 	public static boolean validPlaces(List<Integer> places) {
 		return RankingMath.validPlaces(places);
@@ -224,6 +231,9 @@ public class RankingService {
 	 */
 	@Transactional
 	public void applyRound(SessionContext ctx, Map<Entry, Integer> places) {
+		if (places.size() != ROUND_SIZE) {
+			throw new IllegalArgumentException("a submitted round has 5 entries");
+		}
 		List<Entry> round = new ArrayList<>(places.keySet());
 		List<Integer> placeList = round.stream().map(places::get).toList();
 		List<RankingState> after = RankingMath.update(states(round), placeList);
@@ -243,15 +253,17 @@ public class RankingService {
 	 * "Export, import and demo"; spec 9 "Editing a submitted result"): in {@code submittedAt} order (rounds with the same
 	 * time in the given order), each round one Glicko-1 rating period from the values the previous rounds left
 	 * ({@link RankingMath#update}), starting from the entries' current values, which for the import's new entries are the
-	 * starting values (1500, 500, 0 rounds). Every round gets 5 {@code round_entry} rows under a new round id with its
-	 * own {@code submitted_at}. The final values are written once per entry with {@link EntryRepository#updateRanking}
-	 * (ranking is not an edit: {@code updatedAt} stays) and kept in step on the entities.
+	 * starting values (1500, 500, 0 rounds). A round has 2 to 5 entries (step 30: a file can carry rounds a permanent
+	 * delete shortened), each with its place in competition numbering over the round's size. Every round gets one
+	 * {@code round_entry} row per entry under a new round id with its own {@code submitted_at}. The final values are
+	 * written once per entry with {@link EntryRepository#updateRanking} (ranking is not an edit: {@code updatedAt} stays)
+	 * and kept in step on the entities.
 	 * <p>
 	 * The entries must be live entries the session may see (the import's just-created ones); they need not be eligible:
 	 * a stored round counts whatever happened to its entries since (spec 3.1).
 	 *
-	 * @throws IllegalArgumentException if a round isn't 5 different entries with valid places, or an entry isn't a live
-	 * entry the session may see
+	 * @throws IllegalArgumentException if a round isn't 2 to 5 different entries with valid places, or an entry isn't a
+	 * live entry the session may see
 	 */
 	@Transactional
 	public void storeAndReplay(SessionContext ctx, List<PlacedRound> rounds) {
@@ -265,8 +277,8 @@ public class RankingService {
 		for (PlacedRound round : ordered) {
 			List<Entry> roundEntriesList = new ArrayList<>(round.places().keySet());
 			List<Integer> places = roundEntriesList.stream().map(round.places()::get).toList();
-			if (roundEntriesList.size() != ROUND_SIZE || !validPlaces(places)) {
-				throw new IllegalArgumentException("not a round: 5 different entries with valid places");
+			if (!validPlaces(places)) {
+				throw new IllegalArgumentException("not a round: 2 to 5 different entries with valid places");
 			}
 			List<RankingState> before = new ArrayList<>();
 			for (Entry entry : roundEntriesList) {
@@ -276,7 +288,7 @@ public class RankingService {
 			}
 			RankingMath.update(before, places).forEach(state -> states.put(state.id(), state));
 			UUID roundId = UUID.randomUUID();
-			for (int i = 0; i < ROUND_SIZE; i++) {
+			for (int i = 0; i < roundEntriesList.size(); i++) {
 				roundEntries.save(new RoundEntry(roundId, roundEntriesList.get(i).getId(), places.get(i),
 						round.submittedAt()));
 			}

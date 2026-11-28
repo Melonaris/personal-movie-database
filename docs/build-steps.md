@@ -37,6 +37,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 27 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
 | 28 | Collections (built and self-reviewed; branch not merged) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
 | 29 | Trailers from Dailymotion (planned) | sonnet | high |
+| 30 | Rebuild the ranking after a permanent delete | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -111,3 +112,15 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
   - Commit `step 29.6: docs as built, full suites, demo check`.
 
 **Done when:** a Dailymotion link (any form in Feature 21) can be saved as a trailer by hand, in the form, the Check step, Add by hand and the import, and is stored as `dailymotion:<id>`; the entry page's Trailer button plays it in the same overlay as a YouTube trailer, from `geo.dailymotion.com` only; YouTube trailers and TMDB's pick behave exactly as before; the CSP frames exactly the two origins; the shared cases are identical on both sides; all suites and the build check are green.
+
+## Step 30: Rebuild the ranking after a permanent delete
+**Model:** opus, high (one subagent for the whole step) · **Design:** [plan.md](plan.md) → Feature 14 "Permanent delete and the rounds (step 30)" (approved by the user 2026-11-28) · **Branch:** `feature/ranking-delete-rebuild`, cut from main at 599aab5
+
+**Problem:** a permanent delete cascades away only that entry's `round_entry` rows; the other entries' ratings stay computed from the deleted duels, and the shortened rounds are never exported or replayed. **No database migration** (V15 is step 29's): rounds that are already short in a database are handled by code.
+
+- **30.1 Round rules.** A stored round has 2 to 5 entries, places in competition numbering over its size (1, 2, 2, 4). `RankingMath.validPlaces` / `update` and `RankingService.storeAndReplay` take 2 to 5; a picked and submitted round stays exactly 5 (`submit`, `applyRound`). Tests: `RankingMathTest` (sizes 2 to 4 with ties, one entry and gaps refused, a 2-entry update by hand), `RankingServiceTest` (`storeAndReplay` of 2 to 5), `RankingApiTest` (a 4-place submit is still refused).
+- **30.2 Maintenance repository, rebuild, lock, delete paths.** `RankingMaintenanceRepository` (unfiltered maintenance statements, only `RankingService` calls it, ArchitectureTest): the ranking's advisory lock; delete rounds left with fewer than 2 rows; renumber places (1, 2, 4, 5 → 1, 2, 3, 4; ties stay); every entry back to 1500 / 500 / 0 and all rounds replayed in `submitted_at`, round id order; only the `rank_*` columns. `TrashService.deletePermanently` and `empty` take the lock before the delete and rebuild in the same transaction (Empty trash once); `submit` takes it before it reads the pool, the import's `storeAndReplay` before it stores (ranking lock before the collections' lock everywhere). Tests: the rebuild after one delete and after Empty trash, legacy gapped and single-row rounds, trashed entries keep their rounds, `updated_at` unmoved, a normal-mode delete rebuilds hidden entries and leaks nothing, the ArchUnit rule.
+- **30.3 Export and import, version 10.** The export leaves out a round with any trashed entry or any entry the session can't see, explicitly; normal mode exports only whole 5-entry rounds, full mode whole rounds of 2 to 5; places renumbered on export; never a round below 2 rows. The import takes 2 to 5 places in both modes. File version 9 → 10 (1 to 10 readable). Tests: `RankingExportImportTest`, `HiddenModeLeakTest`, the version asserts.
+- **30.4 Docs, full suites, archive.** plan.md Feature 14, ranking-spec.md sections 3 and 9, architecture.md, CLAUDE.md, progress.md; `./mvnw test`, `./mvnw test -Pdemo`, `npm test -- --watch=false`; archive per CLAUDE.md.
+
+**Done when:** after any permanent delete (one entry or Empty trash, either mode) the ratings equal a replay from scratch of the rounds left, no stored round has fewer than 2 rows or a gap in its places, the export and import carry short rounds as above, nothing tells normal mode about hidden data, and all suites are green.
