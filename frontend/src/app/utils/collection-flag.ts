@@ -16,3 +16,19 @@ export function fittingCollections(collections: Collection[], _subject: Collecti
 export function createProperties(_subject: CollectionSubject): Record<string, unknown> {
   return {};
 }
+
+/**
+ * The entries a collection (an existing one, or the new collection's request properties) can hold, for the add
+ * wizard's Fill step (step 28.10). Every entry in the normal build.
+ */
+export function fittingEntries<T>(entries: readonly T[], _collection: unknown): T[] {
+  return [...entries];
+}
+
+/**
+ * Why `entry` can't go into `collection` (an existing one, or the new collection's request properties), as the rest
+ * of a sentence that starts with the entry's title; null when it can. Never anything in the normal build.
+ */
+export function entryProblem(_entry: unknown, _collection: unknown): string | null {
+  return null;
+}

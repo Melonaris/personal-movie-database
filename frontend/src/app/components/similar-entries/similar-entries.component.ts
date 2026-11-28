@@ -13,7 +13,9 @@ import { PosterComponent } from '../poster/poster.component';
  * year, and "Open it" to the existing entry. A warning, never a block: on the Title step the page's own button reads
  * "This is a new entry". `strong` is the TMDB-id warning at the top of the Check step (step 18.9: an entry with the
  * same TMDB id exists): "You already have this TMDB title: <title> (<year>, <status>)" and its own "This is a new
- * entry" (`proceed`), which dismisses it. Inputs and outputs only.
+ * entry" (`proceed`), which dismisses it. In the add wizard's collection mode (step 28.10) each match can also get an
+ * action (`actionLabel`, e.g. "Add it to Phase 1": `added`), except those already in (`alreadyIn`, which show
+ * `alreadyText` instead) and those the collection can't hold (not in `offered`). Inputs and outputs only.
  */
 @Component({
   selector: 'app-similar-entries',
@@ -27,6 +29,24 @@ export class SimilarEntriesComponent {
   readonly strong = input(false);
   /** The strong warning's "This is a new entry": dismiss it and go on. */
   readonly proceed = output<void>();
+  /** The action each match gets (collection mode: "Add it to Phase 1"); none without. */
+  readonly actionLabel = input<string | null>(null);
+  /** Matches that are already in (no action, `alreadyText` instead). */
+  readonly alreadyIn = input<readonly string[]>([]);
+  readonly alreadyText = input('');
+  /** The matches the action is offered for; null = every one. */
+  readonly offered = input<readonly string[] | null>(null);
+  /** The action was picked for a match. */
+  readonly added = output<SimilarEntry>();
+
+  protected isIn(m: SimilarEntry): boolean {
+    return this.alreadyIn().includes(m.id);
+  }
+
+  protected canAdd(m: SimilarEntry): boolean {
+    const offered = this.offered();
+    return this.actionLabel() !== null && !this.isIn(m) && (offered === null || offered.includes(m.id));
+  }
 
   protected describe(m: SimilarEntry): string {
     return typeYearText(m.type, m.year);

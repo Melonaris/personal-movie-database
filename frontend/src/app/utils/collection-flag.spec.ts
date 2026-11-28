@@ -1,6 +1,6 @@
 import { Collection } from '../models/collection.model';
 import { FULL_BUILD } from '../testing/build-variant';
-import { createProperties, fittingCollections } from './collection-flag';
+import { createProperties, entryProblem, fittingCollections, fittingEntries } from './collection-flag';
 
 const base = { parentIds: [], topLevel: true, memberCount: 1, childCount: 0, entryCount: 1 };
 const normal = { ...base, id: 'n', name: 'Comfort' } as Collection;
@@ -30,5 +30,24 @@ describe('collection-flag', () => {
     expect(createProperties({ kind: 'collection', item: flagged })).toEqual({ hidden: true });
     expect(createProperties({ kind: 'entry', item: { hidden: false } })).toEqual({});
     expect(createProperties({ kind: 'entry', item: null })).toEqual({});
+  });
+
+  const plain = { id: 'e1', title: 'Heat' };
+  const secret = { id: 'e2', title: 'Night', hidden: true };
+
+  it.runIf(!FULL_BUILD)('the normal build lets every entry into every collection (step 28.10)', () => {
+    expect(fittingEntries([plain, secret], normal)).toEqual([plain, secret]);
+    expect(entryProblem(secret, normal)).toBeNull();
+    expect(entryProblem(secret, {})).toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('the full build keeps hidden entries out of normal collections (step 28.10)', () => {
+    expect(fittingEntries([plain, secret], normal)).toEqual([plain]);
+    expect(fittingEntries([plain, secret], {})).toEqual([plain]);
+    expect(fittingEntries([plain, secret], flagged)).toEqual([plain, secret]);
+    expect(fittingEntries([plain, secret], { hidden: true })).toEqual([plain, secret]);
+    expect(entryProblem(secret, normal)).toBe('is hidden; only a hidden collection can hold it');
+    expect(entryProblem(secret, { hidden: true })).toBeNull();
+    expect(entryProblem(plain, normal)).toBeNull();
   });
 });
