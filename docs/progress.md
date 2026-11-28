@@ -5,6 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
+- **Step 30 (Actors with several roles, plan.md Feature 22), planned 2026-11-28 on branch `feature/multi-role-cast` (worktree `.claude/worktrees/multi-role-cast`), not started; independent of step 29.** Before its subagent starts: main's uncommitted cast-list / entry-page changes are committed and this branch rebased onto main, and the user confirms D1 to D5 (build-steps.md → Step 30 "Before the subagent starts").
 - **Next: step 29 (Trailers from Dailymotion, plan.md Feature 21), planned 2026-11-28, not started.** Before its subagent starts, the coordinator asks the user to confirm decisions D1 to D6 and for two real Dailymotion trailer links (build-steps.md → Step 29 "Before the subagent starts").
 - **Step 28 (Collections, plan.md Feature 20): built and self-reviewed** (branch `feature/collections`, cut from main at 99def8c, **not merged, never pushed**; design approved by the user 2026-11-27, the hidden rules reworked in 28.3a). **28.1 to 28.15 are done** (backend 28.1 to 28.4, frontend 28.5 to 28.11, demo seed 28.12, docs, full suites and demo check 28.13, self-review 28.14 with three small fixes; plan.md Feature 20 has "As built (step 28)", architecture.md "Collections (step 28)"). The notes below keep 28.3 to 28.14 with their closest readings. **28.15 Review fixes is done** (the user's decisions on review notes 24, 18, 23, 22, 21; see the 28.15 note). **28.16 The user's demo feedback is done** (2026-11-28, frontend only: compact menus, one close guard for every dialog with a confirm dialog, + New collection on the search row, the collection page's ⋮ and its two sections with Add sub-collection / Add entry, no parent picker, the choice as cards, the full-width wizard, pills in Added so far, and nothing created before Done / Create collection; see the 28.16 note and review notes 25 to 31). **28.17 (the user's second round, items 11 to 16) is done** too (see the 28.17 note; one small backend change: `CollectionResponse.cover` replaces `posterPaths`). The demo on 8081 still runs the older image: rebuild it to see 28.16 and 28.17. **Open:** the rest of the user's manual-review list ("Review notes → Step 28"; 19 is the browser click-through nobody has done yet) and merging the branch into main. **Before the real app runs the new image:** take a backup; V14 adds the four collection tables only (no existing data changes), the export file is version 9.
 - **Step 26 (Entry page as hero and tabs, plan.md Feature 18) is done and merged into main (2026-11-27), never pushed** (26.1 to 26.5, 2026-11-27; frontend only, no backend change). `components/entry-hero/` heads the entry page, `components/tab-strip/` and the Overview / Cast / Watching tabs replace the old two columns, the tags row has the fuzzy tag adder and a × per chip, Edit opens the entry form in a side sheet (full screen on a phone). The closest readings of 26.1 to 26.4 are folded into plan.md Feature 18 ("As built (step 26)"); architecture.md has "Entry page (step 26)". Full frontend suites green and the demo checked in the browser (see the 26.5 note). **Open:** the user's look at the page on screen (one observation in the 26.5 note: the Studio / Network / Tags rows don't line up with the facts' value column); merging the branch into main (docs/future-features.md and progress.md were also touched by main's sessions, so expect small doc conflicts).
@@ -51,6 +52,12 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 - [ ] 29.4 Frontend rule, URLs, overlay
 - [ ] 29.5 Screens and demo
 - [ ] 29.6 Docs, full suites, manual check, archive
+
+### Step 30: Actors with several roles on one entry
+- [ ] 30.1 Grouping helper
+- [ ] 30.2 Cast list
+- [ ] 30.3 Demo
+- [ ] 30.4 Docs, full suites, manual check, archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
