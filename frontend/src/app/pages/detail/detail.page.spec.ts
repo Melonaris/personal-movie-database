@@ -650,8 +650,11 @@ describe('DetailPage', () => {
       expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Mandrake');
       expect(el().querySelector('[data-role=r2] .voice-mark')).not.toBeNull();
       expect(el().querySelector('[data-role=r1] .voice-mark')).toBeNull();
-      expect(el().querySelector('[data-role=r1] button.stand-in')).toBeNull();
-      expect(el().querySelector('[data-role=r1] .stand-in')).not.toBeNull();
+      // The actor of two roles shows once (step 30): the picture sits in the actor's group, not on a role line.
+      expect(el().querySelectorAll('[data-section=cast] [data-person]').length).toBe(1);
+      expect(el().querySelector('[data-person=p1] .role-count')?.textContent).toContain('2 roles');
+      expect(el().querySelector('[data-person=p1] button.stand-in')).toBeNull();
+      expect(el().querySelector('[data-person=p1] .stand-in')).not.toBeNull();
     });
 
     it('says how to add actors when there are none', async () => {
@@ -693,6 +696,28 @@ describe('DetailPage', () => {
       http.expectOne('/api/entries/e1/cast').flush([roles[1]]);
       await fixture.whenStable();
       expect(el().querySelectorAll('[data-role]').length).toBe(1);
+    });
+
+    it("removes one of an actor's two roles: asks with the actor and that character, deletes that role only (step 30)", async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+      await showTab('cast');
+      const page = fixture.componentInstance;
+      const asked: string[] = [];
+      page.confirm = (message) => {
+        asked.push(message);
+        return true;
+      };
+      (el().querySelector('[data-role=r2] button.remove') as HTMLButtonElement).click();
+      expect(asked).toEqual(['Remove Peter Sellers as Dr. Strangelove from the cast?']);
+      const del = http.expectOne('/api/entries/e1/cast/r2');
+      expect(del.request.method).toBe('DELETE');
+      del.flush(null);
+      http.expectOne('/api/entries/e1/cast').flush([roles[0]]);
+      await fixture.whenStable();
+      // The actor stays with the other role, now as a plain row.
+      expect(el().querySelectorAll('[data-role]').length).toBe(1);
+      expect(el().querySelector('[data-person=p1]')?.getAttribute('data-role')).toBe('r1');
+      expect(el().querySelector('.role-count')).toBeNull();
     });
 
     it('adds an actor by hand and loads the cast again (D4)', async () => {
