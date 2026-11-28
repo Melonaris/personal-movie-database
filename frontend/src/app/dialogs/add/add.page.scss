@@ -124,6 +124,117 @@
   gap: 8px;
   margin: 12px 0 8px;
 }
+.actions .spacer {
+  flex: 1;
+}
+
+// The line under the dialog's title on the entry steps of a run (step 28.10): "Adding several entries" or "Adding to
+// Phase 1".
+.mode-line {
+  margin: 0 0 8px;
+  color: var(--pmdb-amber);
+  font: var(--mat-sys-body-small);
+  font-weight: var(--pmdb-weight-medium);
+}
+.added-status {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+.added-status:empty {
+  display: none;
+}
+
+// The choice (step 28.10): three large buttons, each with one line of explanation.
+.choice-step {
+  max-width: 720px;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-control);
+  background: transparent;
+  color: var(--pmdb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+.choice:hover {
+  border-color: var(--pmdb-amber);
+}
+.choice mat-icon {
+  flex: none;
+  color: var(--pmdb-amber);
+}
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.choice-name {
+  color: var(--pmdb-text-title);
+  font-weight: var(--pmdb-weight-medium);
+}
+.choice-hint {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+@media (forced-colors: active) {
+  .choice {
+    border-color: ButtonText;
+  }
+}
+
+// Several entries' Added so far list under the Title step's form.
+.added {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pmdb-hairline);
+}
+.added-heading {
+  margin: 0;
+  color: var(--pmdb-text-title);
+  font: var(--mat-sys-title-small);
+}
+.added-count {
+  color: var(--pmdb-text-secondary);
+  font-weight: normal;
+}
+.added-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.added-item {
+  display: flex;
+  flex-direction: column;
+}
+.added-title {
+  color: var(--pmdb-text-title);
+}
+.added-meta {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.start-note {
+  margin-top: 2px;
+  color: var(--pmdb-note-error-text);
+  font: var(--mat-sys-body-small);
+}
 
 // TMDB not reachable (search or the picked title's data): the error note with the cause.
 .note.tmdb-error {

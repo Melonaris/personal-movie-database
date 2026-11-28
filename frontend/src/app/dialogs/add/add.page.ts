@@ -9,32 +9,42 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, Subject, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AddPreviewComponent } from '../../components/add-preview/add-preview.component';
+import { CollectionFillComponent, FillItem, entryDetail } from '../../components/collection-fill/collection-fill.component';
+import { CollectionFormComponent } from '../../components/collection-form/collection-form.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
 import { CheckResult, TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { TmdbResultsComponent } from '../../components/tmdb-results/tmdb-results.component';
-import { EntryRequest, FieldErrors } from '../../models/entry.model';
+import { Collection, CollectionCreateRequest, CollectionDetail } from '../../models/collection.model';
+import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { EntryType, FieldValue } from '../../models/field.model';
 import { SimilarEntry, TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
+import { CollectionService } from '../../services/collection.service';
 import { EntryService } from '../../services/entry.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { RankingService } from '../../services/ranking.service';
+import { SearchService } from '../../services/search.service';
 import { TmdbService } from '../../services/tmdb.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
-import { causeOf, fieldErrorsOf, readableErrors } from '../../utils/api-error';
+import { causeOf, failureMessage, fieldErrorsOf, readableErrors } from '../../utils/api-error';
+import { entryProblem, fittingCollections, fittingEntries } from '../../utils/collection-flag';
+import { CollectionFormValue } from '../../utils/collection-form';
+import { ancestorIds, emptiedByRemoval, lastMemberQuestion, membersText } from '../../utils/collection-graph';
+import { typeYearText } from '../../utils/field-format';
 import { localDate } from '../../utils/dates';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
@@ -43,11 +53,58 @@ import { isRankable } from '../../utils/score-format';
 import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 import { START_NOTE_STATE, StartProgress, startFailedNote } from '../../utils/watch-format';
 
-/** The steps of the add flow; `manual` is the "Skip TMDB" path. */
-export type AddStep = 'title' | 'search' | 'check' | 'preview' | 'manual';
+/**
+ * The steps of the add wizard: the choice, the New collection step and Fill (step 28.10), then the entry steps; `manual`
+ * is the "Skip TMDB" path.
+ */
+export type AddStep = 'choice' | 'collection' | 'fill' | 'title' | 'search' | 'check' | 'preview' | 'manual';
 
 /** The order of the steps, for the direction of the step slide (forward from the right, back from the left). */
-const STEP_ORDER: Record<AddStep, number> = { title: 0, search: 1, manual: 2, check: 2, preview: 3 };
+const STEP_ORDER: Record<AddStep, number> = {
+  choice: -3,
+  collection: -2,
+  fill: -1,
+  title: 0,
+  search: 1,
+  manual: 2,
+  check: 2,
+  preview: 3,
+};
+
+/** The steps that make one entry (Title → TMDB → Check → Preview, or Add by hand). */
+const ENTRY_STEPS: readonly AddStep[] = ['title', 'search', 'check', 'preview', 'manual'];
+
+/**
+ * What the wizard adds (the choice, step 28.10): one entry (today's flow), several entries one after another, or a
+ * collection (the entry steps then run in collection mode: the new entry becomes a member).
+ */
+export type AddMode = 'one' | 'several' | 'collection';
+
+/**
+ * Where the opener starts the wizard (step 28.10): the choice (`+ Add`), the New collection step (+ New collection;
+ * New sub-collection… with `parent`, which presets and locks the flag), or Fill for an existing `collection` (the
+ * collection page's Add entries).
+ */
+export interface AddDialogData {
+  start?: 'choice' | 'collection' | 'fill';
+  parent?: Collection | null;
+  collection?: Collection | null;
+}
+
+/** An entry made with Several entries: a row of the Added so far list (newest first). */
+export interface AddedEntry {
+  id: string;
+  title: string;
+  detail: string;
+  /** Decision U7: the watchthrough could not be started. */
+  note?: string;
+}
+
+/** Ends a start note in the wizard's lists: the entry's page is where it is started. */
+const START_ON_PAGE = 'Start it on its page.';
+
+/** The library search of the Fill step: at most this many rows. */
+export const FILL_RESULTS = 10;
 
 /** How long the strong warning takes to collapse (plan.md → Feature 9: about 300 ms; the slow motion token). */
 export const WARNING_COLLAPSE_MS = 300;
@@ -59,32 +116,56 @@ export const TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
 ];
 
 /**
- * What the add dialog closes with after saving: the library then opens the new entry (step 17), passing `note` (the
- * watchthrough could not be started, decision U7) in the navigation state under `START_NOTE_STATE`. `ranking` (step
- * 23.8): the new entry is eligible for the ranking (created as Watched, or a series started as Watching), so the library
- * opens its rounds; `before` is the ranking status read before the create (ranking-spec 14.2, `newEntryRounds`).
+ * What the add dialog closes with (also when it is closed any other way: the opener then asks `outcome()`). One entry:
+ * the library then opens the new entry (step 17), passing `note` (the watchthrough could not be started, decision U7)
+ * in the navigation state under `START_NOTE_STATE`; `ranking` (step 23.8): the new entry is eligible for the ranking
+ * (created as Watched, or a series started as Watching), so the library opens its rounds; `before` is the ranking
+ * status read before the create (ranking-spec 14.2, `newEntryRounds`). The rest is the wizard's (step 28.10).
  */
 export interface AddResult {
-  entryId: string;
+  /** One entry: the new entry. */
+  entryId?: string;
   note?: string;
   ranking?: { before: RankingStatus | null };
+  /**
+   * Several entries and collection mode: the entries that became eligible, in the order they were made, and the
+   * ranking status read once before the first of them; the opener runs all their rounds in one overlay.
+   */
+  rankingRun?: { entryIds: string[]; before: RankingStatus | null };
+  /** A new collection was created (the library opens its page). */
+  collection?: { id: string; name: string };
+  /** New entries made for a new collection that was not created: they are in the library. */
+  strayEntries?: number;
+  /** Something was saved that the opener shows (several entries, an existing collection's members). */
+  changed?: boolean;
+  /** Fill for an existing collection: removing its last member deleted it; the message to show. */
+  deleted?: string;
 }
 
 /**
- * The add flow, the content of the library's add dialog (step 17, plan.md → Feature 4 "Add flow" and Feature 9 "Add
- * dialog"; not a routed page). It calls services, so it is a page-level class, not a component:
- * 1. Title: Movie or Series and the title; possible duplicates by title (`/api/entries/similar`) show as a note, and
- *    the button then reads "This is a new entry"
- * 2. TMDB: pick a result, or "Skip TMDB" for manual entry (also offered when TMDB is not configured or down)
- * 3. Check (`tmdb-check`): TMDB's data with a take switch per row, the status, genres, cast; the TMDB id check is
- *    loaded together with the data, and the strong warning (an entry with the same TMDB id) sits at the top of the
- *    step until "This is a new entry" dismisses it, which it stays for that TMDB title while the dialog is open.
- *    Its Next emits the request and the card; the Check step stays mounted (`offstage`, `inert`) while
- * 4. Preview shows them, so Back finds it as it was. Create there posts the request; with Watching (a series, decision
- *    U7) it then starts the watchthrough (the local day, the Check step's season and episode). A failed start still
- *    opens the entry, with a note; nothing is deleted or retried. With Watched the request carries `lastWatchedOn`,
- *    which the backend logs in the same create (a watch event or a finished watchthrough).
- * Both duplicate checks are warnings, never blocks. Every step change moves the focus to the new step's heading.
+ * The add wizard, the content of the add dialog (step 17, plan.md → Feature 4 "Add flow", Feature 9 "Add dialog" and,
+ * since step 28.10, Feature 20 "Add dialog: a wizard"; not a routed page). It calls services, so it is dialog content,
+ * not a component. It starts at the choice "What do you want to add?" (or where the opener says, `AddDialogData`):
+ * - **One entry** runs the entry steps once and closes with the new entry:
+ *   1. Title: Movie or Series and the title; possible duplicates by title (`/api/entries/similar`) show as a note,
+ *      and the button then reads "This is a new entry"
+ *   2. TMDB: pick a result, or "Skip TMDB" for manual entry (also offered when TMDB is not configured or down)
+ *   3. Check (`tmdb-check`): TMDB's data with a take switch per row, the status, genres, cast; the TMDB id check is
+ *      loaded together with the data, and the strong warning (an entry with the same TMDB id) sits at the top of the
+ *      step until "This is a new entry" dismisses it, which it stays for that TMDB title while the dialog is open.
+ *      Its Next emits the request and the card; the Check step stays mounted (`offstage`, `inert`) while
+ *   4. Preview shows them, so Back finds it as it was. Create there posts the request; with Watching (a series,
+ *      decision U7) it then starts the watchthrough (the local day, the Check step's season and episode). A failed
+ *      start still opens the entry, with a note; nothing is deleted or retried. With Watched the request carries
+ *      `lastWatchedOn`, which the backend logs in the same create (a watch event or a finished watchthrough).
+ * - **Several entries** runs them again and again: after each create the Title step comes back emptied, with the
+ *   Added so far list; Done (or any close) closes.
+ * - **A collection**: the New collection step (`collection-form`), then Fill (`collection-fill`), whose Add a new
+ *   entry runs the entry steps in collection mode (the new entry comes back as a member). Fill for an existing
+ *   collection saves every add at once.
+ * Several entries and collection mode read the ranking status once and hand every entry that became eligible to the
+ * opener when the dialog closes (one overlay for all of them). Both duplicate checks are warnings, never blocks. Every
+ * step change moves the focus to the new step's heading.
  */
 @Component({
   selector: 'app-add-page',
@@ -96,6 +177,8 @@ export interface AddResult {
     MatInputModule,
     MatProgressBarModule,
     AddPreviewComponent,
+    CollectionFillComponent,
+    CollectionFormComponent,
     EntryFormComponent,
     SegmentedControlComponent,
     SimilarEntriesComponent,
@@ -115,8 +198,11 @@ export class AddPage implements OnInit {
   private readonly trailers = inject(TrailerService);
   private readonly watch = inject(WatchService);
   private readonly ranking = inject(RankingService);
+  private readonly collectionService = inject(CollectionService);
+  private readonly searchService = inject(SearchService);
   /** The dialog this page is the content of; without one (a spec) saving navigates itself. */
   private readonly dialogRef = inject<MatDialogRef<AddPage, AddResult>>(MatDialogRef, { optional: true });
+  private readonly data: AddDialogData = inject<AddDialogData | null>(MAT_DIALOG_DATA, { optional: true }) ?? {};
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly typeOptions = TYPE_OPTIONS;
@@ -128,7 +214,15 @@ export class AddPage implements OnInit {
     { step: 'preview', label: 'Preview' },
   ];
 
-  readonly step = signal<AddStep>('title');
+  /** The parent of a new sub-collection (New sub-collection…). */
+  protected readonly parent = this.data.parent ?? null;
+  /** The wizard started at the New collection step: its Back reads Cancel and closes. */
+  protected readonly startedAtCollection = this.data.start === 'collection';
+
+  readonly step = signal<AddStep>(
+    this.data.start === 'fill' && this.data.collection ? 'fill' : this.data.start === 'collection' ? 'collection' : 'choice',
+  );
+  readonly mode = signal<AddMode>(this.data.start === 'collection' || this.data.start === 'fill' ? 'collection' : 'one');
   /** Which way the last step change went: the new step slides in from the right (forward) or the left (back). */
   protected readonly direction = signal<'forward' | 'back'>('forward');
   readonly type = signal<EntryType>('MOVIE');
@@ -164,6 +258,40 @@ export class AddPage implements OnInit {
   readonly filmmakerSuggestions = this.labels.filmmakers;
   /** The result whose data failed to load, so "Try again" loads it again; null after a failed search. */
   private failedPick: TmdbSearchResult | null = null;
+
+  // --- several entries and collections (step 28.10) ---------------------------------------------------------------
+
+  /** Several entries: what was made so far, newest first. */
+  readonly added = signal<AddedEntry[]>([]);
+  /** Several entries: "Added Thor." after each create (a polite status). */
+  readonly addedMessage = signal('');
+  /** Every collection the session sees (loaded when a collection step first needs them). */
+  readonly allCollections = signal<Collection[]>([]);
+  /** The New collection step's values (the collection is created only by Create collection). */
+  readonly collectionForm = signal<CollectionFormValue | null>(null);
+  /** The create's errors that belong to the New collection step. */
+  readonly formErrors = signal<Readonly<Record<string, string>>>({});
+  /** Fill for an existing collection: the collection, and its detail (entry ids, children). */
+  readonly target = signal<Collection | null>(this.data.start === 'fill' ? (this.data.collection ?? null) : null);
+  readonly targetDetail = signal<CollectionDetail | null>(null);
+  /** Fill: chosen (new collection) or added (existing one) in this dialog, newest first. */
+  readonly chosen = signal<FillItem[]>([]);
+  readonly fillResults = signal<Entry[] | null>(null);
+  readonly fillSearching = signal(false);
+  readonly fillError = signal<string | null>(null);
+  /** The library search's latest text; the last one wins. */
+  private readonly fillQueries = new Subject<string>();
+  private collectionsLoaded = false;
+  /** The ranking status read before the first eligible create of a run (undefined = not read yet). */
+  private rankingBefore: RankingStatus | null | undefined = undefined;
+  /** The entries of a run that became eligible, in order. */
+  private readonly rankingEntries: string[] = [];
+  /** Entries made for a new collection (they stay in the library whatever happens to it). */
+  private made = 0;
+  private createdCollection: Collection | null = null;
+  private changed = false;
+  private deletedMessage: string | null = null;
+
   /**
    * The current step's heading; it takes the focus on every step change (not when the dialog opens). The Check step's
    * own heading stays in the DOM while Preview shows, so it has its own reference.
@@ -193,11 +321,66 @@ export class AddPage implements OnInit {
     return initial;
   });
 
+  /** The entry steps show the step indicator (not the choice, the collection steps or Add by hand). */
+  protected readonly showSteps = computed(() => {
+    const step = this.step();
+    return ENTRY_STEPS.includes(step) && step !== 'manual';
+  });
+  /** The collection the wizard fills: the existing one's name, or the new one's. */
+  readonly collectionName = computed(() => this.target()?.name ?? this.collectionForm()?.name ?? '');
+  /** What decides what the collection can hold: the existing collection, or the new one's request properties. */
+  private readonly flagItem = computed<unknown>(() => this.target() ?? this.collectionForm()?.extras ?? {});
+  /** The line under the dialog's title on the entry steps of a run. */
+  protected readonly modeLine = computed(() => {
+    if (!ENTRY_STEPS.includes(this.step())) return null;
+    if (this.mode() === 'several') return 'Adding several entries';
+    if (this.mode() === 'collection') return `Adding to ${this.collectionName()}`;
+    return null;
+  });
+  /** The Fill step's heading. */
+  protected readonly fillHeading = computed(() =>
+    this.target() ? `Add to ${this.collectionName()}` : `Fill ${this.collectionName()}`,
+  );
+  /** Entries in the collection or chosen for it: no checkbox, "Already in" on the duplicate note. */
+  protected readonly fillAlreadyIn = computed(() => {
+    const chosen = this.chosen()
+      .filter((i) => i.kind === 'entry')
+      .map((i) => i.id);
+    return [...(this.targetDetail()?.entryIds ?? []), ...chosen];
+  });
+  /** The collections Add collections offers: of the collection's flag only (the full build). */
+  protected readonly fillCollections = computed(() =>
+    fittingCollections(this.allCollections(), { kind: 'collection', item: this.flagItem() }),
+  );
+  /** Never offered: itself and its (would-be) parents' ancestors, so no loop can be asked for. */
+  protected readonly fillExclude = computed(() => {
+    const all = this.allCollections();
+    const target = this.target();
+    const parents = target ? [target.id] : (this.collectionForm()?.parentIds ?? []);
+    const out = new Set(parents);
+    for (const id of parents) for (const a of ancestorIds(all, id)) out.add(a);
+    return [...out];
+  });
+  /** Collections already in or chosen. */
+  protected readonly fillTaken = computed(() => [
+    ...(this.targetDetail()?.children.map((c) => c.id) ?? []),
+    ...this.chosen()
+      .filter((i) => i.kind === 'collection')
+      .map((i) => i.id),
+  ]);
+  /** Collection mode: the duplicate note's action per match. */
+  protected readonly matchAction = computed(() =>
+    this.mode() === 'collection' ? `Add it to ${this.collectionName()}` : null,
+  );
+  protected readonly alreadyText = computed(() =>
+    this.target() ? `Already in ${this.collectionName()}` : `Already chosen for ${this.collectionName()}`,
+  );
+
   constructor() {
     afterRenderEffect(() => {
       const heading = this.currentHeading()?.nativeElement ?? null;
       if (heading && heading !== this.lastHeading) {
-        // The first heading is the one the dialog opens with; the dialog puts the focus into the title input then.
+        // The first heading is the one the dialog opens with; the dialog puts the focus into its first field then.
         // Each step starts at its top: without this the dialog kept the old step's scroll offset (Preview opened
         // with the step bar scrolled away), since the focus scrolled while the old step still took space.
         if (this.lastHeading) {
@@ -210,11 +393,65 @@ export class AddPage implements OnInit {
         this.lastHeading = heading;
       }
     });
+    this.fillQueries
+      .pipe(
+        switchMap((q) => {
+          if (q === '') return of(null);
+          this.fillSearching.set(true);
+          return this.searchService
+            .search({
+              filter: { field: 'title', cmp: 'CONTAINS', value: q },
+              sort: [{ field: 'title', dir: 'ASC' }],
+              page: 0,
+              size: FILL_RESULTS,
+            })
+            .pipe(
+              map((page) => page.items),
+              catchError((err: unknown) => {
+                this.fillError.set(failureMessage(err, 'Could not search your library.'));
+                return of([] as Entry[]);
+              }),
+            );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((items) => {
+        this.fillSearching.set(false);
+        this.fillResults.set(items === null ? null : fittingEntries(items, this.flagItem()));
+      });
   }
 
   ngOnInit(): void {
     this.fieldService.load().subscribe({ error: () => undefined });
+    if (this.step() === 'collection') this.loadCollections();
+    if (this.step() === 'fill') this.refreshTarget();
   }
+
+  // --- the choice ---------------------------------------------------------------------------------------------------
+
+  chooseOne(): void {
+    this.mode.set('one');
+    this.goTo('title');
+  }
+
+  chooseSeveral(): void {
+    this.mode.set('several');
+    this.goTo('title');
+  }
+
+  chooseCollection(): void {
+    this.mode.set('collection');
+    this.loadCollections();
+    this.goTo('collection');
+  }
+
+  /** Back on the Title step of One entry and Several entries (before the first one is made). */
+  backToChoice(): void {
+    this.similar.set(null);
+    this.goTo('choice');
+  }
+
+  // --- the entry steps ----------------------------------------------------------------------------------------------
 
   setType(type: EntryType): void {
     this.type.set(type);
@@ -363,6 +600,16 @@ export class AddPage implements OnInit {
   }
 
   /**
+   * Add by hand's Cancel: One entry closes the dialog (as before); Several entries goes back to the Title step and
+   * collection mode back to Fill (what was made stays).
+   */
+  cancelManual(): void {
+    if (this.mode() === 'one') this.back();
+    else if (this.mode() === 'several') this.backToTitle();
+    else this.backToFill();
+  }
+
+  /**
    * The strong warning's "This is a new entry": it collapses (about 300 ms, at once under reduced motion) and stays
    * dismissed for this TMDB title while the dialog is open. The focus goes to the step's heading (the button is gone).
    */
@@ -404,7 +651,9 @@ export class AddPage implements OnInit {
    * Creates the entry (Preview or Add by hand). With `start` (Watching, a series: decision U7) the request carries the
    * status Watchlist and the watchthrough is started afterwards on the user's local day (review R37) at the given
    * season and episode, which sets the status to Watched. If that start fails, the entry stays on the watchlist and
-   * opens with the note; nothing is deleted or retried. A failed create keeps the dialog open with its errors.
+   * opens with the note; nothing is deleted or retried. A failed create keeps the dialog open with its errors. In
+   * Several entries and collection mode (step 28.10) the entry is not opened: it joins the run (below); Fill for an
+   * existing collection creates it into that collection (`collectionIds`).
    */
   create(request: EntryRequest, start: StartProgress | null = null): void {
     if (this.busy()) {
@@ -412,16 +661,24 @@ export class AddPage implements OnInit {
     }
     this.busy.set(true);
     this.errors.set({});
+    const target = this.mode() === 'collection' ? this.target() : null;
+    const body: EntryRequest = target ? { ...request, collectionIds: [target.id] } : request;
     // Created as Watched (with its Last watched log) or started as Watching, the entry becomes eligible for the
     // ranking (step 23.8): the status is read first, while it still describes only the other entries (spec 14.2); a
-    // failed read only means 1 round.
+    // failed read only means 1 round. A run reads it once, before its first eligible entry.
     const eligible = !!request.lastWatchedOn || start !== null;
-    const before = eligible ? this.ranking.status().pipe(catchError(() => of(null))) : of(null);
+    const before: Observable<RankingStatus | null> = !eligible
+      ? of(null)
+      : this.mode() === 'one'
+        ? this.ranking.status().pipe(catchError(() => of(null)))
+        : this.runRankingStatus();
     before
-      .pipe(switchMap((status) => this.entries.create(request).pipe(map((e) => ({ e, status })))))
+      .pipe(switchMap((status) => this.entries.create(body).pipe(map((e) => ({ e, status })))))
       .subscribe({
         next: ({ e, status }) => {
-          if (start) {
+          if (this.mode() !== 'one') {
+            this.createdInRun(e, start);
+          } else if (start) {
             this.startWatchthrough(e.id, start, status);
           } else {
             this.opened(e.id, undefined, isRankable(e) ? { before: status } : undefined);
@@ -429,7 +686,7 @@ export class AddPage implements OnInit {
         },
         error: (err: unknown) => {
           this.busy.set(false);
-          this.errors.set(errorsOf(err));
+          this.errors.set(this.collectionErrors(errorsOf(err)));
         },
       });
   }
@@ -451,13 +708,12 @@ export class AddPage implements OnInit {
     this.trailers.open(key, title);
   }
 
-  /** Cancel: closes the dialog, the library stays as it was. */
+  /**
+   * Cancel and the close button: the dialog closes with what the wizard did (`outcome()`: nothing for One entry, the
+   * run's entries for Several entries, ...); without a dialog the page goes to the library.
+   */
   back(): void {
-    if (this.dialogRef) {
-      this.dialogRef.close();
-    } else {
-      void this.router.navigateByUrl('/');
-    }
+    this.finish();
   }
 
   /**
@@ -471,6 +727,367 @@ export class AddPage implements OnInit {
       void this.router.navigate(['/entries', entryId], { state: { [START_NOTE_STATE]: note } });
     } else {
       void this.router.navigate(['/entries', entryId]);
+    }
+  }
+
+  // --- several entries and collection mode: a run (step 28.10) -----------------------------------------------------
+
+  /** The ranking status of a run: read once, before its first eligible create (a failed read means 1 round). */
+  private runRankingStatus(): Observable<RankingStatus | null> {
+    if (this.rankingBefore !== undefined) return of(this.rankingBefore);
+    return this.ranking.status().pipe(
+      catchError(() => of(null)),
+      tap((status) => (this.rankingBefore = status)),
+    );
+  }
+
+  /** A run's entry is created: its watchthrough is started (Watching), then it joins the run. */
+  private createdInRun(entry: Entry, start: StartProgress | null): void {
+    if (!start) {
+      this.addedInRun(entry, isRankable(entry));
+      return;
+    }
+    this.watch.start(entry.id, { startedOn: localDate(), ...start }).subscribe({
+      next: () => this.addedInRun(entry, true),
+      error: (err: unknown) => this.addedInRun(entry, false, startFailedNote(startFailureCause(err), START_ON_PAGE)),
+    });
+  }
+
+  /**
+   * Several entries: back to the Title step, emptied (the type kept), with "Added Thor." and the Added so far row.
+   * Collection mode: back to Fill, the entry chosen (a new collection) or listed as added (an existing one, which the
+   * create already put it in). An entry the new collection can't hold (the full build) is not chosen: it stays in
+   * the library, and Fill says why.
+   */
+  private addedInRun(entry: Entry, rankable: boolean, note?: string): void {
+    this.busy.set(false);
+    if (rankable) this.rankingEntries.push(entry.id);
+    const detail = entryDetail(entry);
+    if (this.mode() === 'several') {
+      this.changed = true;
+      this.added.update((list) => [{ id: entry.id, title: entry.title, detail, ...(note ? { note } : {}) }, ...list]);
+      this.resetEntrySteps();
+      this.addedMessage.set(`Added ${entry.title}.`);
+      this.goTo('title');
+      return;
+    }
+    this.resetEntrySteps();
+    this.fillError.set(null);
+    if (this.target()) {
+      this.changed = true;
+      this.chosen.update((list) => [this.entryItem(entry.id, entry.title, detail, true, note), ...list]);
+      this.refreshTarget();
+    } else {
+      this.made++;
+      const problem = entryProblem(entry, this.flagItem());
+      if (problem) {
+        this.fillError.set(`${entry.title} ${problem}. It is in your library.`);
+      } else {
+        this.chosen.update((list) => [this.entryItem(entry.id, entry.title, detail, true, note), ...list]);
+      }
+    }
+    this.goTo('fill');
+  }
+
+  private entryItem(id: string, name: string, detail: string, made = false, note?: string): FillItem {
+    return { kind: 'entry', id, name, detail, ...(made ? { made } : {}), ...(note ? { note } : {}) };
+  }
+
+  /** The entry steps start again: the Title step emptied, the Movie / Series choice and the dismissed warnings kept. */
+  private resetEntrySteps(): void {
+    this.title.set('');
+    this.similar.set(null);
+    this.results.set(null);
+    this.tmdbError.set(null);
+    this.pickedId.set(null);
+    this.failedPick = null;
+    this.sameTmdbId.set([]);
+    this.preview.set(null);
+    this.checked.set(null);
+    this.errors.set({});
+    this.addedMessage.set('');
+  }
+
+  /**
+   * A create refused for the collection it should go into (Fill for an existing collection: `collectionIds[0]`, e.g.
+   * the full build's hidden entry for a normal collection) is a line naming the collection, like the form's own lines.
+   */
+  private collectionErrors(errors: FieldErrors): FieldErrors {
+    const name = this.collectionName();
+    const result: FieldErrors = {};
+    for (const [key, message] of Object.entries(errors)) {
+      if (key.startsWith('collectionIds')) result['request'] = `${name} ${message}.`;
+      else result[key] = message;
+    }
+    return result;
+  }
+
+  // --- the New collection step ------------------------------------------------------------------------------------
+
+  /** The session's collections, once (the form's parents, the Fill step's pickers). */
+  private loadCollections(): void {
+    if (this.collectionsLoaded) return;
+    this.collectionsLoaded = true;
+    this.collectionService.list().subscribe({
+      next: (list) => this.allCollections.set(list),
+      error: () => (this.collectionsLoaded = false),
+    });
+  }
+
+  /** Next: the values are kept (nothing is created yet) and Fill follows. */
+  collectionNext(value: CollectionFormValue): void {
+    this.collectionForm.set(value);
+    this.formErrors.set({});
+    this.fillError.set(null);
+    // what was chosen must still fit the (maybe changed) flag
+    const fits = new Set(this.fillCollections().map((c) => c.id));
+    this.chosen.update((list) => list.filter((i) => i.kind === 'entry' || fits.has(i.id)));
+    this.goTo('fill');
+  }
+
+  /** The New collection step's Back (to the choice) or, when the wizard started there, Cancel. */
+  collectionBack(): void {
+    if (this.startedAtCollection) this.back();
+    else this.goTo('choice');
+  }
+
+  // --- the Fill step ------------------------------------------------------------------------------------------------
+
+  /** Fill for a new collection: Back to its values. */
+  fillBack(): void {
+    this.goTo('collection');
+  }
+
+  /** Back to Fill (the Title step's "Back to Phase 1"). */
+  backToFill(): void {
+    this.similar.set(null);
+    this.goTo('fill');
+  }
+
+  /** Add a new entry: the entry steps in collection mode, from an empty Title step. */
+  fillNewEntry(): void {
+    this.resetEntrySteps();
+    this.fillResults.set(null);
+    this.goTo('title');
+  }
+
+  fillSearch(text: string): void {
+    this.fillError.set(null);
+    this.fillQueries.next(text.trim());
+  }
+
+  /** Entries ticked in the library search: chosen, or added at once to an existing collection (the bulk add). */
+  fillChoose(list: Entry[]): void {
+    const items = list.map((e) => this.entryItem(e.id, e.title, entryDetail(e)));
+    const target = this.target();
+    if (!target) {
+      this.chosen.update((chosen) => [...items, ...chosen]);
+      return;
+    }
+    this.save(this.collectionService.addEntries(target.id, list.map((e) => e.id)), items, (fields) =>
+      Object.entries(fields).map(([key, message]) => {
+        const index = /^entryIds\[(\d+)\]$/.exec(key);
+        return index && items[+index[1]] ? `${items[+index[1]].name} ${message}.` : readableErrors({ [key]: message })[0];
+      }),
+    );
+  }
+
+  /** A collection picked: chosen, or put into the existing collection at once. */
+  fillPickCollection(collection: Collection): void {
+    const item: FillItem = { kind: 'collection', id: collection.id, name: collection.name, detail: membersText(collection) };
+    const target = this.target();
+    if (!target) {
+      this.chosen.update((chosen) => [item, ...chosen]);
+      return;
+    }
+    this.save(this.collectionService.addChild(target.id, collection.id), [item], (fields) =>
+      Object.values(fields).map((message) => `${collection.name} ${message}.`),
+    );
+  }
+
+  /** The duplicate note's "Add it to Phase 1": the existing entry is chosen, or added at once; then Fill again. */
+  addExisting(match: SimilarEntry): void {
+    const item = this.entryItem(match.id, match.title, typeYearText(match.type, match.year));
+    const target = this.target();
+    this.resetEntrySteps();
+    this.goTo('fill');
+    if (!target) {
+      this.chosen.update((chosen) => [item, ...chosen.filter((i) => !(i.kind === 'entry' && i.id === item.id))]);
+      return;
+    }
+    this.save(this.collectionService.addEntry(target.id, match.id), [item], (fields) =>
+      Object.values(fields).map((message) => `${match.title} ${message}.`),
+    );
+  }
+
+  /** The matches the collection can hold (the full build leaves a hidden one out for a normal collection). */
+  protected offeredMatches(matches: readonly SimilarEntry[]): string[] {
+    return matches.filter((m) => entryProblem(m, this.flagItem()) === null).map((m) => m.id);
+  }
+
+  /** Fill for an existing collection: one call, then the items join Added so far and the collection is read again. */
+  private save(call: Observable<void>, items: FillItem[], lines: (fields: Record<string, string>) => string[]): void {
+    this.busy.set(true);
+    this.fillError.set(null);
+    call.subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.changed = true;
+        this.chosen.update((chosen) => [...items, ...chosen]);
+        this.refreshTarget();
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        const fields = fieldErrorsOf(err);
+        this.fillError.set(fields ? lines(fields).join(' ') : failureMessage(err, 'Could not add it.'));
+      },
+    });
+  }
+
+  /**
+   * × on a member: a new collection's member is left out (a new entry stays in the library); an existing collection's
+   * is removed at once, after the last-member confirmation where it applies (the collection, and parents it was the
+   * only member of, are then deleted, and the dialog closes).
+   */
+  fillLeaveOut(item: FillItem): void {
+    const target = this.target();
+    if (!target) {
+      this.chosen.update((chosen) => chosen.filter((i) => !(i.kind === item.kind && i.id === item.id)));
+      return;
+    }
+    const emptied = emptiedByRemoval(this.allCollections(), target.id);
+    if (emptied.length > 0 && !window.confirm(lastMemberQuestion(item.name, emptied))) return;
+    const call =
+      item.kind === 'entry'
+        ? this.collectionService.removeEntry(target.id, item.id)
+        : this.collectionService.removeChild(target.id, item.id);
+    this.busy.set(true);
+    this.fillError.set(null);
+    call.subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.changed = true;
+        this.chosen.update((chosen) => chosen.filter((i) => !(i.kind === item.kind && i.id === item.id)));
+        if (emptied.length > 0) {
+          this.deletedMessage = `Removed "${item.name}" from ${target.name}. ${target.name} was deleted.`;
+          this.finish();
+        } else {
+          this.refreshTarget();
+        }
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.fillError.set(failureMessage(err, `Could not remove ${item.name}.`));
+      },
+    });
+  }
+
+  /**
+   * Create collection: one `POST /api/collections` with the New collection step's values and every chosen member.
+   * A 400 goes back to the step it belongs to: the form's fields to the New collection step, the members' to Fill.
+   */
+  fillCreate(): void {
+    const form = this.collectionForm();
+    if (!form || this.busy() || this.chosen().length === 0) return;
+    const members = [...this.chosen()].reverse(); // oldest first
+    const entries = members.filter((i) => i.kind === 'entry');
+    const children = members.filter((i) => i.kind === 'collection');
+    const request: CollectionCreateRequest = {
+      ...form.extras,
+      name: form.name,
+      ...(form.description ? { description: form.description } : {}),
+      ...(form.parentIds.length ? { parentIds: form.parentIds } : {}),
+      ...(entries.length ? { entryIds: entries.map((i) => i.id) } : {}),
+      ...(children.length ? { childIds: children.map((i) => i.id) } : {}),
+    };
+    this.busy.set(true);
+    this.fillError.set(null);
+    this.collectionService.create(request).subscribe({
+      next: (created) => {
+        this.busy.set(false);
+        this.createdCollection = created;
+        this.finish();
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        const fields = fieldErrorsOf(err);
+        if (!fields) {
+          this.fillError.set(failureMessage(err, 'The collection could not be created.'));
+          return;
+        }
+        const fillKeys = (key: string) =>
+          key === 'members' || key.startsWith('entryIds') || key.startsWith('childIds') || key === 'request';
+        const formErrors = Object.fromEntries(Object.entries(fields).filter(([key]) => !fillKeys(key)));
+        if (Object.keys(formErrors).length > 0) {
+          this.formErrors.set(formErrors);
+          this.goTo('collection');
+          return;
+        }
+        this.fillError.set(
+          Object.entries(fields)
+            .map(([key, message]) => {
+              const entry = /^entryIds\[(\d+)\]$/.exec(key);
+              const child = /^childIds\[(\d+)\]$/.exec(key);
+              const named = entry ? entries[+entry[1]] : child ? children[+child[1]] : undefined;
+              return named ? `${named.name} ${message}.` : readableErrors({ [key]: message })[0];
+            })
+            .join(' '),
+        );
+      },
+    });
+  }
+
+  /** Done (Several entries, Fill for an existing collection): the dialog closes with what was made. */
+  done(): void {
+    this.finish();
+  }
+
+  /** Reads the existing collection (its entries and children) and the flat list again (counts for the confirmation). */
+  private refreshTarget(): void {
+    const target = this.target();
+    if (!target) return;
+    this.collectionsLoaded = true;
+    forkJoin({ list: this.collectionService.list(), detail: this.collectionService.get(target.id) }).subscribe({
+      next: ({ list, detail }) => {
+        this.allCollections.set(list);
+        this.targetDetail.set(detail);
+        this.target.set(detail.collection);
+      },
+      error: () => undefined,
+    });
+  }
+
+  // --- closing ------------------------------------------------------------------------------------------------------
+
+  /**
+   * What the dialog hands its opener, however it is closed (Done, Cancel, ×, Escape, a click beside it): the run's
+   * eligible entries for one ranking overlay, the new collection, the new entries of a collection that was not
+   * created, whether anything was saved. Nothing when nothing happened.
+   */
+  outcome(): AddResult | undefined {
+    const result: AddResult = {};
+    if (this.rankingEntries.length > 0) {
+      result.rankingRun = { entryIds: [...this.rankingEntries], before: this.rankingBefore ?? null };
+    }
+    if (this.createdCollection) {
+      result.collection = { id: this.createdCollection.id, name: this.createdCollection.name };
+    } else if (this.made > 0) {
+      result.strayEntries = this.made;
+    }
+    if (this.changed) result.changed = true;
+    if (this.deletedMessage) result.deleted = this.deletedMessage;
+    return Object.keys(result).length > 0 ? result : undefined;
+  }
+
+  private finish(): void {
+    const result = this.outcome();
+    if (this.dialogRef) {
+      if (result) this.dialogRef.close(result);
+      else this.dialogRef.close();
+    } else if (result?.collection) {
+      void this.router.navigate(['/collections', result.collection.id]);
+    } else {
+      void this.router.navigateByUrl('/');
     }
   }
 

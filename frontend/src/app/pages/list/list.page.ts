@@ -77,7 +77,8 @@ import { Position, QuickAction, nextEpisode, nextSeason, quickActions } from '..
 import { buildFilter, fromFilter, newGroup, splitSearchErrors } from '../../utils/search-query';
 import { readView, writeView } from '../../utils/view-storage';
 import { START_NOTE_STATE } from '../../utils/watch-format';
-import type { AddPage, AddResult } from '../../dialogs/add/add.page';
+import type { AddDialogData, AddPage, AddResult } from '../../dialogs/add/add.page';
+import { strayEntriesMessage } from '../../utils/collection-graph';
 
 /** How long the title input and the advanced conditions wait after the last change before they filter the list. */
 export const TYPING_DELAY_MS = 300;
@@ -547,28 +548,47 @@ export class ListPage implements OnInit {
       void import('../../dialogs/add/add.page').then(({ AddPage }) => {
         this.opening = false;
         if (this.destroyed || !this.state().add || this.addRef) return;
-        const ref = this.dialog.open<AddPage, undefined, AddResult>(AddPage, {
+        const ref = this.dialog.open<AddPage, AddDialogData, AddResult>(AddPage, {
           panelClass: 'add-dialog',
           width: '960px',
           maxWidth: '95vw',
-          autoFocus: 'input[name="title"]',
+          data: { start: 'choice' },
+          autoFocus: '.choice-one',
           restoreFocus: true,
         });
         this.addRef = ref;
-        ref.afterClosed().subscribe((result) => {
+        const wizard = ref.componentInstance;
+        ref.afterClosed().subscribe((closed) => {
           this.addRef = null;
+          // closed any other way (Escape, a click beside it, the URL): what the wizard did is still handed over
+          const result = closed ?? wizard.outcome();
+          // Several entries and collection mode (step 28.10): one ranking overlay runs every new eligible entry's
+          // rounds; the list is loaded again when it closes
+          if (result?.rankingRun) {
+            void this.rankingOverlay.openForNewEntries(result.rankingRun.entryIds, result.rankingRun.before);
+          }
           if (this.destroyed) return;
-          if (result?.note) {
+          if (result?.note && result.entryId) {
             // a series that was created but could not start its watchthrough: the entry's page shows why (decision U7)
             void this.router.navigate(['/entries', result.entryId], { state: { [START_NOTE_STATE]: result.note } });
+          } else if (result?.collection) {
+            // a new collection: its page opens (its heading takes the focus)
+            void this.router.navigate(['/collections', result.collection.id]);
           } else if (result) {
-            // saved: the dialog just closes and the library stays, with the new entry in the list, so several entries
-            // can be added one after another
+            // saved: the dialog just closes and the library stays, with the new entries in the list
             this.go({ add: false }, true);
             this.reload();
-            // created as Watched or started as Watching: the new entry's ranking rounds (step 23.8, spec 14.2); the
-            // list is loaded again when they close
-            if (result.ranking) void this.rankingOverlay.openForNewEntry(result.entryId, result.ranking.before);
+            if (result.strayEntries) {
+              this.snackBar.open(strayEntriesMessage(result.strayEntries), undefined, {
+                duration: MESSAGE_MS,
+                politeness: 'polite',
+              });
+            }
+            // One entry created as Watched or started as Watching: the new entry's ranking rounds (step 23.8, spec
+            // 14.2); the list is loaded again when they close
+            if (result.ranking && result.entryId) {
+              void this.rankingOverlay.openForNewEntry(result.entryId, result.ranking.before);
+            }
           } else if (this.state().add) {
             this.go({ add: false }, true);
           }

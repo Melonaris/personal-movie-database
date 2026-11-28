@@ -254,3 +254,11 @@ export function deleteCollectionMessage(collections: readonly Collection[], coll
       : '';
   return `Delete the collection "${collection.name}"?${stays}${also} This can't be undone.`;
 }
+
+/**
+ * The add wizard closed before Create collection, after new entries were made for it (step 28.10): "2 new entries are
+ * in your library; the collection was not created."
+ */
+export function strayEntriesMessage(count: number): string {
+  return `${count === 1 ? '1 new entry is' : `${count} new entries are`} in your library; the collection was not created.`;
+}

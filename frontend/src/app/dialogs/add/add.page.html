@@ -5,7 +5,10 @@
   </button>
 </div>
 <mat-dialog-content class="add-content">
-@if (step() !== 'manual') {
+@if (modeLine(); as line) {
+  <p class="mode-line" role="note">{{ line }}</p>
+}
+@if (showSteps()) {
   <ol class="steps" aria-label="Steps">
     @for (s of stepLabels; track s.step; let i = $index) {
       <li
@@ -25,11 +28,85 @@
     <mat-progress-bar mode="indeterminate" aria-label="Loading" />
   }
 </div>
+@if (mode() === 'several') {
+  <!-- Several entries: "Added Thor." after each create; the region is always there, so the message is announced. -->
+  <p class="added-status" role="status">{{ step() === 'title' ? addedMessage() : '' }}</p>
+}
 
 @switch (step()) {
+  @case ('choice') {
+    <section class="step-pane choice-step" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">What do you want to add?</h3>
+      <div class="choices">
+        <button type="button" class="choice choice-one" (click)="chooseOne()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">movie</mat-icon>
+          <span class="choice-text">
+            <span class="choice-name">One entry</span>
+            <span class="choice-hint">A movie or series.</span>
+          </span>
+        </button>
+        <button type="button" class="choice choice-several" (click)="chooseSeveral()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">library_add</mat-icon>
+          <span class="choice-text">
+            <span class="choice-name">Several entries</span>
+            <span class="choice-hint">Movies or series one after another.</span>
+          </span>
+        </button>
+        <button type="button" class="choice choice-collection" (click)="chooseCollection()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">collections_bookmark</mat-icon>
+          <span class="choice-text">
+            <span class="choice-name">A collection</span>
+            <span class="choice-hint">Group entries and collections.</span>
+          </span>
+        </button>
+      </div>
+    </section>
+  }
+  @case ('collection') {
+    <section class="step-pane collection-step" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">New collection</h3>
+      <app-collection-form
+        [collections]="allCollections()"
+        [parent]="parent"
+        [draft]="collectionForm()"
+        [errors]="formErrors()"
+        [busy]="busy()"
+        submitLabel="Next"
+        [cancelLabel]="startedAtCollection ? 'Cancel' : 'Back'"
+        (submitted)="collectionNext($event)"
+        (cancelled)="collectionBack()"
+      />
+    </section>
+  }
+  @case ('fill') {
+    <section class="step-pane fill-step" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">{{ fillHeading() }}</h3>
+      <app-collection-fill
+        [name]="collectionName()"
+        [existing]="target() !== null"
+        [results]="fillResults()"
+        [searching]="fillSearching()"
+        [alreadyIn]="fillAlreadyIn()"
+        [collections]="fillCollections()"
+        [exclude]="fillExclude()"
+        [taken]="fillTaken()"
+        [chosen]="chosen()"
+        [busy]="busy()"
+        [error]="fillError()"
+        (searched)="fillSearch($event)"
+        (entriesChosen)="fillChoose($event)"
+        (collectionPicked)="fillPickCollection($event)"
+        (newEntry)="fillNewEntry()"
+        (leftOut)="fillLeaveOut($event)"
+        (created)="fillCreate()"
+        (done)="done()"
+        (back)="fillBack()"
+      />
+    </section>
+  }
   @case ('title') {
     <form class="step-pane title-step" [attr.data-direction]="direction()" (submit)="$event.preventDefault(); next()">
-      <h3 #stepHeading class="step-heading" tabindex="-1">What do you want to add?</h3>
+      <h3 #stepHeading class="step-heading" tabindex="-1">Which movie or series?</h3>
       <app-segmented-control
         class="type-switch"
         label="Type"
@@ -44,16 +121,49 @@
       <div class="duplicates-region" role="status">
         @if (similar(); as matches) {
           @if (matches.length) {
-            <app-similar-entries class="duplicates" [matches]="matches" />
+            <app-similar-entries
+              class="duplicates"
+              [matches]="matches"
+              [actionLabel]="matchAction()"
+              [alreadyIn]="fillAlreadyIn()"
+              [alreadyText]="alreadyText()"
+              [offered]="offeredMatches(matches)"
+              (added)="addExisting($event)"
+            />
           }
         }
       </div>
       <div class="actions">
+        @if (mode() === 'collection') {
+          <button mat-button type="button" class="back-to-fill" (click)="backToFill()">Back to {{ collectionName() }}</button>
+        } @else if (!(mode() === 'several' && added().length > 0)) {
+          <button mat-button type="button" class="back-to-choice" (click)="backToChoice()">Back</button>
+        }
+        <span class="spacer"></span>
         <button mat-button type="button" class="skip" (click)="skipTmdb()">Add by hand</button>
         <button mat-flat-button type="submit" class="next" [disabled]="!title().trim() || loading()">
           {{ similar()?.length ? 'This is a new entry' : 'Next' }}
         </button>
       </div>
+      @if (mode() === 'several' && added().length > 0) {
+        <section class="added" aria-labelledby="added-heading">
+          <h4 id="added-heading" class="added-heading">Added so far <span class="added-count">{{ added().length }}</span></h4>
+          <ul class="added-list">
+            @for (a of added(); track a.id) {
+              <li class="added-item" [attr.data-id]="a.id">
+                <span class="added-title">{{ a.title }}</span>
+                <span class="added-meta">{{ a.detail }}</span>
+                @if (a.note) {
+                  <span class="start-note" role="alert">{{ a.note }}</span>
+                }
+              </li>
+            }
+          </ul>
+          <div class="actions">
+            <button mat-flat-button type="button" class="done" (click)="done()">Done</button>
+          </div>
+        </section>
+      }
     </form>
   }
   @case ('search') {
@@ -109,7 +219,7 @@
         [filmmakerSuggestions]="filmmakerSuggestions()"
         (labelSearch)="searchLabels($event)"
         (created)="create($event.request, $event.start)"
-        (cancelled)="back()"
+        (cancelled)="cancelManual()"
         (trailerPreview)="playTrailer($event)"
       />
     </section>
@@ -133,7 +243,12 @@
               class="same-tmdb-id"
               [matches]="sameTmdbId()"
               [strong]="true"
+              [actionLabel]="matchAction()"
+              [alreadyIn]="fillAlreadyIn()"
+              [alreadyText]="alreadyText()"
+              [offered]="offeredMatches(sameTmdbId())"
               (proceed)="dismissWarning()"
+              (added)="addExisting($event)"
             />
           </div>
         }

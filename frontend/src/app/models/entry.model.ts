@@ -114,6 +114,11 @@ export interface EntryRequest {
    * transaction, as one watch event (movie) or one finished watchthrough ending that day (series). Never a field.
    */
   lastWatchedOn?: string;
+  /**
+   * Create only (step 28): the collections the new entry goes into, in the create's transaction (at most 20; a 400
+   * `collectionIds[n]` names one it can't go into). Never a field.
+   */
+  collectionIds?: string[];
   unknownFields?: string[];
 }
 

@@ -44,6 +44,10 @@ describe('AddPage', () => {
     fixture.detectChanges();
     http.expectOne('/api/fields').flush(fields);
     await fixture.whenStable();
+    // step 28.10: the wizard starts at the choice; these specs are about One entry
+    fixture.componentInstance.chooseOne();
+    fixture.detectChanges();
+    await fixture.whenStable();
   }
 
   const el = () => fixture.nativeElement as HTMLElement;
@@ -848,7 +852,9 @@ describe('AddPage', () => {
 
     it('every step change moves the focus to the new step\'s heading, opening does not', async () => {
       await render();
-      expect(document.activeElement).not.toBe(heading());
+      // step 28.10: leaving the choice for One entry is a step change, so the Title heading has the focus
+      expect(heading().textContent).toBe('Which movie or series?');
+      expect(document.activeElement).toBe(heading());
       await toResults();
       expect(heading().textContent).toBe('Pick it on TMDB');
       expect(document.activeElement).toBe(heading());
