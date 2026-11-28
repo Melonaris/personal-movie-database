@@ -171,10 +171,10 @@ describe('CollectionsPage', () => {
     expect(el().querySelector('.error[role=alert]')).not.toBeNull();
   });
 
-  it('the card menu offers Edit, Add to collection, New sub-collection and Delete, and no Hide or Show', async () => {
+  it('the card menu offers Edit, New sub-collection and Delete; no Add to collection (step 28.16), no Hide or Show', async () => {
     await render([marvel]);
     await openMenu();
-    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Add to collection…', 'New sub-collection…', 'Delete…']);
+    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'New sub-collection…', 'Delete…']);
   });
 
   it('Delete asks first (what stays, that it cannot be undone), deletes, loads the list again and says so', async () => {
@@ -237,67 +237,6 @@ describe('CollectionsPage', () => {
     expect(dialog()!.textContent).toContain('is too long');
   });
 
-  it('Add to collection puts this one into the picked collection, with Undo, and loads the list again', async () => {
-    await render([comfort, marvel]);
-    await openMenu(1);
-    menuItem('Add to collection…').click();
-    await harness.fixture.whenStable();
-    const field = dialog()!.querySelector('input') as HTMLInputElement;
-    field.value = 'comf';
-    field.dispatchEvent(new Event('input'));
-    await harness.fixture.whenStable();
-    (dialog()!.querySelector('[role=option]') as HTMLElement).click();
-    await harness.fixture.whenStable();
-    const put = http.expectOne(`${LIST}/c/children/m`);
-    expect(put.request.method).toBe('PUT');
-    put.flush(null, { status: 204, statusText: 'No Content' });
-    await harness.fixture.whenStable();
-    http.expectOne(LIST).flush([comfort, { ...marvel, parentIds: ['c'], topLevel: false }]);
-    await harness.fixture.whenStable();
-    expect(snack()).toBe('Added "Marvel" to Comfort watches.');
-    expect(cards()[1].querySelector('.parents')?.textContent?.trim()).toBe('in Comfort watches');
-    (document.querySelector('.mat-mdc-snack-bar-action') as HTMLButtonElement).click();
-    const undo = http.expectOne(`${LIST}/c/children/m`);
-    expect(undo.request.method).toBe('DELETE');
-    undo.flush(null, { status: 204, statusText: 'No Content' });
-    await harness.fixture.whenStable();
-    http.expectOne(LIST).flush([comfort, marvel]);
-  });
-
-  it('Add to collection does not offer the collection itself, its sub-collections or its parents', async () => {
-    await render([marvel, phase1, comfort]);
-    await openMenu(2); // Phase 1: in Marvel
-    menuItem('Add to collection…').click();
-    await harness.fixture.whenStable();
-    const field = dialog()!.querySelector('input') as HTMLInputElement;
-    field.value = 'a';
-    field.dispatchEvent(new Event('input'));
-    await harness.fixture.whenStable();
-    const offered = [...dialog()!.querySelectorAll('[role=option]')].map((o) => o.getAttribute('aria-label') ?? o.textContent);
-    expect(offered.join('|')).toContain('Comfort watches');
-    expect(offered.join('|')).not.toContain('Phase 1');
-    expect(offered.join('|')).not.toMatch(/Marvel(?! )/);
-  });
-
-  it('Add to collection can start a new collection with this one as its first member', async () => {
-    await render([marvel]);
-    await openMenu();
-    menuItem('Add to collection…').click();
-    await harness.fixture.whenStable();
-    const field = dialog()!.querySelector('input') as HTMLInputElement;
-    field.value = 'Weekend';
-    field.dispatchEvent(new Event('input'));
-    await harness.fixture.whenStable();
-    (dialog()!.querySelector('[role=option]') as HTMLElement).click();
-    await harness.fixture.whenStable();
-    const post = http.expectOne(LIST);
-    expect(post.request.method).toBe('POST');
-    expect(post.request.body).toMatchObject({ name: 'Weekend', childIds: ['m'] });
-    post.flush(col('w', 'Weekend', 4));
-    await harness.fixture.whenStable();
-    http.expectOne(LIST).flush([marvel, col('w', 'Weekend', 4)]);
-  });
-
   it.runIf(!FULL_BUILD)('the normal build has no Only hidden option and no hidden marks', async () => {
     await render([col('h', 'Secret', 2, [], { hidden: true }), marvel]);
     expect(el().querySelector('.hidden-only')).toBeNull();
@@ -327,7 +266,7 @@ describe('CollectionsPage', () => {
   it.runIf(FULL_BUILD)('the full build has no Hide or Show item in the card menu', async () => {
     await render([col('h', 'Secret', 2, [], { hidden: true })]);
     await openMenu();
-    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Add to collection…', 'New sub-collection…', 'Delete…']);
+    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'New sub-collection…', 'Delete…']);
   });
 
   describe('the add wizard (step 28.10)', () => {
@@ -367,9 +306,7 @@ describe('CollectionsPage', () => {
       await openMenu(1); // Marvel (by name: Comfort watches, Marvel)
       menuItem('New sub-collection…').click();
       await opened([marvel, comfort]);
-      expect([...addEl()!.querySelectorAll('.collection-step .chip-name')].map((c) => c.textContent?.trim())).toEqual([
-        'Marvel',
-      ]);
+      expect(addEl()!.querySelector('.collection-step .in-parent')?.textContent?.trim()).toBe('Marvel');
       page().addDialog!.close();
       await closed();
       http.expectNone(LIST);

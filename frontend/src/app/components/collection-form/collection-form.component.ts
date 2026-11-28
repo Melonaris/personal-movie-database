@@ -10,14 +10,12 @@ import {
   input,
   linkedSignal,
   output,
-  signal,
   untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Collection } from '../../models/collection.model';
-import { createProperties, fittingCollections } from '../../utils/collection-flag';
-import { byName, collectionById, descendantIds } from '../../utils/collection-graph';
+import { createProperties } from '../../utils/collection-flag';
 import {
   CollectionFormValue,
   DESCRIPTION_MAX,
@@ -27,16 +25,15 @@ import {
 } from '../../utils/collection-form';
 import { focusFirstError } from '../../utils/first-error-focus';
 import { CollectionFormOptionsComponent } from '../collection-form-options/collection-form-options.component';
-import { CollectionPickerComponent } from '../collection-picker/collection-picker.component';
 
 let nextId = 0;
 
 /**
  * The collection form (docs/plan.md → Feature 20 "Edit"), shared by the edit dialog and the add wizard's New collection
  * step: **Name** (required, with a soft, never blocking note "A collection with this name is already in Marvel." from
- * the chosen parents' children), **Description** (4 lines), **In** (chips of the chosen parents with ×, then a picker
- * "Add a parent"; none = "Top level"; the collection itself and its descendants are not offered, and the picker only
- * offers collections that fit, `utils/collection-flag`). Creating (no `collection`) also draws the create options
+ * the parent's children), **Description** (4 lines). No parent field (step 28.16, the user: a collection gets a parent
+ * only from inside the parent): a new sub-collection shows "In Marvel" (`parent`) and is created there; an edit keeps
+ * the collection's parents as they are. Creating (no `collection`) also draws the create options
  * (`collection-form-options`: the full build's Hidden switch, preset and locked by `parent`); an edit has none, a
  * collection's flag is chosen at creation only. Submit checks the name in the browser, then emits the values; the
  * opener's server errors come back as `errors` (field key → message) and show under their rows, the focus going to
@@ -44,7 +41,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-collection-form',
-  imports: [MatButtonModule, MatIconModule, CollectionPickerComponent, CollectionFormOptionsComponent],
+  imports: [MatButtonModule, MatIconModule, CollectionFormOptionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection-form.component.html',
   styleUrl: './collection-form.component.scss',
@@ -52,7 +49,7 @@ let nextId = 0;
 export class CollectionFormComponent {
   /** The collection being edited; null creates one. */
   readonly collection = input<Collection | null>(null);
-  /** Every collection the session sees (the parents to choose from). */
+  /** Every collection the session sees (for the same-name note). */
   readonly collections = input<Collection[]>([]);
   /** A new sub-collection: the parent it is created in (chosen at the start, its flag preset and locked). */
   readonly parent = input<Collection | null>(null);
@@ -88,7 +85,8 @@ export class CollectionFormComponent {
     const { collection, draft } = this.start();
     return draft?.description ?? collection?.description ?? '';
   });
-  protected readonly parentIds = linkedSignal<string[]>(() => {
+  /** The parents: an edit's own (never changed here), a new sub-collection's parent, or none (top level). */
+  private readonly parentIds = linkedSignal<string[]>(() => {
     const { collection, draft, parent } = this.start();
     return [...(draft?.parentIds ?? collection?.parentIds ?? (parent ? [parent.id] : []))];
   });
@@ -98,39 +96,18 @@ export class CollectionFormComponent {
     if (collection) return {};
     return draft?.extras ?? createProperties({ kind: 'collection', item: parent });
   });
-  /** The picker's text. */
-  protected readonly pickerText = signal('');
   /** The name problem found by the last submit, until the name changes. */
   private readonly localNameError = linkedSignal<string, string | null>({ source: this.name, computation: () => null });
 
-  /** What the parents have to fit: the collection being edited, or the options of the new one. */
-  private readonly fitting = computed(() =>
-    fittingCollections(this.collections(), { kind: 'collection', item: this.collection() ?? this.extras() }),
-  );
-  protected readonly offered = computed(() => this.fitting());
-  protected readonly excluded = computed(() => {
-    const own = this.collection();
-    return own ? [own.id, ...descendantIds(this.collections(), own.id)] : [];
-  });
-  protected readonly chosen = computed(() =>
-    this.parentIds()
-      .map((id) => collectionById(this.collections(), id))
-      .filter((c): c is Collection => c !== undefined),
-  );
-  protected readonly sortedChosen = computed(() => byName(this.chosen()));
   protected readonly sameName = computed(() =>
     sameNameNote(this.collections(), this.name(), this.parentIds(), this.collection()?.id ?? null),
   );
 
   protected readonly nameError = computed(() => this.localNameError() ?? this.errors()['name'] ?? null);
   protected readonly descriptionError = computed(() => this.errors()['description'] ?? null);
-  protected readonly parentsError = computed(() => {
-    const key = Object.keys(this.errors()).find((k) => k === 'parentIds' || k.startsWith('parentIds['));
-    return key ? this.errors()[key] : null;
-  });
-  /** An error for something the form has no row for (`members`, `request`, ...). */
+  /** An error for something the form has no row for (`members`, `parentIds`, `request`, ...). */
   protected readonly generalError = computed(() => {
-    const shown = (k: string) => k === 'name' || k === 'description' || k === 'parentIds' || k.startsWith('parentIds[');
+    const shown = (k: string) => k === 'name' || k === 'description';
     const key = Object.keys(this.errors()).find((k) => !shown(k));
     return key ? this.errors()[key] : null;
   });
@@ -167,19 +144,10 @@ export class CollectionFormComponent {
     };
   }
 
-  protected addParent(parent: Collection): void {
-    if (!this.parentIds().includes(parent.id)) this.parentIds.update((ids) => [...ids, parent.id]);
-  }
-
-  protected removeParent(id: string): void {
-    this.parentIds.update((ids) => ids.filter((i) => i !== id));
-  }
-
-  /** The create options changed: parents that no longer fit the flag are dropped. */
+  /** The create options changed (a new sub-collection's flag is locked to its parent's, so no parent can misfit). */
   protected optionsChanged(extras: Record<string, unknown>): void {
     this.extras.set(extras);
-    const fits = new Set(this.fitting().map((c) => c.id));
-    this.parentIds.update((ids) => ids.filter((id) => fits.has(id)));
+    this.edited.emit(this.value());
   }
 
   protected submit(): void {

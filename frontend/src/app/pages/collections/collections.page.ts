@@ -25,18 +25,13 @@ import {
   CollectionListOptionsComponent,
   LIST_OPTIONS_OFFERED,
 } from '../../components/collection-list-options/collection-list-options.component';
-import {
-  CollectionPickDialogComponent,
-  CollectionPickResult,
-  collectionPickDialogConfig,
-} from '../../components/collection-pick-dialog/collection-pick-dialog.component';
 import { SortSelectComponent, SortSelectOption } from '../../components/sort-select/sort-select.component';
 import { Collection, CollectionUpdateRequest } from '../../models/collection.model';
 import type { AddDialogData, AddPage, AddResult } from '../../dialogs/add/add.page';
 import { CollectionService } from '../../services/collection.service';
 import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
-import { deleteCollectionMessage, descendantIds, parentsLine, strayEntriesMessage } from '../../utils/collection-graph';
+import { deleteCollectionMessage, parentsLine, strayEntriesMessage } from '../../utils/collection-graph';
 import { filterListOptions, listOptionParams } from '../../utils/collection-list-options';
 import {
   CollectionsShow,
@@ -303,56 +298,6 @@ export class CollectionsPage {
     });
     ref.afterClosed().subscribe(() => {
       if (!saved && origin) this.focus(origin);
-    });
-  }
-
-  /** Add to collection…: a parent for this one (itself, its descendants and its parents are not offered). */
-  protected addToCollection(): void {
-    const item = this.menuItem();
-    if (!item) return;
-    this.menuActed = true;
-    const origin = this.menuOrigin;
-    const exclude = [item.id, ...descendantIds(this.items(), item.id), ...item.parentIds];
-    const ref = this.dialog.open<CollectionPickDialogComponent, unknown, CollectionPickResult>(
-      CollectionPickDialogComponent,
-      collectionPickDialogConfig({
-        name: item.name,
-        subject: { kind: 'collection', item },
-        collections: this.items(),
-        exclude,
-      }),
-    );
-    ref.afterClosed().subscribe((result) => {
-      if (!result) {
-        if (origin) this.focus(origin);
-        return;
-      }
-      if (result.kind === 'existing') this.addToExisting(item, result.collection, origin);
-      else this.addToNew(item, result, origin);
-    });
-  }
-
-  private addToExisting(item: Collection, parent: Collection, origin: FocusTarget | null): void {
-    this.collections.addChild(parent.id, item.id).subscribe({
-      next: () => {
-        this.undoable(`Added "${item.name}" to ${parent.name}.`, () => this.collections.removeChild(parent.id, item.id), origin);
-        this.reload(origin);
-      },
-      error: (err: unknown) => this.fail(err, 'The collection could not be added.', origin),
-    });
-  }
-
-  private addToNew(
-    item: Collection,
-    result: { name: string; properties: Record<string, unknown> },
-    origin: FocusTarget | null,
-  ): void {
-    this.collections.create({ ...result.properties, name: result.name, childIds: [item.id] }).subscribe({
-      next: (created) => {
-        this.undoable(`Added "${item.name}" to the new collection "${created.name}".`, () => this.collections.remove(created.id), origin);
-        this.reload(origin);
-      },
-      error: (err: unknown) => this.fail(err, 'The collection could not be created.', origin),
     });
   }
 

@@ -43,36 +43,13 @@
     }
   </div>
 
-  <div class="row tall" data-row="parents">
-    <span class="row-label" [id]="id + '-in'">In</span>
-    <div class="row-value">
-      @if (sortedChosen().length > 0) {
-        <ul class="chips" aria-label="In collections">
-          @for (p of sortedChosen(); track p.id) {
-            <li class="chip" [attr.data-id]="p.id">
-              <span class="chip-name">{{ p.name }}</span>
-              <button type="button" class="chip-remove" [attr.aria-label]="'Remove from ' + p.name" (click)="removeParent(p.id)">
-                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
-              </button>
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="top-level">Top level</p>
-      }
-      <app-collection-picker
-        label="Add a parent"
-        [collections]="offered()"
-        [exclude]="excluded()"
-        [taken]="parentIds()"
-        [(value)]="pickerText"
-        (picked)="addParent($event)"
-      />
+  <!-- step 28.16: no parent field; a new sub-collection names the collection it is created in -->
+  @if (parent(); as p) {
+    <div class="row" data-row="parents">
+      <span class="row-label">In</span>
+      <p class="row-value in-parent">{{ p.name }}</p>
     </div>
-    @if (parentsError(); as message) {
-      <div class="form-error" role="alert" data-error-for="parentIds">{{ message }}</div>
-    }
-  </div>
+  }
 
   @if (creating()) {
     <app-collection-form-options [preset]="parent()" [locked]="parent() !== null" (changed)="optionsChanged($event)" />

@@ -1419,7 +1419,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
     it('New sub-collection… presets the parent; Create collection sends it', async () => {
       await open({ start: 'collection', parent: MARVEL }, NORMAL_FIELDS, [MARVEL, LOKI]);
       await stable();
-      expect([...el().querySelectorAll('.collection-step .chip-name')].map((c) => c.textContent?.trim())).toEqual(['Marvel']);
+      expect(el().querySelector('.collection-step .in-parent')?.textContent?.trim()).toBe('Marvel');
       await nameAndNext('Phase 1');
       expect(fill().exclude()).toEqual(['c0']);
       page().fillPickCollection(LOKI);

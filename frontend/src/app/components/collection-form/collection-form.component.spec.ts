@@ -9,12 +9,11 @@ function col(id: string, name: string, parentIds: string[] = [], extra: object =
   return { id, name, parentIds, topLevel: parentIds.length === 0, memberCount: 2, childCount: 0, entryCount: 2, ...extra };
 }
 
-const sagas = col('sagas', 'Sagas');
 const marvel = col('marvel', 'Marvel', ['sagas'], { description: 'Heroes' });
 const phase1 = col('p1', 'Phase 1', ['marvel']);
 const comfort = col('comfort', 'Comfort');
 const lateNight = col('late', 'Late night', [], { hidden: true });
-const all = [sagas, marvel, phase1, comfort, lateNight];
+const all = [col('sagas', 'Sagas'), marvel, phase1, comfort, lateNight];
 
 @Component({
   imports: [CollectionFormComponent],
@@ -46,8 +45,6 @@ describe('CollectionFormComponent', () => {
   let host: Host;
   const el = () => fixture.nativeElement as HTMLElement;
   const nameInput = () => el().querySelector('input[name=name]') as HTMLInputElement;
-  const chipNames = () => [...el().querySelectorAll('.chip-name')].map((e) => e.textContent?.trim());
-  const picker = () => el().querySelector('app-collection-picker input') as HTMLInputElement;
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(Host);
@@ -66,15 +63,9 @@ describe('CollectionFormComponent', () => {
     await fixture.whenStable();
   }
 
-  async function pickParent(text: string): Promise<void> {
-    picker().dispatchEvent(new Event('focus'));
-    await type(picker(), text);
-    (el().querySelector('[role=option]') as HTMLElement).click();
-    await fixture.whenStable();
-  }
-
-  it('creates: top level to start with, the submit label and cancel come from the opener', async () => {
-    expect(el().querySelector('.top-level')?.textContent).toBe('Top level');
+  it('creates without a parent field (step 28.16); the submit label and cancel come from the opener', async () => {
+    expect(el().querySelector('[data-row=parents]')).toBeNull();
+    expect(el().querySelector('app-collection-picker')).toBeNull();
     expect(el().querySelector('button.submit')?.textContent?.trim()).toBe('Next');
     (el().querySelector('button.cancel') as HTMLButtonElement).click();
     expect(host.cancels).toBe(1);
@@ -92,41 +83,29 @@ describe('CollectionFormComponent', () => {
     expect(el().querySelector('[data-error-for=name]')).toBeNull();
   });
 
-  it('hands over the trimmed values and the chosen parents', async () => {
+  it('hands over the trimmed values, at the top level, and tells every change', async () => {
+    const edited: CollectionFormValue[] = [];
+    fixture.debugElement.children[0].componentInstance.edited.subscribe((v: CollectionFormValue) => edited.push(v));
     await type(nameInput(), '  Comfort watches ');
     await type(el().querySelector('textarea') as HTMLTextAreaElement, ' Cosy ');
-    await pickParent('sagas');
-    expect(chipNames()).toEqual(['Sagas']);
+    expect(edited.at(-1)).toEqual({ name: 'Comfort watches', description: 'Cosy', parentIds: [], extras: {} });
     await submit();
-    expect(host.values).toEqual([{ name: 'Comfort watches', description: 'Cosy', parentIds: ['sagas'], extras: {} }]);
+    expect(host.values).toEqual([{ name: 'Comfort watches', description: 'Cosy', parentIds: [], extras: {} }]);
   });
 
-  it('removes a chosen parent with its × and falls back to Top level', async () => {
-    await pickParent('sagas');
-    (el().querySelector('.chip-remove') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    expect(el().querySelector('.chip-remove')).toBeNull();
-    expect(el().querySelector('.top-level')).not.toBeNull();
-  });
-
-  it('an edit starts from the collection and never offers the collection itself or its descendants as a parent', async () => {
+  it('an edit starts from the collection, shows no parents and keeps them as they are', async () => {
     host.collection.set(marvel);
     await fixture.whenStable();
     expect(nameInput().value).toBe('Marvel');
     expect((el().querySelector('textarea') as HTMLTextAreaElement).value).toBe('Heroes');
-    expect(chipNames()).toEqual(['Sagas']);
-    expect(el().querySelector('.chip-remove')?.getAttribute('aria-label')).toBe('Remove from Sagas');
-    picker().dispatchEvent(new Event('focus'));
-    await fixture.whenStable();
-    const offered = [...el().querySelectorAll('[role=option] .name')].map((e) => e.getAttribute('data-name'));
-    expect(offered).not.toContain('Marvel');
-    expect(offered).not.toContain('Phase 1');
-    expect(offered).not.toContain('Sagas');
-    expect(offered).toContain('Comfort');
+    expect(el().querySelector('[data-row=parents]')).toBeNull();
+    await submit();
+    expect(host.values[0].parentIds).toEqual(['sagas']);
   });
 
-  it('notes a same-named sub-collection of a chosen parent without blocking the submit', async () => {
-    await pickParent('marvel');
+  it('notes a same-named sub-collection of the parent without blocking the submit', async () => {
+    host.parent.set(marvel);
+    await fixture.whenStable();
     await type(nameInput(), 'phase 1');
     expect(el().querySelector('.note')?.textContent?.trim()).toBe('A collection with this name is already in Marvel.');
     await submit();
@@ -137,15 +116,9 @@ describe('CollectionFormComponent', () => {
     host.errors.set({ name: 'is too long', parentIds: 'is not a collection', members: 'add at least one entry or collection' });
     await fixture.whenStable();
     expect(el().querySelector('[data-error-for=name]')?.textContent?.trim()).toBe('is too long');
-    expect(el().querySelector('[data-error-for=parentIds]')?.textContent?.trim()).toBe('is not a collection');
-    expect(el().querySelector('.form-error.general')?.textContent?.trim()).toBe('add at least one entry or collection');
+    // no parent row: a parent's error is a general one, like the members'
+    expect(el().querySelector('.form-error.general')?.textContent?.trim()).toBe('is not a collection');
     expect(document.activeElement).toBe(nameInput());
-  });
-
-  it('shows a parentIds[n] error on the In row', async () => {
-    host.errors.set({ 'parentIds[0]': 'is not a collection' });
-    await fixture.whenStable();
-    expect(el().querySelector('[data-row=parents] [data-error-for]')?.textContent?.trim()).toBe('is not a collection');
   });
 
   it('waits while busy', async () => {
@@ -158,13 +131,14 @@ describe('CollectionFormComponent', () => {
     host.draft.set({ name: 'Draft', description: 'D', parentIds: ['sagas'], extras: {} });
     await fixture.whenStable();
     expect(nameInput().value).toBe('Draft');
-    expect(chipNames()).toEqual(['Sagas']);
+    await submit();
+    expect(host.values[0].parentIds).toEqual(['sagas']);
   });
 
-  it('a new sub-collection starts inside its parent', async () => {
+  it('a new sub-collection starts inside its parent, named on an In line', async () => {
     host.parent.set(marvel);
     await fixture.whenStable();
-    expect(chipNames()).toEqual(['Marvel']);
+    expect(el().querySelector('[data-row=parents] .in-parent')?.textContent?.trim()).toBe('Marvel');
     await type(nameInput(), 'Phase 3');
     await submit();
     expect(host.values[0].parentIds).toEqual(['marvel']);
@@ -177,18 +151,11 @@ describe('CollectionFormComponent', () => {
     expect(host.values[0].extras).toEqual({});
   });
 
-  it.runIf(FULL_BUILD)('the full build: a create has the Hidden switch, which sends the flag and drops parents that no longer fit', async () => {
+  it.runIf(FULL_BUILD)('the full build: a create has the Hidden switch, which sends the flag', async () => {
     const toggle = () => el().querySelector('app-collection-form-options [role=switch]') as HTMLButtonElement;
     expect(toggle().getAttribute('aria-checked')).toBe('false');
-    await pickParent('comfort');
-    expect(chipNames()).toEqual(['Comfort']);
     toggle().click();
     await fixture.whenStable();
-    // a hidden collection may only be inside hidden ones
-    expect(chipNames()).toEqual([]);
-    picker().dispatchEvent(new Event('focus'));
-    await fixture.whenStable();
-    expect([...el().querySelectorAll('[role=option] .name')].map((e) => e.getAttribute('data-name'))).toEqual(['Late night']);
     await type(nameInput(), 'Secret');
     await submit();
     expect(host.values[0].extras).toEqual({ hidden: true });
