@@ -313,6 +313,7 @@
 {"id":"c08","name":"Rainy Days","hidden":false,"entries":["e006","e037","e139","e153"]},
 {"id":"c09","name":"Carnival Nights","description":"Its only film is in the trash: restore it and the collection is back.","hidden":false,"entries":["e090"]},
 {"id":"c10","name":"Private Shelf","description":"Kept off the normal shelves.","hidden":true,"entries":["e001","e002","e013","e057"]},
-{"id":"c11","name":"After Midnight","hidden":true,"parents":["c10"],"entries":["e012","e159"]}
+{"id":"c11","name":"After Midnight","hidden":true,"parents":["c10"],"entries":["e012","e159"]},
+{"id":"c12","name":"Big Screen Backlog","description":"Every film here asked for a cinema seat: more than a page of them, so the list turns pages.","hidden":false,"entries":["e074","e075","e077","e079","e080","e081","e083","e084","e085","e086","e088","e092","e093","e095","e101","e103","e104","e106","e107","e108","e109","e110","e113","e115","e116","e117","e118","e120","e122","e127"]}
 ]
 }

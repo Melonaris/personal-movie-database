@@ -94,13 +94,13 @@ class DemoSeedTest {
 	static final int ROUNDS_WITH_HIDDEN = 24;
 
 	/** Step 28 (file version 9): the seed's collections / the hidden ones / their sub-collection links and members. */
-	static final int COLLECTIONS = 11;
+	static final int COLLECTIONS = 12;
 
 	static final int COLLECTIONS_HIDDEN = 2;
 
 	static final int COLLECTION_LINKS = 7;
 
-	static final int COLLECTION_MEMBERS = 26;
+	static final int COLLECTION_MEMBERS = 56;
 
 	/** The collections whose only entry is in the trash: neither mode lists or exports them. */
 	static final int COLLECTIONS_TRASHED_ONLY = 1;

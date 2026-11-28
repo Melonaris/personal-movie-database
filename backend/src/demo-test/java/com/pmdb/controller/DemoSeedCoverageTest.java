@@ -647,6 +647,12 @@ class DemoSeedCoverageTest {
 		assertThat(inNormal.values().stream()
 			.anyMatch(c -> c.get("childCount").asInt() >= 2 && c.get("entryCount").asInt() == 0))
 			.as("a collection holding only sub-collections").isTrue();
+		// step 28.15 (review note 18): a normal collection of more than one page (25), so its page shows the paginator
+		var big = inNormal.entrySet().stream().filter(c -> c.getValue().get("entryCount").asInt() > 25).findFirst();
+		assertThat(big).as("a collection with more than 25 visible entries").isPresent();
+		JsonNode firstPage = EntryApi.ok(api.get(normal, "/api/collections/" + big.get().getKey() + "/entries"));
+		assertThat(firstPage.get("items").size()).isEqualTo(25);
+		assertThat(firstPage.get("total").asInt()).isGreaterThan(25);
 
 		// hidden: a top-level collection with a normal and a hidden entry, a sub-collection under a hidden parent
 		String member = "exists (select 1 from collection_entry m join entry e on e.id = m.entry_id"
