@@ -58,3 +58,8 @@
 .empty {
   color: var(--pmdb-text-muted);
 }
+
+// The location trail above the head (breadcrumbs): a line of its own.
+.crumbs {
+  margin-bottom: 12px;
+}

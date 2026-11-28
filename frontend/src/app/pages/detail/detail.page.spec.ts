@@ -107,6 +107,14 @@ describe('DetailPage', () => {
     expect(el().querySelector('[data-label=crime]')).not.toBeNull();
   });
 
+  it('the breadcrumb: Library (a link to the library), then the entry title as the current page', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    const items = Array.from(el().querySelectorAll('app-breadcrumb li'));
+    expect(items.map((li) => li.textContent?.replace('/', '').trim())).toEqual(['Library', 'Heat']);
+    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/');
+    expect(el().querySelector('[aria-current=page]')?.textContent).toBe('Heat');
+  });
+
   it('step 16: a Trailer button only with a trailer; it plays in the overlay, not as a field row', async () => {
     await render([...NORMAL_FIELDS, TRAILER], {
       ...normalEntry('e1', 'Heat'),

@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
+import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LibraryItemComponent } from '../../components/library-item/library-item.component';
 import { PersonOptionsComponent } from '../../components/person-options/person-options.component';
@@ -38,6 +39,7 @@ const TYPE_OPTIONS: SortSelectOption<PersonTypeFilter>[] = [
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    BreadcrumbComponent,
     ItemBadgeComponent,
     LibraryItemComponent,
     PersonOptionsComponent,

@@ -22,6 +22,7 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
+import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { DISCARD_CHANGES, askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
 import {
@@ -113,6 +114,7 @@ const ALL_TAGS_LIMIT = 500;
     MatIconModule,
     MatMenuModule,
     RouterLink,
+    BreadcrumbComponent,
     CastAddComponent,
     CastListComponent,
     CollectionCardComponent,
