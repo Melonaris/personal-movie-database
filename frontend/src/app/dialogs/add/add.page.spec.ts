@@ -1,21 +1,23 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
+import { CollectionFillComponent } from '../../components/collection-fill/collection-fill.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
 import { TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { TrailerService } from '../../services/trailer.service';
+import { Collection } from '../../models/collection.model';
 import { FieldDef } from '../../models/field.model';
-import { TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
+import { SimilarEntry, TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
-import { FULL_FIELDS, HIDDEN_FIELD, NORMAL_FIELDS, normalEntry } from '../../testing/test-entries';
+import { FULL_FIELDS, HIDDEN_FIELD, NORMAL_FIELDS, fullEntry, normalEntry, page as entryPage } from '../../testing/test-entries';
 import { TRAILER } from '../../testing/test-fields';
 import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, HEAT_RESULT, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { localDate } from '../../utils/dates';
 import { UNKNOWN, known } from '../../utils/field-values';
 import { START_NOTE_STATE } from '../../utils/watch-format';
-import { AddPage } from './add.page';
+import { AddDialogData, AddPage } from './add.page';
 
 describe('AddPage', () => {
   let fixture: ComponentFixture<AddPage>;
@@ -1043,6 +1045,668 @@ describe('AddPage', () => {
         expect(el().querySelector('.tmdb-error')).toBeNull();
         expect(button('[data-tmdb-id="949"]').getAttribute('aria-pressed')).toBe('false');
       });
+    });
+  });
+});
+
+describe('AddPage as a wizard (step 28.10)', () => {
+  let fixture: ComponentFixture<AddPage>;
+  let http: HttpTestingController;
+  let data: AddDialogData = {};
+  const ref = { close: vi.fn() };
+
+  beforeEach(() => {
+    data = {};
+    ref.close.mockClear();
+    TestBed.configureTestingModule({
+      imports: [AddPage],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MatDialogRef, useValue: ref },
+        { provide: MAT_DIALOG_DATA, useFactory: () => data },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    http.verify();
+  });
+
+  const BUILD_UP = { needsRounds: true, canRank: true, unranked: 2 };
+
+  function col(id: string, name: string, memberCount = 2, parentIds: string[] = [], extra: Record<string, unknown> = {}): Collection {
+    return { id, name, parentIds, topLevel: parentIds.length === 0, memberCount, childCount: 0, entryCount: memberCount, ...extra };
+  }
+  const MARVEL = col('c0', 'Marvel', 3);
+  const PHASE = col('c1', 'Phase 1', 3, ['c0']);
+  const LOKI = col('c2', 'Loki series', 2);
+
+  function match(id: string, title: string): SimilarEntry {
+    return { id, type: 'MOVIE', title, year: 2011, watching: false, sameTmdbId: false };
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const page = () => fixture.componentInstance;
+  const stable = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const button = (selector: string) => el().querySelector(selector) as HTMLButtonElement;
+  const heading = () => el().querySelector('.step-pane .step-heading')?.textContent?.trim();
+  const fill = () =>
+    fixture.debugElement.query((d) => d.componentInstance instanceof CollectionFillComponent)
+      .componentInstance as CollectionFillComponent;
+  const chosenNames = () => [...el().querySelectorAll('.chosen-item .chosen-name')].map((n) => n.textContent?.trim());
+  const leaveOut = (id: string) => button(`.chosen-item[data-id="${id}"] .leave-out`);
+
+  async function open(start: AddDialogData = {}, fields: FieldDef[] = NORMAL_FIELDS) {
+    data = start;
+    fixture = TestBed.createComponent(AddPage);
+    fixture.detectChanges();
+    http.expectOne('/api/fields').flush(fields);
+    await stable();
+  }
+
+  /** The New collection step: types the name and submits the form. */
+  async function nameAndNext(name: string) {
+    const input = el().querySelector('.collection-step input[name="name"]') as HTMLInputElement;
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    await stable();
+    button('.collection-step button.submit').click();
+    await stable();
+  }
+
+  /** A choice of "A collection", its list loaded, then the name and Next: Fill for a new collection. */
+  async function toNewFill(name = 'Phase 1', list: Collection[] = [MARVEL, LOKI]) {
+    await open();
+    button('.choice-collection').click();
+    http.expectOne('/api/collections').flush(list);
+    await stable();
+    await nameAndNext(name);
+  }
+
+  /** Fill for an existing collection: the list and the detail load together. */
+  async function toExistingFill() {
+    await open({ start: 'fill', collection: PHASE });
+    flushTarget();
+    await stable();
+  }
+  function flushTarget(target: Collection = PHASE, entryIds: string[] = ['e1'], list: Collection[] = [MARVEL, PHASE, LOKI]) {
+    http.expectOne('/api/collections').flush(list);
+    http.expectOne(`/api/collections/${target.id}`).flush({ collection: target, parents: [], children: [], entryIds });
+  }
+
+  /** The library search of Fill, answered with `items`. */
+  function search(text: string, items = [normalEntry('e1', 'Thor'), normalEntry('e2', 'Thor 2')]) {
+    page().fillSearch(text);
+    const req = http.expectOne('/api/entries/search');
+    expect(req.request.body).toMatchObject({ filter: { field: 'title', cmp: 'CONTAINS', value: text }, size: 10 });
+    req.flush(entryPage(items));
+  }
+
+  /** Add by hand with a title, then Create (the request is left to the caller). */
+  async function createByHand(title: string, extra: Record<string, unknown> = {}) {
+    page().setTitle(title);
+    page().skipTmdb();
+    await stable();
+    page().create({ type: 'MOVIE', title, ...extra });
+  }
+
+  describe('the choice', () => {
+    it('opens at "What do you want to add?" with three choices, without the step bar or a mode line', async () => {
+      await open();
+      expect(page().step()).toBe('choice');
+      expect(heading()).toBe('What do you want to add?');
+      expect([...el().querySelectorAll('.choice .choice-name')].map((n) => n.textContent?.trim())).toEqual([
+        'One entry',
+        'Several entries',
+        'A collection',
+      ]);
+      expect(el().querySelector('.choice-several .choice-hint')?.textContent).toContain('one after another');
+      expect(el().querySelector('.steps')).toBeNull();
+      expect(el().querySelector('.mode-line')).toBeNull();
+    });
+
+    it('One entry runs the entry steps (step bar, no line); Back on Title returns to the choice', async () => {
+      await open();
+      button('.choice-one').click();
+      await stable();
+      expect(page().step()).toBe('title');
+      expect(heading()).toBe('Which movie or series?');
+      expect(el().querySelector('.steps')).not.toBeNull();
+      expect(el().querySelector('.mode-line')).toBeNull();
+      button('.back-to-choice').click();
+      await stable();
+      expect(page().step()).toBe('choice');
+    });
+
+    it('closing at the choice closes without a result', async () => {
+      await open();
+      button('.add-close').click();
+      expect(ref.close).toHaveBeenCalledWith();
+      expect(page().outcome()).toBeUndefined();
+    });
+  });
+
+  describe('Several entries', () => {
+    it('shows the line; after each create it is back on an emptied Title with "Added Thor." and Added so far', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      const line = el().querySelector('.mode-line');
+      expect(line?.textContent?.trim()).toBe('Adding several entries');
+      expect(line?.getAttribute('role')).toBe('note');
+      page().setType('SERIES');
+      await createByHand('Thor');
+      http.expectOne('/api/entries').flush(normalEntry('e1', 'Thor'));
+      await stable();
+      expect(page().step()).toBe('title');
+      expect(page().title()).toBe('');
+      expect(page().type()).toBe('SERIES');
+      expect(el().querySelector('.added-status[role=status]')?.textContent?.trim()).toBe('Added Thor.');
+      expect(el().querySelector('.back-to-choice')).toBeNull();
+      expect(ref.close).not.toHaveBeenCalled();
+      await createByHand('Loki');
+      http.expectOne('/api/entries').flush(normalEntry('e2', 'Loki'));
+      await stable();
+      expect([...el().querySelectorAll('.added-item .added-title')].map((t) => t.textContent?.trim())).toEqual([
+        'Loki',
+        'Thor',
+      ]);
+      expect(el().querySelector('.added-item .added-meta')?.textContent).toContain('1995');
+      expect(el().querySelector('.added-count')?.textContent?.trim()).toBe('2');
+      button('.added .done').click();
+      expect(ref.close).toHaveBeenCalledWith({ changed: true });
+    });
+
+    it('Add by hand’s Cancel goes back to Title, not out of the dialog', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      page().skipTmdb();
+      await stable();
+      page().cancelManual();
+      await stable();
+      expect(page().step()).toBe('title');
+      expect(ref.close).not.toHaveBeenCalled();
+    });
+
+    it('a series whose watchthrough could not start shows the U7 note on its row and does not navigate', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page().setTitle('Dark');
+      page().skipTmdb();
+      await stable();
+      page().create({ type: 'SERIES', title: 'Dark', status: 'WANT_TO_WATCH' }, { currentSeason: 1, currentEpisode: 1 });
+      http.expectOne('/api/ranking/status').flush(BUILD_UP);
+      http.expectOne('/api/entries').flush({ ...normalEntry('e1', 'Dark'), type: 'SERIES', status: 'WANT_TO_WATCH' });
+      http
+        .expectOne((r) => r.url.endsWith('/watchthroughs'))
+        .flush({ message: 'nope' }, { status: 500, statusText: 'Server Error' });
+      await stable();
+      const note = el().querySelector('.added-item .start-note');
+      expect(note?.getAttribute('role')).toBe('alert');
+      expect(note?.textContent).toContain('Start it on its page.');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(ref.close).not.toHaveBeenCalled();
+      // the start failed: the series is not eligible, so no ranking run is handed over
+      page().done();
+      expect(ref.close).toHaveBeenCalledWith({ changed: true });
+    });
+
+    it('defers the ranking: one status read before the first eligible create, every eligible entry handed over', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      await createByHand('Thor', { status: 'WATCHED', lastWatchedOn: '2026-11-01' });
+      http.expectOne('/api/ranking/status').flush(BUILD_UP);
+      http.expectOne('/api/entries').flush({ ...normalEntry('e1', 'Thor'), unranked: true });
+      await stable();
+      await createByHand('Loki');
+      http.expectNone('/api/ranking/status');
+      http.expectOne('/api/entries').flush(normalEntry('e2', 'Loki'));
+      await stable();
+      await createByHand('Hulk', { status: 'WATCHED', lastWatchedOn: '2026-11-02' });
+      http.expectNone('/api/ranking/status');
+      http.expectOne('/api/entries').flush({ ...normalEntry('e3', 'Hulk'), unranked: true });
+      await stable();
+      button('.add-close').click();
+      expect(ref.close).toHaveBeenCalledWith({
+        rankingRun: { entryIds: ['e1', 'e3'], before: BUILD_UP },
+        changed: true,
+      });
+    });
+  });
+
+  describe('A collection: the New collection step', () => {
+    it('from the choice: Back returns to the choice; Next keeps the values and opens Fill', async () => {
+      await open();
+      button('.choice-collection').click();
+      http.expectOne('/api/collections').flush([MARVEL]);
+      await stable();
+      expect(heading()).toBe('New collection');
+      expect(el().querySelector('.steps')).toBeNull();
+      expect(button('.collection-step button.cancel').textContent?.trim()).toBe('Back');
+      button('.collection-step button.cancel').click();
+      await stable();
+      expect(page().step()).toBe('choice');
+      button('.choice-collection').click();
+      await stable();
+      http.expectNone('/api/collections'); // loaded once
+      await nameAndNext('Phase 1');
+      expect(page().step()).toBe('fill');
+      expect(heading()).toBe('Fill Phase 1');
+      button('.fill-back').click();
+      await stable();
+      expect(page().step()).toBe('collection');
+      expect((el().querySelector('.collection-step input[name="name"]') as HTMLInputElement).value).toBe('Phase 1');
+    });
+
+    it('an empty name is refused in the browser', async () => {
+      await open();
+      button('.choice-collection').click();
+      http.expectOne('/api/collections').flush([]);
+      await stable();
+      await nameAndNext('  ');
+      expect(page().step()).toBe('collection');
+      expect(el().querySelector('[data-error-for="name"]')).not.toBeNull();
+    });
+
+    it('+ New collection starts here: its Back reads Cancel and closes without a result', async () => {
+      await open({ start: 'collection' });
+      http.expectOne('/api/collections').flush([MARVEL]);
+      await stable();
+      expect(page().step()).toBe('collection');
+      expect(page().mode()).toBe('collection');
+      expect(button('.collection-step button.cancel').textContent?.trim()).toBe('Cancel');
+      button('.collection-step button.cancel').click();
+      expect(ref.close).toHaveBeenCalledWith();
+    });
+
+    it('New sub-collection… presets the parent; Create collection sends it', async () => {
+      await open({ start: 'collection', parent: MARVEL });
+      http.expectOne('/api/collections').flush([MARVEL, LOKI]);
+      await stable();
+      expect([...el().querySelectorAll('.collection-step .chip-name')].map((c) => c.textContent?.trim())).toEqual(['Marvel']);
+      await nameAndNext('Phase 1');
+      expect(fill().exclude()).toEqual(['c0']);
+      page().fillPickCollection(LOKI);
+      await stable();
+      button('.create-collection').click();
+      const create = http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections');
+      expect(create.request.body).toEqual({ name: 'Phase 1', parentIds: ['c0'], childIds: ['c2'] });
+      create.flush(col('c9', 'Phase 1', 1, ['c0']));
+      expect(ref.close).toHaveBeenCalledWith({ collection: { id: 'c9', name: 'Phase 1' } });
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build has no Hidden switch', async () => {
+      await open({ start: 'collection', parent: MARVEL });
+      http.expectOne('/api/collections').flush([MARVEL]);
+      await stable();
+      expect(el().querySelector('.hide-toggle')).toBeNull();
+    });
+
+    it.runIf(FULL_BUILD)('full build: New sub-collection… presets and locks the Hidden switch from the parent', async () => {
+      const secret = col('h0', 'Secret', 1, [], { hidden: true });
+      await open({ start: 'collection', parent: secret });
+      http.expectOne('/api/collections').flush([MARVEL, secret]);
+      await stable();
+      const toggle = el().querySelector('.hide-toggle button[role=switch]') as HTMLButtonElement;
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      expect(toggle.disabled).toBe(true);
+      await nameAndNext('Deeper');
+      page().fillPickCollection(col('h1', 'Other secret', 1, [], { hidden: true }));
+      await stable();
+      button('.create-collection').click();
+      const create = http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections');
+      expect(create.request.body).toMatchObject({ hidden: true, name: 'Deeper', parentIds: ['h0'] });
+      create.flush(col('h9', 'Deeper', 1, ['h0'], { hidden: true }));
+    });
+
+    it.runIf(FULL_BUILD)('full build: a plain New collection starts normal, with the switch free', async () => {
+      await open({ start: 'collection' });
+      http.expectOne('/api/collections').flush([MARVEL]);
+      await stable();
+      const toggle = el().querySelector('.hide-toggle button[role=switch]') as HTMLButtonElement;
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      expect(toggle.disabled).toBe(false);
+    });
+  });
+
+  describe('Fill for a new collection', () => {
+    it('Create collection is disabled with its reason until something is chosen', async () => {
+      await toNewFill();
+      const create = button('.create-collection');
+      expect(create.disabled).toBe(true);
+      const reason = el().querySelector('.create-reason');
+      expect(reason?.textContent?.trim()).toBe('Choose at least one entry or collection.');
+      expect(create.getAttribute('aria-describedby')).toBe(reason?.id);
+      page().fillPickCollection(LOKI);
+      await stable();
+      expect(button('.create-collection').disabled).toBe(false);
+      expect(el().querySelector('.create-reason')).toBeNull();
+    });
+
+    it('chooses from the library and collections, leaves out with ×, and creates with one POST', async () => {
+      await toNewFill();
+      search('Thor');
+      await stable();
+      expect(el().querySelectorAll('.result').length).toBe(2);
+      (el().querySelector('.result[data-id="e1"] .result-check') as HTMLInputElement).click();
+      await stable();
+      expect(button('.choose').textContent?.trim()).toBe('Choose 1');
+      button('.choose').click();
+      await stable();
+      expect(el().querySelector('.result[data-id="e1"] .already-in')?.textContent?.trim()).toBe('Chosen');
+      page().fillPickCollection(LOKI);
+      await stable();
+      expect(chosenNames()).toEqual(['Loki series', 'Thor']);
+      expect(fill().taken()).toEqual(['c2']);
+      expect(leaveOut('e1').getAttribute('aria-label')).toBe('Leave out Thor');
+      leaveOut('e1').click();
+      await stable();
+      expect(chosenNames()).toEqual(['Loki series']);
+      (el().querySelector('.result[data-id="e2"] .result-check') as HTMLInputElement).click();
+      await stable();
+      button('.choose').click();
+      await stable();
+      http.expectNone((r) => r.url.startsWith('/api/collections'));
+      button('.create-collection').click();
+      const create = http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections');
+      expect(create.request.body).toEqual({ name: 'Phase 1', entryIds: ['e2'], childIds: ['c2'] });
+      create.flush(col('c9', 'Phase 1', 2));
+      expect(ref.close).toHaveBeenCalledWith({ collection: { id: 'c9', name: 'Phase 1' } });
+    });
+
+    it('a 400 for the form goes back to the New collection step; one for a member stays on Fill and names it', async () => {
+      await toNewFill();
+      page().fillPickCollection(LOKI);
+      await stable();
+      button('.create-collection').click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/collections')
+        .flush({ errors: { name: 'is too long' } }, { status: 400, statusText: 'Bad Request' });
+      await stable();
+      expect(page().step()).toBe('collection');
+      expect(el().querySelector('[data-error-for="name"]')?.textContent).toContain('is too long');
+      button('.collection-step button.submit').click();
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(chosenNames()).toEqual(['Loki series']);
+      button('.create-collection').click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/collections')
+        .flush({ errors: { 'childIds[0]': 'is not there' } }, { status: 400, statusText: 'Bad Request' });
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(el().querySelector('.fill-error[role=alert]')?.textContent?.trim()).toBe('Loki series is not there.');
+      expect(ref.close).not.toHaveBeenCalled();
+    });
+
+    it('Add a new entry runs in collection mode and comes back chosen; closing before Create hands over strayEntries', async () => {
+      await toNewFill();
+      button('.new-entry').click();
+      await stable();
+      expect(page().step()).toBe('title');
+      expect(el().querySelector('.mode-line')?.textContent?.trim()).toBe('Adding to Phase 1');
+      expect(button('.back-to-fill').textContent?.trim()).toBe('Back to Phase 1');
+      expect(el().querySelector('.back-to-choice')).toBeNull();
+      await createByHand('Thor');
+      const created = http.expectOne('/api/entries');
+      expect(created.request.body.collectionIds).toBeUndefined();
+      created.flush(normalEntry('e5', 'Thor'));
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(chosenNames()).toEqual(['Thor']);
+      expect(el().querySelector('.chosen-item .made')?.textContent).toContain('new in your library');
+      button('.add-close').click();
+      http.expectNone((r) => r.method === 'POST' && r.url === '/api/collections');
+      expect(ref.close).toHaveBeenCalledWith({ strayEntries: 1 });
+    });
+
+    it('"Back to Phase 1" and Add by hand’s Cancel return to Fill', async () => {
+      await toNewFill();
+      page().fillNewEntry();
+      await stable();
+      button('.back-to-fill').click();
+      await stable();
+      expect(page().step()).toBe('fill');
+      page().fillNewEntry();
+      page().skipTmdb();
+      await stable();
+      page().cancelManual();
+      await stable();
+      expect(page().step()).toBe('fill');
+    });
+
+    it('the duplicate note offers "Add it to Phase 1"; a chosen match reads "Already chosen for Phase 1"', async () => {
+      await toNewFill();
+      page().fillNewEntry();
+      page().setTitle('Thor');
+      page().checkTitle();
+      http.expectOne((r) => r.url === '/api/entries/similar').flush([match('e1', 'Thor'), match('e3', 'Thor 3')]);
+      await stable();
+      const add = button('.duplicates .match[data-id="e3"] .add-to-collection');
+      expect(add.textContent).toContain('Add it to Phase 1');
+      add.click();
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(chosenNames()).toEqual(['Thor 3']);
+      page().fillNewEntry();
+      page().setTitle('Thor');
+      page().checkTitle();
+      http.expectOne((r) => r.url === '/api/entries/similar').flush([match('e1', 'Thor'), match('e3', 'Thor 3')]);
+      await stable();
+      expect(el().querySelector('.duplicates .match[data-id="e3"] .already-in')?.textContent?.trim()).toBe(
+        'Already chosen for Phase 1',
+      );
+      expect(el().querySelector('.duplicates .match[data-id="e3"] .add-to-collection')).toBeNull();
+      expect(el().querySelector('.duplicates .match[data-id="e1"] .add-to-collection')).not.toBeNull();
+    });
+
+    it('Several entries has no "Add it to" action on the duplicate note', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      page().setTitle('Thor');
+      page().checkTitle();
+      http.expectOne((r) => r.url === '/api/entries/similar').flush([match('e1', 'Thor')]);
+      await stable();
+      expect(el().querySelector('.duplicates .match')).not.toBeNull();
+      expect(el().querySelector('.duplicates .add-to-collection')).toBeNull();
+    });
+
+    it('collection mode defers the ranking too and hands it over with the new collection', async () => {
+      await toNewFill();
+      page().fillNewEntry();
+      await createByHand('Thor', { status: 'WATCHED', lastWatchedOn: '2026-11-01' });
+      http.expectOne('/api/ranking/status').flush(BUILD_UP);
+      http.expectOne('/api/entries').flush({ ...normalEntry('e5', 'Thor'), unranked: true });
+      await stable();
+      button('.create-collection').click();
+      http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections').flush(col('c9', 'Phase 1', 1));
+      expect(ref.close).toHaveBeenCalledWith({
+        rankingRun: { entryIds: ['e5'], before: BUILD_UP },
+        collection: { id: 'c9', name: 'Phase 1' },
+      });
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build offers every entry and collection', async () => {
+      await toNewFill('Phase 1', [MARVEL, LOKI]);
+      expect(fill().collections().map((c) => c.id)).toEqual(['c0', 'c2']);
+      search('Thor');
+      await stable();
+      expect(el().querySelectorAll('.result').length).toBe(2);
+    });
+
+    it.runIf(FULL_BUILD)('full build: a normal collection is offered no hidden entry or collection', async () => {
+      const secret = col('h0', 'Secret', 1, [], { hidden: true });
+      await toNewFill('Phase 1', [MARVEL, secret]);
+      expect(fill().collections().map((c) => c.id)).toEqual(['c0']);
+      search('Thor', [fullEntry('e1', 'Thor', true), fullEntry('e2', 'Thor 2', false)]);
+      await stable();
+      expect([...el().querySelectorAll('.result')].map((r) => r.getAttribute('data-id'))).toEqual(['e2']);
+      page().fillNewEntry();
+      await createByHand('Hidden Thor');
+      http.expectOne('/api/entries').flush(fullEntry('e7', 'Hidden Thor', true));
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(chosenNames()).toEqual([]);
+      expect(el().querySelector('.fill-error')?.textContent).toContain(
+        'Hidden Thor is hidden; only a hidden collection can hold it. It is in your library.',
+      );
+      page().back();
+      expect(ref.close).toHaveBeenCalledWith({ strayEntries: 1 });
+    });
+
+    it.runIf(FULL_BUILD)('full build: a hidden collection is offered hidden collections and every entry', async () => {
+      const secret = col('h0', 'Secret', 1, [], { hidden: true });
+      await open({ start: 'collection', parent: secret });
+      http.expectOne('/api/collections').flush([MARVEL, secret, col('h1', 'Other secret', 1, [], { hidden: true })]);
+      await stable();
+      await nameAndNext('Deeper');
+      expect(fill().collections().map((c) => c.id)).toEqual(['h0', 'h1']);
+      search('Thor', [fullEntry('e1', 'Thor', true), fullEntry('e2', 'Thor 2', false)]);
+      await stable();
+      expect(el().querySelectorAll('.result').length).toBe(2);
+    });
+  });
+
+  describe('Fill for an existing collection', () => {
+    it('starts at "Add to Phase 1"; library rows already in show "Already in Phase 1"; Add saves at once', async () => {
+      await toExistingFill();
+      expect(page().step()).toBe('fill');
+      expect(heading()).toBe('Add to Phase 1');
+      expect(el().querySelector('.mode-line')).toBeNull();
+      expect(el().querySelector('.create-collection')).toBeNull();
+      search('Thor');
+      await stable();
+      expect(el().querySelector('.result[data-id="e1"] .already-in')?.textContent?.trim()).toBe('Already in Phase 1');
+      expect(el().querySelector('.result[data-id="e1"] .result-check')).toBeNull();
+      (el().querySelector('.result[data-id="e2"] .result-check') as HTMLInputElement).click();
+      await stable();
+      expect(button('.choose').textContent?.trim()).toBe('Add 1');
+      button('.choose').click();
+      const add = http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections/c1/entries');
+      expect(add.request.body).toEqual({ entryIds: ['e2'] });
+      add.flush(null);
+      flushTarget(PHASE, ['e1', 'e2']);
+      await stable();
+      expect(chosenNames()).toEqual(['Thor 2']);
+      expect(leaveOut('e2').getAttribute('aria-label')).toBe('Remove Thor 2 from Phase 1');
+      button('.fill .done').click();
+      expect(ref.close).toHaveBeenCalledWith({ changed: true });
+    });
+
+    it('a new entry is created into the collection; a refused collectionIds is a line naming it', async () => {
+      await toExistingFill();
+      page().fillNewEntry();
+      await stable();
+      expect(el().querySelector('.mode-line')?.textContent?.trim()).toBe('Adding to Phase 1');
+      await createByHand('Loki');
+      const refused = http.expectOne('/api/entries');
+      expect(refused.request.body.collectionIds).toEqual(['c1']);
+      refused.flush({ errors: { 'collectionIds[0]': 'is not there' } }, { status: 400, statusText: 'Bad Request' });
+      await stable();
+      expect(page().step()).toBe('manual');
+      expect(el().textContent).toContain('Phase 1 is not there.');
+      page().create({ type: 'MOVIE', title: 'Loki' });
+      http.expectOne('/api/entries').flush(normalEntry('e4', 'Loki'));
+      flushTarget(PHASE, ['e1', 'e4']);
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(chosenNames()).toEqual(['Loki']);
+    });
+
+    it('a collection is linked at once; the duplicate action adds the match at once; "Already in" for a member', async () => {
+      await toExistingFill();
+      page().fillPickCollection(LOKI);
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2').flush(null);
+      flushTarget();
+      await stable();
+      page().fillNewEntry();
+      page().setTitle('Thor');
+      page().checkTitle();
+      http.expectOne((r) => r.url === '/api/entries/similar').flush([match('e1', 'Thor'), match('e3', 'Thor 3')]);
+      await stable();
+      expect(el().querySelector('.duplicates .match[data-id="e1"] .already-in')?.textContent?.trim()).toBe(
+        'Already in Phase 1',
+      );
+      button('.duplicates .match[data-id="e3"] .add-to-collection').click();
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/entries/e3').flush(null);
+      flushTarget(PHASE, ['e1', 'e3']);
+      await stable();
+      expect(page().step()).toBe('fill');
+      expect(chosenNames()).toEqual(['Thor 3', 'Loki series']);
+    });
+
+    it('a refused add stays on Fill as a line', async () => {
+      await toExistingFill();
+      page().fillPickCollection(LOKI);
+      http
+        .expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2')
+        .flush({ errors: { childId: 'would make a loop' } }, { status: 400, statusText: 'Bad Request' });
+      await stable();
+      expect(el().querySelector('.fill-error')?.textContent?.trim()).toBe('Loki series would make a loop.');
+      expect(chosenNames()).toEqual([]);
+    });
+
+    it('× removes at once; removing the last member asks first and closes with deleted', async () => {
+      const single = col('c1', 'Phase 1', 1, ['c0']);
+      await toExistingFill();
+      page().fillPickCollection(LOKI);
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2').flush(null);
+      flushTarget();
+      await stable();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      leaveOut('c2').click();
+      expect(confirm).not.toHaveBeenCalled();
+      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/collections/c1/children/c2').flush(null);
+      flushTarget(single, ['e1'], [MARVEL, single, LOKI]);
+      await stable();
+      expect(chosenNames()).toEqual([]);
+      // the list now says Phase 1 holds one member: removing it empties Phase 1
+      page().fillPickCollection(LOKI);
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2').flush(null);
+      flushTarget(single, ['e1'], [MARVEL, single, LOKI]);
+      await stable();
+      confirm.mockReturnValueOnce(false);
+      leaveOut('c2').click();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      http.expectNone((r) => r.method === 'DELETE');
+      leaveOut('c2').click();
+      expect(confirm).toHaveBeenCalledTimes(2);
+      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/collections/c1/children/c2').flush(null);
+      expect(ref.close).toHaveBeenCalledWith({
+        changed: true,
+        deleted: 'Removed "Loki series" from Phase 1. Phase 1 was deleted.',
+      });
+    });
+
+    it('closing without adding anything closes without a result', async () => {
+      await toExistingFill();
+      button('.add-close').click();
+      expect(ref.close).toHaveBeenCalledWith();
+    });
+
+    it.runIf(FULL_BUILD)('full build: a normal collection’s duplicate note offers no action for a hidden match', async () => {
+      await toExistingFill();
+      page().fillNewEntry();
+      page().setTitle('Thor');
+      page().checkTitle();
+      http
+        .expectOne((r) => r.url === '/api/entries/similar')
+        .flush([{ ...match('e8', 'Thor'), hidden: true }, match('e9', 'Thor 9')]);
+      await stable();
+      expect(el().querySelector('.duplicates .match[data-id="e8"] .add-to-collection')).toBeNull();
+      expect(el().querySelector('.duplicates .match[data-id="e9"] .add-to-collection')).not.toBeNull();
     });
   });
 });
