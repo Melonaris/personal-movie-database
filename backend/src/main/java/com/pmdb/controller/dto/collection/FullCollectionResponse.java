@@ -10,5 +10,5 @@ import java.util.UUID;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FullCollectionResponse(UUID id, String name, String description, List<UUID> parentIds, boolean topLevel,
-		int memberCount, int childCount, int entryCount, List<String> posterPaths, boolean hidden) implements CollectionView {
+		int memberCount, int childCount, int entryCount, List<CoverEntryResponse> cover, boolean hidden) implements CollectionView {
 }

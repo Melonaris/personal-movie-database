@@ -105,7 +105,7 @@ class CollectionApiTest {
 		assertThat(marvel.get("memberCount").asInt()).isEqualTo(2);
 		assertThat(marvel.get("childCount").asInt()).isZero();
 		assertThat(marvel.get("entryCount").asInt()).isEqualTo(2);
-		assertThat(ids(marvel.get("posterPaths"))).containsExactly("/alien.jpg", "/heat.jpg");
+		assertThat(covers(marvel)).containsExactly("Alien /alien.jpg", "Heat /heat.jpg");
 		// the normal response has none of the full properties
 		assertThat(marvel.has("hidden")).isFalse();
 		UUID marvelId = UUID.fromString(marvel.get("id").asString());
@@ -115,12 +115,13 @@ class CollectionApiTest {
 		assertThat(phaseListed.get("topLevel").asBoolean()).isFalse();
 		assertThat(ids(phaseListed.get("parentIds"))).containsExactly(marvelId.toString());
 
-		// counts are the direct members (1 sub-collection + 2 entries), the collage the entries within, by title
+		// counts are the direct members (1 sub-collection + 2 entries), the cover the entries within, by title (Zodiac
+		// has no poster: since step 28.17 it takes a tile too)
 		JsonNode marvelListed = collections.listed(normal, marvelId);
 		assertThat(marvelListed.get("memberCount").asInt()).isEqualTo(3);
 		assertThat(marvelListed.get("childCount").asInt()).isEqualTo(1);
 		assertThat(marvelListed.get("entryCount").asInt()).isEqualTo(2);
-		assertThat(ids(marvelListed.get("posterPaths"))).containsExactly("/alien.jpg", "/dune.jpg", "/heat.jpg");
+		assertThat(covers(marvelListed)).containsExactly("Alien /alien.jpg", "dune /dune.jpg", "Heat /heat.jpg", "Zodiac");
 		// names aren't unique (the same name ignoring case is ordered by id)
 		collections.createId(normal, named("marvel", zodiac));
 		assertThat(collections.names(normal)).containsExactlyInAnyOrder("Marvel", "marvel", "Phase One")
@@ -128,17 +129,29 @@ class CollectionApiTest {
 	}
 
 	@Test
-	void theCollagePicksUpToFourDistinctPostersByTitleAndSkipsTrashedEntries() throws Exception {
+	void theCoverIsTheFirstFourEntriesByTitleWithOrWithoutAPosterAndSkipsTrashedEntries() throws Exception {
 		UUID extra = api.createId(normal, movie("Bravo").known("posterPath", "/bravo.jpg"));
+		UUID plain = api.createId(normal, movie("Casablanca"));
 		UUID trashed = api.createId(normal, movie("Aardvark").known("posterPath", "/aardvark.jpg"));
 		UUID inner = collections.createId(normal, named("Inner", alien, dune, trashed));
-		UUID outer = collections.createId(normal, named("Outer", alien, heat, extra).children(inner));
+		UUID outer = collections.createId(normal, named("Outer", alien, heat, extra, plain).children(inner));
 		assertThat(api.delete(normal, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
 
+		// step 28.17: an entry without a poster takes its tile too (its own placeholder), by title
 		JsonNode listed = collections.listed(normal, outer);
-		assertThat(ids(listed.get("posterPaths"))).containsExactly("/alien.jpg", "/bravo.jpg", "/dune.jpg", "/heat.jpg");
-		assertThat(listed.get("entryCount").asInt()).isEqualTo(3);
+		assertThat(covers(listed)).containsExactly("Alien /alien.jpg", "Bravo /bravo.jpg", "Casablanca", "dune /dune.jpg");
+		assertThat(listed.get("cover").get(2).has("posterPath")).isFalse();
+		assertThat(listed.get("entryCount").asInt()).isEqualTo(4);
 		assertThat(collections.listed(normal, inner).get("entryCount").asInt()).isEqualTo(2);
+	}
+
+	/** A cover's tiles as "title posterPath", or the title alone without a poster (step 28.17). */
+	private static java.util.List<String> covers(JsonNode collection) {
+		java.util.List<String> tiles = new java.util.ArrayList<>();
+		for (JsonNode tile : collection.get("cover")) {
+			tiles.add(tile.get("title").asString() + (tile.has("posterPath") ? " " + tile.get("posterPath").asString() : ""));
+		}
+		return tiles;
 	}
 
 	@Test

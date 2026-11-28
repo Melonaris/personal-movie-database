@@ -14,7 +14,14 @@ export interface Collection {
   memberCount: number;
   childCount: number;
   entryCount: number;
-  posterPaths?: string[];
+  /** The cover (step 28.17): the first four entries within it the session sees, by title, each with its poster if any. */
+  cover?: CoverEntry[];
+}
+
+/** One tile of a collection's cover: an entry's title and its poster path (absent without one). */
+export interface CoverEntry {
+  title: string;
+  posterPath?: string;
 }
 
 /** A parent of the collection on its page: its id and name. */

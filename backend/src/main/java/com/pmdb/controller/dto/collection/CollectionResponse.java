@@ -14,9 +14,10 @@ import java.util.UUID;
  * @param memberCount {@code childCount + entryCount}
  * @param childCount the direct sub-collections that exist for the session
  * @param entryCount the live direct entries the session sees
- * @param posterPaths the collage: up to 4 posters of the live entries the session sees within it, by title
+ * @param cover the first 4 live entries the session sees within it, by title, each with its poster if any
+ * (step 28.17)
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record CollectionResponse(UUID id, String name, String description, List<UUID> parentIds, boolean topLevel,
-		int memberCount, int childCount, int entryCount, List<String> posterPaths) implements CollectionView {
+		int memberCount, int childCount, int entryCount, List<CoverEntryResponse> cover) implements CollectionView {
 }

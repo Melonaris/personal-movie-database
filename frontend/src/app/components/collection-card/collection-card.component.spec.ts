@@ -24,7 +24,10 @@ class Host {
     memberCount: 8,
     childCount: 3,
     entryCount: 5,
-    posterPaths: ['/a.jpg', '/b.jpg'],
+    cover: [
+      { title: 'Alien', posterPath: '/a.jpg' },
+      { title: 'Blade', posterPath: '/b.jpg' },
+    ],
   });
   readonly line = signal<string | null>('Top level');
   readonly via = signal<string[]>([]);

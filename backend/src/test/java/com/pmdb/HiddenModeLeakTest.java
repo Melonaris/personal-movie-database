@@ -2114,7 +2114,7 @@ class HiddenModeLeakTest {
 			JsonNode inFull = collections.listed(full, id);
 			JsonNode inNormal = collections.listed(normal, id);
 			for (String property : List.of("memberCount", "childCount", "entryCount", "topLevel", "parentIds",
-					"posterPaths")) {
+					"cover")) {
 				assertThat(inFull.get(property)).as(property).isEqualTo(inNormal.get(property));
 			}
 		}

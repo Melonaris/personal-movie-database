@@ -13,18 +13,18 @@ import java.util.UUID;
  * case, then id
  * @param childCount its direct sub-collections that exist for the session
  * @param entryCount its live direct member entries the session sees
- * @param posterPaths up to 4 posters of the live entries the session sees within it (direct or through
- * sub-collections), by title
+ * @param cover the first 4 live entries the session sees within it (direct or through sub-collections), by title,
+ * each with its poster or none (step 28.17)
  */
 public record CollectionInfo(EntryCollection collection, List<UUID> parentIds, int childCount, int entryCount,
-		List<String> posterPaths) {
+		List<CoverEntry> cover) {
 
-	/** The most posters a collage shows. */
+	/** The most entries a cover shows. */
 	public static final int MAX_POSTERS = 4;
 
 	public CollectionInfo {
 		parentIds = List.copyOf(parentIds);
-		posterPaths = List.copyOf(posterPaths);
+		cover = List.copyOf(cover);
 	}
 
 	/**

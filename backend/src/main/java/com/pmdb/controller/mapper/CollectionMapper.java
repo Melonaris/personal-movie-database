@@ -4,6 +4,7 @@ import com.pmdb.controller.dto.collection.CollectionCreateRequest;
 import com.pmdb.controller.dto.collection.CollectionDetailResponse;
 import com.pmdb.controller.dto.collection.CollectionDetailResponse.CollectionParentResponse;
 import com.pmdb.controller.dto.collection.CollectionResponse;
+import com.pmdb.controller.dto.collection.CoverEntryResponse;
 import com.pmdb.controller.dto.collection.CollectionUpdateRequest;
 import com.pmdb.controller.dto.collection.CollectionView;
 import com.pmdb.controller.dto.collection.FullCollectionResponse;
@@ -29,11 +30,16 @@ public interface CollectionMapper {
 		EntryCollection c = info.collection();
 		if (ctx.fullAccess()) {
 			return new FullCollectionResponse(c.getId(), c.getName(), c.getDescription(), info.parentIds(),
-					info.topLevel(), info.memberCount(), info.childCount(), info.entryCount(), info.posterPaths(),
+					info.topLevel(), info.memberCount(), info.childCount(), info.entryCount(), cover(info),
 					c.isHidden());
 		}
 		return new CollectionResponse(c.getId(), c.getName(), c.getDescription(), info.parentIds(), info.topLevel(),
-				info.memberCount(), info.childCount(), info.entryCount(), info.posterPaths());
+				info.memberCount(), info.childCount(), info.entryCount(), cover(info));
+	}
+
+	/** The cover's tiles (step 28.17). */
+	private static List<CoverEntryResponse> cover(CollectionInfo info) {
+		return info.cover().stream().map(e -> new CoverEntryResponse(e.title(), e.posterPath())).toList();
 	}
 
 	default List<CollectionView> toViews(SessionContext ctx, List<CollectionInfo> infos) {

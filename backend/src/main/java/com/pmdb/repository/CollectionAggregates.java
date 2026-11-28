@@ -16,7 +16,7 @@ public interface CollectionAggregates {
 	/**
 	 * Each of {@code collections} (got through a {@code ctx} method, so they exist for the session) as the session sees
 	 * it, in the given order: its existing parents, the counts of its existing direct sub-collections and live direct
-	 * entries the session sees, up to {@link CollectionInfo#MAX_POSTERS} posters of the live entries the session sees
+	 * entries the session sees, its cover: the first {@link CollectionInfo#MAX_POSTERS} live entries the session sees (step 28.17)
 	 * within it (the first by title). A few grouped queries for the whole list.
 	 */
 	List<CollectionInfo> summarize(SessionContext ctx, List<EntryCollection> collections);

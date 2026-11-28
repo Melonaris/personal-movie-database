@@ -619,7 +619,7 @@ class DemoSeedCoverageTest {
 		inNormal.forEach((id, seen) -> {
 			assertThat(seen.has("hidden")).isFalse();
 			for (String property : List.of("name", "parentIds", "topLevel", "memberCount", "childCount", "entryCount",
-					"posterPaths")) {
+					"cover")) {
 				assertThat(seen.get(property)).as(seen.get("name").asString() + " " + property)
 					.isNotNull()
 					.isEqualTo(inFull.get(id).get(property));

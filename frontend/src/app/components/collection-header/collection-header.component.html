@@ -8,7 +8,7 @@
     <button mat-menu-item type="button" class="menu-edit" data-action="edit" (click)="edit.emit()">Edit…</button>
     <button mat-menu-item type="button" class="menu-delete" data-action="delete" (click)="delete.emit()">Delete…</button>
   </mat-menu>
-  <app-collection-cover class="cover" [posterPaths]="c.posterPaths" [name]="c.name" />
+  <app-collection-cover class="cover" [cover]="c.cover" [name]="c.name" />
   <div class="info">
     <h2 class="title" tabindex="-1"><app-collection-mark [collection]="c" />{{ c.name }}</h2>
     @if (parents().length) {

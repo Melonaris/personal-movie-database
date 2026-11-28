@@ -7,7 +7,7 @@
     [attr.aria-labelledby]="ids.mark + ' ' + ids.name + ' ' + ids.count"
     (keydown)="onKeydown($event)"
   >
-    <app-collection-cover class="cover" [posterPaths]="c.posterPaths" [name]="c.name" />
+    <app-collection-cover class="cover" [cover]="c.cover" [name]="c.name" />
     <span class="texts">
     <span class="title-row">
       <span class="mark" [id]="ids.mark"><app-collection-mark [collection]="c" /></span>
