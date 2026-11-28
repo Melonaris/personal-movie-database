@@ -1,4 +1,4 @@
-import { CastChoice, CastPick, TmdbCastMember } from '../models/cast.model';
+import { CastChoice, CastPick, CastRole, Person, TmdbCastMember } from '../models/cast.model';
 
 /** What the user chose for one TMDB role in the cast picker. */
 export interface PickState {
@@ -88,4 +88,29 @@ export function choiceOf(actors: readonly CastPickActor[], state: Readonly<Recor
 /** "1 episode", "8 episodes". */
 export function episodesText(count: number): string {
   return count === 1 ? '1 episode' : `${count} episodes`;
+}
+
+/** One actor of the entry's cast with all their roles on it (step 30). */
+export interface CastActorGroup {
+  person: Person;
+  /** The actor's roles, in the server's order. */
+  roles: CastRole[];
+}
+
+/**
+ * Groups the entry's roles by actor (`person.id` only; plan.md Feature 22 D2). A group sits where its actor's first
+ * role sits in `roles` (the server's billing order) and keeps its roles in that order. The person of a group is the
+ * first role's.
+ */
+export function groupRolesByActor(roles: readonly CastRole[]): CastActorGroup[] {
+  const groups = new Map<string, CastActorGroup>();
+  for (const role of roles) {
+    const group = groups.get(role.person.id);
+    if (group) {
+      group.roles.push(role);
+    } else {
+      groups.set(role.person.id, { person: role.person, roles: [role] });
+    }
+  }
+  return [...groups.values()];
 }
