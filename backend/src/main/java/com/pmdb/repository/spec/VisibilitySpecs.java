@@ -47,7 +47,7 @@ import org.springframework.data.jpa.domain.Specification;
  * <li>Studios and networks (step 21): exactly like genres ({@link #studioVisibleTo}, {@link #networkVisibleTo},
  * {@link #studioHiddenFrom}, {@link #networkHiddenFrom}).</li>
  * <li>Collections (step 28): a collection exists only while it has a live member the session sees, recursively, and
- * in normal mode only when it is not hidden and is reached from the top level through non-hidden collections
+ * in normal mode only when it is not hidden (a normal collection only reaches normal ones and holds no hidden entry)
  * ({@link #collectionVisibleTo}, over the derived {@code collection_reach}).</li>
  * </ul>
  * A missing context is a programming error (NullPointerException), never full access.
