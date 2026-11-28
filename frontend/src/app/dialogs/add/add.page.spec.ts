@@ -41,10 +41,12 @@ describe('AddPage', () => {
     return http.expectOne('/api/entries');
   }
 
-  async function render(fields: FieldDef[] = TMDB_FIELDS) {
+  async function render(fields: FieldDef[] = TMDB_FIELDS, collections: Collection[] = []) {
     fixture = TestBed.createComponent(AddPage);
     fixture.detectChanges();
     http.expectOne('/api/fields').flush(fields);
+    // step 28.11: the collections row's list, read when the dialog opens
+    http.expectOne('/api/collections').flush(collections);
     await fixture.whenStable();
     // step 28.10: the wizard starts at the choice; these specs are about One entry
     fixture.componentInstance.chooseOne();
@@ -1103,11 +1105,13 @@ describe('AddPage as a wizard (step 28.10)', () => {
   const chosenNames = () => [...el().querySelectorAll('.chosen-item .chosen-name')].map((n) => n.textContent?.trim());
   const leaveOut = (id: string) => button(`.chosen-item[data-id="${id}"] .leave-out`);
 
-  async function open(start: AddDialogData = {}, fields: FieldDef[] = NORMAL_FIELDS) {
+  async function open(start: AddDialogData = {}, fields: FieldDef[] = NORMAL_FIELDS, collections: Collection[] = []) {
     data = start;
     fixture = TestBed.createComponent(AddPage);
     fixture.detectChanges();
     http.expectOne('/api/fields').flush(fields);
+    // the session's collections are read when the dialog opens (Fill reads them with its collection instead)
+    if (start.start !== 'fill') http.expectOne('/api/collections').flush(collections);
     await stable();
   }
 
@@ -1123,9 +1127,8 @@ describe('AddPage as a wizard (step 28.10)', () => {
 
   /** A choice of "A collection", its list loaded, then the name and Next: Fill for a new collection. */
   async function toNewFill(name = 'Phase 1', list: Collection[] = [MARVEL, LOKI]) {
-    await open();
+    await open({}, NORMAL_FIELDS, list);
     button('.choice-collection').click();
-    http.expectOne('/api/collections').flush(list);
     await stable();
     await nameAndNext(name);
   }
@@ -1287,9 +1290,8 @@ describe('AddPage as a wizard (step 28.10)', () => {
 
   describe('A collection: the New collection step', () => {
     it('from the choice: Back returns to the choice; Next keeps the values and opens Fill', async () => {
-      await open();
+      await open({}, NORMAL_FIELDS, [MARVEL]);
       button('.choice-collection').click();
-      http.expectOne('/api/collections').flush([MARVEL]);
       await stable();
       expect(heading()).toBe('New collection');
       expect(el().querySelector('.steps')).toBeNull();
@@ -1310,9 +1312,8 @@ describe('AddPage as a wizard (step 28.10)', () => {
     });
 
     it('an empty name is refused in the browser', async () => {
-      await open();
+      await open({}, NORMAL_FIELDS, []);
       button('.choice-collection').click();
-      http.expectOne('/api/collections').flush([]);
       await stable();
       await nameAndNext('  ');
       expect(page().step()).toBe('collection');
@@ -1320,8 +1321,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
     });
 
     it('+ New collection starts here: its Back reads Cancel and closes without a result', async () => {
-      await open({ start: 'collection' });
-      http.expectOne('/api/collections').flush([MARVEL]);
+      await open({ start: 'collection' }, NORMAL_FIELDS, [MARVEL]);
       await stable();
       expect(page().step()).toBe('collection');
       expect(page().mode()).toBe('collection');
@@ -1331,8 +1331,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
     });
 
     it('New sub-collection… presets the parent; Create collection sends it', async () => {
-      await open({ start: 'collection', parent: MARVEL });
-      http.expectOne('/api/collections').flush([MARVEL, LOKI]);
+      await open({ start: 'collection', parent: MARVEL }, NORMAL_FIELDS, [MARVEL, LOKI]);
       await stable();
       expect([...el().querySelectorAll('.collection-step .chip-name')].map((c) => c.textContent?.trim())).toEqual(['Marvel']);
       await nameAndNext('Phase 1');
@@ -1347,16 +1346,14 @@ describe('AddPage as a wizard (step 28.10)', () => {
     });
 
     it.runIf(!FULL_BUILD)('the normal build has no Hidden switch', async () => {
-      await open({ start: 'collection', parent: MARVEL });
-      http.expectOne('/api/collections').flush([MARVEL]);
+      await open({ start: 'collection', parent: MARVEL }, NORMAL_FIELDS, [MARVEL]);
       await stable();
       expect(el().querySelector('.hide-toggle')).toBeNull();
     });
 
     it.runIf(FULL_BUILD)('full build: New sub-collection… presets and locks the Hidden switch from the parent', async () => {
       const secret = col('h0', 'Secret', 1, [], { hidden: true });
-      await open({ start: 'collection', parent: secret });
-      http.expectOne('/api/collections').flush([MARVEL, secret]);
+      await open({ start: 'collection', parent: secret }, NORMAL_FIELDS, [MARVEL, secret]);
       await stable();
       const toggle = el().querySelector('.hide-toggle button[role=switch]') as HTMLButtonElement;
       expect(toggle.getAttribute('aria-checked')).toBe('true');
@@ -1371,8 +1368,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
     });
 
     it.runIf(FULL_BUILD)('full build: a plain New collection starts normal, with the switch free', async () => {
-      await open({ start: 'collection' });
-      http.expectOne('/api/collections').flush([MARVEL]);
+      await open({ start: 'collection' }, NORMAL_FIELDS, [MARVEL]);
       await stable();
       const toggle = el().querySelector('.hide-toggle button[role=switch]') as HTMLButtonElement;
       expect(toggle.getAttribute('aria-checked')).toBe('false');
@@ -1568,8 +1564,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
 
     it.runIf(FULL_BUILD)('full build: a hidden collection is offered hidden collections and every entry', async () => {
       const secret = col('h0', 'Secret', 1, [], { hidden: true });
-      await open({ start: 'collection', parent: secret });
-      http.expectOne('/api/collections').flush([MARVEL, secret, col('h1', 'Other secret', 1, [], { hidden: true })]);
+      await open({ start: 'collection', parent: secret }, NORMAL_FIELDS, [MARVEL, secret, col('h1', 'Other secret', 1, [], { hidden: true })]);
       await stable();
       await nameAndNext('Deeper');
       expect(fill().collections().map((c) => c.id)).toEqual(['h0', 'h1']);
@@ -1707,6 +1702,376 @@ describe('AddPage as a wizard (step 28.10)', () => {
       await stable();
       expect(el().querySelector('.duplicates .match[data-id="e8"] .add-to-collection')).toBeNull();
       expect(el().querySelector('.duplicates .match[data-id="e9"] .add-to-collection')).not.toBeNull();
+    });
+  });
+});
+
+describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
+  let fixture: ComponentFixture<AddPage>;
+  let http: HttpTestingController;
+  let data: AddDialogData = {};
+  const ref = { close: vi.fn() };
+
+  beforeEach(() => {
+    ref.close.mockClear();
+    TestBed.configureTestingModule({
+      imports: [AddPage],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MatDialogRef, useValue: ref },
+        { provide: MAT_DIALOG_DATA, useFactory: () => data },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    http.verify();
+  });
+
+  function col(id: string, name: string, parentIds: string[] = [], extra: Record<string, unknown> = {}): Collection {
+    return { id, name, parentIds, topLevel: parentIds.length === 0, memberCount: 2, childCount: 0, entryCount: 2, ...extra };
+  }
+  const MARVEL = col('c0', 'Marvel');
+  const PHASE = col('c1', 'Phase 1', ['c0']);
+  const SECRET = col('h0', 'Secret', [], { hidden: true });
+  const LIST = [MARVEL, PHASE];
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const page = () => fixture.componentInstance;
+  const stable = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const button = (selector: string) => el().querySelector(selector) as HTMLButtonElement;
+  const component = <T>(type: new (...args: never[]) => T): T =>
+    fixture.debugElement.query((d) => d.componentInstance instanceof type)?.componentInstance as T;
+  const row = () => el().querySelector('[data-row=collections]') as HTMLElement | null;
+  const chips = () => [...el().querySelectorAll('[data-row=collections] .chip .chip-name')].map((c) => c.textContent?.trim());
+  const rowError = () => el().querySelector('[data-row=collections] [data-error-for=collectionIds]')?.textContent?.trim();
+  const summary = () => el().querySelector('[data-summary=collections] dd')?.textContent?.trim();
+
+  /** Opens the dialog at the choice (the collections load with it) and picks One or Several entries. */
+  async function open(choice: '.choice-one' | '.choice-several', fields: FieldDef[], list: Collection[] = LIST) {
+    data = {};
+    fixture = TestBed.createComponent(AddPage);
+    fixture.detectChanges();
+    http.expectOne('/api/fields').flush(fields);
+    http.expectOne('/api/collections').flush(list);
+    await stable();
+    button(choice).click();
+    await stable();
+  }
+
+  /** The names the row's picker offers for `text`. */
+  async function offered(text: string): Promise<string[]> {
+    const input = el().querySelector('[data-row=collections] .picker-input') as HTMLInputElement;
+    input.focus();
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await stable();
+    return [...el().querySelectorAll('[data-row=collections] [role=option] .name')].map(
+      (n) => n.getAttribute('data-name') ?? '',
+    );
+  }
+  /** Types `text` into the row's picker and picks the collection named `name`. */
+  async function choose(name: string, text = name) {
+    await offered(text);
+    const option = [...el().querySelectorAll<HTMLElement>('[data-row=collections] [role=option]')].find(
+      (o) => o.querySelector('.name')?.getAttribute('data-name') === name,
+    );
+    expect(option).toBeDefined();
+    option!.click();
+    await stable();
+  }
+
+  /** Title → TMDB → pick Heat → Check (no duplicates). */
+  async function toCheck(preview: TmdbValues = HEAT_PREVIEW) {
+    page().setTitle('Heat');
+    page().checkTitle();
+    http.expectOne((r) => r.url === '/api/entries/similar').flush([]);
+    http.expectOne((r) => r.url === '/api/tmdb/search').flush([HEAT_RESULT]);
+    await stable();
+    page().pick(HEAT_RESULT);
+    http.expectOne((r) => r.url === '/api/entries/similar').flush([]);
+    http.expectOne((r) => r.url === '/api/tmdb/preview').flush(preview);
+    await stable();
+  }
+  async function toPreview() {
+    expect(component(TmdbCheckComponent).submit()).toBe(true);
+    await stable();
+    expect(page().step()).toBe('preview');
+  }
+  function createRequest() {
+    http.match('/api/ranking/status').forEach((r) => r.flush({ needsRounds: true, canRank: true, unranked: 2 }));
+    return http.expectOne((r) => r.method === 'POST' && r.url === '/api/entries');
+  }
+
+  /** Add by hand with every needed field answered, so Create sends. */
+  async function byHand(title = 'Heat') {
+    page().setTitle(title);
+    page().skipTmdb();
+    await stable();
+    const form = component(EntryFormComponent);
+    for (const key of ['originalTitle', 'description', 'releaseDate', 'runtimeMinutes', 'seriesStatus', 'trailer']) {
+      form.set(key, UNKNOWN);
+    }
+    form.set('tag', known(['crime']));
+    await stable();
+  }
+  const createByHand = async () => {
+    button('app-entry-form button[type=submit]').click();
+    await stable();
+  };
+
+  describe('Check and Preview (One entry)', () => {
+    it('Check has the row; the chosen collections are the Preview’s summary and the create’s collectionIds', async () => {
+      await open('.choice-one', TMDB_FIELDS);
+      await toCheck();
+      expect(row()?.querySelector('.row-label')?.textContent?.trim()).toBe('Collections');
+      expect(row()?.querySelector('.chips')).toBeNull();
+      expect(await offered('')).toEqual(['Marvel', 'Phase 1']);
+      await choose('Phase 1', 'pha');
+      await choose('Marvel');
+      expect(chips()).toEqual(['Phase 1', 'Marvel']);
+      // a chosen collection is not offered again
+      expect(await offered('')).toEqual([]);
+      expect(button('[data-row=collections] .chip[data-id=c1] .chip-remove').getAttribute('aria-label')).toBe(
+        'Remove from Phase 1',
+      );
+      await toPreview();
+      expect(el().querySelector('[data-summary=collections] dt')?.textContent?.trim()).toBe('Collections');
+      expect(summary()).toBe('Phase 1, Marvel');
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      button('app-add-preview button.create').click();
+      const create = createRequest();
+      expect(create.request.body).toMatchObject({ type: 'MOVIE', tmdbId: 949, collectionIds: ['c1', 'c0'] });
+      create.flush(normalEntry('e1', 'Heat'));
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });
+    });
+
+    it('none chosen: the summary reads None and the create has no collectionIds', async () => {
+      await open('.choice-one', TMDB_FIELDS);
+      await toCheck();
+      await toPreview();
+      expect(summary()).toBe('None');
+      page().createChecked();
+      const create = createRequest();
+      expect(create.request.body).not.toHaveProperty('collectionIds');
+      create.flush(normalEntry('e1', 'Heat'));
+    });
+
+    it('× on a chip leaves it out and puts the focus into the picker', async () => {
+      await open('.choice-one', TMDB_FIELDS);
+      await toCheck();
+      await choose('Phase 1');
+      await choose('Marvel');
+      button('[data-row=collections] .chip[data-id=c1] .chip-remove').click();
+      await stable();
+      expect(chips()).toEqual(['Marvel']);
+      expect(document.activeElement).toBe(el().querySelector('[data-row=collections] .picker-input'));
+      await toPreview();
+      expect(summary()).toBe('Marvel');
+    });
+
+    it('a refused collectionIds create names the collection in Preview and under the row in Check', async () => {
+      await open('.choice-one', TMDB_FIELDS);
+      await toCheck();
+      await choose('Marvel');
+      await choose('Phase 1');
+      await toPreview();
+      page().createChecked();
+      createRequest().flush(
+        { errors: { 'collectionIds[1]': 'is not a collection' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await stable();
+      expect(page().step()).toBe('preview');
+      expect([...el().querySelectorAll('app-add-preview .form-error')].map((e) => e.textContent?.trim())).toEqual([
+        'Phase 1 is not a collection.',
+      ]);
+      page().backToCheck();
+      await stable();
+      expect(rowError()).toBe('Phase 1 is not a collection.');
+      // only on the row, not again as the form's general line
+      const lines = [...el().querySelectorAll('app-tmdb-check .form-error')].map((e) => e.textContent?.trim());
+      expect(lines).toEqual(['Phase 1 is not a collection.']);
+    });
+
+    it('the row is there without collections too: an empty picker, and None in the summary', async () => {
+      await open('.choice-one', TMDB_FIELDS, []);
+      await toCheck();
+      expect(row()).not.toBeNull();
+      expect(await offered('')).toEqual([]);
+      await toPreview();
+      expect(summary()).toBe('None');
+    });
+
+    it.runIf(FULL_BUILD)('full build: an entry made hidden is offered only hidden collections', async () => {
+      await open('.choice-one', [...TMDB_FIELDS, HIDDEN_FIELD], [MARVEL, PHASE, SECRET]);
+      await toCheck({ ...HEAT_PREVIEW, hidden: true } as TmdbValues);
+      expect(await offered('')).toEqual(['Secret']);
+      // switched back to normal: every collection fits
+      button('app-tmdb-check .hide-toggle button').click();
+      await stable();
+      expect(await offered('')).toEqual(['Marvel', 'Phase 1', 'Secret']);
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build offers every collection, even with full-mode data', async () => {
+      await open('.choice-one', [...TMDB_FIELDS, HIDDEN_FIELD], [MARVEL, PHASE, SECRET]);
+      await toCheck({ ...HEAT_PREVIEW, hidden: true } as TmdbValues);
+      expect(await offered('')).toEqual(['Marvel', 'Phase 1', 'Secret']);
+    });
+  });
+
+  describe('Add by hand', () => {
+    it('the form has the row before Create; the chosen ones go into the create', async () => {
+      await open('.choice-one', NORMAL_FIELDS);
+      await byHand();
+      const rows = [...el().querySelectorAll('app-entry-form .row')].map((r) => r.getAttribute('data-row'));
+      expect(rows.at(-1)).toBe('collections');
+      expect(row()?.nextElementSibling?.classList.contains('actions')).toBe(true);
+      await choose('Phase 1');
+      await createByHand();
+      const create = createRequest();
+      expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', collectionIds: ['c1'] });
+      create.flush(normalEntry('e1', 'Heat'));
+      expect(ref.close).toHaveBeenCalledWith({ entryId: 'e1' });
+    });
+
+    it('none chosen: no collectionIds', async () => {
+      await open('.choice-one', NORMAL_FIELDS);
+      await byHand();
+      await createByHand();
+      const create = createRequest();
+      expect(create.request.body).not.toHaveProperty('collectionIds');
+      create.flush(normalEntry('e1', 'Heat'));
+    });
+
+    it('a refused collectionIds create shows under the row, not as the general line', async () => {
+      await open('.choice-one', NORMAL_FIELDS);
+      await byHand();
+      await choose('Phase 1');
+      await createByHand();
+      createRequest().flush(
+        { errors: { 'collectionIds[0]': 'is not a collection', title: 'is too long' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await stable();
+      expect(page().step()).toBe('manual');
+      expect(rowError()).toBe('Phase 1 is not a collection.');
+      expect(el().querySelector('app-entry-form .form-error.general')).toBeNull();
+      expect(el().querySelector('[data-error-for=title]')?.textContent).toContain('is too long');
+    });
+
+    it.runIf(FULL_BUILD)('full build: a normal collection chosen before Hidden is switched on stops Create, with why', async () => {
+      await open('.choice-one', FULL_FIELDS, [MARVEL, PHASE, SECRET]);
+      await byHand();
+      await choose('Marvel');
+      await choose('Secret');
+      button('app-entry-form .hide-toggle button').click();
+      await stable();
+      expect(await offered('')).toEqual([]);
+      expect(el().querySelector('[data-row=collections] .chip[data-id=c0]')?.classList.contains('misfit')).toBe(true);
+      expect(el().querySelector('[data-row=collections] .chip[data-id=h0]')?.classList.contains('misfit')).toBe(false);
+      await createByHand();
+      http.expectNone('/api/entries');
+      expect(rowError()).toBe("Marvel is not hidden, so it can't hold a hidden entry.");
+      // left out: the create goes through with the hidden one
+      button('[data-row=collections] .chip[data-id=c0] .chip-remove').click();
+      await stable();
+      await createByHand();
+      const create = createRequest();
+      expect(create.request.body).toMatchObject({ hidden: true, collectionIds: ['h0'] });
+      create.flush(fullEntry('e1', 'Heat', true));
+    });
+  });
+
+  describe('Several entries', () => {
+    it('each entry has its own row: chosen for one, empty again for the next', async () => {
+      await open('.choice-several', NORMAL_FIELDS);
+      await byHand('Thor');
+      await choose('Phase 1');
+      await createByHand();
+      const first = createRequest();
+      expect(first.request.body).toMatchObject({ title: 'Thor', collectionIds: ['c1'] });
+      first.flush(normalEntry('e1', 'Thor'));
+      await stable();
+      expect(page().step()).toBe('title');
+      await byHand('Loki');
+      expect(chips()).toEqual([]);
+      await createByHand();
+      const second = createRequest();
+      expect(second.request.body).not.toHaveProperty('collectionIds');
+      second.flush(normalEntry('e2', 'Loki'));
+      await stable();
+      expect(ref.close).not.toHaveBeenCalled();
+    });
+
+    it('the Check step has the row too, and the Preview its summary', async () => {
+      await open('.choice-several', TMDB_FIELDS);
+      await toCheck();
+      await choose('Marvel');
+      await toPreview();
+      expect(summary()).toBe('Marvel');
+      page().createChecked();
+      const create = createRequest();
+      expect(create.request.body).toMatchObject({ collectionIds: ['c0'] });
+      create.flush(normalEntry('e1', 'Heat'));
+    });
+  });
+
+  describe('collection mode has no row', () => {
+    it('a new collection’s Add a new entry: no row in Add by hand', async () => {
+      data = { start: 'collection' };
+      fixture = TestBed.createComponent(AddPage);
+      fixture.detectChanges();
+      http.expectOne('/api/fields').flush(NORMAL_FIELDS);
+      http.expectOne('/api/collections').flush(LIST);
+      await stable();
+      const name = el().querySelector('.collection-step input[name="name"]') as HTMLInputElement;
+      name.value = 'Phase 2';
+      name.dispatchEvent(new Event('input'));
+      await stable();
+      button('.collection-step button.submit').click();
+      await stable();
+      expect(page().step()).toBe('fill');
+      page().fillNewEntry();
+      await byHand('Thor');
+      expect(el().querySelector('app-entry-form')).not.toBeNull();
+      expect(row()).toBeNull();
+      await createByHand();
+      const create = createRequest();
+      expect(create.request.body).not.toHaveProperty('collectionIds');
+      create.flush(normalEntry('e1', 'Thor'));
+      await stable();
+      expect(page().step()).toBe('fill');
+    });
+
+    it('an existing collection’s Add a new entry: no row in Check, no summary line; the create goes into it', async () => {
+      data = { start: 'fill', collection: PHASE };
+      fixture = TestBed.createComponent(AddPage);
+      fixture.detectChanges();
+      http.expectOne('/api/fields').flush(TMDB_FIELDS);
+      http.expectOne('/api/collections').flush(LIST);
+      http.expectOne('/api/collections/c1').flush({ collection: PHASE, parents: [], children: [], entryIds: [] });
+      await stable();
+      page().fillNewEntry();
+      await stable();
+      await toCheck();
+      expect(el().querySelector('app-tmdb-check')).not.toBeNull();
+      expect(row()).toBeNull();
+      await toPreview();
+      expect(el().querySelector('[data-summary=collections]')).toBeNull();
+      page().createChecked();
+      const create = createRequest();
+      expect(create.request.body.collectionIds).toEqual(['c1']);
+      create.flush(normalEntry('e1', 'Heat'));
+      http.expectOne('/api/collections').flush(LIST);
+      http.expectOne('/api/collections/c1').flush({ collection: PHASE, parents: [], children: [], entryIds: ['e1'] });
     });
   });
 });

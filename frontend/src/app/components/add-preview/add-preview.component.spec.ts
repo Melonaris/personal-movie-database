@@ -21,10 +21,11 @@ describe('AddPreviewComponent', () => {
     posterPath: '/heat.jpg',
   };
 
-  async function render(card: EntryCard, errors: string[] = []) {
+  async function render(card: EntryCard, errors: string[] = [], collections: string[] | null = null) {
     fixture = TestBed.createComponent(AddPreviewComponent);
     fixture.componentRef.setInput('card', card);
     fixture.componentRef.setInput('errors', errors);
+    fixture.componentRef.setInput('collections', collections);
     played.length = 0;
     created = 0;
     back = 0;
@@ -90,5 +91,15 @@ describe('AddPreviewComponent', () => {
     (el().querySelector('button.back') as HTMLButtonElement).click();
     expect([created, back]).toEqual([1, 1]);
     expect([...el().querySelectorAll('[role=alert]')].map((a) => a.textContent?.trim())).toEqual(['Title is too long']);
+  });
+
+  it('step 28.11: lists the chosen collections last ("None" without), and has no line without the row', async () => {
+    await render(HEAT, [], ['Phase 1', 'Marvel']);
+    expect(labels().at(-1)).toBe('Collections');
+    expect(line('collections').textContent?.trim()).toBe('Phase 1, Marvel');
+    await render(HEAT, [], []);
+    expect(line('collections').textContent?.trim()).toBe('None');
+    await render(HEAT);
+    expect(el().querySelector('[data-summary="collections"]')).toBeNull();
   });
 });

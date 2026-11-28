@@ -32,3 +32,8 @@ export function fittingEntries<T>(entries: readonly T[], collection: unknown): T
 export function entryProblem(entry: unknown, collection: unknown): string | null {
   return flagged(entry) && !flagged(collection) ? 'is hidden; only a hidden collection can hold it' : null;
 }
+
+/** Full build only: a normal collection can't hold an entry made hidden (the server's own words for it). */
+export function collectionProblem(entry: unknown, collection: unknown): string | null {
+  return flagged(entry) && !flagged(collection) ? "is not hidden, so it can't hold a hidden entry" : null;
+}

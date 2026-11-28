@@ -1,0 +1,64 @@
+// The chips of the chosen collections (the collection form's In chips), then the picker.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+}
+.chip.misfit {
+  border-color: var(--mat-sys-error);
+}
+.chip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+  &:hover {
+    color: var(--pmdb-amber);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+.limit {
+  margin: 0;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+}

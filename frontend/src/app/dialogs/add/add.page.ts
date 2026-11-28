@@ -44,6 +44,7 @@ import { WatchService } from '../../services/watch.service';
 import { causeOf, failureMessage, fieldErrorsOf, readableErrors } from '../../utils/api-error';
 import { entryProblem, fittingCollections, fittingEntries } from '../../utils/collection-flag';
 import { CollectionFormValue } from '../../utils/collection-form';
+import { collectionNames, isCollectionsKey, refusedCollections, withoutCollectionErrors } from '../../utils/entry-collections';
 import { ancestorIds, emptiedByRemoval, lastMemberQuestion, membersText } from '../../utils/collection-graph';
 import { typeYearText } from '../../utils/field-format';
 import { localDate } from '../../utils/dates';
@@ -246,10 +247,16 @@ export class AddPage implements OnInit {
   readonly errors = signal<FieldErrors>({});
   /** What the Check step's Next emitted: the Preview step shows it and Create posts it. */
   readonly checked = signal<CheckResult | null>(null);
-  /** A failed create's errors as lines for the Preview step (the fields by their labels). */
-  protected readonly errorLines = computed(() =>
-    readableErrors(this.errors(), (key) => this.fieldService.field(key)?.label),
-  );
+  /**
+   * A failed create's errors as lines for the Preview step (the fields by their labels; the collections row's are
+   * sentences already, `refusedCollections`).
+   */
+  protected readonly errorLines = computed(() => [
+    ...readableErrors(withoutCollectionErrors(this.errors()), (key) => this.fieldService.field(key)?.label),
+    ...Object.entries(this.errors())
+      .filter(([key]) => isCollectionsKey(key))
+      .map(([, message]) => message),
+  ]);
   readonly busy = signal(false);
   private readonly labels = labelSuggestions(this.labelService.search.bind(this.labelService));
   readonly tagSuggestions = this.labels.tags;
@@ -332,6 +339,17 @@ export class AddPage implements OnInit {
   readonly collectionName = computed(() => this.target()?.name ?? this.collectionForm()?.name ?? '');
   /** What decides what the collection can hold: the existing collection, or the new one's request properties. */
   private readonly flagItem = computed<unknown>(() => this.target() ?? this.collectionForm()?.extras ?? {});
+  /**
+   * The collections row of Check and Add by hand (step 28.11): every collection the session sees, in One entry and
+   * Several entries; null (no row) in collection mode, where the entry goes into the collection being filled.
+   */
+  protected readonly entryCollections = computed(() => (this.mode() === 'collection' ? null : this.allCollections()));
+  /** The Preview's Collections line: the names of the Check step's chosen collections ("None"); null without the row. */
+  protected readonly previewCollections = computed(() =>
+    this.entryCollections() === null
+      ? null
+      : collectionNames(this.allCollections(), this.checked()?.request.collectionIds ?? []),
+  );
   /** The line under the dialog's title on the entry steps of a run. */
   protected readonly modeLine = computed(() => {
     if (!ENTRY_STEPS.includes(this.step())) return null;
@@ -425,8 +443,9 @@ export class AddPage implements OnInit {
 
   ngOnInit(): void {
     this.fieldService.load().subscribe({ error: () => undefined });
-    if (this.step() === 'collection') this.loadCollections();
+    // the collections row of the entry steps (step 28.11) and the collection steps need them; Fill reads its own
     if (this.step() === 'fill') this.refreshTarget();
+    else this.loadCollections();
   }
 
   // --- the choice ---------------------------------------------------------------------------------------------------
@@ -688,7 +707,12 @@ export class AddPage implements OnInit {
         },
         error: (err: unknown) => {
           this.busy.set(false);
-          this.errors.set(this.collectionErrors(errorsOf(err)));
+          const errors = errorsOf(err);
+          this.errors.set(
+            this.mode() === 'collection'
+              ? this.collectionErrors(errors)
+              : refusedCollections(errors, body.collectionIds ?? [], this.allCollections()),
+          );
         },
       });
   }

@@ -1036,7 +1036,11 @@ describe('ListPage', () => {
 
   describe('the add dialog', () => {
     const dialogEl = () => document.querySelector('.add-dialog');
-    const opened = () => vi.waitFor(() => expect(dialogEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
+    /** The dialog is open; the session's collections it reads when it opens (step 28.11) are answered with none. */
+    const opened = async () => {
+      await vi.waitFor(() => expect(dialogEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
+      http.match('/api/collections').forEach((r) => r.flush([]));
+    };
     const closed = () => vi.waitFor(() => expect(dialogEl()).toBeNull());
 
     beforeEach(() => {

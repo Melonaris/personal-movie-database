@@ -1,6 +1,6 @@
 import { Collection } from '../models/collection.model';
 import { FULL_BUILD } from '../testing/build-variant';
-import { createProperties, entryProblem, fittingCollections, fittingEntries } from './collection-flag';
+import { collectionProblem, createProperties, entryProblem, fittingCollections, fittingEntries } from './collection-flag';
 
 const base = { parentIds: [], topLevel: true, memberCount: 1, childCount: 0, entryCount: 1 };
 const normal = { ...base, id: 'n', name: 'Comfort' } as Collection;
@@ -49,5 +49,17 @@ describe('collection-flag', () => {
     expect(entryProblem(secret, normal)).toBe('is hidden; only a hidden collection can hold it');
     expect(entryProblem(secret, { hidden: true })).toBeNull();
     expect(entryProblem(plain, normal)).toBeNull();
+  });
+
+  it.runIf(!FULL_BUILD)('the normal build never finds a chosen collection that can not hold the entry (step 28.11)', () => {
+    expect(collectionProblem({ hidden: true }, normal)).toBeNull();
+    expect(collectionProblem({}, normal)).toBeNull();
+  });
+
+  it.runIf(FULL_BUILD)('the full build: a normal collection can not hold an entry made hidden (step 28.11)', () => {
+    expect(collectionProblem({ hidden: true }, normal)).toBe("is not hidden, so it can't hold a hidden entry");
+    expect(collectionProblem({ hidden: true }, flagged)).toBeNull();
+    expect(collectionProblem({ hidden: false }, normal)).toBeNull();
+    expect(collectionProblem({}, normal)).toBeNull();
   });
 });

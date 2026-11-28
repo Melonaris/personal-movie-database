@@ -13,16 +13,24 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { Collection } from '../../models/collection.model';
 import { EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryType, FieldDef, FieldValue } from '../../models/field.model';
 import { Label, LabelKind } from '../../models/label.model';
 import { readableErrors } from '../../utils/api-error';
 import { isEntryOption } from '../../utils/entry-options';
+import {
+  COLLECTIONS_KEY,
+  chosenProblems,
+  collectionsErrorLine,
+  withoutCollectionErrors,
+} from '../../utils/entry-collections';
 import { validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
 import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { CheckStatus, LAST_WATCHED_DEFAULT, lastWatchedProblem, statusOptionsFor } from '../../utils/add-status';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
+import { EntryCollectionsComponent } from '../entry-collections/entry-collections.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
@@ -72,7 +80,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, SegmentedControlComponent, StartProgressComponent, LastWatchedComponent, MatButtonModule],
+  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, EntryCollectionsComponent, SegmentedControlComponent, StartProgressComponent, LastWatchedComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -100,6 +108,11 @@ export class EntryFormComponent {
   readonly filmmakerSuggestions = input<Label[]>([]);
   readonly serverErrors = input<FieldErrors>({});
   readonly busy = input(false);
+  /**
+   * Creating in the add dialog (step 28.11): every collection the session sees, for the collections row; null for no
+   * row (collection mode, and every other use of the form). The chosen ones go into the request as `collectionIds`.
+   */
+  readonly collections = input<Collection[] | null>(null);
   /** Only these field keys (e.g. a task's missing fields in the quick-fill); null = every editable field. */
   readonly only = input<string[] | null>(null);
   readonly cancelLabel = input('Cancel');
@@ -141,6 +154,20 @@ export class EntryFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly options = viewChild(EntryOptionsComponent);
+  /** The collections row's chosen ids (step 28.11). */
+  readonly collectionIds = signal<string[]>([]);
+  /** The collections row shows: creating, with the collections given. */
+  protected readonly collectionsRow = computed(() => (this.creating() ? this.collections() : null));
+  /** The entry being made as far as the collections row cares: the entry options' part of the request. */
+  protected readonly optionsPart = computed(() => {
+    const part = {} as EntryRequest;
+    this.options()?.addTo(part);
+    return part;
+  });
+  /** The collections row's error: a chosen one that can't hold the entry, else the refused create's lines. */
+  protected readonly collectionsError = computed(
+    () => this.localErrors()[COLLECTIONS_KEY] ?? collectionsErrorLine(this.serverErrors()),
+  );
   /** Create: Watching is picked (a series only); it is saved as Watchlist, the watchthrough starts after the create. */
   protected readonly watching = signal(false);
   /** Create: the Season and Episode inputs as typed (with Watching only). */
@@ -176,7 +203,7 @@ export class EntryFormComponent {
   protected readonly generalError = computed(() => {
     const errors = this.serverErrors();
     const known = new Set(this.formFields().map((f) => f.key));
-    const other = Object.entries(errors).filter(([k]) => !known.has(k));
+    const other = Object.entries(withoutCollectionErrors(errors)).filter(([k]) => !known.has(k));
     return other.length ? readableErrors(Object.fromEntries(other)).join(' ') : null;
   });
 
@@ -262,6 +289,11 @@ export class EntryFormComponent {
         errors[f.key] = `${f.label} ${NEEDS_VALUE_OR_UNKNOWN}`;
       }
     }
+    const row = this.collectionsRow();
+    const misfits = row ? chosenProblems(row, this.collectionIds(), this.optionsPart()) : null;
+    if (misfits) {
+      errors[COLLECTIONS_KEY] = misfits;
+    }
     this.localErrors.set(errors);
     if (Object.keys(errors).length) {
       // review R86: to the first row with an error once it is rendered
@@ -284,6 +316,9 @@ export class EntryFormComponent {
       request.lastWatchedOn = this.lastWatched();
     }
     this.options()?.addTo(request);
+    if (this.collectionsRow() && this.collectionIds().length) {
+      request.collectionIds = [...this.collectionIds()];
+    }
     if (this.creating()) {
       this.created.emit({ request, start: start && 'progress' in start ? start.progress : null });
     } else {

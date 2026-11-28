@@ -32,3 +32,12 @@ export function fittingEntries<T>(entries: readonly T[], _collection: unknown): 
 export function entryProblem(_entry: unknown, _collection: unknown): string | null {
   return null;
 }
+
+/**
+ * Why `collection` can't hold `entry` (the entry being made, as far as its options go), as the rest of a sentence
+ * that starts with the collection's name; null when it can. For the collections row of the add dialog's entry steps
+ * (step 28.11): a collection chosen before the entry's options changed. Never anything in the normal build.
+ */
+export function collectionProblem(_entry: unknown, _collection: unknown): string | null {
+  return null;
+}

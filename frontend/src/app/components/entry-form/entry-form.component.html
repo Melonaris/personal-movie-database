@@ -102,6 +102,17 @@
   @if (only() === null) {
     <app-entry-options [fields]="fields()" [source]="source()" [creating]="creating()" />
   }
+  @if (collectionsRow(); as list) {
+    <div class="row tall" data-row="collections">
+      <span class="row-label">Collections</span>
+      <div class="row-value">
+        <app-entry-collections [collections]="list" [entry]="optionsPart()" [(value)]="collectionIds" />
+      </div>
+      @if (collectionsError(); as message) {
+        <div class="form-error" role="alert" data-error-for="collectionIds">{{ message }}</div>
+      }
+    </div>
+  }
   @if (generalError(); as message) {
     <div class="form-error general" role="alert">{{ message }}</div>
   }
