@@ -671,7 +671,7 @@ describe('DetailPage', () => {
       (el().querySelector('[data-role=r1] button.save') as HTMLButtonElement).click();
       const patch = http.expectOne('/api/entries/e1/cast/r1');
       expect(patch.request.method).toBe('PATCH');
-      expect(patch.request.body).toEqual({ character: 'Lionel' });
+      expect(patch.request.body).toEqual({ character: 'Lionel', voice: false });
       patch.flush({ ...roles[0], character: 'Lionel' });
       http.expectOne('/api/entries/e1/cast').flush([{ ...roles[0], character: 'Lionel' }, roles[1]]);
       await fixture.whenStable();
@@ -831,14 +831,14 @@ describe('DetailPage', () => {
     const selected = () => el().querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab');
     const panel = () => el().querySelector('[role=tabpanel]') as HTMLElement;
 
-    it('three tabs, Overview, Cast and Watching; one panel, the selected tab\'s, labelled by it', async () => {
+    it('four tabs in one row: Overview and Cast, then Watch log and Collections; one panel, the selected tab\'s, labelled by it', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
       const tablist = el().querySelector('[role=tablist]') as HTMLElement;
       expect(tablist.getAttribute('aria-label')).toBe('Entry sections');
       expect([...el().querySelectorAll('[role=tab] .label')].map((t) => t.textContent)).toEqual([
         'Overview',
         'Cast',
-        'Watching',
+        'Watch log',
       ]);
       expect(el().querySelectorAll('[role=tabpanel]').length).toBe(1);
       const tab = el().querySelector('[data-tab=watching]') as HTMLElement;
@@ -920,17 +920,10 @@ describe('DetailPage', () => {
       expect(selected()).toBe('watching');
     });
 
-    it("the hero's primary action switches to Watching and focuses the form there", async () => {
-      await render(NORMAL_FIELDS, { ...series({ unranked: true, watchthroughStatus: 'FINISHED' }) });
-      expect(selected()).toBe('overview');
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const primary = el().querySelector('app-entry-hero button.primary') as HTMLButtonElement;
-      expect(primary.textContent).toContain('Start watching');
-      primary.click();
-      await fixture.whenStable();
-      expect(selected()).toBe('watching');
-      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'watching' } }));
-      expect(document.activeElement).toBe(el().querySelector('[data-section=watching] .season'));
+    it('a series has no progress action on the head: its progress is set on the Watch log tab', async () => {
+      await render(NORMAL_FIELDS, { ...series({ unranked: true, watchthroughStatus: 'IN_PROGRESS' }) });
+      expect(el().querySelector('app-entry-hero button.primary')).toBeNull();
+      expect(el().querySelector('[data-section=watching] app-watchthrough-panel')).not.toBeNull();
     });
   });
 

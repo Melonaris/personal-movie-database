@@ -58,22 +58,6 @@ export function quickActions(entry: Entry, running: RunningSeries | null): Quick
     : [WATCHED];
 }
 
-/** What the entry page's primary action does (step 26): each opens its form on the Watching tab. */
-export type HeroActionId = Extract<QuickActionId, 'add-viewing' | 'start-watching' | 'update-progress'>;
-
-/**
- * The entry page's primary action (step 26, plan.md → Feature 18 "Hero"), by the states of {@link quickActions}: a
- * movie logs a viewing; a series being watched (a running watchthrough) updates its progress; any other series starts
- * watching. The forms it opens check a progress with `watch-format.progressMiss`.
- */
-export function heroAction(entry: Entry): QuickAction & { id: HeroActionId } {
-  if (entry.type === 'MOVIE') return { id: 'add-viewing', label: 'Log viewing', icon: 'add' };
-  if (entry.watchthroughStatus === 'IN_PROGRESS') {
-    return { id: 'update-progress', label: 'Update progress', icon: 'fast_forward' };
-  }
-  return { id: 'start-watching', label: 'Start watching', icon: 'play_arrow' };
-}
-
 /** Seasons with episodes, in order (season 0 holds the specials). */
 function played(seasons: Season[]): Season[] {
   return seasons.filter((s) => s.episodeCount > 0).sort((a, b) => a.seasonNumber - b.seasonNumber);

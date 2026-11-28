@@ -254,17 +254,20 @@ export class DetailPage implements OnInit {
     return e ? { ...e } : null;
   });
 
-  /** The selected tab: decided once when the entry loads, then only by the user (and the hero's primary action). */
+  /** The selected tab: decided once when the entry loads, then only by the user. */
   readonly tab = signal<EntryTab>('overview');
   protected readonly TAB_IDS = 'entry';
-  /** Overview (with a dot while a fact needs input), Cast (with the count), Watching. */
+  /**
+   * Overview (with a dot while a fact needs input) and Cast (with the count) belong to the entry; the Watch log and
+   * Collections are the user's own data about it (`group`: a divider between the two groups, step 29).
+   */
   protected readonly tabs = computed<TabItem[]>(() => [
-    { id: 'overview', label: 'Overview', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
-    { id: 'cast', label: 'Cast', count: this.castLoaded() ? this.cast().length : null },
-    { id: 'watching', label: 'Watching' },
+    { id: 'overview', label: 'Overview', group: 'entry', icon: 'article', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
+    { id: 'cast', label: 'Cast', group: 'entry', icon: 'group', count: this.castLoaded() ? this.cast().length : null },
+    { id: 'watching', label: 'Watch log', group: 'own', icon: 'visibility' },
     // absent while the entry is in no collection the session sees (plan.md → Feature 20, the entry page)
     ...(this.collections().length > 0
-      ? [{ id: 'collections', label: 'Collections', count: this.collections().length }]
+      ? [{ id: 'collections', label: 'Collections', group: 'own' as const, icon: 'collections_bookmark', count: this.collections().length }]
       : []),
   ]);
 
@@ -664,18 +667,6 @@ export class DetailPage implements OnInit {
 
   removeWatchthrough(wid: string): void {
     this.withEntry((id) => this.change(this.watchService.deleteWatchthrough(id, wid)));
-  }
-
-  /**
-   * The hero's primary action (step 26): switches to the Watching tab and opens its form there, i.e. focuses its first
-   * input (the movie's watch log, or the series' start or progress inputs).
-   */
-  openWatchForm(): void {
-    if (this.tab() !== 'watching') this.selectTab('watching');
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[data-section=watching] input')?.focus(),
-      { injector: this.injector },
-    );
   }
 
   private withEntry(run: (id: string) => void): void {

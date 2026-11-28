@@ -5,13 +5,12 @@ import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef } from '../../models/field.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
-import { HeroActionId } from '../../utils/quick-actions';
 import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
 import { EntryHeroComponent } from './entry-hero.component';
 
 describe('EntryHeroComponent', () => {
   let fixture: ComponentFixture<EntryHeroComponent>;
-  let emitted: { trailer: string[]; primary: HeroActionId[]; edit: number; trash: number; options: EntryRequest[] };
+  let emitted: { trailer: string[]; edit: number; trash: number; options: EntryRequest[] };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -21,10 +20,9 @@ describe('EntryHeroComponent', () => {
     fixture = TestBed.createComponent(EntryHeroComponent);
     fixture.componentRef.setInput('entry', entry);
     fixture.componentRef.setInput('fields', fields);
-    emitted = { trailer: [], primary: [], edit: 0, trash: 0, options: [] };
+    emitted = { trailer: [], edit: 0, trash: 0, options: [] };
     const c = fixture.componentInstance;
     c.trailer.subscribe((k) => emitted.trailer.push(k));
-    c.primary.subscribe((a) => emitted.primary.push(a));
     c.edit.subscribe(() => emitted.edit++);
     c.trash.subscribe(() => emitted.trash++);
     c.optionChanged.subscribe((o) => emitted.options.push(o));
@@ -118,18 +116,10 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dQw4w9WgXcQ']);
   });
 
-  it('the primary action follows the state and emits it', async () => {
-    const primary = () => el().querySelector('button.primary') as HTMLButtonElement;
-    // a movie's viewings are logged on the Watching tab, so the head has no primary action for it
-    await render(normalEntry('e1', 'Heat'));
-    expect(primary()).toBeNull();
-    await render(series({ status: 'WANT_TO_WATCH' }));
-    expect(primary().textContent).toContain('Start watching');
-    primary().click();
+  it('has no progress action for a series: it is updated on the Watch log tab only', async () => {
     await render(series({ watchthroughStatus: 'IN_PROGRESS' }));
-    expect(primary().textContent).toContain('Update progress');
-    primary().click();
-    expect(emitted.primary).toEqual(['update-progress']);
+    expect(el().querySelector('button.primary')).toBeNull();
+    expect(el().querySelector('.actions')).toBeNull();
   });
 
   it('Edit emits; the more menu has Refresh from TMDB (with a TMDB id) and Move to trash last', async () => {

@@ -45,15 +45,18 @@ describe('CastListComponent', () => {
     expect(el().querySelector('.hide-actor')).toBeNull();
   });
 
-  it('edits a role: the character only, trimmed (blank = none)', async () => {
+  it('edits a role: the character trimmed (blank = none) and the voice flag, which starts as the role has it', async () => {
     await render();
     const edits: RoleEdit[] = [];
     fixture.componentInstance.edited.subscribe((e) => edits.push(e));
     fixture.componentInstance.edit(roles[1]);
-    expect(el().querySelector('[data-role=r2] mat-checkbox')).toBeNull();
+    fixture.detectChanges();
+    expect(el().querySelector('[data-role=r2] mat-checkbox.voice')).not.toBeNull();
+    expect(fixture.componentInstance['draftVoice']()).toBe(true);
     fixture.componentInstance['draftCharacter'].set('   ');
+    fixture.componentInstance['draftVoice'].set(false);
     fixture.componentInstance.save(roles[1]);
-    expect(edits).toEqual([{ role: roles[1], change: { character: null } }]);
+    expect(edits).toEqual([{ role: roles[1], change: { character: null, voice: false } }]);
   });
 
   it('shows the pen-on-paper and trash icons, and emits a removal', async () => {

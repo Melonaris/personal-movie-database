@@ -1,7 +1,10 @@
 <div class="scroller">
   <div class="row" role="tablist" [attr.aria-label]="label()" (keydown)="onKey($event)">
-    @for (tab of tabs(); track tab.id) {
+    @for (tab of tabs(); track tab.id; let i = $index) {
       @let on = tab.id === selected();
+      @if (i > 0 && tab.group && tab.group !== tabs()[i - 1].group) {
+        <span class="group-divider" aria-hidden="true"></span>
+      }
       <button
         #tabButton
         type="button"
@@ -15,6 +18,9 @@
         [attr.tabindex]="on ? 0 : -1"
         (click)="pick(tab.id)"
       >
+        @if (tab.icon) {
+          <mat-icon class="tab-icon" fontSet="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</mat-icon>
+        }
         <span class="label">{{ tab.label }}</span>
         @if (tab.count !== null && tab.count !== undefined) {
           <span class="count">{{ tab.count }}</span>
