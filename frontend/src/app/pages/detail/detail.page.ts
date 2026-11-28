@@ -491,7 +491,7 @@ export class DetailPage implements OnInit {
                     run: () => this.undoCollectionChange(e, () => this.collectionService.addEntry(collection.id, e.id)),
                   },
             );
-            this.focusAddButton();
+            this.focusCollectionsPanel();
           },
           error: failed,
         });
@@ -500,8 +500,9 @@ export class DetailPage implements OnInit {
     });
   }
 
-  private focusAddButton(): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.add-collection')?.focus(), {
+  /** The Collections panel takes the focus after a removal (the tab's own add button is gone, step 28.9 later). */
+  private focusCollectionsPanel(): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[data-section=collections]')?.focus(), {
       injector: this.injector,
     });
   }
@@ -509,7 +510,7 @@ export class DetailPage implements OnInit {
   private focusCard(target: { id: string; source: CollectionMenuRequest['source'] }): void {
     const card = this.host.nativeElement.querySelector(`.collection[data-id="${CSS.escape(target.id)}"]`);
     const el = card?.querySelector<HTMLElement>(target.source === 'button' ? '.more' : '.collection-link');
-    (el ?? this.host.nativeElement.querySelector<HTMLElement>('.add-collection'))?.focus();
+    (el ?? this.host.nativeElement.querySelector<HTMLElement>('[data-section=collections]'))?.focus();
   }
 
   // -----------------------------------------------------------------------------------------------------------------
