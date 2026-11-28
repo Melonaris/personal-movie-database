@@ -150,7 +150,7 @@ describe('CollectionPage', () => {
     expect(el().querySelector('app-collection-header')).toBeNull();
   });
 
-  it('Show Movies sends type=MOVIE and the URL, Collections is offered only with sub-collections', async () => {
+  it('Show Movies sends type=MOVIE and the URL, and shows only the Entries section', async () => {
     await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), [movie('e1', 'Iron Man')]);
     const options = () => [...el().querySelectorAll('.show-filter [role=radio]')].map((o) => o.textContent?.trim());
     expect(options()).toEqual(['All', 'Collections', 'Entries', 'Movies', 'Series']);
@@ -162,15 +162,29 @@ describe('CollectionPage', () => {
     expect(el().querySelector('.collections')).toBeNull();
   });
 
-  it('a collection without sub-collections has no Collections option, and Show Collections falls back to All', async () => {
-    await render('p1', [phase1], detailOf(phase1), [movie('e1', 'Iron Man')], '/collections/p1?show=collections');
+  it('step 28.16: without sub-collections Show still offers all five; the Collections section is its title row', async () => {
+    await render('p1', [phase1], detailOf(phase1), [movie('e1', 'Iron Man')]);
     expect([...el().querySelectorAll('.show-filter [role=radio]')].map((o) => o.textContent?.trim())).toEqual([
       'All',
+      'Collections',
       'Entries',
       'Movies',
       'Series',
     ]);
+    const section = el().querySelector('.collections-section') as HTMLElement;
+    expect(section.querySelector('#collections-heading')?.textContent).toContain('0');
+    expect(section.querySelector('.section-head .add-sub-collection')?.textContent?.trim()).toContain('Add sub-collection');
+    expect(section.querySelector('.collections')).toBeNull();
     expect(rows().length).toBe(1);
+  });
+
+  it('step 28.16: the Entries section has Add entry on its title row; without entries only that row', async () => {
+    await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), []);
+    const section = el().querySelector('.entries-section') as HTMLElement;
+    expect(section.querySelector('.section-head .add-entry')?.textContent?.trim()).toContain('Add entry');
+    expect(section.querySelector('.items')).toBeNull();
+    expect(section.querySelector('mat-paginator')).toBeNull();
+    expect(cards().length).toBe(1);
   });
 
   it('Show Collections lists only the sub-collections and asks for no entries', async () => {
@@ -180,9 +194,11 @@ describe('CollectionPage', () => {
     expect(el().querySelector('.entries-section')).toBeNull();
   });
 
-  it('says what an empty filter means', async () => {
+  it('an empty filter keeps the Entries title row with its count and button', async () => {
     await render('p1', [phase1], detailOf(phase1), [], '/collections/p1?show=series');
-    expect(el().querySelector('.empty')?.textContent?.trim()).toBe('No series in Phase 1.');
+    expect(el().querySelector('#entries-heading')?.textContent).toContain('0');
+    expect(el().querySelector('.entries-section .add-entry')).not.toBeNull();
+    expect(el().querySelector('.collections-section')).toBeNull();
   });
 
   it('pages the entries: page and size in the URL and in the request', async () => {
@@ -298,13 +314,12 @@ describe('CollectionPage', () => {
     await answer('m', [marvelAfter], detailOf(marvelAfter), []);
   });
 
-  it('a sub-collection card menu: Edit, Add to collection, Delete, a divider, Remove from this collection', async () => {
+  it('a sub-collection card menu: Edit, Delete, a divider, Remove from this collection (no Add to collection…)', async () => {
     await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), []);
     (cards()[0].querySelector('.more') as HTMLButtonElement).click();
     await harness.fixture.whenStable();
     expect(menuItems().map((b) => b.textContent?.trim())).toEqual([
       'Edit…',
-      'Add to collection…',
       'Delete…',
       'link_offRemove from Marvel',
     ]);
@@ -325,9 +340,11 @@ describe('CollectionPage', () => {
 
   const dialog = () => document.querySelector('.cdk-overlay-container [role=dialog]') as HTMLElement | null;
 
-  it('Edit in the header saves only the changed fields and loads the page again', async () => {
+  it('Edit… in the header menu saves only the changed fields and loads the page again', async () => {
     await render('p1', [phase1], detailOf(phase1), []);
-    (el().querySelector('.edit-button') as HTMLButtonElement).click();
+    (el().querySelector('.more-actions') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    menuItem('Edit…').click();
     await harness.fixture.whenStable();
     const name = dialog()!.querySelector('input[name=name]') as HTMLInputElement;
     expect(name.value).toBe('Phase 1');
@@ -343,27 +360,6 @@ describe('CollectionPage', () => {
     await answer('p1', [renamed], detailOf(renamed), []);
     expect(dialog()).toBeNull();
     expect(el().querySelector('app-collection-header .title')?.textContent).toContain('Phase One');
-  });
-
-  it('Add to collection in the header puts this collection into the picked one, with Undo', async () => {
-    const comfort = col('c', 'Comfort watches', 9);
-    await render('p1', [comfort, phase1], detailOf(phase1), []);
-    (el().querySelector('.more-actions') as HTMLButtonElement).click();
-    await harness.fixture.whenStable();
-    menuItem('Add to collection…').click();
-    await harness.fixture.whenStable();
-    const field = dialog()!.querySelector('input') as HTMLInputElement;
-    field.value = 'comf';
-    field.dispatchEvent(new Event('input'));
-    await harness.fixture.whenStable();
-    (dialog()!.querySelector('[role=option]') as HTMLElement).click();
-    await harness.fixture.whenStable();
-    http.expectOne((r) => r.method === 'PUT' && r.url === `${LIST}/c/children/p1`).flush(null, { status: 204, statusText: 'No Content' });
-    await harness.fixture.whenStable();
-    const moved = { ...phase1, parentIds: ['c', 'm'] };
-    await answer('p1', [comfort, moved], detailOf(moved, [comfort]), []);
-    expect(snack()).toBe('Added "Phase 1" to Comfort watches.');
-    expect(el().querySelector('ul[aria-label="In collections"]')?.textContent).toContain('Comfort watches');
   });
 
   it('shows an error when the collection cannot be loaded', async () => {
@@ -419,13 +415,12 @@ describe('CollectionPage', () => {
       await harness.fixture.whenStable();
     }
 
-    it('+ Add entries writes add=1 and opens Fill for this collection; closing loads again and focuses Add entries', async () => {
+    it('Add entry writes add=entries and opens Fill for this collection; closing loads again and focuses Add entry', async () => {
       await render('p1', [marvel, phase1], here(), thor);
-      const button = el().querySelector('.add-entries') as HTMLButtonElement;
-      expect(button.textContent?.trim()).toContain('Add entries');
+      const button = el().querySelector('.add-entry') as HTMLButtonElement;
       button.click();
       await harness.fixture.whenStable();
-      expect(url()).toBe('/collections/p1?add=1');
+      expect(url()).toBe('/collections/p1?add=entries');
       await fillOpened();
       expect(addEl()?.querySelector('.fill-step .step-heading')?.textContent?.trim()).toBe('Add to Phase 1');
       pageOf().addDialog!.close({ changed: true });
@@ -434,11 +429,27 @@ describe('CollectionPage', () => {
       expect(url()).toBe('/collections/p1');
       await answer('p1', [marvel, phase1], here(), [...thor, movie('e2', 'Loki')]);
       expect(rows().length).toBe(2);
-      await vi.waitFor(() => expect(document.activeElement).toBe(el().querySelector('.add-entries')));
+      await vi.waitFor(() => expect(document.activeElement).toBe(el().querySelector('.add-entry')));
+    });
+
+    it('Add sub-collection writes add=collections and opens Fill with the collection part only', async () => {
+      await render('p1', [marvel, phase1], here(), thor);
+      (el().querySelector('.add-sub-collection') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/collections/p1?add=collections');
+      await fillOpened();
+      expect(addEl()?.querySelector('.collections-part')).not.toBeNull();
+      expect(addEl()?.querySelector('.library-part')).toBeNull();
+      expect(addEl()?.querySelector('.new-part')).toBeNull();
+      pageOf().addDialog!.close();
+      await closed();
+      await harness.fixture.whenStable();
+      await answer('p1', [marvel, phase1], here(), thor);
+      await vi.waitFor(() => expect(document.activeElement).toBe(el().querySelector('.add-sub-collection')));
     });
 
     it('add=1 in the URL opens it once the collection is there; going back in the history closes it', async () => {
-      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=1');
+      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=entries');
       await fillOpened();
       await harness.navigateByUrl('/collections/p1');
       await closed();
@@ -447,7 +458,7 @@ describe('CollectionPage', () => {
     });
 
     it('closed without anything done, it still loads again (nothing is lost) and removes add from the URL', async () => {
-      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=1');
+      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=entries');
       await fillOpened();
       (addEl()!.querySelector('.add-close') as HTMLButtonElement).click();
       await closed();
@@ -457,7 +468,7 @@ describe('CollectionPage', () => {
     });
 
     it('removing the last member in the wizard deleted the collection: the page leaves with the message', async () => {
-      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=1');
+      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=entries');
       await fillOpened();
       pageOf().addDialog!.close({ changed: true, deleted: 'Removed "Thor" from Phase 1. Phase 1 was deleted.' });
       await closed();
@@ -470,7 +481,7 @@ describe('CollectionPage', () => {
 
     it('a run\u2019s new eligible entries get one ranking overlay', async () => {
       const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntries').mockResolvedValue(0);
-      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=1');
+      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=entries');
       await fillOpened();
       const before = { needsRounds: true, canRank: true, unranked: 1 };
       // closed by Escape: the wizard's outcome is read
@@ -485,37 +496,5 @@ describe('CollectionPage', () => {
       await answer('p1', [marvel, phase1], here(), thor);
     });
 
-    it('New sub-collection opens the New collection step with this one as the parent; a new one shows with a message', async () => {
-      await render('p1', [marvel, phase1], here(), thor);
-      (el().querySelector('.new-sub-button') as HTMLButtonElement).click();
-      await vi.waitFor(() => expect(addEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
-      (await vi.waitFor(() => http.expectOne('/api/fields'))).flush(NORMAL_FIELDS);
-      http.expectOne(LIST).flush([marvel, phase1]);
-      await harness.fixture.whenStable();
-      expect(url()).toBe('/collections/p1');
-      expect(addEl()?.querySelector('.collection-step .step-heading')?.textContent?.trim()).toBe('New collection');
-      expect([...addEl()!.querySelectorAll('.collection-step .chip-name')].map((c) => c.textContent?.trim())).toEqual([
-        'Phase 1',
-      ]);
-      pageOf().addDialog!.close({ collection: { id: 'p2', name: 'Thor films' } });
-      await closed();
-      const child = col('p2', 'Thor films', 1, ['p1']);
-      await answer('p1', [marvel, { ...phase1, childCount: 1 }, child], detailOf(phase1, [marvel], [child]), thor);
-      expect(snack()).toBe('Created "Thor films".');
-      await vi.waitFor(() =>
-        expect(document.activeElement).toBe(el().querySelector('.collection[data-id="p2"] .collection-link')),
-      );
-    });
-
-    it('New sub-collection closed without anything done loads nothing', async () => {
-      await render('p1', [marvel, phase1], here(), thor);
-      (el().querySelector('.new-sub-button') as HTMLButtonElement).click();
-      await vi.waitFor(() => expect(addEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
-      (await vi.waitFor(() => http.expectOne('/api/fields'))).flush(NORMAL_FIELDS);
-      http.expectOne(LIST).flush([marvel, phase1]);
-      pageOf().addDialog!.close();
-      await closed();
-      http.expectNone(LIST);
-    });
   });
 });

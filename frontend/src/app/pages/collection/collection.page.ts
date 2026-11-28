@@ -24,11 +24,6 @@ import { Observable, catchError, combineLatest, forkJoin, map, of, throwError } 
 import { CollectionCardComponent, CollectionMenuRequest } from '../../components/collection-card/collection-card.component';
 import { CollectionDialogComponent, collectionDialogConfig } from '../../components/collection-dialog/collection-dialog.component';
 import { CollectionHeaderComponent } from '../../components/collection-header/collection-header.component';
-import {
-  CollectionPickDialogComponent,
-  CollectionPickResult,
-  collectionPickDialogConfig,
-} from '../../components/collection-pick-dialog/collection-pick-dialog.component';
 import { LibraryItemComponent, LibraryMenuRequest } from '../../components/library-item/library-item.component';
 import { ProgressDialogComponent, ProgressDialogData } from '../../components/progress-dialog/progress-dialog.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
@@ -42,18 +37,16 @@ import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
 import {
   deleteCollectionMessage,
-  descendantIds,
   emptiedByRemoval,
   lastMemberQuestion,
-  strayEntriesMessage,
   validTrail,
 } from '../../utils/collection-graph';
 import {
   COLLECTION_PAGE_SIZES,
   COLLECTION_VIEW_STORAGE_KEY,
+  CollectionAddPart,
   CollectionShow,
   CollectionState,
-  emptyCollectionText,
   entriesRequest,
   parseCollectionParams,
   showsCollections,
@@ -71,7 +64,7 @@ const MESSAGE_MS = 15000;
 type FocusTarget =
   | { kind: 'header' }
   | { kind: 'title' }
-  | { kind: 'add' }
+  | { kind: 'add'; part: CollectionAddPart }
   | { kind: 'child' | 'entry'; id: string; source: 'button' | 'row' };
 
 /** What the one menu is open for: a sub-collection's card, or an entry's row. */
@@ -93,11 +86,12 @@ interface AfterChange {
  * Sub-collections and entries have one menu (the entry rows: the library's quick actions, a divider, Remove from this
  * collection). The dialogs only emit; this page makes the calls and loads again after each change. A change that
  * leaves this collection empty deletes it (the server's rule, told in the confirmation first): the page then goes to
- * the trail's last collection that still exists, else `/collections`. **+ Add entries** opens the add wizard at its
- * Fill step for this collection (`add=1` in the URL, the library's pattern; every add is saved at once, closing loads
- * the page again and focuses Add entries, or leaves when removing the last member deleted it); the header's **New
- * sub-collection** opens it at the New collection step with this one as the parent (step 28.10). A run's new eligible
- * entries get one ranking overlay when the wizard closes.
+ * the trail's last collection that still exists, else `/collections`. Two sections (step 28.16), each a title row
+ * with its button: **Collections** with **Add sub-collection** and **Entries** with **Add entry**; a section without
+ * members is only that row. The buttons open the add wizard at its Fill step for this collection, its collection part
+ * or its entry part (`add=collections` / `add=entries` in the URL, the library's pattern); nothing is saved before
+ * the wizard's Done, closing loads the page again and focuses the button. A run's new eligible entries get one ranking
+ * overlay when the wizard closes.
  */
 @Component({
   selector: 'app-collection-page',
@@ -146,24 +140,18 @@ export class CollectionPage {
 
   protected readonly collection = computed(() => this.detail()?.collection ?? null);
   protected readonly children = computed(() => this.detail()?.children ?? []);
-  /** The Show choice in effect: Collections needs sub-collections. */
-  protected readonly show = computed<CollectionShow>(() =>
-    this.state().show === 'collections' && this.children().length === 0 ? 'all' : this.state().show,
-  );
-  protected readonly showOptions = computed<SegmentedOption<CollectionShow>[]>(() => [
+  /** The Show choice (step 28.16: always all five; a section without members is only its title row). */
+  protected readonly show = computed<CollectionShow>(() => this.state().show);
+  protected readonly showOptions: SegmentedOption<CollectionShow>[] = [
     { value: 'all', label: 'All' },
-    { value: 'collections', label: 'Collections', present: this.children().length > 0 },
+    { value: 'collections', label: 'Collections' },
     { value: 'entries', label: 'Entries' },
     { value: 'movies', label: 'Movies' },
     { value: 'series', label: 'Series' },
-  ]);
-  protected readonly listCollections = computed(() => showsCollections(this.show()) && this.children().length > 0);
-  protected readonly listEntries = computed(() => {
-    if (!showsEntries(this.show())) return false;
-    // All with sub-collections and no direct entry: no empty Entries block
-    return !(this.show() === 'all' && this.children().length > 0 && this.entriesLoaded() && this.total() === 0);
-  });
-  protected readonly emptyText = computed(() => emptyCollectionText(this.show(), this.collection()?.name ?? ''));
+  ];
+  /** The Collections section shows (All, Collections), the Entries section (All, Entries, Movies, Series). */
+  protected readonly listCollections = computed(() => showsCollections(this.show()));
+  protected readonly listEntries = computed(() => showsEntries(this.show()));
 
   /** The breadcrumb's steps before this collection: `via` checked against the list. */
   protected readonly trail = computed(() => validTrail(this.all(), this.state().via, this.id()));
@@ -423,7 +411,7 @@ export class CollectionPage {
 
   // --- a sub-collection's actions and the header's ----------------------------------------------------------------
 
-  /** Edit… (a card's menu, or the header's Edit): the dialog emits the changed fields, this page saves them. */
+  /** Edit… (a card's menu, or the header's ⋮): the dialog emits the changed fields, this page saves them. */
   protected edit(item: Collection, origin: FocusTarget): void {
     this.menuActed = true;
     const ref = this.dialog.open(CollectionDialogComponent, collectionDialogConfig({ collection: item, collections: this.all() }));
@@ -448,49 +436,6 @@ export class CollectionPage {
     });
     ref.afterClosed().subscribe(() => {
       if (!saved) this.focus(origin);
-    });
-  }
-
-  /** Add to collection…: a parent for `item` (itself, its descendants and its parents are not offered). */
-  protected addToCollection(item: Collection, origin: FocusTarget): void {
-    this.menuActed = true;
-    const exclude = [item.id, ...descendantIds(this.all(), item.id), ...item.parentIds];
-    const ref = this.dialog.open<CollectionPickDialogComponent, unknown, CollectionPickResult>(
-      CollectionPickDialogComponent,
-      collectionPickDialogConfig({
-        name: item.name,
-        subject: { kind: 'collection', item },
-        collections: this.all(),
-        exclude,
-      }),
-    );
-    ref.afterClosed().subscribe((result) => {
-      if (!result) {
-        this.focus(origin);
-        return;
-      }
-      if (result.kind === 'existing') {
-        const parent = result.collection;
-        this.collections.addChild(parent.id, item.id).subscribe({
-          next: () =>
-            this.reload({
-              message: `Added "${item.name}" to ${parent.name}.`,
-              undo: () => this.collections.removeChild(parent.id, item.id),
-              focus: origin,
-            }),
-          error: (err: unknown) => this.fail(err, 'The collection could not be added.', origin),
-        });
-      } else {
-        this.collections.create({ ...result.properties, name: result.name, childIds: [item.id] }).subscribe({
-          next: (created) =>
-            this.reload({
-              message: `Added "${item.name}" to the new collection "${created.name}".`,
-              undo: () => this.collections.remove(created.id),
-              focus: origin,
-            }),
-          error: (err: unknown) => this.fail(err, 'The collection could not be created.', origin),
-        });
-      }
     });
   }
 
@@ -642,11 +587,6 @@ export class CollectionPage {
     if (here) this.edit(here, { kind: 'header' });
   }
 
-  protected addHereToCollection(): void {
-    const here = this.collection();
-    if (here) this.addToCollection(here, { kind: 'header' });
-  }
-
   protected deleteHere(): void {
     const here = this.collection();
     if (here) this.deleteCollection(here, { kind: 'header' });
@@ -654,38 +594,24 @@ export class CollectionPage {
 
   // --- the add wizard (step 28.10) ---------------------------------------------------------------------------------
 
-  /** + Add entries: the wizard is part of the URL (`add=1`); the history entry is replaced, as in the library. */
-  openAdd(): void {
-    this.go({ add: true }, true);
-  }
-
-  /** The header's New sub-collection: the wizard's New collection step with this collection as the parent. */
-  protected newSubCollection(): void {
-    const here = this.collection();
-    if (!here) return;
-    this.openWizard({ start: 'collection', parent: here }, true, (result) => {
-      if (!result) return;
-      const message = result.collection
-        ? `Created "${result.collection.name}".`
-        : result.strayEntries
-          ? strayEntriesMessage(result.strayEntries)
-          : undefined;
-      const focus: FocusTarget = result.collection
-        ? { kind: 'child', id: result.collection.id, source: 'row' }
-        : { kind: 'header' };
-      this.reload({ message, focus });
-    });
+  /**
+   * Add entry / Add sub-collection (step 28.16): the wizard is part of the URL (`add=entries` / `add=collections`); the
+   * history entry is replaced, as in the library.
+   */
+  openAdd(part: CollectionAddPart): void {
+    this.go({ add: part }, true);
   }
 
   /** Opens or closes the Fill wizard to match the URL (once the collection is there). */
   private syncAddDialog(): void {
     const here = this.collection();
-    if (this.state().add && here && here.id === this.id() && !this.addRef) {
-      this.openWizard({ start: 'fill', collection: here }, false, (result) => {
-        if (this.state().add) this.go({ add: false }, true);
+    const part = this.state().add;
+    if (part && here && here.id === this.id() && !this.addRef) {
+      this.openWizard({ start: 'fill', collection: here, part }, false, (result) => {
+        if (this.state().add) this.go({ add: null }, true);
         // removing its last member deleted this collection: the page leaves with the message
         if (result?.deleted) this.reload({ message: result.deleted });
-        else this.reload({ focus: { kind: 'add' } });
+        else this.reload({ focus: { kind: 'add', part } });
       });
     } else if (!this.state().add && this.addRef && this.addData?.start === 'fill') {
       this.addRef.close();
@@ -711,7 +637,7 @@ export class CollectionPage {
         width: '960px',
         maxWidth: '95vw',
         data,
-        autoFocus: data.start === 'fill' ? '.new-entry' : 'input[name="name"]',
+        autoFocus: data.start === 'fill' ? (data.part === 'collections' ? '.fill-step' : '.new-entry') : 'input[name="name"]',
         restoreFocus,
       });
       this.addRef = ref;
@@ -741,9 +667,9 @@ export class CollectionPage {
     const root = this.host.nativeElement;
     let el: HTMLElement | null = null;
     if (target.kind === 'header') {
-      el = root.querySelector<HTMLElement>('.edit-button');
+      el = root.querySelector<HTMLElement>('app-collection-header .more-actions');
     } else if (target.kind === 'add') {
-      el = root.querySelector<HTMLElement>('.add-entries');
+      el = root.querySelector<HTMLElement>(target.part === 'collections' ? '.add-sub-collection' : '.add-entry');
     } else if (target.kind === 'child') {
       const card = root.querySelector(`.collection[data-id="${CSS.escape(target.id)}"]`);
       el = card?.querySelector<HTMLElement>(target.source === 'button' ? '.more' : '.collection-link') ?? null;

@@ -93,6 +93,11 @@ export interface AddDialogData {
   start?: 'choice' | 'collection' | 'fill';
   parent?: Collection | null;
   collection?: Collection | null;
+  /**
+   * Fill for an existing collection (step 28.16): only its entry part (the collection page's Add entry) or its
+   * collection part (Add sub-collection); both when absent.
+   */
+  part?: 'entries' | 'collections';
 }
 
 /** An entry made with Several entries: a row of the Added so far list (newest first). */
@@ -222,6 +227,8 @@ export class AddPage implements OnInit {
 
   /** The parent of a new sub-collection (New sub-collection…). */
   protected readonly parent = this.data.parent ?? null;
+  /** Fill for an existing collection: only its entry or its collection part (step 28.16); null = both. */
+  protected readonly fillPart = this.data.part ?? null;
   /** The wizard started at the New collection step: its Back reads Cancel and closes. */
   protected readonly startedAtCollection = this.data.start === 'collection';
 

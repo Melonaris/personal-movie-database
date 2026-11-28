@@ -342,6 +342,14 @@ describe('CollectionsPage', () => {
     }
     const closed = () => vi.waitFor(() => expect(addEl()).toBeNull());
 
+    it('+ New collection sits in the search row, after the search form (step 28.16)', async () => {
+      await render([marvel]);
+      const button = el().querySelector('.new-collection') as HTMLButtonElement;
+      expect(button.parentElement?.classList).toContain('search-row');
+      expect(button.previousElementSibling?.getAttribute('role')).toBe('search');
+      expect(el().querySelector('.controls .new-collection')).toBeNull();
+    });
+
     it('+ New collection opens the wizard at its New collection step', async () => {
       await render([marvel]);
       (el().querySelector('.new-collection') as HTMLButtonElement).click();

@@ -1,4 +1,5 @@
 <div class="fill">
+  @if (part() !== 'collections') {
   <section class="part new-part" [attr.aria-labelledby]="id + '-new'">
     <h4 class="part-heading" [id]="id + '-new'">Add a new entry</h4>
     <p class="part-hint">A movie or series that is not in your library yet.</p>
@@ -63,7 +64,9 @@
       }
     }
   </section>
+  }
 
+  @if (part() !== 'entries') {
   <section class="part collections-part" [attr.aria-labelledby]="id + '-collections'">
     <h4 class="part-heading" [id]="id + '-collections'">Add collections</h4>
     <app-collection-picker
@@ -75,6 +78,7 @@
       (picked)="collectionPicked.emit($event)"
     />
   </section>
+  }
 
   <section class="part chosen-part" [attr.aria-labelledby]="id + '-chosen'">
     <h4 class="part-heading" [id]="id + '-chosen'">

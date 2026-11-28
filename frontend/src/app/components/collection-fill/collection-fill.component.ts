@@ -55,6 +55,11 @@ export class CollectionFillComponent {
   readonly name = input.required<string>();
   /** An existing collection: every add is saved at once. */
   readonly existing = input(false);
+  /**
+   * Only the entry part (Add a new entry, Add from your library) or only the collection part (Add collections), as
+   * the collection page's Add entry and Add sub-collection ask (step 28.16); null = both.
+   */
+  readonly part = input<'entries' | 'collections' | null>(null);
   /** The library search's rows (at most 10); null = nothing searched. */
   readonly results = input<readonly Entry[] | null>(null);
   readonly searching = input(false);

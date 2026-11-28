@@ -17,13 +17,11 @@
     [collection]="c"
     [parents]="detail()!.parents"
     (edit)="editHere()"
-    (newSubCollection)="newSubCollection()"
-    (addToCollection)="addHereToCollection()"
     (delete)="deleteHere()"
   />
 
   <div class="controls">
-    <app-segmented-control class="show-filter" label="Show" [options]="showOptions()" [value]="show()" (changed)="setShow($event)" />
+    <app-segmented-control class="show-filter" label="Show" [options]="showOptions" [value]="show()" (changed)="setShow($event)" />
     @if (listEntries()) {
       <app-segmented-control
         class="view-switch"
@@ -33,21 +31,25 @@
         (changed)="setView($event)"
       />
     }
-    <button mat-flat-button type="button" class="add-entries" (click)="openAdd()">
-      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-      Add entries
-    </button>
   </div>
 
   @if (error(); as message) {
     <p class="error" role="alert">{{ message }}</p>
   }
 
+  <!-- step 28.16: each section is a title row with its button; without members only that row -->
   @if (listCollections()) {
     <section class="collections-section" aria-labelledby="collections-heading">
-      <h3 id="collections-heading">
-        Collections <span class="section-count" role="status" aria-live="polite">{{ children().length }}</span>
-      </h3>
+      <div class="section-head">
+        <h3 id="collections-heading">
+          Collections <span class="section-count" role="status" aria-live="polite">{{ children().length }}</span>
+        </h3>
+        <button mat-stroked-button type="button" class="add-sub-collection" (click)="openAdd('collections')">
+          <mat-icon fontSet="material-symbols-outlined">create_new_folder</mat-icon>
+          Add sub-collection
+        </button>
+      </div>
+      @if (children().length) {
       <ul class="collections">
         @for (child of children(); track child.id) {
           <li>
@@ -60,14 +62,21 @@
           </li>
         }
       </ul>
+      }
     </section>
   }
 
   @if (listEntries()) {
     <section class="entries-section" aria-labelledby="entries-heading">
-      <h3 id="entries-heading">
-        Entries <span class="section-count" role="status" aria-live="polite">{{ total() }}</span>
-      </h3>
+      <div class="section-head">
+        <h3 id="entries-heading">
+          Entries <span class="section-count" role="status" aria-live="polite">{{ total() }}</span>
+        </h3>
+        <button mat-stroked-button type="button" class="add-entry" (click)="openAdd('entries')">
+          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+          Add entry
+        </button>
+      </div>
       @if (entries().length) {
         <ul class="items" [class.rows]="state().view === 'list'" [class.cards]="state().view === 'cards'">
           @for (e of entries(); track e.id) {
@@ -81,16 +90,16 @@
             </li>
           }
         </ul>
-      } @else if (entriesLoaded()) {
-        <p class="empty">{{ emptyText() }}</p>
       }
-      <mat-paginator
-        [length]="total()"
-        [pageIndex]="state().page"
-        [pageSize]="state().size"
-        [pageSizeOptions]="pageSizes"
-        (page)="onPage($event)"
-      />
+      @if (total() > 0) {
+        <mat-paginator
+          [length]="total()"
+          [pageIndex]="state().page"
+          [pageSize]="state().size"
+          [pageSizeOptions]="pageSizes"
+          (page)="onPage($event)"
+        />
+      }
     </section>
   }
 } @else {
@@ -114,15 +123,6 @@
   @if (menuTarget(); as t) {
     @if (t.kind === 'child') {
       <button mat-menu-item type="button" class="menu-edit" data-action="edit" (click)="edit(t.collection, menuOrigin!)">Edit…</button>
-      <button
-        mat-menu-item
-        type="button"
-        class="menu-add"
-        data-action="add-to-collection"
-        (click)="addToCollection(t.collection, menuOrigin!)"
-      >
-        Add to collection…
-      </button>
       <button mat-menu-item type="button" class="menu-delete" data-action="delete" (click)="deleteCollection(t.collection, menuOrigin!)">
         Delete…
       </button>

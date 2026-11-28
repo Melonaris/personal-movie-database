@@ -11,8 +11,6 @@ import { CollectionHeaderComponent } from './collection-header.component';
     [collection]="collection()"
     [parents]="parents()"
     (edit)="events.push('edit')"
-    (newSubCollection)="events.push('sub')"
-    (addToCollection)="events.push('add')"
     (delete)="events.push('delete')"
   />`,
 })
@@ -69,23 +67,17 @@ describe('CollectionHeaderComponent', () => {
     expect(el.querySelector('.description-text')?.textContent).toContain('The first phase.');
   });
 
-  it('Edit emits, and the more menu offers Add to collection and Delete, and no Hide or Show', async () => {
+  it('step 28.16: the ⋮ at the right edge holds Edit… and Delete…, nothing else; no buttons beside it', async () => {
     const { el, host, fixture } = await render();
-    (el.querySelector('.edit-button') as HTMLButtonElement).click();
-    expect(host.events).toEqual(['edit']);
-    (el.querySelector('.more-actions') as HTMLButtonElement).click();
+    expect(el.querySelector('.edit-button')).toBeNull();
+    expect(el.querySelector('.new-sub-button')).toBeNull();
+    const more = el.querySelector('.more-actions') as HTMLButtonElement;
+    expect(more.parentElement?.classList).toContain('header');
+    more.click();
     await fixture.whenStable();
     const items = [...document.querySelectorAll('.mat-mdc-menu-panel button[mat-menu-item]')] as HTMLButtonElement[];
-    expect(items.map((b) => b.textContent?.trim())).toEqual(['Add to collection…', 'Delete…']);
+    expect(items.map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Delete…']);
     items[0].click();
-    expect(host.events).toEqual(['edit', 'add']);
-  });
-
-  it('step 28.10: New sub-collection emits', async () => {
-    const { el, host } = await render();
-    const button = el.querySelector('.new-sub-button') as HTMLButtonElement;
-    expect(button.textContent?.trim()).toContain('New sub-collection');
-    button.click();
-    expect(host.events).toEqual(['sub']);
+    expect(host.events).toEqual(['edit']);
   });
 });

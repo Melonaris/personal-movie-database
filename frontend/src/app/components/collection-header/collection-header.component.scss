@@ -1,4 +1,4 @@
-// The collection page's header: the collage beside the name, the parents, the counts, the description and the actions.
+// The collection page's header: the collage beside the name, the parents, the counts, the description and the ⋮.
 // Tokens only.
 :host {
   display: block;
@@ -6,9 +6,19 @@
 }
 
 .header {
+  position: relative;
   display: flex;
   gap: 20px;
   align-items: flex-start;
+}
+// The ⋮ at the content's right edge, level with the name (step 28.16); the name keeps clear of it.
+.more-actions {
+  position: absolute;
+  top: -4px;
+  right: 0;
+}
+.info {
+  padding-right: 44px;
 }
 
 .cover {
@@ -100,14 +110,6 @@
   &:hover {
     text-decoration: underline;
   }
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
 }
 
 @media (max-width: 599px) {

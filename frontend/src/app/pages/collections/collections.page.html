@@ -3,7 +3,9 @@
   <p class="page-count" role="status" aria-live="polite">{{ countText() }}</p>
 </div>
 
-<form class="search-row" role="search" (submit)="$event.preventDefault(); searchEntered()">
+<!-- The search, with + New collection at the right end of its row (step 28.16) -->
+<div class="search-row">
+<form class="search-form" role="search" (submit)="$event.preventDefault(); searchEntered()">
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search-field pmdb-search-field">
     <mat-label>Search by name</mat-label>
     <input
@@ -24,6 +26,11 @@
     }
   </mat-form-field>
 </form>
+<button mat-flat-button type="button" class="new-collection" (click)="newCollection()">
+  <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+  New collection
+</button>
+</div>
 
 <!-- One row below the search: Show, the list options (the full build's Only hidden chip), the Sort at the right end -->
 <div class="controls">
@@ -32,10 +39,6 @@
     <app-collection-list-options [params]="optionParams()" (changed)="setOptions($event)" />
   }
   <app-sort-select [options]="sortOptions" [value]="state().sort" (changed)="setSort($event)" />
-  <button mat-flat-button type="button" class="new-collection" (click)="newCollection()">
-    <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-    New collection
-  </button>
 </div>
 
 @if (error(); as message) {

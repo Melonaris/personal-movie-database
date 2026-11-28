@@ -1,6 +1,5 @@
 import {
   CollectionState,
-  emptyCollectionText,
   entriesRequest,
   parseCollectionParams,
   parseVia,
@@ -13,17 +12,17 @@ const params = (q: Record<string, string>) => ({ get: (k: string) => q[k] ?? nul
 
 describe('collection-query', () => {
   it('reads the defaults from an empty URL', () => {
-    expect(parseCollectionParams(params({}))).toEqual({ show: 'all', page: 0, size: 25, view: 'list', via: [], add: false });
+    expect(parseCollectionParams(params({}))).toEqual({ show: 'all', page: 0, size: 25, view: 'list', via: [], add: null });
   });
 
   it('reads every parameter and ignores unreadable ones', () => {
-    expect(parseCollectionParams(params({ show: 'movies', page: '3', size: '50', view: 'cards', via: 'a,b', add: '1' }))).toEqual({
+    expect(parseCollectionParams(params({ show: 'movies', page: '3', size: '50', view: 'cards', via: 'a,b', add: 'collections' }))).toEqual({
       show: 'movies',
       page: 2,
       size: 50,
       view: 'cards',
       via: ['a', 'b'],
-      add: true,
+      add: 'collections',
     });
     expect(parseCollectionParams(params({ show: 'x', page: '0', size: '7', view: 'grid' }))).toEqual({
       show: 'all',
@@ -31,7 +30,7 @@ describe('collection-query', () => {
       size: 25,
       view: 'list',
       via: [],
-      add: false,
+      add: null,
     });
   });
 
@@ -41,9 +40,9 @@ describe('collection-query', () => {
   });
 
   it('writes no defaults and round-trips the rest', () => {
-    const state: CollectionState = { show: 'series', page: 1, size: 100, view: 'cards', via: ['a', 'b'], add: true };
-    expect(toCollectionParams({ show: 'all', page: 0, size: 25, view: 'list', via: [], add: false })).toEqual({});
-    expect(toCollectionParams(state)).toEqual({ show: 'series', page: '2', size: '100', view: 'cards', via: 'a,b', add: '1' });
+    const state: CollectionState = { show: 'series', page: 1, size: 100, view: 'cards', via: ['a', 'b'], add: 'entries' };
+    expect(toCollectionParams({ show: 'all', page: 0, size: 25, view: 'list', via: [], add: null })).toEqual({});
+    expect(toCollectionParams(state)).toEqual({ show: 'series', page: '2', size: '100', view: 'cards', via: 'a,b', add: 'entries' });
     expect(parseCollectionParams(params(toCollectionParams(state)))).toEqual(state);
   });
 
@@ -63,18 +62,17 @@ describe('collection-query', () => {
   });
 
   it('builds the entries request: Movies and Series send the type', () => {
-    const base: CollectionState = { show: 'all', page: 1, size: 50, view: 'list', via: [], add: false };
+    const base: CollectionState = { show: 'all', page: 1, size: 50, view: 'list', via: [], add: null };
     expect(entriesRequest(base)).toEqual({ page: 1, size: 50 });
     expect(entriesRequest({ ...base, show: 'movies' })).toEqual({ page: 1, size: 50, type: 'MOVIE' });
     expect(entriesRequest({ ...base, show: 'series' })).toEqual({ page: 1, size: 50, type: 'SERIES' });
     expect(entriesRequest({ ...base, show: 'entries' })).toEqual({ page: 1, size: 50 });
   });
 
-  it('has an empty text per filter', () => {
-    expect(emptyCollectionText('all', 'Phase 1')).toBe('No entries in Phase 1.');
-    expect(emptyCollectionText('entries', 'Phase 1')).toBe('No entries in Phase 1.');
-    expect(emptyCollectionText('collections', 'Phase 1')).toBe('No collections in Phase 1.');
-    expect(emptyCollectionText('movies', 'Phase 1')).toBe('No movies in Phase 1.');
-    expect(emptyCollectionText('series', 'Phase 1')).toBe('No series in Phase 1.');
+  it('step 28.16: add names the part of Fill; the old add=1 is entries, anything else closed', () => {
+    expect(parseCollectionParams(params({ add: 'entries' })).add).toBe('entries');
+    expect(parseCollectionParams(params({ add: '1' })).add).toBe('entries');
+    expect(parseCollectionParams(params({ add: 'collections' })).add).toBe('collections');
+    expect(parseCollectionParams(params({ add: 'x' })).add).toBeNull();
   });
 });

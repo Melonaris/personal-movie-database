@@ -49,12 +49,20 @@
 .view-switch {
   margin-left: auto;
 }
-// + Add entries at the right end, after the view switch when there is one.
-.add-entries {
-  margin-left: auto;
-}
-.view-switch ~ .add-entries {
-  margin-left: 0;
+// A section's title row (step 28.16): the heading with its count, the section's add button at the right end.
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 8px;
+
+  h3 {
+    margin: 0;
+  }
+  button {
+    margin-left: auto;
+  }
 }
 
 .error {
@@ -97,10 +105,6 @@ h3 {
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 14px;
 }
-.empty {
-  color: var(--pmdb-text-secondary);
-}
-
 .menu-anchor {
   position: fixed;
   width: 0;

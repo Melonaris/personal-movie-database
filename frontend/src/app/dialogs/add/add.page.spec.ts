@@ -1645,6 +1645,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
       expect(el().querySelector('.fill-error')?.textContent).toContain(
         'Hidden Thor is hidden; only a hidden collection can hold it. It is in your library.',
       );
+      answerConfirmations('discard');
       page().back();
       expect(ref.close).toHaveBeenCalledWith({ strayEntries: 1 });
     });

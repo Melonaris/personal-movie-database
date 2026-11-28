@@ -7,7 +7,7 @@ import { LibraryView, ParamSource, viewParam } from './library-query';
  * and size, the list / card view, the breadcrumb's `via` trail and the add dialog, both ways between the URL's query
  * parameters and the state. Pure functions, like `utils/collections-query.ts`.
  *
- * URL: `/collections/:id?show=entries&page=2&size=50&view=cards&via=A,B&add=1`; defaults are not written.
+ * URL: `/collections/:id?show=entries&page=2&size=50&view=cards&via=A,B&add=entries`; defaults are not written.
  */
 export type CollectionShow = 'all' | 'collections' | 'entries' | 'movies' | 'series';
 
@@ -19,9 +19,15 @@ export interface CollectionState {
   view: LibraryView;
   /** The collections the user came through, oldest first (not yet checked: see `validTrail`). */
   via: string[];
-  /** The add dialog is open (step 28.10). */
-  add: boolean;
+  /**
+   * The add dialog is open (step 28.10) at Fill for this collection's entries (Add entry) or sub-collections (Add
+   * sub-collection, step 28.16); null = closed.
+   */
+  add: CollectionAddPart | null;
 }
+
+/** Which part of Fill a collection page's add button opens (step 28.16). */
+export type CollectionAddPart = 'entries' | 'collections';
 
 export const COLLECTION_PAGE_SIZES = [25, 50, 100];
 export const DEFAULT_COLLECTION_SIZE = 25;
@@ -56,8 +62,15 @@ export function parseCollectionParams(params: ParamSource, fallbackView: Library
     size: size !== null && COLLECTION_PAGE_SIZES.includes(size) ? size : DEFAULT_COLLECTION_SIZE,
     view: viewParam(params) ?? fallbackView,
     via: parseVia(params.get('via')),
-    add: params.get('add') === '1',
+    add: addParam(params.get('add')),
   };
+}
+
+/** The `add` parameter: `entries` or `collections`; `1` (before step 28.16) is `entries`; anything else closed. */
+function addParam(raw: string | null): CollectionAddPart | null {
+  if (raw === 'entries' || raw === '1') return 'entries';
+  if (raw === 'collections') return 'collections';
+  return null;
 }
 
 /** The query parameters for a state: defaults are left out. */
@@ -68,7 +81,7 @@ export function toCollectionParams(state: CollectionState): Record<string, strin
   if (state.size !== DEFAULT_COLLECTION_SIZE) params['size'] = String(state.size);
   if (state.view === 'cards') params['view'] = 'cards';
   if (state.via.length > 0) params['via'] = state.via.join(',');
-  if (state.add) params['add'] = '1';
+  if (state.add) params['add'] = state.add;
   return params;
 }
 
@@ -88,18 +101,4 @@ export function entriesRequest(state: CollectionState): CollectionEntriesRequest
   if (state.show === 'movies') request.type = 'MOVIE';
   if (state.show === 'series') request.type = 'SERIES';
   return request;
-}
-
-/** The empty text of the entries or the sub-collections for a Show choice. */
-export function emptyCollectionText(show: CollectionShow, name: string): string {
-  switch (show) {
-    case 'collections':
-      return `No collections in ${name}.`;
-    case 'movies':
-      return `No movies in ${name}.`;
-    case 'series':
-      return `No series in ${name}.`;
-    default:
-      return `No entries in ${name}.`;
-  }
 }
