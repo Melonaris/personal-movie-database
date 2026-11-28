@@ -21,7 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The demo seed (plan.md → Feature 10 "Test data"): {@code demo/seed.json} imports cleanly into an empty database,
+ * The demo seed (plan.md → Feature 10 "Test data", Feature 20 "Demo seed"): {@code demo/seed.json} imports cleanly into
+ * an empty database,
  * gives the expected counts in full mode and in normal mode (hidden rows absent, every count smaller by exactly the
  * hidden ones), and is never imported a second time into a database that has entries. The minimums of the Test data
  * list are in {@link DemoSeedCoverageTest}; the startup seeder in {@link DemoSeederStartupTest}.
@@ -91,6 +92,18 @@ class DemoSeedTest {
 	static final int ROUNDS = 58;
 
 	static final int ROUNDS_WITH_HIDDEN = 24;
+
+	/** Step 28 (file version 9): the seed's collections / the hidden ones / their sub-collection links and members. */
+	static final int COLLECTIONS = 11;
+
+	static final int COLLECTIONS_HIDDEN = 2;
+
+	static final int COLLECTION_LINKS = 7;
+
+	static final int COLLECTION_MEMBERS = 26;
+
+	/** The collections whose only entry is in the trash: neither mode lists or exports them. */
+	static final int COLLECTIONS_TRASHED_ONLY = 1;
 
 	@Autowired
 	MockMvc mvc;
@@ -189,6 +202,14 @@ class DemoSeedTest {
 		assertThat(jdbc.queryForObject("select count(*) from round_entry", Integer.class)).isEqualTo(5 * ROUNDS);
 		assertThat(jdbc.queryForObject("select sum(rank_rounds) from entry", Integer.class)).isEqualTo(5 * ROUNDS);
 		assertThat(EntryApi.ok(api.get(full, "/api/export")).get("rounds")).hasSize(ROUNDS);
+		// step 28: every collection of the file is created, with its links and members
+		assertThat(jdbc.queryForObject("select count(*) from collection", Integer.class)).isEqualTo(COLLECTIONS);
+		assertThat(jdbc.queryForObject("select count(*) from collection_child", Integer.class)).isEqualTo(COLLECTION_LINKS);
+		assertThat(jdbc.queryForObject("select count(*) from collection_entry", Integer.class))
+			.isEqualTo(COLLECTION_MEMBERS);
+		assertThat(size(full, "/api/collections")).isEqualTo(COLLECTIONS - COLLECTIONS_TRASHED_ONLY);
+		assertThat(EntryApi.ok(api.get(full, "/api/export")).get("collections"))
+			.hasSize(COLLECTIONS - COLLECTIONS_TRASHED_ONLY);
 	}
 
 	@Test
@@ -207,6 +228,10 @@ class DemoSeedTest {
 		assertThat(size(normal, "/api/filmmakers?limit=500")).isEqualTo(FILMMAKERS - FILMMAKERS_HIDDEN_ONLY);
 		assertThat(size(normal, "/api/studios?limit=500")).isEqualTo(STUDIOS - STUDIOS_HIDDEN_ONLY);
 		assertThat(size(normal, "/api/networks?limit=500")).isEqualTo(NETWORKS - NETWORKS_HIDDEN_ONLY);
+		assertThat(size(normal, "/api/collections"))
+			.isEqualTo(COLLECTIONS - COLLECTIONS_HIDDEN - COLLECTIONS_TRASHED_ONLY);
+		assertThat(EntryApi.ok(api.get(normal, "/api/export")).get("collections"))
+			.hasSize(COLLECTIONS - COLLECTIONS_HIDDEN - COLLECTIONS_TRASHED_ONLY);
 
 		// the same numbers from the rows: not hidden, not deleted
 		assertThat(jdbc.queryForObject("select count(*) from entry where not hidden and deleted_at is null",
@@ -221,14 +246,16 @@ class DemoSeedTest {
 				select title from entry where hidden
 				union select name from tag where hidden union select name from genre where hidden
 				union select name from person where hidden union select name from studio where hidden
-				union select name from network where hidden""", String.class);
+				union select name from network where hidden union select name from collection where hidden""",
+				String.class);
 		assertThat(hiddenNames).isNotEmpty();
 		StringBuilder everything = new StringBuilder();
 		for (String url : List.of("/api/entries?size=200", "/api/trash?size=200", "/api/tasks?size=100",
 				"/api/people?limit=500", "/api/composers?limit=500", "/api/filmmakers?limit=500", "/api/studios?limit=500",
-				"/api/networks?limit=500", "/api/export")) {
+				"/api/networks?limit=500", "/api/collections", "/api/export")) {
 			everything.append(api.get(normal, url).getContentAsString());
 		}
+		assertThat(everything).doesNotContain("Private Shelf", "After Midnight");
 		// the labels as listed: a hidden tag is only in the list if a visible name equals it, which the same-name rule allows
 		JsonNode tags = EntryApi.ok(api.get(normal, "/api/tags?limit=500"));
 		assertThat(StreamSupport.stream(tags.spliterator(), false).map(t -> t.get("name").asString()))

@@ -20,14 +20,16 @@ public interface DemoResetRepository extends Repository<Entry, UUID> {
 
 	/**
 	 * Empties every library table: entries with their seasons, watch events, watchthroughs, unknown markers, labels and
-	 * roles, director and creator lists, studio and network links, the ranking rounds (step 23), the studios and networks, the actors, the composers, the filmmakers and the saved searches. Not {@code flyway_schema_history}
-	 * or {@code auth_session}, so the schema stays and the session that asked keeps working.
+	 * roles, director and creator lists, studio and network links, the ranking rounds (step 23), the collections with their
+	 * links, members and reach rows (step 28), the studios and networks, the actors, the composers, the filmmakers and the
+	 * saved searches. Not {@code flyway_schema_history} or {@code auth_session}, so the schema stays and the session that
+	 * asked keeps working.
 	 */
 	@Modifying
 	@Query(value = """
 			truncate table entry_cast, entry_tag, entry_genre, entry_unknown_field, watch_event, watchthrough, series_season,
-			entry_director, entry_creator, entry_studio, entry_network, round_entry, entry, tag, genre, studio, network,
-			person, composer, filmmaker, saved_search cascade
+			entry_director, entry_creator, entry_studio, entry_network, round_entry, collection_child, collection_entry,
+			collection_reach, collection, entry, tag, genre, studio, network, person, composer, filmmaker, saved_search cascade
 			""", nativeQuery = true)
 	void wipeLibrary();
 

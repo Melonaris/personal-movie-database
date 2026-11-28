@@ -566,6 +566,171 @@ class DemoSeedCoverageTest {
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
+	// Collections (step 28, plan.md → Feature 20 "Demo seed")
+	// ---------------------------------------------------------------------------------------------------------------
+
+	/** The collections a session sees, by id, as {@code GET /api/collections} lists them. */
+	private Map<UUID, JsonNode> collectionsOf(Cookie session) throws Exception {
+		Map<UUID, JsonNode> byId = new LinkedHashMap<>();
+		EntryApi.ok(api.get(session, "/api/collections"))
+			.forEach(c -> byId.put(UUID.fromString(c.get("id").asString()), c));
+		return byId;
+	}
+
+	private static List<UUID> parentIds(JsonNode collection) {
+		return StreamSupport.stream(collection.get("parentIds").spliterator(), false)
+			.map(p -> UUID.fromString(p.asString()))
+			.toList();
+	}
+
+	/** The ids of the collections an entry's Collections tab shows the session. */
+	private Set<UUID> tabOf(Cookie session, UUID entry) throws Exception {
+		JsonNode tab = EntryApi.ok(api.get(session, "/api/entries/" + entry + "/collections"));
+		return StreamSupport.stream(tab.spliterator(), false)
+			.map(c -> UUID.fromString(c.get("id").asString()))
+			.collect(Collectors.toSet());
+	}
+
+	/** The first column of the query's rows; fails by {@code what} when the seed has no such row. */
+	private List<UUID> some(String what, String sql) {
+		List<UUID> ids = jdbc.queryForList(sql, UUID.class);
+		assertThat(ids).as(what).isNotEmpty();
+		return ids;
+	}
+
+	@Test
+	void collections() throws Exception {
+		assertThat(count("select count(*) from collection")).as("collections in the seed").isGreaterThanOrEqualTo(10);
+		Map<UUID, JsonNode> inNormal = collectionsOf(normal);
+		Map<UUID, JsonNode> inFull = collectionsOf(full);
+
+		// kept apart, on every row (trashed members included)
+		assertThat(count("select count(*) from collection_entry m join collection c on c.id = m.collection_id"
+				+ " join entry e on e.id = m.entry_id where e.hidden and not c.hidden"))
+			.as("hidden entries in a normal collection").isZero();
+		assertThat(count("select count(*) from collection_child l join collection p on p.id = l.parent_id"
+				+ " join collection c on c.id = l.child_id where p.hidden <> c.hidden"))
+			.as("links between a hidden and a normal collection").isZero();
+
+		// normal mode: exactly full mode's normal collections, each looking the same in both
+		Set<UUID> normalInFull = inFull.keySet().stream().filter(id -> !inFull.get(id).get("hidden").asBoolean())
+			.collect(Collectors.toSet());
+		assertThat(inNormal.keySet()).isNotEmpty().containsExactlyInAnyOrderElementsOf(normalInFull);
+		inNormal.forEach((id, seen) -> {
+			assertThat(seen.has("hidden")).isFalse();
+			for (String property : List.of("name", "parentIds", "topLevel", "memberCount", "childCount", "entryCount",
+					"posterPaths")) {
+				assertThat(seen.get(property)).as(seen.get("name").asString() + " " + property)
+					.isNotNull()
+					.isEqualTo(inFull.get(id).get(property));
+			}
+		});
+
+		// the counts shown are the entry list's totals, in both modes
+		for (Cookie session : List.of(normal, full)) {
+			for (var c : collectionsOf(session).entrySet()) {
+				String name = c.getValue().get("name").asString();
+				assertThat(total(session, "/api/collections/" + c.getKey() + "/entries?size=1")).as("entries of " + name)
+					.isEqualTo(c.getValue().get("entryCount").asInt());
+				assertThat(c.getValue().get("memberCount").asInt()).as("members of " + name)
+					.isEqualTo(c.getValue().get("childCount").asInt() + c.getValue().get("entryCount").asInt());
+			}
+		}
+
+		// three levels, with entries directly on the top one and two sub-collections under it
+		assertThat(inNormal.entrySet().stream().anyMatch(top -> top.getValue().get("topLevel").asBoolean()
+				&& top.getValue().get("entryCount").asInt() > 0 && top.getValue().get("childCount").asInt() >= 2
+				&& inNormal.entrySet().stream().anyMatch(middle -> parentIds(middle.getValue()).contains(top.getKey())
+						&& inNormal.values().stream().anyMatch(c -> parentIds(c).contains(middle.getKey())))))
+			.as("a saga of three levels").isTrue();
+		assertThat(inNormal.values().stream().anyMatch(c -> parentIds(c).size() >= 2)).as("two visible parents").isTrue();
+		assertThat(inNormal.values().stream()
+			.anyMatch(c -> c.get("childCount").asInt() >= 2 && c.get("entryCount").asInt() == 0))
+			.as("a collection holding only sub-collections").isTrue();
+
+		// hidden: a top-level collection with a normal and a hidden entry, a sub-collection under a hidden parent
+		String member = "exists (select 1 from collection_entry m join entry e on e.id = m.entry_id"
+				+ " where m.collection_id = c.id and e.deleted_at is null and ";
+		some("a hidden top-level collection with a normal and a hidden entry",
+				"select c.id from collection c where c.hidden and not exists (select 1 from collection_child l"
+						+ " where l.child_id = c.id) and " + member + "e.hidden) and " + member + "not e.hidden)");
+		some("a hidden sub-collection under a hidden parent",
+				"select c.id from collection c where c.hidden and exists (select 1 from collection_child l"
+						+ " join collection p on p.id = l.parent_id where l.child_id = c.id and p.hidden)");
+		for (UUID id : some("hidden collections", "select id from collection where hidden")) {
+			assertThat(inFull).containsKey(id);
+			assertThat(inNormal).doesNotContainKey(id);
+			assertThat(api.get(normal, "/api/collections/" + id).getStatus()).isEqualTo(404);
+		}
+
+		// the entry page's tab: a visible entry in several normal collections
+		String inCollection = "exists (select 1 from collection_entry m join collection c on c.id = m.collection_id"
+				+ " where m.entry_id = e.id and ";
+		String entries = "select e.id from entry e where " + VISIBLE_LIVE + " and ";
+		UUID several = some("an entry in several collections", "select e.id from entry e join collection_entry m"
+				+ " on m.entry_id = e.id join collection c on c.id = m.collection_id where " + VISIBLE_LIVE
+				+ " and not c.hidden group by e.id having count(*) >= 2").getFirst();
+		assertThat(tabOf(normal, several)).hasSizeGreaterThanOrEqualTo(2);
+		// a normal entry in a normal and in a hidden collection: normal mode's tab shows only the normal one
+		UUID both = some("a normal entry in a normal and a hidden collection",
+				entries + inCollection + "c.hidden) and " + inCollection + "not c.hidden)")
+			.getFirst();
+		assertThat(tabOf(normal, both)).isNotEmpty().isSubsetOf(inNormal.keySet());
+		assertThat(tabOf(full, both)).containsAll(tabOf(normal, both)).hasSizeGreaterThan(tabOf(normal, both).size());
+		// an entry only in hidden collections: no tab in normal mode
+		UUID onlyHidden = some("an entry only in hidden collections",
+				entries + inCollection + "c.hidden) and not " + inCollection + "not c.hidden)")
+			.getFirst();
+		assertThat(tabOf(normal, onlyHidden)).isEmpty();
+		assertThat(tabOf(full, onlyHidden)).isNotEmpty();
+		// a visible entry in none
+		UUID none = some("a visible entry in no collection",
+				entries + "not exists (select 1 from collection_entry m where m.entry_id = e.id)")
+			.getFirst();
+		assertThat(tabOf(normal, none)).isEmpty();
+		assertThat(tabOf(full, none)).isEmpty();
+
+		// a normal collection with a trashed member beside live ones: the trashed one is not counted
+		String trashedMember = "exists (select 1 from collection_entry m join entry e on e.id = m.entry_id"
+				+ " where m.collection_id = c.id and e.deleted_at is not null)";
+		UUID withTrashed = some("a normal collection with a trashed member", "select c.id from collection c"
+				+ " where not c.hidden and " + trashedMember + " and " + member + "true)").getFirst();
+		int liveMembers = count("select count(*) from collection_entry m join entry e on e.id = m.entry_id"
+				+ " where m.collection_id = ? and e.deleted_at is null", withTrashed);
+		assertThat(count("select count(*) from collection_entry where collection_id = ?", withTrashed))
+			.isGreaterThan(liveMembers);
+		assertThat(inNormal.get(withTrashed).get("entryCount").asInt()).isEqualTo(liveMembers);
+		assertThat(inFull.get(withTrashed).get("entryCount").asInt()).isEqualTo(liveMembers);
+
+		// a collection whose only entry is in the trash: absent in both modes, back after the restore
+		List<UUID> onlyTrashed = some("a collection whose only entry is in the trash",
+				"select c.id from collection c where not c.hidden and not exists (select 1 from collection_child l"
+						+ " where l.parent_id = c.id) and (select count(*) from collection_entry m"
+						+ " where m.collection_id = c.id) = 1 and " + trashedMember);
+		assertThat(onlyTrashed).hasSize(DemoSeedTest.COLLECTIONS_TRASHED_ONLY);
+		UUID gone = onlyTrashed.getFirst();
+		UUID trashed = jdbc.queryForObject("select entry_id from collection_entry where collection_id = ?", UUID.class,
+				gone);
+		assertThat(inNormal).doesNotContainKey(gone);
+		assertThat(inFull).doesNotContainKey(gone);
+		for (Cookie session : List.of(normal, full)) {
+			assertThat(api.get(session, "/api/collections/" + gone).getStatus()).isEqualTo(404);
+		}
+		// it is the only one full mode doesn't list
+		assertThat(inFull).hasSize(count("select count(*) from collection") - 1);
+		assertThat(api.post(full, "/api/trash/" + trashed + "/restore").getStatus()).isEqualTo(200);
+		try {
+			assertThat(collectionsOf(normal)).containsKey(gone);
+			assertThat(collectionsOf(full)).containsKey(gone);
+		}
+		finally {
+			// back into the trash for the other tests of this class (not a removal: the collection stays)
+			assertThat(api.delete(full, "/api/entries/" + trashed).getStatus()).isEqualTo(204);
+		}
+		assertThat(collectionsOf(full)).doesNotContainKey(gone);
+	}
+
+	// ---------------------------------------------------------------------------------------------------------------
 	// Hidden data: Normal and Full differ in every place
 	// ---------------------------------------------------------------------------------------------------------------
 
