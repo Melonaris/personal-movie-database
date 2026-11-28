@@ -9,8 +9,27 @@ import { fuzzyFilter, highlightParts, TextPart } from './fuzzy-match';
 /** At most this many collections are offered by the picker. */
 export const PICKER_LIMIT = 8;
 
-/** The most steps a `via` trail may name. */
+/** The most steps a collection trail may name. */
 export const TRAIL_LIMIT = 20;
+
+/** The key of the collection trail in the router's navigation state (`Router.navigate(…, { state })`). */
+export const TRAIL_STATE_KEY = 'collectionTrail';
+
+/** The navigation state that carries a trail; none when the trail is empty, so a link without one sends no state. */
+export function trailState(ids: readonly string[]): Record<string, string[]> | undefined {
+  return ids.length > 0 ? { [TRAIL_STATE_KEY]: [...ids] } : undefined;
+}
+
+/**
+ * The trail a navigation state carries (oldest first, at most {@link TRAIL_LIMIT}). A state without it, or a malformed
+ * one (not an array of ids), is an empty trail: the page then shows the flat crumb.
+ */
+export function trailFromState(state: unknown): string[] {
+  if (typeof state !== 'object' || state === null) return [];
+  const raw: unknown = (state as Record<string, unknown>)[TRAIL_STATE_KEY];
+  if (!Array.isArray(raw) || !raw.every((id) => typeof id === 'string' && id.trim() !== '')) return [];
+  return (raw as string[]).slice(-TRAIL_LIMIT);
+}
 
 /** Collections by name ignoring case, then by id (the order the server uses). */
 export function byName(collections: readonly Collection[]): Collection[] {
@@ -84,7 +103,7 @@ export function ancestorIds(collections: readonly Collection[], id: string): Set
 }
 
 /**
- * The breadcrumb's steps before `currentId` from the page's `?via=` ids (oldest first, at most {@link TRAIL_LIMIT}):
+ * The breadcrumb's steps before `currentId` from the trail in the navigation state (oldest first, at most {@link TRAIL_LIMIT}):
  * the longest run ending at the current collection in which every step exists and is a parent of the next one as the
  * session sees it. A stale or tampered trail names nothing the session can't see. Empty when the current collection
  * is not in the list.

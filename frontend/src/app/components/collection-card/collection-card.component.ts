@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { Collection } from '../../models/collection.model';
-import { membersText } from '../../utils/collection-graph';
+import { membersText, trailState } from '../../utils/collection-graph';
 import { CollectionCoverComponent } from '../collection-cover/collection-cover.component';
 import { CollectionMarkComponent } from '../collection-mark/collection-mark.component';
 
@@ -25,9 +25,9 @@ let nextId = 0;
 /**
  * One collection as a card (docs/plan.md → Feature 20 "Collections page"): the collage, the name with the mark, an
  * optional line of its parents ("in Marvel, Favourites") and "8 members", all one link to the collection's page named
- * by name, mark and member count. `via` is the trail of collections the user came through (the page extends it for a
- * child card). A ⋮ button sits above the link; it, a right-click, the menu key or Shift+F10 ask for the page's menu.
- * Inputs and outputs only.
+ * by name, mark and member count. `trail` is the breadcrumb trail the link carries in its navigation state (the page
+ * passes its trail plus itself for a child card; none for a card elsewhere). A ⋮ button sits above the link; it, a
+ * right-click, the menu key or Shift+F10 ask for the page's menu. Inputs and outputs only.
  */
 @Component({
   selector: 'app-collection-card',
@@ -43,8 +43,8 @@ export class CollectionCardComponent {
   readonly view = input<'card' | 'row'>('card');
   /** The line under the name ("in Marvel, Favourites", "Top level"); none leaves it out. */
   readonly parentsLine = input<string | null>(null);
-  /** The collections the user came through to this card, oldest first (the link's `via`). */
-  readonly via = input<readonly string[]>([]);
+  /** The collections the user came through to this card, oldest first: the link's navigation state (none when empty). */
+  readonly trail = input<readonly string[]>([]);
   /** Whether the card has a menu (a ⋮ button, right-click, the menu key). */
   readonly menu = input(true);
   /** The page's menu is open for this collection (the ⋮ button's `aria-expanded`). */
@@ -52,7 +52,7 @@ export class CollectionCardComponent {
   /** The card asks for its menu. */
   readonly menuRequested = output<CollectionMenuRequest>();
 
-  protected readonly queryParams = computed(() => (this.via().length > 0 ? { via: this.via().join(',') } : {}));
+  protected readonly linkState = computed(() => trailState(this.trail()));
   protected readonly countText = computed(() => membersText(this.collection()));
   protected readonly actionsLabel = computed(() => `Actions for ${this.collection().name}`);
 

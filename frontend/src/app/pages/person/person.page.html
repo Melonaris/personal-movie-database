@@ -2,6 +2,7 @@
   <h2>Not found</h2>
   <p>This actor doesn't exist.</p>
 } @else if (page(); as p) {
+  <app-breadcrumb class="crumbs" [items]="[{ label: 'Actors', link: '/people' }, { label: p.person.name }]" />
   <div class="person-head">
     <app-person-picture
       #picture

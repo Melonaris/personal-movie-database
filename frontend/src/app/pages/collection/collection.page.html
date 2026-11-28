@@ -7,7 +7,7 @@
     <ol>
       <li><a routerLink="/collections">Collections</a></li>
       @for (step of crumbs(); track step.id) {
-        <li><a [routerLink]="['/collections', step.id]" [queryParams]="step.via ? { via: step.via } : {}">{{ step.name }}</a></li>
+        <li><a [routerLink]="['/collections', step.id]" [state]="step.state">{{ step.name }}</a></li>
       }
       <li aria-current="page">{{ c.name }}</li>
     </ol>
@@ -56,7 +56,7 @@
             <app-collection-card
               [collection]="child"
               [view]="state().view === 'cards' ? 'card' : 'row'"
-              [via]="childVia()"
+              [trail]="childTrail()"
               [menuOpen]="menuIsOpen() && menuTarget()?.kind === 'child' && menuLabel() === 'Actions for ' + child.name"
               (menuRequested)="openChildMenu(child, $event)"
             />

@@ -2,6 +2,7 @@
   <h2>Not found</h2>
   <p>This entry doesn't exist.</p>
 } @else if (entry(); as e) {
+  <app-breadcrumb class="crumbs" [items]="[{ label: 'Library', link: '/' }, { label: e.title }]" />
   <app-entry-hero
     [entry]="e"
     [fields]="fields()"
