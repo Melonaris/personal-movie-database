@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { FieldErrors } from '../../models/entry.model';
 import { WatchEvent, WatchEventRequest } from '../../models/watch.model';
 import { readableErrors } from '../../utils/api-error';
@@ -11,7 +13,7 @@ import { localDate } from '../../utils/dates';
  */
 @Component({
   selector: 'app-watch-log',
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './watch-log.component.html',
   styleUrl: './watch-log.component.scss',

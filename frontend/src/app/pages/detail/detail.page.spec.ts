@@ -329,11 +329,10 @@ describe('DetailPage', () => {
     expect(el().querySelector('dd[data-field=releaseDate]')).not.toBeNull();
   });
 
-  it("step 26: the hero's primary action focuses the watch form", async () => {
+  it('a movie has no primary action on the head: its viewings are logged on the Watching tab', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    (el().querySelector('app-entry-hero button.primary') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    expect(document.activeElement).toBe(el().querySelector('.log-date'));
+    expect(el().querySelector('app-entry-hero button.primary')).toBeNull();
+    expect(el().querySelector('app-entry-hero button.edit')).not.toBeNull();
   });
 
   it('links entries with a TMDB id to the comparison screen', async () => {
@@ -401,74 +400,6 @@ describe('DetailPage', () => {
     expect(el().querySelector('[data-label="Velvet Room"] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label="Midnight"] .hidden-icon')).not.toBeNull();
     expect(el().querySelector('[data-label=Sony] .hidden-icon')).toBeNull();
-  });
-
-  it.runIf(!FULL_BUILD)('review R113: the normal build has no studio or network options, even for full-mode data', async () => {
-    await render(FULL_FIELDS, {
-      ...fullEntry('e1', 'Secret', false),
-      type: 'SERIES',
-      studios: [{ id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
-      networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
-    });
-    await showTab('overview');
-    const slots = [...el().querySelectorAll('app-label-options')];
-    expect(slots.length).toBe(2);
-    expect(slots.every((s) => s.innerHTML.trim() === '')).toBe(true);
-    expect(el().querySelector('.labels')?.textContent).not.toMatch(/hidden/i);
-  });
-
-  it.runIf(FULL_BUILD)('review R113: full mode hides a studio or network beside its chip and loads the entry again', async () => {
-    const entry: Entry = {
-      ...fullEntry('e1', 'Secret', false),
-      type: 'SERIES',
-      studios: [{ id: 's1', name: 'Sony', hidden: false } as { id: string; name: string }],
-      networks: [{ id: 'n9', name: 'Midnight', hidden: true } as { id: string; name: string }],
-    };
-    await render(FULL_FIELDS, entry);
-    await showTab('overview');
-    const toggle = (name: string) =>
-      el().querySelector(`[data-label="${name}"] + app-label-options [role=switch]`) as HTMLButtonElement;
-    expect(toggle('Sony').getAttribute('aria-label')).toBe('Hidden: Sony');
-    expect(toggle('Sony').getAttribute('aria-checked')).toBe('false');
-    expect(toggle('Midnight').getAttribute('aria-checked')).toBe('true');
-    // genres and tags have no slot
-    expect(el().querySelector('[data-label=crime] + app-label-options')).toBeNull();
-
-    toggle('Sony').click();
-    const patch = http.expectOne('/api/studios/s1');
-    expect(patch.request.method).toBe('PATCH');
-    expect(patch.request.body).toEqual({ hidden: true });
-    patch.flush({ id: 's1', name: 'Sony', hidden: true });
-    http.expectOne('/api/entries/e1').flush({
-      ...entry,
-      studios: [{ id: 's1', name: 'Sony', hidden: true } as { id: string; name: string }],
-    });
-    await fixture.whenStable();
-    expect(el().querySelector('[data-label=Sony] .hidden-icon')).not.toBeNull();
-    expect(toggle('Sony').getAttribute('aria-checked')).toBe('true');
-
-    toggle('Midnight').click();
-    const network = http.expectOne('/api/networks/n9');
-    expect(network.request.body).toEqual({ hidden: false });
-    network.flush({ id: 'n9', name: 'Midnight', hidden: false });
-    http.expectOne('/api/entries/e1').flush(entry);
-    await fixture.whenStable();
-  });
-
-  it.runIf(FULL_BUILD)('review R113: a failing studio option shows an error and springs back to what is saved', async () => {
-    const sony = { id: 's1', name: 'Sony', hidden: false } as { id: string; name: string };
-    const entry: Entry = { ...fullEntry('e1', 'Secret', false), studios: [sony] };
-    await render(FULL_FIELDS, entry);
-    await showTab('overview');
-    const toggle = () => el().querySelector('[data-label=Sony] + app-label-options [role=switch]') as HTMLButtonElement;
-    toggle().click();
-    await fixture.whenStable();
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
-    http.expectOne('/api/studios/s1').flush(null, { status: 500, statusText: 'Server Error' });
-    http.expectOne('/api/entries/e1').flush({ ...entry, studios: [{ ...sony }] });
-    await fixture.whenStable();
-    expect(el().querySelector('.page-error')?.textContent).toContain('failed');
-    expect(toggle().getAttribute('aria-checked')).toBe('false');
   });
 
   it.runIf(FULL_BUILD)('a failing Hidden item shows an error and springs back to the old value', async () => {
@@ -719,7 +650,8 @@ describe('DetailPage', () => {
       expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Mandrake');
       expect(el().querySelector('[data-role=r2] .voice-mark')).not.toBeNull();
       expect(el().querySelector('[data-role=r1] .voice-mark')).toBeNull();
-      expect(el().querySelector('[data-role=r1] button.stand-in')).not.toBeNull();
+      expect(el().querySelector('[data-role=r1] button.stand-in')).toBeNull();
+      expect(el().querySelector('[data-role=r1] .stand-in')).not.toBeNull();
     });
 
     it('says how to add actors when there are none', async () => {
@@ -739,7 +671,7 @@ describe('DetailPage', () => {
       (el().querySelector('[data-role=r1] button.save') as HTMLButtonElement).click();
       const patch = http.expectOne('/api/entries/e1/cast/r1');
       expect(patch.request.method).toBe('PATCH');
-      expect(patch.request.body).toEqual({ character: 'Lionel', voice: false });
+      expect(patch.request.body).toEqual({ character: 'Lionel' });
       patch.flush({ ...roles[0], character: 'Lionel' });
       http.expectOne('/api/entries/e1/cast').flush([{ ...roles[0], character: 'Lionel' }, roles[1]]);
       await fixture.whenStable();
@@ -761,26 +693,6 @@ describe('DetailPage', () => {
       http.expectOne('/api/entries/e1/cast').flush([roles[1]]);
       await fixture.whenStable();
       expect(el().querySelectorAll('[data-role]').length).toBe(1);
-    });
-
-    it('sets a picture through the stand-in and shows the server error under it', async () => {
-      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: [roles[0]] });
-    await showTab('cast');
-      (el().querySelector('[data-role=r1] button.stand-in') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      const input = el().querySelector('[data-role=r1] .editor input') as HTMLInputElement;
-      input.value = 'https://example.org/sellers.jpg';
-      input.dispatchEvent(new Event('input'));
-      (el().querySelector('[data-role=r1] .editor button.save') as HTMLButtonElement).click();
-      const put = http.expectOne('/api/people/p1/picture');
-      expect(put.request.method).toBe('PUT');
-      expect(put.request.body).toEqual({ pictureUrl: 'https://example.org/sellers.jpg' });
-      put.flush(
-        { errors: { pictureUrl: 'must be an http or https URL of at most 2000 characters' } },
-        { status: 400, statusText: 'Bad Request' },
-      );
-      await fixture.whenStable();
-      expect(el().querySelector('[data-role=r1] .form-error')?.textContent).toContain('Picture URL must be an http');
     });
 
     it('adds an actor by hand and loads the cast again (D4)', async () => {
@@ -826,30 +738,6 @@ describe('DetailPage', () => {
         voice: false,
       });
       expect(messages).toEqual([]);
-    });
-
-    it.runIf(FULL_BUILD)('full build: hides an actor through its own service', async () => {
-      await render(FULL_FIELDS, fullEntry('e1', 'Heat', false), {
-        cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
-      });
-    await showTab('cast');
-      const toggle = el().querySelector('[data-role=r1] .hide-actor button') as HTMLButtonElement;
-      expect(toggle).not.toBeNull();
-      toggle.click();
-      const patch = http.expectOne('/api/people/p1');
-      expect(patch.request.method).toBe('PATCH');
-      expect(patch.request.body).toEqual({ hidden: true });
-      patch.flush({ ...sellers, hidden: true });
-      http.expectOne('/api/entries/e1/cast').flush([]);
-      await fixture.whenStable();
-    });
-
-    it.runIf(!FULL_BUILD)('normal build: no actor options at all', async () => {
-      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
-        cast: [{ ...roles[0], person: { ...sellers, hidden: false } as CastRole['person'] }],
-      });
-    await showTab('cast');
-      expect(el().querySelector('app-person-options')?.innerHTML.trim()).toBe('');
     });
   });
 

@@ -397,3 +397,17 @@ select.pmdb-input.flat {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
+
+// A tag or studio chip of the entry's overview (`chip-wrap`): its text wraps instead of being cut with an ellipsis.
+// Global, because the chip's label belongs to Material's template.
+mat-chip.chip-wrap {
+  height: auto;
+  min-height: 32px;
+  max-width: 100%;
+
+  .mdc-evolution-chip__text-label {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}

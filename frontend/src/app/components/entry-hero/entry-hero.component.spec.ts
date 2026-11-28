@@ -119,10 +119,10 @@ describe('EntryHeroComponent', () => {
   });
 
   it('the primary action follows the state and emits it', async () => {
-    await render(normalEntry('e1', 'Heat'));
     const primary = () => el().querySelector('button.primary') as HTMLButtonElement;
-    expect(primary().textContent).toContain('Log viewing');
-    primary().click();
+    // a movie's viewings are logged on the Watching tab, so the head has no primary action for it
+    await render(normalEntry('e1', 'Heat'));
+    expect(primary()).toBeNull();
     await render(series({ status: 'WANT_TO_WATCH' }));
     expect(primary().textContent).toContain('Start watching');
     primary().click();

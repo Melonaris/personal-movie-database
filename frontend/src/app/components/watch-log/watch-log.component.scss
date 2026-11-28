@@ -1,14 +1,14 @@
 .log-form {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 12px;
 }
-label {
-  display: flex;
-  flex-direction: column;
-  font: var(--mat-sys-label-medium);
-  color: var(--pmdb-text-muted);
+.log-date-field {
+  width: 12em;
+}
+.log-note-field {
+  flex: 1 1 220px;
 }
 .error {
   color: var(--mat-sys-error);

@@ -25,12 +25,7 @@ import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
 import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { DISCARD_CHANGES, askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
-import {
-  CastListComponent,
-  PersonOptionsEdit,
-  PictureEdit,
-  RoleEdit,
-} from '../../components/cast-list/cast-list.component';
+import { CastListComponent, RoleEdit } from '../../components/cast-list/cast-list.component';
 import { CollectionCardComponent, CollectionMenuRequest } from '../../components/collection-card/collection-card.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.component';
@@ -41,7 +36,6 @@ import {
   entryConflictWarningConfig,
 } from '../../components/entry-conflict-warning/entry-conflict-warning.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
-import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
 import { TagAdderComponent } from '../../components/tag-adder/tag-adder.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
@@ -55,12 +49,10 @@ import { CastService } from '../../services/cast.service';
 import { CollectionService } from '../../services/collection.service';
 import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { EntryService } from '../../services/entry.service';
-import { PersonOptionsService } from '../../services/person-options.service';
 import { PersonService } from '../../services/person.service';
 import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { RankingService } from '../../services/ranking.service';
 import { FieldService } from '../../services/field.service';
-import { LabelOptionsService } from '../../services/label-options.service';
 import { LabelService } from '../../services/label.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
@@ -121,7 +113,6 @@ const ALL_TAGS_LIMIT = 500;
     EntryFormComponent,
     EntryHeroComponent,
     ItemBadgeComponent,
-    LabelOptionsComponent,
     TabStripComponent,
     TagAdderComponent,
     WatchLogComponent,
@@ -140,8 +131,6 @@ export class DetailPage implements OnInit {
   private readonly watchService = inject(WatchService);
   private readonly castService = inject(CastService);
   private readonly personService = inject(PersonService);
-  private readonly personOptions = inject(PersonOptionsService);
-  private readonly labelOptions = inject(LabelOptionsService);
   private readonly trailers = inject(TrailerService);
   private readonly ranking = inject(RankingService);
   private readonly rankingOverlay = inject(RankingOverlayService);
@@ -161,7 +150,6 @@ export class DetailPage implements OnInit {
   private readonly castLoaded = signal(false);
   readonly castBusy = signal(false);
   readonly castErrors = signal<FieldErrors>({});
-  readonly pictureErrors = signal<Record<string, string>>({});
   protected readonly castErrorLines = computed(() => readableErrors(this.castErrors()));
   /** Actor suggestions for adding an actor by hand (decision D4). */
   protected readonly actors = latestSuggestions(this.personService.search.bind(this.personService));
@@ -564,48 +552,6 @@ export class DetailPage implements OnInit {
     if (this.confirm(`Remove ${what} from the cast?`)) {
       this.withEntry((id) => this.castChange(this.castService.remove(id, role.id)));
     }
-  }
-
-  changePicture(edit: PictureEdit): void {
-    const call =
-      edit.pictureUrl === null
-        ? this.personService.removePicture(edit.person.id)
-        : this.personService.setPicture(edit.person.id, edit.pictureUrl);
-    this.pictureErrors.set({});
-    this.castChange(call, (err) => {
-      const errors = errorsOf(err);
-      this.pictureErrors.set({ [edit.person.id]: readableErrors(errors, () => 'Picture URL').join(' ') });
-    });
-  }
-
-  savePersonOptions(edit: PersonOptionsEdit): void {
-    this.castChange(this.personOptions.save(edit.person.id, edit.change));
-  }
-
-  /**
-   * Saves a studio's or network's options (what `label-options` emits, review R113), then loads the entry again, so its
-   * labels show what is saved, also after a failure (the slot starts again from the label).
-   */
-  saveLabelOptions(kind: 'studio' | 'network', label: Label, change: object): void {
-    const e = this.entry();
-    if (!e) {
-      return;
-    }
-    const reload = () =>
-      this.entries.get(e.id).subscribe({
-        next: (fresh) => this.entry.set(fresh),
-        error: (err: unknown) => this.errors.set(errorsOf(err)),
-      });
-    this.labelOptions.save(kind, label.id, change).subscribe({
-      next: () => {
-        this.errors.set({});
-        reload();
-      },
-      error: (err: unknown) => {
-        this.errors.set(errorsOf(err));
-        reload();
-      },
-    });
   }
 
   /** Adds an actor by hand (decision D4). */

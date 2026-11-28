@@ -7,14 +7,14 @@
         <p class="since">Started {{ w.startedOn }}</p>
       }
       <div class="progress-form">
-        <label>
-          Season
-          <input #season class="season" type="number" min="0" [value]="w.currentSeason ?? ''" />
-        </label>
-        <label>
-          Episode
-          <input #episode class="episode" type="number" min="1" [value]="w.currentEpisode ?? ''" />
-        </label>
+        <mat-form-field class="number-field" subscriptSizing="dynamic">
+          <mat-label>Season</mat-label>
+          <input #season matInput class="season" type="number" min="0" [value]="w.currentSeason ?? ''" />
+        </mat-form-field>
+        <mat-form-field class="number-field" subscriptSizing="dynamic">
+          <mat-label>Episode</mat-label>
+          <input #episode matInput class="episode" type="number" min="1" [value]="w.currentEpisode ?? ''" />
+        </mat-form-field>
         <button mat-flat-button type="button" class="update" [disabled]="busy()" (click)="update(w.id, season, episode)">
           Update progress
         </button>
@@ -30,14 +30,14 @@
     </div>
   } @else {
     <div class="start-form">
-      <label>
-        Season
-        <input #season class="season" type="number" min="0" />
-      </label>
-      <label>
-        Episode
-        <input #episode class="episode" type="number" min="1" />
-      </label>
+      <mat-form-field class="number-field" subscriptSizing="dynamic">
+        <mat-label>Season</mat-label>
+        <input #season matInput class="season" type="number" min="0" />
+      </mat-form-field>
+      <mat-form-field class="number-field" subscriptSizing="dynamic">
+        <mat-label>Episode</mat-label>
+        <input #episode matInput class="episode" type="number" min="1" />
+      </mat-form-field>
       <button mat-flat-button type="button" class="start" [disabled]="busy()" (click)="start(season, episode)">
         Start watching
       </button>

@@ -15,14 +15,8 @@
   gap: 12px;
   margin-top: 8px;
 }
-label {
-  display: flex;
-  flex-direction: column;
-  font: var(--mat-sys-label-medium);
-  color: var(--pmdb-text-muted);
-}
-input[type='number'] {
-  width: 5em;
+.number-field {
+  width: 8em;
 }
 .error {
   color: var(--mat-sys-error);

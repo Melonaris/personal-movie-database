@@ -1,17 +1,15 @@
 <section class="watch-log">
   <h3>Watch log</h3>
   <div class="log-form">
-    <label>
-      Watched on
-      <input #date class="log-date" type="date" [value]="today()" />
-    </label>
-    <label>
-      Note
-      <input #note class="log-note" type="text" maxlength="2000" />
-    </label>
-    <button mat-flat-button type="button" class="log-button" [disabled]="busy()" (click)="log(date, note)">
-      Log a viewing
-    </button>
+    <mat-form-field class="log-date-field" subscriptSizing="dynamic">
+      <mat-label>Watched on</mat-label>
+      <input #date matInput class="log-date" type="date" [value]="today()" />
+    </mat-form-field>
+    <mat-form-field class="log-note-field" subscriptSizing="dynamic">
+      <mat-label>Note</mat-label>
+      <input #note matInput class="log-note" type="text" maxlength="2000" />
+    </mat-form-field>
+    <button mat-flat-button type="button" class="log-button" [disabled]="busy()" (click)="log(date, note)">Log a viewing</button>
   </div>
   @for (line of errorLines(); track $index) {
     <p class="error" role="alert">{{ line }}</p>

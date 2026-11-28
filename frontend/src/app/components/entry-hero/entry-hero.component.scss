@@ -11,6 +11,15 @@
   }
 }
 
+// The poster with the Trailer button centred under it
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
 .body {
   display: flex;
   flex-direction: column;
@@ -24,6 +33,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
+}
+
+// Edit and the more menu (⋮) at the right end of the title's line, Edit first
+.edit {
+  margin-left: auto;
+  flex: none;
+}
+
+.more-actions {
+  flex: none;
 }
 
 .title {

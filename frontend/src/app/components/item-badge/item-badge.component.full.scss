@@ -3,5 +3,7 @@
   width: 18px;
   height: 18px;
   vertical-align: middle;
+  // a little room after the name it marks (a tag, a studio, an entry's title)
+  margin-left: 6px;
   color: var(--mat-sys-on-surface-variant);
 }

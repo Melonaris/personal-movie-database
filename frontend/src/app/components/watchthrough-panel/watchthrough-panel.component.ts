@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { FieldErrors } from '../../models/entry.model';
 import { Season } from '../../models/tmdb.model';
 import { StartWatchthroughRequest, Watchthrough, WatchthroughProgressRequest } from '../../models/watch.model';
@@ -20,7 +22,7 @@ export interface ProgressUpdate {
  */
 @Component({
   selector: 'app-watchthrough-panel',
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './watchthrough-panel.component.html',
   styleUrl: './watchthrough-panel.component.scss',

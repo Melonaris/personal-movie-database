@@ -46,11 +46,10 @@
                 <mat-chip-set>
                   @for (l of group.labels; track l.id) {
                     <!-- step 21: a studio or network opens the library filtered by it; review R113: its options beside the chip -->
-                    <mat-chip [attr.data-label]="l.name">
+                    <mat-chip class="chip-wrap" [attr.data-label]="l.name">
                       <a class="browse" [routerLink]="['/']" [queryParams]="browseParams(group.browse, l.name)">{{ l.name }}</a>
                       <app-item-badge [item]="l" />
                     </mat-chip>
-                    <app-label-options [label]="l" (changed)="saveLabelOptions(group.browse, l, $event)" />
                   }
                 </mat-chip-set>
               </div>
@@ -63,7 +62,7 @@
             @if (e.tags.length) {
               <mat-chip-set>
                 @for (l of e.tags; track l.id) {
-                  <mat-chip class="tag" [attr.data-label]="l.name">
+                  <mat-chip class="tag chip-wrap" [attr.data-label]="l.name">
                     <a class="browse" [routerLink]="['/']" [queryParams]="browseParams('tag', l.name)">{{ l.name }}</a>
                     <app-item-badge [item]="l" />
                     <button
@@ -97,11 +96,8 @@
           [roles]="cast()"
           [fromTmdb]="!!e.tmdbId"
           [busy]="castBusy()"
-          [pictureErrors]="pictureErrors()"
           (edited)="editRole($event)"
           (removed)="removeRole($event)"
-          (pictureChange)="changePicture($event)"
-          (optionsChange)="savePersonOptions($event)"
         />
         <app-cast-add
           [suggestions]="actors.list()"

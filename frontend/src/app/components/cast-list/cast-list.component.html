@@ -2,11 +2,8 @@
   <ul class="cast-list">
     @for (r of roles(); track r.id) {
       <li class="role" [attr.data-role]="r.id">
-        <app-person-picture
-          [person]="r.person"
-          [error]="pictureErrors()[r.person.id] ?? null"
-          (pictureChange)="pictureChange.emit({ person: r.person, pictureUrl: $event })"
-        />
+        <!-- Pictures are changed on the actor's page only, so the entry shows the picture (or the stand-in) as it is -->
+        <app-person-picture [person]="r.person" [editable]="false" />
         <div class="role-text">
           <span class="name">
             <a class="person-link" [routerLink]="['/people', r.person.id]">{{ r.person.name }}</a>
@@ -23,9 +20,6 @@
                   (input)="draftCharacter.set($any($event.target).value)"
                 />
               </mat-form-field>
-              <mat-checkbox class="voice" [checked]="draftVoice()" (change)="draftVoice.set($event.checked)"
-                >Voice</mat-checkbox
-              >
               <button mat-flat-button type="submit" class="save" [disabled]="busy()">Save</button>
               <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
             </form>
@@ -46,9 +40,25 @@
         @if (editingId() !== r.id) {
           <!-- Right of the row on a wide screen, under the text on a phone (cast-list.component.scss) -->
           <span class="role-actions">
-            <button mat-button type="button" class="edit" (click)="edit(r)">Edit</button>
-            <button mat-button type="button" class="remove" [disabled]="busy()" (click)="removed.emit(r)">Remove</button>
-            <app-person-options [person]="r.person" (changed)="optionsChange.emit({ person: r.person, change: $event })" />
+            <button
+              mat-icon-button
+              type="button"
+              class="edit"
+              [attr.aria-label]="'Edit the character of ' + r.person.name"
+              (click)="edit(r)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit_note</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              class="remove"
+              [attr.aria-label]="'Remove ' + r.person.name + ' from the cast'"
+              [disabled]="busy()"
+              (click)="removed.emit(r)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+            </button>
           </span>
         }
       </li>
