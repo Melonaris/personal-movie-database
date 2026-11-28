@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { RouterLink, provideRouter } from '@angular/router';
 import { Collection } from '../../models/collection.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { CollectionCardComponent, CollectionMenuRequest } from './collection-card.component';
@@ -10,7 +11,7 @@ import { CollectionCardComponent, CollectionMenuRequest } from './collection-car
   template: `<app-collection-card
     [collection]="collection()"
     [parentsLine]="line()"
-    [via]="via()"
+    [trail]="trail()"
     [menu]="menu()"
     (menuRequested)="requests.push($event)"
   />`,
@@ -30,7 +31,7 @@ class Host {
     ],
   });
   readonly line = signal<string | null>('Top level');
-  readonly via = signal<string[]>([]);
+  readonly trail = signal<string[]>([]);
   readonly menu = signal(true);
   readonly requests: CollectionMenuRequest[] = [];
 }
@@ -60,12 +61,18 @@ describe('CollectionCardComponent', () => {
     expect(labelledBy.map((id) => el.querySelector(`#${id}`) !== null)).toEqual([true, true, true]);
   });
 
-  it('leaves the parents line out when there is none and extends the trail with via', async () => {
+  it('leaves the parents line out when there is none and passes the trail in the navigation state', async () => {
     host.line.set(null);
-    host.via.set(['a', 'b']);
+    host.trail.set(['a', 'b']);
     await fixture.whenStable();
     expect(el.querySelector('.parents')).toBeNull();
-    expect((el.querySelector('.collection-link') as HTMLAnchorElement).getAttribute('href')).toBe('/collections/c1?via=a,b');
+    const link = el.querySelector('.collection-link') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/collections/c1');
+    expect(fixture.debugElement.query(By.css('.collection-link')).injector.get(RouterLink).state).toEqual({ collectionTrail: ['a', 'b'] });
+  });
+
+  it('sends no state without a trail', () => {
+    expect(fixture.debugElement.query(By.css('.collection-link')).injector.get(RouterLink).state).toBeUndefined();
   });
 
   it('asks for the menu from the ⋮ button, a right-click and the menu key', () => {

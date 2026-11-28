@@ -3,7 +3,7 @@
   <a
     class="collection-link"
     [routerLink]="['/collections', c.id]"
-    [queryParams]="queryParams()"
+    [state]="linkState()"
     [attr.aria-labelledby]="ids.mark + ' ' + ids.name + ' ' + ids.count"
     (keydown)="onKeydown($event)"
   >

@@ -39,6 +39,8 @@ import {
   deleteCollectionMessage,
   emptiedByRemoval,
   lastMemberQuestion,
+  trailFromState,
+  trailState,
   validTrail,
 } from '../../utils/collection-graph';
 import {
@@ -82,7 +84,9 @@ interface AfterChange {
  * breadcrumb, the delete and last-member texts, the pickers) and `GET /api/collections/{id}` load together; the direct
  * entries come from `GET /api/collections/{id}/entries` by the Show filter, the type and the page. A collection that
  * is unknown, deleted or not there for the session shows one text ("This collection does not exist."). The state
- * lives in the URL (`utils/collection-query`); the breadcrumb is built from `via`, checked against the list.
+ * lives in the URL (`utils/collection-query`); the breadcrumb's trail is in the navigation state (`trailFromState`, read
+ * when the navigation starts, as `history.state` is only written after it), checked against the list. Every navigation
+ * of this page carries that trail on, so a change of the URL keeps the trail.
  * Sub-collections and entries have one menu (the entry rows: the library's quick actions, a divider, Remove from this
  * collection). The dialogs only emit; this page makes the calls and loads again after each change. A change that
  * leaves this collection empty deletes it (the server's rule, told in the confirmation first): the page then goes to
@@ -153,17 +157,20 @@ export class CollectionPage {
   protected readonly listCollections = computed(() => showsCollections(this.show()));
   protected readonly listEntries = computed(() => showsEntries(this.show()));
 
-  /** The breadcrumb's steps before this collection: `via` checked against the list. */
-  protected readonly trail = computed(() => validTrail(this.all(), this.state().via, this.id()));
+  /** The trail the navigation state carried (raw: checked by `trail`). */
+  private readonly trailIds = signal<string[]>([]);
+  /** The breadcrumb's steps before this collection: the carried trail checked against the list. */
+  protected readonly trail = computed(() => validTrail(this.all(), this.trailIds(), this.id()));
+  /** A crumb is a collection of the trail; its navigation state is the steps before it (the trail is cut there). */
   protected readonly crumbs = computed(() => {
     const trail = this.trail();
     return trail.flatMap((stepId, index) => {
       const step = this.all().find((c) => c.id === stepId);
-      return step ? [{ id: step.id, name: step.name, via: trail.slice(0, index).join(',') }] : [];
+      return step ? [{ id: step.id, name: step.name, state: trailState(trail.slice(0, index)) }] : [];
     });
   });
-  /** The `via` of a child card: the trail and this collection. */
-  protected readonly childVia = computed(() => [...this.trail(), this.id()]);
+  /** The trail a child card carries: this trail and this collection. */
+  protected readonly childTrail = computed(() => [...this.trail(), this.id()]);
 
   /** What the one menu is for, and where it opens (viewport coordinates). */
   protected readonly menuTarget = signal<MenuTarget | null>(null);
@@ -201,6 +208,7 @@ export class CollectionPage {
         const id = params.get('id') ?? '';
         const idChanged = id !== this.id();
         this.state.set(next);
+        this.trailIds.set(trailFromState(this.router.getCurrentNavigation()?.extras.state));
         this.id.set(id);
         if (idChanged) {
           this.detail.set(null);
@@ -284,6 +292,7 @@ export class CollectionPage {
             relativeTo: this.route,
             queryParams: toCollectionParams({ ...state, page: Math.ceil(page.total / state.size) - 1 }),
             replaceUrl: true,
+            state: trailState(this.trailIds()),
           });
           return;
         }
@@ -330,15 +339,20 @@ export class CollectionPage {
       void this.router.navigate(['/collections']);
       return;
     }
-    const via = oldTrail.slice(0, index);
-    void this.router.navigate(['/collections', oldTrail[index]], { queryParams: via.length > 0 ? { via: via.join(',') } : {} });
+    void this.router.navigate(['/collections', oldTrail[index]], { state: trailState(oldTrail.slice(0, index)) });
   }
 
   // --- the URL -----------------------------------------------------------------------------------------------------
 
+  /** A change of the URL keeps the trail: the navigation state carries it on. */
   private go(patch: Partial<CollectionState>, replace = false): void {
     const next = { ...this.state(), ...patch };
-    void this.router.navigate([], { relativeTo: this.route, queryParams: toCollectionParams(next), replaceUrl: replace });
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: toCollectionParams(next),
+      replaceUrl: replace,
+      state: trailState(this.trailIds()),
+    });
   }
 
   setShow(show: CollectionShow): void {

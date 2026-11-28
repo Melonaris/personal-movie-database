@@ -1,9 +1,11 @@
+import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { Router, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { Router, RouterLink, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Collection, CollectionDetail } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
@@ -77,15 +79,18 @@ describe('CollectionPage', () => {
   const entriesUrl = (id: string) => (r: { url: string }) => r.url === `${LIST}/${id}/entries`;
 
   /** Opens `to` and answers the list, the collection and (unless `entries` is null) its entries. */
+  /** Opens `to` with the navigation state (the trail), then answers as `answer` does. */
   async function render(
     id: string,
     list: Collection[],
     detail: CollectionDetail | null,
     entries: Entry[] | null = [],
     to = `/collections/${id}`,
+    state?: Record<string, unknown>,
   ): Promise<void> {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(to);
+    await TestBed.inject(Router).navigateByUrl(to, { state });
+    harness.fixture.detectChanges();
     await harness.fixture.whenStable();
     await answer(id, list, detail, entries);
   }
@@ -120,27 +125,70 @@ describe('CollectionPage', () => {
     expect(el().querySelector('#entries-heading')?.textContent).toContain('2');
   });
 
-  it('the breadcrumb follows via; a child card extends it', async () => {
-    await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), [], '/collections/m?via=x');
+  /** The navigation state of the router link with this selector (the one under the routed page). */
+  const linkState = (selector: string) => harness.routeDebugElement!.query(By.css(selector)).injector.get(RouterLink).state;
+  const saga = col('s', 'Sagas', 1, [], { childCount: 1, entryCount: 0 });
+  const underMarvel = col('m', 'Marvel', 3, ['s'], { childCount: 1, entryCount: 2 });
+
+  it('without a trail in the navigation state the breadcrumb is flat; a child card carries the trail on', async () => {
+    await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), []);
     expect(crumbs()).toEqual(['Collections', 'Marvel']);
     expect(el().querySelector('.breadcrumb [aria-current=page]')?.textContent?.trim()).toBe('Marvel');
     const link = cards()[0].querySelector('.collection-link') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe('/collections/p1?via=m');
+    expect(link.getAttribute('href')).toBe('/collections/p1');
+    expect(linkState('app-collection-card .collection-link')).toEqual({ collectionTrail: ['m'] });
   });
 
-  it('a valid via shows its steps as links; a stale step drops the steps before it', async () => {
-    const saga = col('s', 'Sagas', 1, [], { childCount: 1, entryCount: 0 });
-    const m = col('m', 'Marvel', 3, ['s'], { childCount: 1, entryCount: 2 });
-    await render('p1', [saga, m, phase1], detailOf(phase1, [m]), [], '/collections/p1?via=s,m');
+  it('builds the crumbs from the trail in the navigation state; the steps link with the trail before them', async () => {
+    await render('p1', [saga, underMarvel, phase1], detailOf(phase1, [underMarvel]), [], '/collections/p1', { collectionTrail: ['s', 'm'] });
     expect(crumbs()).toEqual(['Collections', 'Sagas', 'Marvel', 'Phase 1']);
     const hrefs = [...el().querySelectorAll('.breadcrumb a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/collections', '/collections/s', '/collections/m?via=s']);
+    expect(hrefs).toEqual(['/collections', '/collections/s', '/collections/m']);
+    expect(linkState('.breadcrumb a[href="/collections/m"]')).toEqual({ collectionTrail: ['s'] });
+    expect(linkState('.breadcrumb a[href="/collections/s"]')).toBeUndefined();
   });
 
-  it('a via naming something that is not a parent starts the trail after it', async () => {
-    await render('p1', [marvel, phase1], detailOf(phase1, [marvel]), [], '/collections/p1?via=zzz,m');
+  it('a trail step that is not a parent starts the trail after it', async () => {
+    await render('p1', [saga, underMarvel, phase1], detailOf(phase1, [underMarvel]), [], '/collections/p1', { collectionTrail: ['zzz', 'm'] });
     expect(crumbs()).toEqual(['Collections', 'Marvel', 'Phase 1']);
+  });
+
+  it('a malformed trail in the navigation state falls back to the flat breadcrumb', async () => {
+    await render('p1', [saga, underMarvel, phase1], detailOf(phase1, [underMarvel]), [], '/collections/p1', { collectionTrail: ['m', 3] });
+    expect(crumbs()).toEqual(['Collections', 'Phase 1']);
+  });
+
+  it('clicking an earlier crumb goes there with the trail cut back to it', async () => {
+    await render('p1', [saga, underMarvel, phase1], detailOf(phase1, [underMarvel]), [], '/collections/p1', { collectionTrail: ['s', 'm'] });
+    (el().querySelector('.breadcrumb a[href="/collections/m"]') as HTMLElement).click();
     await harness.fixture.whenStable();
+    expect(url()).toBe('/collections/m');
+    expect(TestBed.inject(Location).getState()).toMatchObject({ collectionTrail: ['s'] });
+    await answer('m', [saga, underMarvel, phase1], detailOf(underMarvel, [saga], [phase1]), []);
+    expect(crumbs()).toEqual(['Collections', 'Sagas', 'Marvel']);
+  });
+
+  it('a sub-collection opened from the page carries the trail on: its crumbs are the whole path', async () => {
+    await render('m', [saga, underMarvel, phase1], detailOf(underMarvel, [saga], [phase1]), [], '/collections/m', { collectionTrail: ['s'] });
+    expect(crumbs()).toEqual(['Collections', 'Sagas', 'Marvel']);
+    (cards()[0].querySelector('.collection-link') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    expect(url()).toBe('/collections/p1');
+    expect(TestBed.inject(Location).getState()).toMatchObject({ collectionTrail: ['s', 'm'] });
+    await answer('p1', [saga, underMarvel, phase1], detailOf(phase1, [underMarvel]), []);
+    expect(crumbs()).toEqual(['Collections', 'Sagas', 'Marvel', 'Phase 1']);
+  });
+
+  it('changing the Show filter keeps the trail in the navigation state', async () => {
+    await render('p1', [saga, underMarvel, phase1], detailOf(phase1, [underMarvel]), [movie('e1', 'Thor')], '/collections/p1', {
+      collectionTrail: ['s', 'm'],
+    });
+    ([...el().querySelectorAll('.show-filter [role=radio]')].find((o) => o.textContent?.trim() === 'Movies') as HTMLElement).click();
+    await harness.fixture.whenStable();
+    expect(url()).toBe('/collections/p1?show=movies');
+    http.expectOne((r) => entriesUrl('p1')(r) && r.params.get('type') === 'MOVIE').flush(page([movie('e1', 'Thor')]));
+    await harness.fixture.whenStable();
+    expect(crumbs()).toEqual(['Collections', 'Sagas', 'Marvel', 'Phase 1']);
   });
 
   it('a collection that does not exist says so with a link to all collections', async () => {
@@ -259,7 +307,7 @@ describe('CollectionPage', () => {
 
   it('Remove of the last member asks first, says the collection is deleted, and goes to the trail', async () => {
     const only = col('p1', 'Phase 1', 1, ['m']);
-    await render('p1', [marvel, only], detailOf(only, [marvel]), [movie('e1', 'Thor')], '/collections/p1?via=m');
+    await render('p1', [marvel, only], detailOf(only, [marvel]), [movie('e1', 'Thor')], '/collections/p1', { collectionTrail: ['m'] });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await openRowMenu();
     menuItem('Remove from Phase 1').click();
@@ -299,7 +347,7 @@ describe('CollectionPage', () => {
   });
 
   it('Delete in the header goes to the last collection of the trail that still exists', async () => {
-    await render('p1', [marvel, phase1], detailOf(phase1, [marvel]), [], '/collections/p1?via=m');
+    await render('p1', [marvel, phase1], detailOf(phase1, [marvel]), [], '/collections/p1', { collectionTrail: ['m'] });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     (el().querySelector('.more-actions') as HTMLButtonElement).click();
     await harness.fixture.whenStable();

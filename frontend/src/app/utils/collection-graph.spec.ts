@@ -15,6 +15,8 @@ import {
   parentsLine,
   pickerRows,
   topLevelOf,
+  trailFromState,
+  trailState,
   validTrail,
 } from './collection-graph';
 
@@ -78,6 +80,30 @@ describe('collection-graph', () => {
     it('looks at the last 20 steps only', () => {
       const via = Array.from({ length: 30 }, () => 'marvel');
       expect(validTrail(all, via, 'p1')).toEqual(['marvel']);
+    });
+  });
+
+  describe('the trail in navigation state', () => {
+    it('writes no state for an empty trail, else the ids under collectionTrail', () => {
+      expect(trailState([])).toBeUndefined();
+      expect(trailState(['sagas', 'marvel'])).toEqual({ collectionTrail: ['sagas', 'marvel'] });
+    });
+
+    it('reads the trail back, oldest first, at most the last 20 steps', () => {
+      expect(trailFromState({ collectionTrail: ['sagas', 'marvel'], navigationId: 4 })).toEqual(['sagas', 'marvel']);
+      const ids = Array.from({ length: 25 }, (_, i) => `c${i}`);
+      expect(trailFromState({ collectionTrail: ids })).toEqual(ids.slice(5));
+    });
+
+    it('is empty without a state, without the key, or when the state is malformed', () => {
+      expect(trailFromState(null)).toEqual([]);
+      expect(trailFromState(undefined)).toEqual([]);
+      expect(trailFromState('marvel')).toEqual([]);
+      expect(trailFromState({})).toEqual([]);
+      expect(trailFromState({ collectionTrail: 'marvel' })).toEqual([]);
+      expect(trailFromState({ collectionTrail: ['marvel', 7] })).toEqual([]);
+      expect(trailFromState({ collectionTrail: ['marvel', ' '] })).toEqual([]);
+      expect(trailFromState({ collectionTrail: { 0: 'marvel' } })).toEqual([]);
     });
   });
 

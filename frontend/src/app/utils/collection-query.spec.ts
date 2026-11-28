@@ -1,27 +1,18 @@
-import {
-  CollectionState,
-  entriesRequest,
-  parseCollectionParams,
-  parseVia,
-  showsCollections,
-  showsEntries,
-  toCollectionParams,
-} from './collection-query';
+import { CollectionState, entriesRequest, parseCollectionParams, showsCollections, showsEntries, toCollectionParams } from './collection-query';
 
 const params = (q: Record<string, string>) => ({ get: (k: string) => q[k] ?? null });
 
 describe('collection-query', () => {
   it('reads the defaults from an empty URL', () => {
-    expect(parseCollectionParams(params({}))).toEqual({ show: 'all', page: 0, size: 25, view: 'list', via: [], add: null });
+    expect(parseCollectionParams(params({}))).toEqual({ show: 'all', page: 0, size: 25, view: 'list', add: null });
   });
 
   it('reads every parameter and ignores unreadable ones', () => {
-    expect(parseCollectionParams(params({ show: 'movies', page: '3', size: '50', view: 'cards', via: 'a,b', add: 'collections' }))).toEqual({
+    expect(parseCollectionParams(params({ show: 'movies', page: '3', size: '50', view: 'cards', add: 'collections' }))).toEqual({
       show: 'movies',
       page: 2,
       size: 50,
       view: 'cards',
-      via: ['a', 'b'],
       add: 'collections',
     });
     expect(parseCollectionParams(params({ show: 'x', page: '0', size: '7', view: 'grid' }))).toEqual({
@@ -29,9 +20,12 @@ describe('collection-query', () => {
       page: 0,
       size: 25,
       view: 'list',
-      via: [],
       add: null,
     });
+  });
+
+  it('ignores a leftover via parameter: the trail is in the navigation state now', () => {
+    expect(parseCollectionParams(params({ via: 'a,b' }))).toEqual({ show: 'all', page: 0, size: 25, view: 'list', add: null });
   });
 
   it('takes the remembered view when the URL names none, and the URL wins', () => {
@@ -40,17 +34,10 @@ describe('collection-query', () => {
   });
 
   it('writes no defaults and round-trips the rest', () => {
-    const state: CollectionState = { show: 'series', page: 1, size: 100, view: 'cards', via: ['a', 'b'], add: 'entries' };
-    expect(toCollectionParams({ show: 'all', page: 0, size: 25, view: 'list', via: [], add: null })).toEqual({});
-    expect(toCollectionParams(state)).toEqual({ show: 'series', page: '2', size: '100', view: 'cards', via: 'a,b', add: 'entries' });
+    const state: CollectionState = { show: 'series', page: 1, size: 100, view: 'cards', add: 'entries' };
+    expect(toCollectionParams({ show: 'all', page: 0, size: 25, view: 'list', add: null })).toEqual({});
+    expect(toCollectionParams(state)).toEqual({ show: 'series', page: '2', size: '100', view: 'cards', add: 'entries' });
     expect(parseCollectionParams(params(toCollectionParams(state)))).toEqual(state);
-  });
-
-  it('keeps at most the last 20 steps of via and drops empty ones', () => {
-    const ids = Array.from({ length: 25 }, (_, i) => `c${i}`);
-    expect(parseVia(ids.join(','))).toEqual(ids.slice(5));
-    expect(parseVia('a,,b, ')).toEqual(['a', 'b']);
-    expect(parseVia(null)).toEqual([]);
   });
 
   it('says which blocks a Show choice lists', () => {
@@ -62,7 +49,7 @@ describe('collection-query', () => {
   });
 
   it('builds the entries request: Movies and Series send the type', () => {
-    const base: CollectionState = { show: 'all', page: 1, size: 50, view: 'list', via: [], add: null };
+    const base: CollectionState = { show: 'all', page: 1, size: 50, view: 'list', add: null };
     expect(entriesRequest(base)).toEqual({ page: 1, size: 50 });
     expect(entriesRequest({ ...base, show: 'movies' })).toEqual({ page: 1, size: 50, type: 'MOVIE' });
     expect(entriesRequest({ ...base, show: 'series' })).toEqual({ page: 1, size: 50, type: 'SERIES' });
