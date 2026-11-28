@@ -1280,7 +1280,7 @@ describe('DetailPage', () => {
     };
     const conflict = { status: 409, statusText: 'Conflict' };
     const hiddenOf = () => (fixture.componentInstance.entry() as unknown as { hidden?: boolean } | null)?.hidden;
-    const warning = () => document.querySelector('app-entry-hide-warning');
+    const warning = () => document.querySelector('app-entry-conflict-warning');
     const press = async (cls: string) => {
       (warning()!.querySelector(`button.${cls}`) as HTMLButtonElement).click();
       await vi.waitFor(() => expect(warning()).toBeNull());

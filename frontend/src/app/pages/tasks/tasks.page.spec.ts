@@ -163,7 +163,7 @@ describe('TasksPage', () => {
       await answer();
       const line = Object.values(page().errors()).join(' ');
       expect(line).toContain('"Heat" is in 1 collection that is not hidden: Marvel.');
-      expect(document.querySelector('app-entry-hide-warning')).toBeNull();
+      expect(document.querySelector('app-entry-conflict-warning')).toBeNull();
       expect(page().current()?.entry.id).toBe('1');
     });
 

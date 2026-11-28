@@ -31,7 +31,7 @@ export function entryHideWarningConfig(data: EntryHideWarningData): MatDialogCon
  * The opener makes the calls.
  */
 @Component({
-  selector: 'app-entry-hide-warning',
+  selector: 'app-entry-conflict-warning',
   imports: [MatDialogModule, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-hide-warning.component.full.html',

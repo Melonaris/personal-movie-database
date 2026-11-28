@@ -794,7 +794,7 @@ export class DetailPage implements OnInit {
         }
         // refused (full build): the warning over the sheet; Cancel puts the options back to what is saved, the rest of
         // the form stays as it is
-        this.warnHide(e, conflict).subscribe((force) => {
+        this.warnConflict(e, conflict).subscribe((force) => {
           if (force) this.save(request, conflict.retry);
           else this.sourceEpoch.update((n) => n + 1);
         });
@@ -803,7 +803,7 @@ export class DetailPage implements OnInit {
   }
 
   /** The warning that the entry is in collections it must not be in: true when the change is to be sent again over them. */
-  private warnHide(e: Entry, conflict: HideConflict): Observable<boolean> {
+  private warnConflict(e: Entry, conflict: HideConflict): Observable<boolean> {
     return this.dialog
       .open<EntryHideWarningComponent, EntryHideWarningData, EntryHideWarningResult>(
         EntryHideWarningComponent,
@@ -836,7 +836,7 @@ export class DetailPage implements OnInit {
             return;
           }
           // refused (full build): the item is back; the warning asks whether to send the change again over them
-          this.warnHide(e, conflict).subscribe((force) => {
+          this.warnConflict(e, conflict).subscribe((force) => {
             if (force) this.saveOptions(change, conflict.retry);
           });
         },

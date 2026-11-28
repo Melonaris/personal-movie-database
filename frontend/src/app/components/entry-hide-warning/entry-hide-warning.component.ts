@@ -19,10 +19,11 @@ export function entryHideWarningConfig(data: EntryHideWarningData): MatDialogCon
 /**
  * The warning that an entry is in collections it must not be in (docs/plan.md → Feature 20). The normal build never
  * gets the refusal, so this stand-in is never opened and draws nothing; the full build replaces it by
- * `entry-hide-warning.component.full.ts` (docs/architecture.md → "Normal and full build").
+ * `entry-hide-warning.component.full.ts` (docs/architecture.md → "Normal and full build"). The selector is neutral,
+ * unlike the folder: it is the one name of this file that reaches the normal build's code (step 28.14).
  */
 @Component({
-  selector: 'app-entry-hide-warning',
+  selector: 'app-entry-conflict-warning',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-hide-warning.component.html',
   styleUrl: './entry-hide-warning.component.scss',
