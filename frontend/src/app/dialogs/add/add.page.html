@@ -307,6 +307,7 @@
         [errors]="errorLines()"
         [busy]="busy()"
         [collections]="previewCollections()"
+        [createLabel]="mode() === 'one' ? 'Create' : 'Add'"
         (created)="createChecked()"
         (back)="backToCheck()"
         (trailerPreview)="playTrailer($event, result.card.title)"

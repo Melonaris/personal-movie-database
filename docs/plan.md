@@ -1253,6 +1253,7 @@ The user clicked through the demo of the branch; their answers override the desi
 13. The step bar shows on every entry step, Add by hand too (it is step 3, in the place of Check), and Add by hand goes on to the **Preview** like Check: its button reads Next, the Preview shows the card built from the form (type, title, year, status) and creates; Back returns to the form as it was. *Closest reading* of "it shouldn't show in the overview but once you are in the entry editing too": the bar stays on the Title step and is added to Add by hand.
 14. Inside a parent, a sub-collection's menu has only **Remove from <parent>**: Edit… and Delete… are done on the sub-collection's own page (or the Collections page).
 15. With the list view, the collection page lists its sub-collections as rows too (the cover small, the name, the member count, ⋮), not cards.
+17. In Several entries (and, closest reading, in collection mode, where the entry also only joins the list) the Preview's primary button reads **Add**, not Create; One entry keeps Create.
 16. A cover is the first four entries within the collection (by title), each tile that entry's poster or, without one, **that entry's** placeholder (its own initials and colours), not the collection's. Backend: `CollectionResponse.cover` `[{title, posterPath?}]` replaces `posterPaths` (the same entries the session sees, now also those without a poster).
 
 ### As built (step 28): closest readings

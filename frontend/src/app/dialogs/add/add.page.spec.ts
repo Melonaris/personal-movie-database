@@ -949,6 +949,7 @@ describe('AddPage', () => {
       expect(page().step()).toBe('preview');
       expect(el().querySelector('ol.steps li[aria-current=step]')?.getAttribute('data-step')).toBe('preview');
       expect(el().querySelector('app-add-preview')?.textContent).toContain('Heat');
+      expect((el().querySelector('app-add-preview button.create') as HTMLButtonElement).textContent?.trim()).toBe('Create');
       expect(el().querySelector('.manual-step.offstage')).not.toBeNull();
       expect(el().querySelector('.attribution')).toBeNull();
       (el().querySelector('app-add-preview button.back') as HTMLButtonElement).click();
@@ -2284,6 +2285,8 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
       await choose('Marvel');
       await toPreview();
       expect(summary()).toBe('Marvel');
+      // the runs only list the entry: the Preview's button reads Add (Create in One entry)
+      expect(button('app-add-preview button.create').textContent?.trim()).toBe('Add');
       page().createChecked();
       http.expectNone('/api/entries');
       void page().done();

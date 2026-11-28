@@ -33,6 +33,8 @@ export class AddPreviewComponent {
   /** A failed create's errors, one line each. */
   readonly errors = input<string[]>([]);
   readonly busy = input(false);
+  /** The primary button's label: Add where the entry only joins the dialog's list (the runs, step 28.17). */
+  readonly createLabel = input('Create');
   /** The names of the collections the entry goes into (step 28.11); null for no line (collection mode). */
   readonly collections = input<string[] | null>(null);
 
