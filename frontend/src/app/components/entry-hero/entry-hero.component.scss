@@ -30,7 +30,7 @@
 
 .title-line {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px 16px;
 }
@@ -45,9 +45,25 @@
   flex: none;
 }
 
+// The title takes the room the badges, score, Edit and the menu leave; a long name is cut with "..." (the tooltip shows it all)
 .title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+}
+
+.title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title app-item-badge {
+  flex: none;
 }
 
 // the ranking score beside the title (step 23.8)

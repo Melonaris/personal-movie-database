@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef } from '../../models/field.model';
@@ -33,6 +34,7 @@ import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.comp
     MatChipsModule,
     MatIconModule,
     MatMenuModule,
+    MatTooltipModule,
     RouterLink,
     ClippedTextComponent,
     EntryOptionsComponent,

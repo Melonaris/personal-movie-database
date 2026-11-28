@@ -10,7 +10,11 @@
 </div>
 <div class="body">
   <div class="title-line">
-    <h2 class="title">{{ e.title }} <app-item-badge [item]="e" /></h2>
+    <h2 class="title">
+      <!-- a long title is cut with "..." (the full name in the tooltip) so Edit and the menu keep their places -->
+      <span class="title-text" [matTooltip]="e.title" matTooltipPosition="below">{{ e.title }}</span>
+      <app-item-badge [item]="e" />
+    </h2>
     <!-- the ranking score (step 23.8): one decimal with the certainty popover, "Unranked", or nothing -->
     @if (ranked()) {
       <app-score-badge class="score-badge" variant="page" [entry]="e" />
