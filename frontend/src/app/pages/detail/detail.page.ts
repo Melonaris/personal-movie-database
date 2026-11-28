@@ -33,11 +33,11 @@ import { CollectionCardComponent, CollectionMenuRequest } from '../../components
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { EntryHeroComponent } from '../../components/entry-hero/entry-hero.component';
 import {
-  EntryHideWarningComponent,
-  EntryHideWarningData,
-  EntryHideWarningResult,
-  entryHideWarningConfig,
-} from '../../components/entry-hide-warning/entry-hide-warning.component';
+  EntryConflictWarningComponent,
+  EntryConflictWarningData,
+  EntryConflictWarningResult,
+  entryConflictWarningConfig,
+} from '../../components/entry-conflict-warning/entry-conflict-warning.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
 import { LabelOptionsComponent } from '../../components/label-options/label-options.component';
 import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
@@ -66,7 +66,7 @@ import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough }
 import { Season } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { emptiedByRemoval, lastMemberQuestion } from '../../utils/collection-graph';
-import { HideConflict, hideConflictOf } from '../../utils/entry-hide';
+import { SaveConflict, conflictOf } from '../../utils/entry-conflict';
 import { shownInHero } from '../../utils/entry-hero';
 import { isEntryOption } from '../../utils/entry-options';
 import { formatFieldValue } from '../../utils/field-format';
@@ -787,7 +787,7 @@ export class DetailPage implements OnInit {
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        const conflict = hideConflictOf(err);
+        const conflict = conflictOf(err);
         if (!conflict) {
           this.editErrors.set(errorsOf(err));
           return;
@@ -803,11 +803,11 @@ export class DetailPage implements OnInit {
   }
 
   /** The warning that the entry is in collections it must not be in: true when the change is to be sent again over them. */
-  private warnConflict(e: Entry, conflict: HideConflict): Observable<boolean> {
+  private warnConflict(e: Entry, conflict: SaveConflict): Observable<boolean> {
     return this.dialog
-      .open<EntryHideWarningComponent, EntryHideWarningData, EntryHideWarningResult>(
-        EntryHideWarningComponent,
-        entryHideWarningConfig({ title: e.title, conflict }),
+      .open<EntryConflictWarningComponent, EntryConflictWarningData, EntryConflictWarningResult>(
+        EntryConflictWarningComponent,
+        entryConflictWarningConfig({ title: e.title, conflict }),
       )
       .afterClosed()
       .pipe(map((result) => result === true));
@@ -830,7 +830,7 @@ export class DetailPage implements OnInit {
         },
         error: (err: unknown) => {
           this.entry.set(e);
-          const conflict = hideConflictOf(err);
+          const conflict = conflictOf(err);
           if (!conflict) {
             this.errors.set(errorsOf(err));
             return;

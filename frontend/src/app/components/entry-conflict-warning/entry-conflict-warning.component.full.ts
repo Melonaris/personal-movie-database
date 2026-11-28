@@ -1,19 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { HideConflict, hideWarningText } from '../../utils/entry-hide';
+import { SaveConflict, conflictWarningText } from '../../utils/entry-conflict';
 
 /** What the warning needs: the entry's title and the refusal it answers. */
-export interface EntryHideWarningData {
+export interface EntryConflictWarningData {
   title: string;
-  conflict: HideConflict;
+  conflict: SaveConflict;
 }
 
 /** What the warning closes with: `true` to send the change again over the collections; nothing is Cancel. */
-export type EntryHideWarningResult = true | undefined;
+export type EntryConflictWarningResult = true | undefined;
 
 /** The config an opener passes to `MatDialog.open`: 440 px, the focus on Cancel (the safe answer). */
-export function entryHideWarningConfig(data: EntryHideWarningData): MatDialogConfig<EntryHideWarningData> {
+export function entryConflictWarningConfig(data: EntryConflictWarningData): MatDialogConfig<EntryConflictWarningData> {
   return {
     data,
     width: '440px',
@@ -34,15 +34,15 @@ export function entryHideWarningConfig(data: EntryHideWarningData): MatDialogCon
   selector: 'app-entry-conflict-warning',
   imports: [MatDialogModule, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './entry-hide-warning.component.full.html',
-  styleUrl: './entry-hide-warning.component.full.scss',
+  templateUrl: './entry-conflict-warning.component.full.html',
+  styleUrl: './entry-conflict-warning.component.full.scss',
 })
-export class EntryHideWarningComponent {
-  private readonly ref = inject<MatDialogRef<EntryHideWarningComponent, EntryHideWarningResult>>(MatDialogRef);
-  private readonly data = inject<EntryHideWarningData>(MAT_DIALOG_DATA);
+export class EntryConflictWarningComponent {
+  private readonly ref = inject<MatDialogRef<EntryConflictWarningComponent, EntryConflictWarningResult>>(MatDialogRef);
+  private readonly data = inject<EntryConflictWarningData>(MAT_DIALOG_DATA);
 
   protected readonly heading = `Hide "${this.data.title}"?`;
-  protected readonly text = hideWarningText(this.data.title, this.data.conflict);
+  protected readonly text = conflictWarningText(this.data.title, this.data.conflict);
 
   protected cancel(): void {
     this.ref.close();

@@ -32,7 +32,7 @@ export class EntryService {
 
   /**
    * Changes only the properties present in `body`. `query` are extra query parameters (what a refused change asks to
-   * be sent again with, `utils/entry-hide`).
+   * be sent again with, `utils/entry-conflict`).
    */
   update(id: string, body: EntryRequest, query: Record<string, string> = {}): Observable<Entry> {
     return this.http.patch<Entry>(`/api/entries/${encodeURIComponent(id)}`, body, { params: query });

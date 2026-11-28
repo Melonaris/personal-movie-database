@@ -1,14 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { FULL_BUILD } from '../../testing/build-variant';
-import { EntryHideWarningComponent, entryHideWarningConfig } from './entry-hide-warning.component';
+import { EntryConflictWarningComponent, entryConflictWarningConfig } from './entry-conflict-warning.component';
 
 const data = {
   title: 'Thor',
   conflict: { collections: [{ id: 'c1', name: 'Marvel' }, { id: 'c2', name: 'Phase 1' }], retry: { forceHidden: 'true' } },
 };
 
-describe('EntryHideWarningComponent', () => {
+describe('EntryConflictWarningComponent', () => {
   const close = vi.fn();
 
   function render() {
@@ -19,13 +19,13 @@ describe('EntryHideWarningComponent', () => {
         { provide: MatDialogRef, useValue: { close } },
       ],
     });
-    const fixture = TestBed.createComponent(EntryHideWarningComponent);
+    const fixture = TestBed.createComponent(EntryConflictWarningComponent);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
   it('the config carries the data', () => {
-    expect(entryHideWarningConfig(data).data).toBe(data);
+    expect(entryConflictWarningConfig(data).data).toBe(data);
   });
 
   it.runIf(!FULL_BUILD)('the normal stand-in draws nothing', () => {
@@ -37,7 +37,7 @@ describe('EntryHideWarningComponent', () => {
       const el = render();
       expect(el.querySelector('.heading')?.textContent).toBe('Hide "Thor"?');
       expect(el.querySelector('.text')?.textContent).toContain('Marvel, Phase 1');
-      expect(entryHideWarningConfig(data).autoFocus).toBe('.cancel');
+      expect(entryConflictWarningConfig(data).autoFocus).toBe('.cancel');
     });
 
     it('Cancel closes with nothing, Force hidden with true', () => {
