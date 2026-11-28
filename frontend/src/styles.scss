@@ -411,3 +411,9 @@ mat-chip.chip-wrap {
     text-overflow: clip;
   }
 }
+
+// The link in a chip (the entry page's genre, studio, network and tag chips open the library): never underlined, at
+// rest or on hover; the chip's border turns amber on hover instead. Global, because the chip is Material's template.
+mat-chip a {
+  text-decoration: none;
+}

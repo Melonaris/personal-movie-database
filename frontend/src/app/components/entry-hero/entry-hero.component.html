@@ -60,16 +60,6 @@
       }
     </div>
   }
-  <div class="actions">
-    <!-- A movie's viewings are logged on the Watching tab, so only a series has the primary action here -->
-    @if (e.type !== 'MOVIE') {
-      @let a = action();
-      <button mat-flat-button type="button" class="primary" [attr.data-action]="a.id" (click)="primary.emit(a.id)">
-        <mat-icon fontSet="material-symbols-outlined">{{ a.icon }}</mat-icon>
-        {{ a.label }}
-      </button>
-    }
-  </div>
 </div>
 <mat-menu #entryMenu="matMenu" xPosition="before">
   @if (e.tmdbId) {

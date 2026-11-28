@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, input, output, viewChildren } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 
 /** One tab: its id, its text, an optional count after the text, and an optional marker (a dot) with its spoken text. */
 export interface TabItem {
@@ -8,6 +9,10 @@ export interface TabItem {
   count?: number | null;
   /** A small dot after the label; the text is what a screen reader says instead ("needs input"). */
   marker?: string | null;
+  /** The group the tab belongs to: a divider sits between two groups (step 29); none = no group. */
+  group?: 'entry' | 'own' | null;
+  /** A Material Symbols name shown before the label (decorative); none when null or absent. */
+  icon?: string | null;
 }
 
 /** The id of a tab's button, for the panel's `aria-labelledby`. */
@@ -31,6 +36,7 @@ export function tabPanelId(prefix: string, id: string): string {
 @Component({
   selector: 'app-tab-strip',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule],
   templateUrl: './tab-strip.component.html',
   styleUrl: './tab-strip.component.scss',
 })
