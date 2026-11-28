@@ -47,6 +47,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'collections',
+    loadComponent: () => import('./pages/collections/collections.page').then((m) => m.CollectionsPage),
+    title: 'Collections',
+    canActivate: [authGuard],
+  },
+  {
     path: 'tags',
     loadComponent: () => import('./pages/tags/tags.page').then((m) => m.TagsPage),
     title: 'Tags',

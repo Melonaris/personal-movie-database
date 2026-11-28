@@ -2,6 +2,8 @@ import { Collection } from '../models/collection.model';
 import {
   ancestorIds,
   byName,
+  deleteCollectionMessage,
+  emptiedByDelete,
   childrenOf,
   descendantIds,
   emptiedByRemoval,
@@ -155,5 +157,47 @@ describe('collection-graph', () => {
     expect(joinAnd(['A'])).toBe('A');
     expect(joinAnd(['A', 'B'])).toBe('A and B');
     expect(joinAnd(['A', 'B', 'C'])).toBe('A, B and C');
+  });
+
+  describe('deleting a collection', () => {
+    const big = col('big', 'Marvel', [], 10, { childCount: 4, entryCount: 6 });
+
+    it('says what stays and that it can\'t be undone', () => {
+      expect(deleteCollectionMessage([big], big)).toBe(
+        'Delete the collection "Marvel"? Its 4 sub-collections and 6 entries stay: the entries in your library, the sub-collections in their other collections or at the top level. This can\'t be undone.',
+      );
+    });
+
+    it('has shorter forms for one kind of member, and none for a member count of zero', () => {
+      const onlyEntries = col('a', 'A', [], 1, { childCount: 0, entryCount: 1 });
+      expect(deleteCollectionMessage([onlyEntries], onlyEntries)).toBe(
+        'Delete the collection "A"? Its 1 entry stays in your library. This can\'t be undone.',
+      );
+      const onlySubs = col('b', 'B', [], 2, { childCount: 2, entryCount: 0 });
+      expect(deleteCollectionMessage([onlySubs], onlySubs)).toBe(
+        'Delete the collection "B"? Its 2 sub-collections stay, in their other collections or at the top level. This can\'t be undone.',
+      );
+    });
+
+    it('names the parents that are left empty, upward', () => {
+      const sagasC = col('s', 'Sagas', [], 1);
+      const marvelC = col('m', 'Marvel', ['s'], 1);
+      const p1 = col('p1', 'Phase 1', ['m'], 3, { childCount: 0, entryCount: 3 });
+      const list = [sagasC, marvelC, p1];
+      expect(emptiedByDelete(list, 'p1').map((e) => [e.collection.id, e.holds.id])).toEqual([
+        ['m', 'p1'],
+        ['s', 'm'],
+      ]);
+      expect(deleteCollectionMessage(list, p1)).toBe(
+        'Delete the collection "Phase 1"? Its 3 entries stay in your library. It also deletes Marvel, which holds only Phase 1 and Sagas, which holds only Marvel. This can\'t be undone.',
+      );
+    });
+
+    it('leaves a parent alone that has other members', () => {
+      const parent = col('m', 'Marvel', [], 2);
+      const child = col('p1', 'Phase 1', ['m'], 3);
+      expect(emptiedByDelete([parent, child], 'p1')).toEqual([]);
+      expect(emptiedByDelete([parent], 'missing')).toEqual([]);
+    });
   });
 });

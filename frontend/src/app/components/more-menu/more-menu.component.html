@@ -13,6 +13,10 @@
   <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
 </button>
 <mat-menu #moreMenu="matMenu" class="more-menu" xPosition="before" [hasBackdrop]="false">
+  <a mat-menu-item routerLink="/collections" class="more-collections" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
+    <mat-icon fontSet="material-symbols-outlined">collections_bookmark</mat-icon>
+    <span>Collections</span>
+  </a>
   <a mat-menu-item routerLink="/studios" class="more-studios" (pointerenter)="hoverOpen($event)" (pointerleave)="hoverLeave($event)">
     <mat-icon fontSet="material-symbols-outlined">business</mat-icon>
     <span>Studios &amp; Networks</span>

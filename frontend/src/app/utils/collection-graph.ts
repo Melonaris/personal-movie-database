@@ -206,3 +206,51 @@ export function memberCountsText(collection: Collection): string {
   const e = collection.entryCount;
   return `${membersText(collection)} · ${c} ${c === 1 ? 'collection' : 'collections'} · ${e} ${e === 1 ? 'entry' : 'entries'}`;
 }
+
+/**
+ * The parents that are deleted along with `id` when it is deleted (the removal rule): every parent whose only member
+ * it was, then every parent of those with nothing else in it, upward. Each with the name of what it then holds only
+ * (the collection below it in the chain); parents in a loop of the data are counted once.
+ */
+export function emptiedByDelete(collections: readonly Collection[], id: string): { collection: Collection; holds: Collection }[] {
+  const start = collectionById(collections, id);
+  if (!start) return [];
+  const emptied: { collection: Collection; holds: Collection }[] = [];
+  const seen = new Set<string>([id]);
+  const queue: Collection[] = [start];
+  while (queue.length > 0) {
+    const below = queue.shift()!;
+    for (const parent of parentsOf(collections, below)) {
+      if (parent.memberCount > 1 || seen.has(parent.id)) continue;
+      seen.add(parent.id);
+      emptied.push({ collection: parent, holds: below });
+      queue.push(parent);
+    }
+  }
+  return emptied;
+}
+
+/**
+ * The delete confirmation of a collection (docs/plan.md → Feature 20 "Deleting"): what stays, which parents are
+ * deleted with it, and that it can't be undone. `collections` is the flat list the page already has.
+ */
+export function deleteCollectionMessage(collections: readonly Collection[], collection: Collection): string {
+  const subs = collection.childCount;
+  const entries = collection.entryCount;
+  const subText = `${subs} sub-collection${subs === 1 ? '' : 's'}`;
+  const entryText = `${entries} ${entries === 1 ? 'entry' : 'entries'}`;
+  let stays = '';
+  if (subs > 0 && entries > 0) {
+    stays = ` Its ${subText} and ${entryText} stay: the entries in your library, the sub-collections in their other collections or at the top level.`;
+  } else if (subs > 0) {
+    stays = ` Its ${subText} ${subs === 1 ? 'stays' : 'stay'}, in their other collections or at the top level.`;
+  } else if (entries > 0) {
+    stays = ` Its ${entryText} ${entries === 1 ? 'stays' : 'stay'} in your library.`;
+  }
+  const emptied = emptiedByDelete(collections, collection.id);
+  const also =
+    emptied.length > 0
+      ? ` It also deletes ${joinAnd(emptied.map((e) => `${e.collection.name}, which holds only ${e.holds.name}`))}.`
+      : '';
+  return `Delete the collection "${collection.name}"?${stays}${also} This can't be undone.`;
+}

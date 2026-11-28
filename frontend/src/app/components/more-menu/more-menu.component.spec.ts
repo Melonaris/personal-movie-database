@@ -20,7 +20,7 @@ describe('MoreMenuComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(['', 'studios', 'trash', 'export', 'import'].map((path) => ({ path, component: Stub })))],
+      providers: [provideRouter(['', 'collections', 'studios', 'trash', 'export', 'import'].map((path) => ({ path, component: Stub })))],
     });
   });
 
@@ -49,18 +49,19 @@ describe('MoreMenuComponent', () => {
     expect(more().classList.contains('active')).toBe(true);
   });
 
-  it('opens on click with Studios & Networks, Trash, Export and Import, each with an icon, and links to their pages', async () => {
+  it('opens on click with Collections, Studios & Networks, Trash, Export and Import, each with an icon, and links to their pages', async () => {
     await render();
     expect(menu()).toBeNull();
     more().click();
     await fixture.whenStable();
     expect(menuItems().map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'collections_bookmarkCollections',
       'businessStudios & Networks',
       'deleteTrash',
       'downloadExport',
       'uploadImport',
     ]);
-    expect(menuItems().map((i) => i.getAttribute('href'))).toEqual(['/studios', '/trash', '/export', '/import']);
+    expect(menuItems().map((i) => i.getAttribute('href'))).toEqual(['/collections', '/studios', '/trash', '/export', '/import']);
     expect(more().getAttribute('aria-expanded')).toBe('true');
     expect(more().getAttribute('aria-haspopup')).toBe('menu');
   });
@@ -76,7 +77,7 @@ describe('MoreMenuComponent', () => {
     await render();
     more().click();
     await fixture.whenStable();
-    menuItems()[2].click();
+    menuItems()[3].click();
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/export');
     await vi.waitFor(() => expect(menu()).toBeNull());
