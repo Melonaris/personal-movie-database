@@ -100,3 +100,6 @@ The original sketch: the "Tags and genres pages" idea from the 2026-11-26 decisi
 
 ## 13. Hiding labels and modal scope — checked and fixed (no plan change)
 The "where is hiding set" and "which page or modal offers which actions" checks were resolved in the code: hiding is set where each object's own view offers it, and each page and modal only offers actions for its own concern.
+
+## 14. Multi-Character Actor Display — built in step 30
+**Built as plan.md → Feature 22 (step 30):** the entry page's Cast tab shows an actor with several roles once (layout B, stacked lines), each role with its own edit and remove. Original line: "Display actors that portray multiple characters in a movie more cleanly."
