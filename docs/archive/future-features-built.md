@@ -86,3 +86,8 @@ The original sketch:
 **Built as plan.md → Feature 19 (step 27, built as "step 25", 2026-11-26), which replaces this sketch where they differ:** an actor with a live role, no picture and no "left empty" mark is a task in its own section on the Tasks page (one row per actor, collapsible, below the entry inbox): Assign a picture (the Actors page's picture dialog) or Leave empty (the unknown mark `person.picture_unknown`, V12, with Undo); the Tasks badge counts both kinds; the mark shows on the Actors page and can be cleared there; export file version 8.
 
 The original sketch: an actor without a picture creates a task, like any empty field: "assign a picture" or "leave empty" (which is the unknown mark); proposed as its own section on the Tasks page, one row per actor, because the picture is shared by all the actor's entries.
+
+## 10. Tags page — built (not yet in plan.md)
+**Built as a page of its own, next to the Genres page:** lists the tags with how many live entries use each, search by name and sort, a link to the library filtered by the tag; in full mode a card menu sets Hide tag and Delete tag (with a confirmation giving the entry count; `DELETE /api/tags/{id}` is `@FullAccessOnly`). Normal mode sees only visible tags that visible entries use. Recorded in progress.md (branch feature/delete-tag-context-action, 2026-11-27); plan.md has no section for it yet, so write one (Feature 16 covers only the Genres page).
+
+The original sketch: the "Tags and genres pages" idea from the 2026-11-26 decision (hiding belongs to the object's own view), of which the Genres page (item 9's Feature 16) was the first half.
