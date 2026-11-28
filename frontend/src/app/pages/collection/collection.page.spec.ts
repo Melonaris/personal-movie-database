@@ -314,15 +314,23 @@ describe('CollectionPage', () => {
     await answer('m', [marvelAfter], detailOf(marvelAfter), []);
   });
 
-  it('a sub-collection card menu: Edit, Delete, a divider, Remove from this collection (no Add to collection…)', async () => {
+  it('step 28.17: a sub-collection menu inside its parent has only Remove from this collection', async () => {
     await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), []);
     (cards()[0].querySelector('.more') as HTMLButtonElement).click();
     await harness.fixture.whenStable();
-    expect(menuItems().map((b) => b.textContent?.trim())).toEqual([
-      'Edit…',
-      'Delete…',
-      'link_offRemove from Marvel',
-    ]);
+    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['link_offRemove from Marvel']);
+  });
+
+  const pageOf = () => harness.routeDebugElement!.componentInstance as CollectionPage;
+
+  it('step 28.17: the list view lists the sub-collections as rows, the card view as cards', async () => {
+    await render('m', [marvel, phase1], detailOf(marvel, [], [phase1]), [movie('e1', 'Iron Man')]);
+    expect(el().querySelector('.collections.rows app-collection-card.row')).not.toBeNull();
+    pageOf().setView('cards');
+    await harness.fixture.whenStable();
+    expect(el().querySelector('.collections.rows')).toBeNull();
+    expect(el().querySelector('app-collection-card.row')).toBeNull();
+    expect(el().querySelector('.view-switch')).not.toBeNull();
   });
 
   it('Remove of a sub-collection with other members keeps the page and offers Undo', async () => {

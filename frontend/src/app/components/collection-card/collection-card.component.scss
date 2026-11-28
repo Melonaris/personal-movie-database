@@ -49,6 +49,36 @@
 .cover {
   margin-bottom: 6px;
 }
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+// A row of the collection page's list view (step 28.17): a small cover beside the texts, the ⋮ centred at the end.
+:host(.row) {
+  height: auto;
+  .collection-link {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 48px 6px 6px;
+  }
+  .cover {
+    flex: none;
+    width: 40px;
+    margin: 0;
+  }
+  .title-row {
+    padding-right: 0;
+  }
+  .more {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+}
 
 .title-row {
   display: flex;

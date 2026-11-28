@@ -8,6 +8,7 @@
     (keydown)="onKeydown($event)"
   >
     <app-collection-cover class="cover" [posterPaths]="c.posterPaths" [name]="c.name" />
+    <span class="texts">
     <span class="title-row">
       <span class="mark" [id]="ids.mark"><app-collection-mark [collection]="c" /></span>
       <span class="name" [id]="ids.name" [title]="c.name">{{ c.name }}</span>
@@ -16,6 +17,7 @@
       <span class="parents">{{ line }}</span>
     }
     <span class="count" [id]="ids.count">{{ countText() }}</span>
+    </span>
   </a>
   @if (menu()) {
     <button

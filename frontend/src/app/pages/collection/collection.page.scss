@@ -89,6 +89,12 @@ h3 {
   padding: 0;
   list-style: none;
 }
+// The list view lists the sub-collections as rows too (step 28.17).
+.collections.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 .items {
   margin: 0 0 12px;

@@ -35,9 +35,12 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection-card.component.html',
   styleUrl: './collection-card.component.scss',
+  host: { '[class.row]': "view() === 'row'" },
 })
 export class CollectionCardComponent {
   readonly collection = input.required<Collection>();
+  /** A card (the default) or a row of a list (the collection page's list view, step 28.17). */
+  readonly view = input<'card' | 'row'>('card');
   /** The line under the name ("in Marvel, Favourites", "Top level"); none leaves it out. */
   readonly parentsLine = input<string | null>(null);
   /** The collections the user came through to this card, oldest first (the link's `via`). */

@@ -22,7 +22,7 @@
 
   <div class="controls">
     <app-segmented-control class="show-filter" label="Show" [options]="showOptions" [value]="show()" (changed)="setShow($event)" />
-    @if (listEntries()) {
+    @if (listEntries() || listCollections()) {
       <app-segmented-control
         class="view-switch"
         label="View"
@@ -50,11 +50,12 @@
         </button>
       </div>
       @if (children().length) {
-      <ul class="collections">
+      <ul class="collections" [class.rows]="state().view === 'list'">
         @for (child of children(); track child.id) {
           <li>
             <app-collection-card
               [collection]="child"
+              [view]="state().view === 'cards' ? 'card' : 'row'"
               [via]="childVia()"
               [menuOpen]="menuIsOpen() && menuTarget()?.kind === 'child' && menuLabel() === 'Actions for ' + child.name"
               (menuRequested)="openChildMenu(child, $event)"
@@ -122,11 +123,7 @@
 <mat-menu #actions="matMenu" class="collection-page-menu" [overlapTrigger]="false" [aria-label]="menuLabel()">
   @if (menuTarget(); as t) {
     @if (t.kind === 'child') {
-      <button mat-menu-item type="button" class="menu-edit" data-action="edit" (click)="edit(t.collection, menuOrigin!)">Edit…</button>
-      <button mat-menu-item type="button" class="menu-delete" data-action="delete" (click)="deleteCollection(t.collection, menuOrigin!)">
-        Delete…
-      </button>
-      <mat-divider />
+      <!-- step 28.17: inside a parent only Remove; Edit and Delete are on the sub-collection's own page -->
       <button mat-menu-item type="button" class="menu-remove" data-action="remove-from-collection" (click)="removeChild(t.collection)">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">link_off</mat-icon>
         <span class="menu-label">Remove from {{ collection()?.name }}</span>
