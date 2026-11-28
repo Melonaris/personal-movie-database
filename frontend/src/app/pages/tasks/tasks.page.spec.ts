@@ -147,6 +147,32 @@ describe('TasksPage', () => {
     expect(el().querySelector('.task-row .hidden-icon')).not.toBeNull();
   });
 
+  describe('a 409 for an answer (step 28.9)', () => {
+    const refusal = { errors: { hidden: 'x' }, collections: [{ id: 'c1', name: 'Marvel' }] };
+
+    async function answer(): Promise<void> {
+      await render(FULL_BUILD ? FULL_FIELDS : NORMAL_FIELDS, inbox([task(heat, ['description'])]));
+      page().position.set(0);
+      page().current.set(task(heat, ['description']));
+      page().save({ description: 'x' });
+      http.expectOne('/api/entries/1/fields').flush(refusal, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+    }
+
+    it.runIf(FULL_BUILD)('full build: the line names the collections, has no force, and the answer stays', async () => {
+      await answer();
+      const line = Object.values(page().errors()).join(' ');
+      expect(line).toContain('"Heat" is in 1 collection that is not hidden: Marvel.');
+      expect(document.querySelector('app-entry-hide-warning')).toBeNull();
+      expect(page().current()?.entry.id).toBe('1');
+    });
+
+    it.runIf(!FULL_BUILD)('normal build: an ordinary error without the collections', async () => {
+      await answer();
+      expect(Object.values(page().errors()).join(' ')).not.toContain('Marvel');
+    });
+  });
+
   describe('actor picture tasks (step 25)', () => {
     const section = () => el().querySelector('app-actor-picture-tasks');
     const rows = () => [...el().querySelectorAll('.actor-row')] as HTMLElement[];

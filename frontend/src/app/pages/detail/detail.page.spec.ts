@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
+import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { CastRole } from '../../models/cast.model';
@@ -83,7 +85,7 @@ describe('DetailPage', () => {
   const el = () => fixture.nativeElement as HTMLElement;
 
   /** Picks a tab (step 26) like a click on it. */
-  async function showTab(id: 'overview' | 'cast' | 'watching'): Promise<void> {
+  async function showTab(id: 'overview' | 'cast' | 'watching' | 'collections'): Promise<void> {
     (el().querySelector(`[role=tab][data-tab=${id}]`) as HTMLButtonElement).click();
     await fixture.whenStable();
   }
@@ -1158,6 +1160,200 @@ describe('DetailPage', () => {
       (el().querySelector('[data-label=crime] button.tag-remove') as HTMLButtonElement).click();
       tagPatch({ tags: ['secret'] }).flush(fullEntry('e1', 'Secret', false));
       await fixture.whenStable();
+    });
+  });
+
+  describe('collections (step 28.9)', () => {
+    const marvel: Collection = {
+      id: 'c1',
+      name: 'Marvel',
+      parentIds: [],
+      topLevel: true,
+      memberCount: 3,
+      childCount: 0,
+      entryCount: 3,
+    };
+    const phase1: Collection = { ...marvel, id: 'c2', name: 'Phase 1', memberCount: 1, entryCount: 1 };
+    const tabButton = () => el().querySelector('[role=tab][data-tab=collections]') as HTMLButtonElement | null;
+    const snack = () => document.querySelector('.mat-mdc-snack-bar-container');
+
+    afterEach(() => {
+      document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+    });
+
+    it('has no Collections tab while the entry is in none', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(tabButton()).toBeNull();
+      expect(el().querySelector('[data-section=collections]')).toBeNull();
+    });
+
+    it('shows the tab with the count and a card per collection', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { collections: [marvel, phase1] });
+      expect(tabButton()?.textContent).toContain('Collections');
+      expect(tabButton()?.textContent).toContain('2');
+      await showTab('collections');
+      expect(el().querySelectorAll('[data-section=collections] app-collection-card').length).toBe(2);
+      expect(el().querySelector('[data-section=collections]')?.textContent).toContain('Marvel');
+    });
+
+    it('?tab=collections selects the tab once the collections are known', async () => {
+      query = { tab: 'collections' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { collections: [marvel] });
+      expect(fixture.componentInstance.tab()).toBe('collections');
+    });
+
+    it('?tab=collections without collections shows the default tab', async () => {
+      query = { tab: 'collections' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      expect(fixture.componentInstance.tab()).not.toBe('collections');
+      expect(tabButton()).toBeNull();
+    });
+
+    /** Opens the card's menu and clicks Remove. */
+    async function remove(): Promise<void> {
+      (el().querySelector('[data-section=collections] button.more') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      await vi.waitFor(() => expect(menuItem('[data-action=remove-from-collection]')).not.toBeNull());
+      menuItem('[data-action=remove-from-collection]')!.click();
+    }
+
+    it('Remove takes the entry out at once with Undo when the collection keeps other members', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { collections: [marvel] });
+      await showTab('collections');
+      const confirm = vi.spyOn(fixture.componentInstance, 'confirm');
+      await remove();
+      http.expectOne('/api/collections').flush([marvel]);
+      http.expectOne({ method: 'DELETE', url: '/api/collections/c1/entries/e1' }).flush(null, { status: 204, statusText: 'No Content' });
+      http.expectOne('/api/entries/e1/collections').flush([]);
+      await fixture.whenStable();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(snack()?.textContent).toContain('Removed "Heat" from Marvel.');
+      expect(snack()?.textContent).toContain('Undo');
+    });
+
+    it('removing the entry from the last place of a collection asks first; the last removal selects Overview', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { collections: [phase1] });
+      await showTab('collections');
+      const confirm = vi.spyOn(fixture.componentInstance, 'confirm').mockReturnValue(false);
+      await remove();
+      http.expectOne('/api/collections').flush([phase1]);
+      expect(confirm).toHaveBeenCalledOnce();
+      // declined: nothing is sent
+      confirm.mockReturnValue(true);
+      await remove();
+      http.expectOne('/api/collections').flush([phase1]);
+      http.expectOne({ method: 'DELETE', url: '/api/collections/c2/entries/e1' }).flush(null, { status: 204, statusText: 'No Content' });
+      http.expectOne('/api/entries/e1/collections').flush([]);
+      await fixture.whenStable();
+      expect(tabButton()).toBeNull();
+      expect(fixture.componentInstance.tab()).toBe('overview');
+      expect(snack()?.textContent).toContain('Phase 1 was deleted.');
+    });
+
+    it('the hero menu adds to a collection; the first add offers Show, which selects the tab', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      const service = TestBed.inject(EntryCollectionsService);
+      vi.spyOn(service, 'addTo').mockReturnValue(
+        of({ collection: marvel, message: 'Added "Heat" to Marvel.', undo: () => of(null) }),
+      );
+      await openMenu();
+      menuItem('.add-to-collection')!.click();
+      http.expectOne('/api/entries/e1/collections').flush([marvel]);
+      await fixture.whenStable();
+      expect(snack()?.textContent).toContain('Added "Heat" to Marvel.');
+      expect(tabButton()).not.toBeNull();
+      const show = snack()!.querySelector('button') as HTMLButtonElement;
+      expect(show.textContent).toContain('Show');
+      show.click();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.tab()).toBe('collections');
+    });
+  });
+
+  describe('hiding an entry that is in collections (step 28.9)', () => {
+    const refusal = {
+      errors: { hidden: 'is in collections that are not hidden' },
+      collections: [
+        { id: 'c1', name: 'Marvel' },
+        { id: 'c2', name: 'Phase 1' },
+      ],
+    };
+    const conflict = { status: 409, statusText: 'Conflict' };
+    const hiddenOf = () => (fixture.componentInstance.entry() as unknown as { hidden?: boolean } | null)?.hidden;
+    const warning = () => document.querySelector('app-entry-hide-warning');
+    const press = async (cls: string) => {
+      (warning()!.querySelector(`button.${cls}`) as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(warning()).toBeNull());
+      await fixture.whenStable();
+    };
+
+    afterEach(() => {
+      document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
+    });
+
+    describe.runIf(FULL_BUILD)('full build', () => {
+      async function hideFromMenu(): Promise<void> {
+        await render(FULL_FIELDS, fullEntry('e1', 'Secret', false));
+        await openMenu();
+        (menuItem('.menu-option') as HTMLButtonElement).click();
+        const req = http.expectOne('/api/entries/e1');
+        expect(req.request.body).toEqual({ hidden: true });
+        expect(req.request.params.has('forceHidden')).toBe(false);
+        req.flush(refusal, conflict);
+        await fixture.whenStable();
+      }
+
+      it('the hero item: the item springs back and the warning names the collections; Cancel sends nothing', async () => {
+        await hideFromMenu();
+        expect(hiddenOf()).toBe(false);
+        expect(warning()?.textContent).toContain('Marvel, Phase 1');
+        expect(warning()?.textContent).toContain('Force hidden');
+        await press('cancel');
+        expect(warning()).toBeNull();
+        expect(hiddenOf()).toBe(false);
+      });
+
+      it('the hero item: Force hidden sends the same change with forceHidden and reloads the collections', async () => {
+        await hideFromMenu();
+        await press('force');
+        const retry = http.expectOne((r) => r.url === '/api/entries/e1' && r.params.get('forceHidden') === 'true');
+        expect(retry.request.method).toBe('PATCH');
+        expect(retry.request.body).toEqual({ hidden: true });
+        retry.flush(fullEntry('e1', 'Secret', true));
+        http.expectOne('/api/entries/e1/collections').flush([]);
+        await fixture.whenStable();
+        expect(hiddenOf()).toBe(true);
+      });
+
+      it('the edit form: Cancel keeps the sheet and sends nothing, Force hidden sends it again', async () => {
+        await render(FULL_FIELDS, fullEntry('e1', 'Secret', false));
+        fixture.componentInstance.save({ hidden: true } as never);
+        http.expectOne('/api/entries/e1').flush(refusal, conflict);
+        await fixture.whenStable();
+        expect(warning()).not.toBeNull();
+        await press('cancel');
+        expect(warning()).toBeNull();
+
+        fixture.componentInstance.save({ hidden: true } as never);
+        http.expectOne('/api/entries/e1').flush(refusal, conflict);
+        await fixture.whenStable();
+        await press('force');
+        const retry = http.expectOne((r) => r.url === '/api/entries/e1' && r.params.get('forceHidden') === 'true');
+        expect(retry.request.body).toEqual({ hidden: true });
+        retry.flush(fullEntry('e1', 'Secret', true));
+        http.expectOne('/api/entries/e1/collections').flush([]);
+        await fixture.whenStable();
+        expect(hiddenOf()).toBe(true);
+      });
+    });
+
+    it.runIf(!FULL_BUILD)('the normal build treats a 409 as an ordinary error: no warning', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      fixture.componentInstance.saveOptions({ hidden: true } as never);
+      http.expectOne('/api/entries/e1').flush(refusal, conflict);
+      await fixture.whenStable();
+      expect(warning()).toBeNull();
+      expect(Object.keys(fixture.componentInstance.errors()).length).toBeGreaterThan(0);
     });
   });
 });
