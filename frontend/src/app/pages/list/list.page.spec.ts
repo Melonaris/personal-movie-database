@@ -1069,7 +1069,7 @@ describe('ListPage', () => {
       http.expectNone(SEARCH); // opening the dialog sends no search
       await opened();
       expect(url()).toBe('/?q=heat&filter=watched&add=1');
-      expect(dialogEl()?.textContent).toContain('Add');
+      expect(dialogEl()?.textContent).toContain('What do you want to add?');
       expect(el().querySelectorAll('.entry-row').length).toBe(1);
     });
 
@@ -1154,7 +1154,7 @@ describe('ListPage', () => {
     it('step 28.10: it opens at the choice "What do you want to add?"', async () => {
       await render(NORMAL_FIELDS, page([]), '/?add=1');
       await opened();
-      expect(dialogEl()?.querySelector('.choice-step .step-heading')?.textContent?.trim()).toBe('What do you want to add?');
+      expect(dialogEl()?.querySelector('h2.dialog-title')?.textContent?.trim()).toBe('What do you want to add?');
     });
 
     it('step 28.10: a new collection opens its page', async () => {
