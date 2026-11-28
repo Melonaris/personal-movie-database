@@ -127,11 +127,20 @@ mat-toolbar .mat-mdc-button {
     --mat-menu-item-icon-color: var(--pmdb-menu-hover-text);
   }
 }
-// The library's context menu (step 24): a visible 4 px gap between the items, so the hover highlights don't touch.
+// Every menu is compact (step 28.16, the user's feedback: the items sat too far apart): 36 px items instead of
+// Material's 48 px and 4 px above and below the list; the divider spacing is a theme token (styles/_theme.scss). The
+// panel's class raises the rule over Material's own, which is loaded later.
+.mat-mdc-menu-panel .mat-mdc-menu-item {
+  min-height: 36px;
+}
+.mat-mdc-menu-panel .mat-mdc-menu-content {
+  padding: 4px 0;
+}
+// The library's context menu (step 24): a small 2 px gap between the items, so the hover highlights don't touch.
 .mat-mdc-menu-panel.library-menu .mat-mdc-menu-content {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 // The Actors page's context menu (step 22): the actor's name as a decorative header above the items.
 .mat-mdc-menu-panel.person-menu .menu-header {
