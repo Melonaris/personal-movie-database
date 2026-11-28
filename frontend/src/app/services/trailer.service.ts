@@ -9,7 +9,7 @@ import { isTrailerKey } from '../utils/trailer-link';
 
 /**
  * Opens the trailer overlay (step 16). Components never open it themselves (they only emit the key); the pages call
- * this. Nothing opens for anything that isn't a YouTube key.
+ * this. Nothing opens for anything that isn't a stored trailer key (a YouTube key or `dailymotion:<id>`).
  */
 @Injectable({ providedIn: 'root' })
 export class TrailerService {

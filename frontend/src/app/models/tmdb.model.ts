@@ -83,7 +83,7 @@ export interface TmdbValues {
   studios?: TmdbCompany[];
   /** A series' networks in TMDB's order (step 21); on the comparison screen's `current`, the entry's. */
   networks?: TmdbCompany[];
-  /** The YouTube key of TMDB's trailer (step 16); on the comparison screen's `current`, the entry's trailer. */
+  /** The YouTube key of TMDB's trailer (step 16, TMDB stays YouTube-only); on the comparison screen's `current`, the entry's trailer key (YouTube or Dailymotion). */
   trailer?: string;
   seasons?: Season[];
   seasonCount?: number;

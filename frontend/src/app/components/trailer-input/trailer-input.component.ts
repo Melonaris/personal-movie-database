@@ -12,7 +12,7 @@ export const TRAILER_PLACEHOLDER = 'https://www.youtube.com/watch?v=…';
 let nextId = 0;
 
 /**
- * The input of the TRAILER field (step 16): a YouTube link as typed. The value is {state:'KNOWN', value: key} for an
+ * The input of the TRAILER field (step 16; Dailymotion since step 29): a YouTube or Dailymotion link as typed. The value is {state:'KNOWN', value: key} for an
  * accepted link or key, KNOWN with the raw text for anything else (the form's validation reports it), and MISSING
  * when empty (clearing the input clears the trailer). A stored key shows as its watch link.
  *

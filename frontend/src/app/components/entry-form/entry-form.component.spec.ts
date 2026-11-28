@@ -323,7 +323,7 @@ describe('EntryFormComponent: the trailer (step 16)', () => {
     await type('https://vimeo.com/76979871');
     expect(form().submit()).toBe(false);
     fixture.detectChanges();
-    expect(el().querySelector('[data-error-for=trailer]')?.textContent).toContain('Not a YouTube video link');
+    expect(el().querySelector('[data-error-for=trailer]')?.textContent).toContain('Not a YouTube or Dailymotion video link');
     expect(host.saved()).toBeNull();
   });
 

@@ -13,7 +13,7 @@ export type FieldType =
   | 'REFERENCE'
   /** An ordered list of rows of another table, each named by its name (step 20: directors, creators). */
   | 'REFERENCE_LIST'
-  /** A YouTube video key (step 16: the trailer); written as a YouTube link or key. */
+  /** A trailer key (step 16, YouTube or Dailymotion): written as a YouTube or Dailymotion link, stored as the key. */
   | 'TRAILER'
   | 'COMPUTED';
 
