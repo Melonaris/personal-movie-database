@@ -91,3 +91,12 @@ The original sketch: an actor without a picture creates a task, like any empty f
 **Built as a page of its own, next to the Genres page:** lists the tags with how many live entries use each, search by name and sort, a link to the library filtered by the tag; in full mode a card menu sets Hide tag and Delete tag (with a confirmation giving the entry count; `DELETE /api/tags/{id}` is `@FullAccessOnly`). Normal mode sees only visible tags that visible entries use. Recorded in progress.md (branch feature/delete-tag-context-action, 2026-11-27); plan.md has no section for it yet, so write one (Feature 16 covers only the Genres page).
 
 The original sketch: the "Tags and genres pages" idea from the 2026-11-26 decision (hiding belongs to the object's own view), of which the Genres page (item 9's Feature 16) was the first half.
+
+## 11. Breadcrumbs on subpages — built (entry, actor and collection pages)
+**Built as one shared breadcrumb component, described in plan.md → Feature 20 (the collection trail in navigation state) and the entry and actor pages in their features.** The rules of the sketch: `Library › Title` on an entry, `Actors › Name` on an actor, no crumb on genre, tag and studio pages, and on a collection the trail `Collections › Parent › Sub` kept in navigation state, reset by any other way of opening a collection.
+
+## 12. Create Collections — built in step 28
+**Built as plan.md → Feature 20 (step 28):** collections that hold sub-collections and entries, with hidden and normal collections kept apart. The sketch's question (a separate page or a mode of the library) was answered by the Collections page.
+
+## 13. Hiding labels and modal scope — checked and fixed (no plan change)
+The "where is hiding set" and "which page or modal offers which actions" checks were resolved in the code: hiding is set where each object's own view offers it, and each page and modal only offers actions for its own concern.
