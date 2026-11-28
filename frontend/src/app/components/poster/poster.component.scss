@@ -9,6 +9,13 @@
   --initials-size: 16px;
 }
 
+:host([data-size='fill']) {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  --initials-size: 28px;
+}
+
 :host([data-size='thumb']) {
   width: 32px;
   height: 48px;

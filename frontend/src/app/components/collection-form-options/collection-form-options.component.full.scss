@@ -1,0 +1,12 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+
+.note {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}

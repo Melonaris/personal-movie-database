@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.picker {
+  position: relative;
+}
+.suggestions {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 32px));
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--pmdb-border-menu);
+  border-radius: var(--pmdb-radius-dense);
+  background: var(--pmdb-menu-bg);
+}
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--pmdb-text);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &.active {
+    background: var(--pmdb-menu-hover);
+    color: var(--pmdb-menu-hover-text);
+  }
+  &.new {
+    color: var(--pmdb-text-secondary);
+  }
+  &.new.active {
+    color: var(--pmdb-menu-hover-text);
+  }
+  mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+// The muted "in Marvel, Favourites" that tells same-named collections apart.
+.in-line {
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+}
+.suggestion.active .in-line {
+  color: inherit;
+}
+// The matched letters.
+mark {
+  background: var(--pmdb-mark-bg);
+  color: var(--pmdb-mark-text);
+  border-radius: 2px;
+}
+@media (forced-colors: active) {
+  .suggestion.active {
+    outline: 2px solid Highlight;
+  }
+  mark {
+    text-decoration: underline;
+  }
+}

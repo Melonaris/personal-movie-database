@@ -195,10 +195,12 @@ mat-toolbar .mat-mdc-button {
 
 // Step 17: the add dialog is full screen at phone width (the dialog's size is set per call; the pane's inline limits
 // need !important to be overridden). Step 23.7: the ranking overlay too. Step 26: the edit sheet too.
+// Step 28: the collection dialogs (edit, Add to collection…) too.
 @media (max-width: 599px) {
   .cdk-overlay-pane.add-dialog,
   .cdk-overlay-pane.ranking-dialog,
-  .cdk-overlay-pane.edit-sheet {
+  .cdk-overlay-pane.edit-sheet,
+  .cdk-overlay-pane.collection-dialog {
     width: 100vw !important;
     max-width: 100vw !important;
     height: 100dvh !important;
@@ -206,7 +208,8 @@ mat-toolbar .mat-mdc-button {
   }
   .add-dialog .mat-mdc-dialog-surface,
   .ranking-dialog .mat-mdc-dialog-surface,
-  .edit-sheet .mat-mdc-dialog-surface {
+  .edit-sheet .mat-mdc-dialog-surface,
+  .collection-dialog .mat-mdc-dialog-surface {
     border-radius: 0;
   }
 }

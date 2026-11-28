@@ -116,6 +116,26 @@
                   "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
                 },
                 {
+                  "replace": "src/app/components/collection-mark/collection-mark.component.ts",
+                  "with": "src/app/components/collection-mark/collection-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/collection-list-options/collection-list-options.component.ts",
+                  "with": "src/app/components/collection-list-options/collection-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/collection-form-options/collection-form-options.component.ts",
+                  "with": "src/app/components/collection-form-options/collection-form-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/collection-list-options.ts",
+                  "with": "src/app/utils/collection-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/collection-flag.ts",
+                  "with": "src/app/utils/collection-flag.full.ts"
+                },
+                {
                   "replace": "src/app/components/company-mark/company-mark.component.ts",
                   "with": "src/app/components/company-mark/company-mark.component.full.ts"
                 },
@@ -240,6 +260,26 @@
                 {
                   "replace": "src/app/components/genre-list-options/genre-list-options.component.ts",
                   "with": "src/app/components/genre-list-options/genre-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/collection-mark/collection-mark.component.ts",
+                  "with": "src/app/components/collection-mark/collection-mark.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/collection-list-options/collection-list-options.component.ts",
+                  "with": "src/app/components/collection-list-options/collection-list-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/components/collection-form-options/collection-form-options.component.ts",
+                  "with": "src/app/components/collection-form-options/collection-form-options.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/collection-list-options.ts",
+                  "with": "src/app/utils/collection-list-options.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/collection-flag.ts",
+                  "with": "src/app/utils/collection-flag.full.ts"
                 },
                 {
                   "replace": "src/app/components/company-mark/company-mark.component.ts",

@@ -1,0 +1,128 @@
+// The collection form's rows: label (96 px) · value, a hairline between rows (the entry form's look). Below 600 px the
+// label goes above the value.
+:host {
+  display: block;
+}
+.collection-form {
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-areas: 'label value';
+  column-gap: 12px;
+  align-items: center;
+  min-height: 30px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pmdb-hairline);
+}
+.row.tall {
+  align-items: start;
+}
+.row.tall .row-label {
+  padding-top: 5px;
+}
+.row-label {
+  grid-area: label;
+  color: var(--pmdb-text-secondary);
+}
+.row-value {
+  grid-area: value;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.note {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.top-level {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+.form-error {
+  margin-top: 4px;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+}
+.row .form-error {
+  grid-column: 2;
+}
+.form-error.general {
+  margin-top: 8px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+}
+.chip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pmdb-text-secondary);
+  cursor: pointer;
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+  &:hover {
+    color: var(--pmdb-amber);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+@media (max-width: 599px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'label'
+      'value';
+    row-gap: 6px;
+  }
+  .row .form-error {
+    grid-column: 1;
+  }
+  .row.tall .row-label {
+    padding-top: 0;
+  }
+}

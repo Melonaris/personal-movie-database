@@ -1,0 +1,11 @@
+<app-toggle-switch
+  class="hide-toggle"
+  label="Hidden"
+  [checked]="hidden()"
+  [disabled]="locked()"
+  (checkedChange)="toggle($event)"
+  >Hidden</app-toggle-switch
+>
+@if (locked()) {
+  <span class="note">Same as the collection it is in.</span>
+}

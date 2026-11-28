@@ -1,0 +1,32 @@
+@let c = collection();
+<div class="collection" [attr.data-id]="c.id" (contextmenu)="onContextMenu($event)">
+  <a
+    class="collection-link"
+    [routerLink]="['/collections', c.id]"
+    [queryParams]="queryParams()"
+    [attr.aria-labelledby]="ids.mark + ' ' + ids.name + ' ' + ids.count"
+    (keydown)="onKeydown($event)"
+  >
+    <app-collection-cover class="cover" [posterPaths]="c.posterPaths" [name]="c.name" />
+    <span class="title-row">
+      <span class="mark" [id]="ids.mark"><app-collection-mark [collection]="c" /></span>
+      <span class="name" [id]="ids.name" [title]="c.name">{{ c.name }}</span>
+    </span>
+    @if (parentsLine(); as line) {
+      <span class="parents">{{ line }}</span>
+    }
+    <span class="count" [id]="ids.count">{{ countText() }}</span>
+  </a>
+  @if (menu()) {
+    <button
+      type="button"
+      class="more"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="actionsLabel()"
+      (click)="openFromButton($event)"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">more_vert</mat-icon>
+    </button>
+  }
+</div>
