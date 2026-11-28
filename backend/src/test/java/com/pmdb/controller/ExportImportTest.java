@@ -1236,7 +1236,7 @@ class ExportImportTest {
 		MockHttpServletResponse r = post(normal, "/api/import", bad);
 		assertThat(r.getStatus()).isEqualTo(400);
 		assertThat(read(r).get("errors").get("entries[1].trailer").asString())
-			.isEqualTo("Trailer must be a YouTube video link");
+			.isEqualTo("Trailer must be a YouTube or Dailymotion video link");
 		assertThat(titles(export(normal))).containsExactlyInAnyOrder("Key", "Link");
 	}
 

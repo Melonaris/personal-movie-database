@@ -43,8 +43,9 @@ public enum FieldType {
 	 */
 	REFERENCE_LIST("reference-list", "unknown", List.of(IN), Set.of()),
 	/**
-	 * A YouTube video key (step 16: the trailer). Written as a YouTube link or a bare key, stored as the key
-	 * ({@code TrailerLinks}); not searchable by value.
+	 * A trailer key (step 16, Dailymotion since step 29). Written as a YouTube or Dailymotion link (or a bare YouTube
+	 * key), stored as the key: the bare YouTube key or {@code dailymotion:<id>} ({@code TrailerLinks}); not searchable
+	 * by value.
 	 */
 	TRAILER("trailer", "unknown", List.of(), Set.of(String.class)),
 	/** Read-only, computed from other tables. Its operators and display come from the field's value type. */
