@@ -17,6 +17,7 @@
     [collection]="c"
     [parents]="detail()!.parents"
     (edit)="editHere()"
+    (newSubCollection)="newSubCollection()"
     (addToCollection)="addHereToCollection()"
     (delete)="deleteHere()"
   />
@@ -32,6 +33,10 @@
         (changed)="setView($event)"
       />
     }
+    <button mat-flat-button type="button" class="add-entries" (click)="openAdd()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      Add entries
+    </button>
   </div>
 
   @if (error(); as message) {

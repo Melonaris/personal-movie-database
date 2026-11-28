@@ -49,6 +49,13 @@
 .view-switch {
   margin-left: auto;
 }
+// + Add entries at the right end, after the view switch when there is one.
+.add-entries {
+  margin-left: auto;
+}
+.view-switch ~ .add-entries {
+  margin-left: 0;
+}
 
 .error {
   color: var(--mat-sys-error);

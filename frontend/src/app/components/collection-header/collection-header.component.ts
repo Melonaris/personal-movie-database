@@ -12,8 +12,9 @@ import { CollectionMarkComponent } from '../collection-mark/collection-mark.comp
 /**
  * The head of a collection's page (docs/plan.md → Feature 20 "Collection page"): the collage (160 × 240, 110 × 165 on
  * a phone), the name (`h2`, focusable by the page) with the mark, the In chips of its parents (links) or "Top level",
- * "8 members · 3 collections · 5 entries", the description clamped to 3 lines with More / Less, Edit and a ⋮ menu with
- * Add to collection… and Delete…. Inputs and outputs only: the page opens the dialogs and makes the calls.
+ * "8 members · 3 collections · 5 entries", the description clamped to 3 lines with More / Less, Edit, New
+ * sub-collection (step 28.10) and a ⋮ menu with Add to collection… and Delete…. Inputs and outputs only: the page
+ * opens the dialogs and makes the calls.
  */
 @Component({
   selector: 'app-collection-header',
@@ -36,6 +37,8 @@ export class CollectionHeaderComponent {
   readonly parents = input<readonly CollectionParent[]>([]);
 
   readonly edit = output<void>();
+  /** New sub-collection: the page opens the add wizard with this collection as the parent. */
+  readonly newSubCollection = output<void>();
   readonly addToCollection = output<void>();
   readonly delete = output<void>();
 

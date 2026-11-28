@@ -11,6 +11,7 @@ import { CollectionHeaderComponent } from './collection-header.component';
     [collection]="collection()"
     [parents]="parents()"
     (edit)="events.push('edit')"
+    (newSubCollection)="events.push('sub')"
     (addToCollection)="events.push('add')"
     (delete)="events.push('delete')"
   />`,
@@ -78,5 +79,13 @@ describe('CollectionHeaderComponent', () => {
     expect(items.map((b) => b.textContent?.trim())).toEqual(['Add to collection…', 'Delete…']);
     items[0].click();
     expect(host.events).toEqual(['edit', 'add']);
+  });
+
+  it('step 28.10: New sub-collection emits', async () => {
+    const { el, host } = await render();
+    const button = el.querySelector('.new-sub-button') as HTMLButtonElement;
+    expect(button.textContent?.trim()).toContain('New sub-collection');
+    button.click();
+    expect(host.events).toEqual(['sub']);
   });
 });

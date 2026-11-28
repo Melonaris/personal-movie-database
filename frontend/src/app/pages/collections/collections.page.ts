@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -32,9 +32,11 @@ import {
 } from '../../components/collection-pick-dialog/collection-pick-dialog.component';
 import { SortSelectComponent, SortSelectOption } from '../../components/sort-select/sort-select.component';
 import { Collection, CollectionUpdateRequest } from '../../models/collection.model';
+import type { AddDialogData, AddPage, AddResult } from '../../dialogs/add/add.page';
 import { CollectionService } from '../../services/collection.service';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
-import { deleteCollectionMessage, descendantIds, parentsLine } from '../../utils/collection-graph';
+import { deleteCollectionMessage, descendantIds, parentsLine, strayEntriesMessage } from '../../utils/collection-graph';
 import { filterListOptions, listOptionParams } from '../../utils/collection-list-options';
 import {
   CollectionsShow,
@@ -77,7 +79,9 @@ const SORT_OPTIONS: SortSelectOption<CollectionsSort>[] = [
  * opens the collection's page; its menu (⋮, right-click, menu key) offers Edit…, Add to collection… (another
  * parent) and Delete…; the full build adds the Only hidden chip (`collection-list-options`). The dialogs only emit;
  * this page makes the calls and loads the list again after each change (a delete may delete parents too).
- * New collection and New sub-collection… come with the add wizard (step 28.10).
+ * **+ New collection** and the menu's **New sub-collection…** open the add wizard at its New collection step (step
+ * 28.10; the latter with the card as the parent): a new collection shows in the list with a message, the entries of
+ * one closed before Create are named, and a run's new eligible entries get one ranking overlay.
  */
 @Component({
   selector: 'app-collections-page',
@@ -103,6 +107,7 @@ export class CollectionsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly rankingOverlay = inject(RankingOverlayService);
 
   /** The state the URL describes. */
   readonly state = signal<CollectionsState>(DEFAULT_COLLECTIONS_STATE);
@@ -130,7 +135,7 @@ export class CollectionsPage {
     const q = this.state().q.trim();
     if (q) return `No collection matches "${q}".`;
     if (this.items().length === 0) {
-      return 'No collections yet. A collection groups entries, for example a film series or a mood like Comfort watches.';
+      return 'No collections yet. Start one with New collection, for example a film series or a mood like Comfort watches.';
     }
     return 'Nothing matches these options.';
   });
@@ -151,9 +156,19 @@ export class CollectionsPage {
   /** The last name text this page wrote to (or took from) the URL, so typing is never overwritten by its own echo. */
   private committedQ = '';
   private typingTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The add wizard while it is open (read-only for the specs), and while its chunk loads. */
+  private addRef: MatDialogRef<AddPage, AddResult> | null = null;
+  get addDialog(): MatDialogRef<AddPage, AddResult> | null {
+    return this.addRef;
+  }
+  private opening = false;
+  private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.typingTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.typingTimer);
+      this.destroyed = true;
+    });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(params));
     this.reload();
   }
@@ -338,6 +353,63 @@ export class CollectionsPage {
         this.reload(origin);
       },
       error: (err: unknown) => this.fail(err, 'The collection could not be created.', origin),
+    });
+  }
+
+  /** New sub-collection…: the add wizard's New collection step with this card as the parent (its flag preset). */
+  protected newSubCollection(): void {
+    const item = this.menuItem();
+    if (!item) return;
+    this.menuActed = true;
+    this.openWizard({ start: 'collection', parent: item }, this.menuOrigin);
+  }
+
+  /** + New collection: the add wizard's New collection step. */
+  newCollection(): void {
+    this.openWizard({ start: 'collection' }, null);
+  }
+
+  /**
+   * Opens the add wizard (its own chunk, loaded on demand). However it closes, what it did is handed over: a run's new
+   * eligible entries get one ranking overlay; a new collection is shown with "Created "Phase 1"." and its card takes
+   * the focus; new entries of a collection that was not created are named. Nothing done: the focus goes back to the
+   * opener (the button, by the dialog; a card, by this page).
+   */
+  private openWizard(data: AddDialogData, origin: FocusTarget | null): void {
+    if (this.addRef || this.opening) return;
+    this.opening = true;
+    void import('../../dialogs/add/add.page').then(({ AddPage }) => {
+      this.opening = false;
+      if (this.destroyed) return;
+      const ref = this.dialog.open<AddPage, AddDialogData, AddResult>(AddPage, {
+        panelClass: 'add-dialog',
+        width: '960px',
+        maxWidth: '95vw',
+        data,
+        autoFocus: 'input[name="name"]',
+        restoreFocus: origin === null,
+      });
+      this.addRef = ref;
+      const wizard = ref.componentInstance;
+      ref.afterClosed().subscribe((closed) => {
+        this.addRef = null;
+        const result = closed ?? wizard.outcome();
+        if (result?.rankingRun) {
+          void this.rankingOverlay.openForNewEntries(result.rankingRun.entryIds, result.rankingRun.before);
+        }
+        if (this.destroyed) return;
+        if (!result) {
+          if (origin) this.focus(origin);
+          return;
+        }
+        const message = result.collection
+          ? `Created "${result.collection.name}".`
+          : result.strayEntries
+            ? strayEntriesMessage(result.strayEntries)
+            : null;
+        if (message) this.snackBar.open(message, undefined, { duration: MESSAGE_MS, politeness: 'polite' });
+        this.reload(result.collection ? { id: result.collection.id, source: 'row' } : (origin ?? 'search'));
+      });
     });
   }
 

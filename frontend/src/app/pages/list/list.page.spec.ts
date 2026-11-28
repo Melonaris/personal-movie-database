@@ -1048,6 +1048,7 @@ describe('ListPage', () => {
           provideRouter([
             { path: '', component: ListPage },
             { path: 'entries/:id', component: EntryStub },
+            { path: 'collections/:id', component: EntryStub },
           ]),
           provideHttpClient(),
           provideHttpClientTesting(),
@@ -1144,6 +1145,50 @@ describe('ListPage', () => {
         state: { [START_NOTE_STATE]: 'Added to your watchlist, but …' },
       });
       expect(url()).toBe('/entries/e1');
+    });
+
+    it('step 28.10: it opens at the choice "What do you want to add?"', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      expect(dialogEl()?.querySelector('.choice-step .step-heading')?.textContent?.trim()).toBe('What do you want to add?');
+    });
+
+    it('step 28.10: a new collection opens its page', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      component().addDialog!.close({ collection: { id: 'c9', name: 'Phase 1' } });
+      await closed();
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/collections/c9');
+    });
+
+    it('step 28.10: Several entries closed by Escape: the library loads again and one overlay runs every new entry', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntries').mockResolvedValue(0);
+      const before = { needsRounds: true, canRank: true, unranked: 2 };
+      vi.spyOn(component().addDialog!.componentInstance, 'outcome').mockReturnValue({
+        changed: true,
+        rankingRun: { entryIds: ['e1', 'e2'], before },
+      });
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      await closed();
+      await harness.fixture.whenStable();
+      expect(rank).toHaveBeenCalledWith(['e1', 'e2'], before);
+      expect(url()).toBe('/');
+      http.expectOne(SEARCH).flush(page([normalEntry('e1', 'Heat'), normalEntry('e2', 'Thor')]));
+    });
+
+    it('step 28.10: new entries of a collection that was not created are named', async () => {
+      await render(NORMAL_FIELDS, page([]), '/?add=1');
+      await opened();
+      component().addDialog!.close({ strayEntries: 2 });
+      await closed();
+      await harness.fixture.whenStable();
+      http.expectOne(SEARCH).flush(page([]));
+      expect(document.querySelector('.mat-mdc-snack-bar-label')?.textContent?.trim()).toBe(
+        '2 new entries are in your library; the collection was not created.',
+      );
     });
 
     it('going back in the history (the URL loses add) closes it', async () => {

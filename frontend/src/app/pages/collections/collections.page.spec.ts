@@ -4,8 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { Collection } from '../../models/collection.model';
 import { FULL_BUILD } from '../../testing/build-variant';
+import { NORMAL_FIELDS } from '../../testing/test-entries';
 import { CollectionsPage, SEARCH_DELAY_MS } from './collections.page';
 
 const LIST = '/api/collections';
@@ -149,7 +151,9 @@ describe('CollectionsPage', () => {
 
   it('says what an empty list or a search without a match means', async () => {
     await render([], '/collections');
-    expect(empty()).toContain('No collections yet.');
+    expect(empty()).toBe(
+      'No collections yet. Start one with New collection, for example a film series or a mood like Comfort watches.',
+    );
     expect(count()).toBe('0 collections');
   });
 
@@ -167,10 +171,10 @@ describe('CollectionsPage', () => {
     expect(el().querySelector('.error[role=alert]')).not.toBeNull();
   });
 
-  it('the card menu offers Edit, Add to collection and Delete, and no Hide or Show', async () => {
+  it('the card menu offers Edit, Add to collection, New sub-collection and Delete, and no Hide or Show', async () => {
     await render([marvel]);
     await openMenu();
-    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Add to collection…', 'Delete…']);
+    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Add to collection…', 'New sub-collection…', 'Delete…']);
   });
 
   it('Delete asks first (what stays, that it cannot be undone), deletes, loads the list again and says so', async () => {
@@ -323,6 +327,80 @@ describe('CollectionsPage', () => {
   it.runIf(FULL_BUILD)('the full build has no Hide or Show item in the card menu', async () => {
     await render([col('h', 'Secret', 2, [], { hidden: true })]);
     await openMenu();
-    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Add to collection…', 'Delete…']);
+    expect(menuItems().map((b) => b.textContent?.trim())).toEqual(['Edit…', 'Add to collection…', 'New sub-collection…', 'Delete…']);
+  });
+
+  describe('the add wizard (step 28.10)', () => {
+    const page = () => harness.routeDebugElement!.componentInstance as CollectionsPage;
+    const addEl = () => document.querySelector('.add-dialog');
+    /** The wizard opened: it loads the fields and the collections. */
+    async function opened(list: Collection[]) {
+      await vi.waitFor(() => expect(addEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
+      (await vi.waitFor(() => http.expectOne('/api/fields'))).flush(NORMAL_FIELDS);
+      http.expectOne(LIST).flush(list);
+      await harness.fixture.whenStable();
+    }
+    const closed = () => vi.waitFor(() => expect(addEl()).toBeNull());
+
+    it('+ New collection opens the wizard at its New collection step', async () => {
+      await render([marvel]);
+      (el().querySelector('.new-collection') as HTMLButtonElement).click();
+      await opened([marvel]);
+      expect(addEl()?.querySelector('.collection-step .step-heading')?.textContent?.trim()).toBe('New collection');
+      expect(addEl()?.querySelector('.collection-step button.cancel')?.textContent?.trim()).toBe('Cancel');
+      expect(addEl()?.querySelector('.collection-step .chip')).toBeNull();
+      (addEl()!.querySelector('.collection-step button.cancel') as HTMLButtonElement).click();
+      await closed();
+      http.expectNone(LIST);
+    });
+
+    it('New sub-collection… opens it with the card as the parent', async () => {
+      await render([marvel, comfort]);
+      await openMenu(1); // Marvel (by name: Comfort watches, Marvel)
+      menuItem('New sub-collection…').click();
+      await opened([marvel, comfort]);
+      expect([...addEl()!.querySelectorAll('.collection-step .chip-name')].map((c) => c.textContent?.trim())).toEqual([
+        'Marvel',
+      ]);
+      page().addDialog!.close();
+      await closed();
+      http.expectNone(LIST);
+      await vi.waitFor(() => expect(document.activeElement).toBe(el().querySelectorAll('.more')[1]));
+    });
+
+    it('a new collection: the list loads again with "Created …" and the new card takes the focus', async () => {
+      await render([marvel]);
+      (el().querySelector('.new-collection') as HTMLButtonElement).click();
+      await opened([marvel]);
+      page().addDialog!.close({ collection: { id: 'p1', name: 'Phase 1' } });
+      await closed();
+      http.expectOne(LIST).flush([marvel, phase1]);
+      await harness.fixture.whenStable();
+      expect(names()).toEqual(['Marvel', 'Phase 1']);
+      expect(snack()).toBe('Created "Phase 1".');
+      expect(url()).toBe('/collections');
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(el().querySelector('.collection[data-id="p1"] .collection-link')),
+      );
+    });
+
+    it('closed before Create: the new entries are named; a run’s eligible entries get one ranking overlay', async () => {
+      const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntries').mockResolvedValue(0);
+      await render([marvel]);
+      (el().querySelector('.new-collection') as HTMLButtonElement).click();
+      await opened([marvel]);
+      const before = { needsRounds: true, canRank: true, unranked: 2 };
+      // closed any other way (Escape): what the wizard did is still handed over
+      vi.spyOn(page().addDialog!.componentInstance, 'outcome').mockReturnValue({
+        strayEntries: 2,
+        rankingRun: { entryIds: ['e1', 'e2'], before },
+      });
+      page().addDialog!.close();
+      await closed();
+      expect(rank).toHaveBeenCalledWith(['e1', 'e2'], before);
+      http.expectOne(LIST).flush([marvel]);
+      await harness.fixture.whenStable();
+      expect(snack()).toBe('2 new entries are in your library; the collection was not created.');
+    });
   });
 });

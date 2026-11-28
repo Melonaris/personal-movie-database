@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -12,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
@@ -33,15 +34,18 @@ import { ProgressDialogComponent, ProgressDialogData } from '../../components/pr
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { Collection, CollectionDetail, CollectionUpdateRequest } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
+import type { AddDialogData, AddPage, AddResult } from '../../dialogs/add/add.page';
 import { CollectionService } from '../../services/collection.service';
 import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { QuickActionsService, QuickResult, RunningWatch } from '../../services/quick-actions.service';
+import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
 import {
   deleteCollectionMessage,
   descendantIds,
   emptiedByRemoval,
   lastMemberQuestion,
+  strayEntriesMessage,
   validTrail,
 } from '../../utils/collection-graph';
 import {
@@ -67,6 +71,7 @@ const MESSAGE_MS = 15000;
 type FocusTarget =
   | { kind: 'header' }
   | { kind: 'title' }
+  | { kind: 'add' }
   | { kind: 'child' | 'entry'; id: string; source: 'button' | 'row' };
 
 /** What the one menu is open for: a sub-collection's card, or an entry's row. */
@@ -88,8 +93,11 @@ interface AfterChange {
  * Sub-collections and entries have one menu (the entry rows: the library's quick actions, a divider, Remove from this
  * collection). The dialogs only emit; this page makes the calls and loads again after each change. A change that
  * leaves this collection empty deletes it (the server's rule, told in the confirmation first): the page then goes to
- * the trail's last collection that still exists, else `/collections`. Add entries and New sub-collection come with
- * the add wizard (step 28.10).
+ * the trail's last collection that still exists, else `/collections`. **+ Add entries** opens the add wizard at its
+ * Fill step for this collection (`add=1` in the URL, the library's pattern; every add is saved at once, closing loads
+ * the page again and focuses Add entries, or leaves when removing the last member deleted it); the header's **New
+ * sub-collection** opens it at the New collection step with this one as the parent (step 28.10). A run's new eligible
+ * entries get one ranking overlay when the wizard closes.
  */
 @Component({
   selector: 'app-collection-page',
@@ -119,6 +127,7 @@ export class CollectionPage {
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly rankingOverlay = inject(RankingOverlayService);
 
   readonly id = signal('');
   readonly state = signal<CollectionState>(parseCollectionParams({ get: () => null }));
@@ -186,8 +195,16 @@ export class CollectionPage {
   /** Bumped by every load, so an answer to an older one is dropped. */
   private loadToken = 0;
   private entriesToken = 0;
+  /** The add wizard while it is open (read-only for the specs), and while its chunk loads. */
+  private addRef: MatDialogRef<AddPage, AddResult> | null = null;
+  get addDialog(): MatDialogRef<AddPage, AddResult> | null {
+    return this.addRef;
+  }
+  private opening = false;
+  private destroyed = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed())
       .subscribe(([params, query]) => {
@@ -208,6 +225,7 @@ export class CollectionPage {
         } else if (this.loaded() && this.entriesChanged(previous, next)) {
           this.loadEntries();
         }
+        this.syncAddDialog();
       });
   }
 
@@ -246,6 +264,7 @@ export class CollectionPage {
         this.all.set(list);
         this.detail.set(detail);
         this.loaded.set(true);
+        this.syncAddDialog();
         this.afterChange({ message: after.message, undo: after.undo });
         this.loadEntries({ focus: after.focus });
       },
@@ -633,6 +652,83 @@ export class CollectionPage {
     if (here) this.deleteCollection(here, { kind: 'header' });
   }
 
+  // --- the add wizard (step 28.10) ---------------------------------------------------------------------------------
+
+  /** + Add entries: the wizard is part of the URL (`add=1`); the history entry is replaced, as in the library. */
+  openAdd(): void {
+    this.go({ add: true }, true);
+  }
+
+  /** The header's New sub-collection: the wizard's New collection step with this collection as the parent. */
+  protected newSubCollection(): void {
+    const here = this.collection();
+    if (!here) return;
+    this.openWizard({ start: 'collection', parent: here }, true, (result) => {
+      if (!result) return;
+      const message = result.collection
+        ? `Created "${result.collection.name}".`
+        : result.strayEntries
+          ? strayEntriesMessage(result.strayEntries)
+          : undefined;
+      const focus: FocusTarget = result.collection
+        ? { kind: 'child', id: result.collection.id, source: 'row' }
+        : { kind: 'header' };
+      this.reload({ message, focus });
+    });
+  }
+
+  /** Opens or closes the Fill wizard to match the URL (once the collection is there). */
+  private syncAddDialog(): void {
+    const here = this.collection();
+    if (this.state().add && here && here.id === this.id() && !this.addRef) {
+      this.openWizard({ start: 'fill', collection: here }, false, (result) => {
+        if (this.state().add) this.go({ add: false }, true);
+        // removing its last member deleted this collection: the page leaves with the message
+        if (result?.deleted) this.reload({ message: result.deleted });
+        else this.reload({ focus: { kind: 'add' } });
+      });
+    } else if (!this.state().add && this.addRef && this.addData?.start === 'fill') {
+      this.addRef.close();
+    }
+  }
+
+  /** What the open wizard was started with. */
+  private addData: AddDialogData | null = null;
+
+  /**
+   * Opens the add wizard (its own chunk, loaded on demand) and hands what it did to `closed`, however it closes; a
+   * run's new eligible entries first get one ranking overlay.
+   */
+  private openWizard(data: AddDialogData, restoreFocus: boolean, closed: (result: AddResult | undefined) => void): void {
+    if (this.addRef || this.opening) return;
+    this.opening = true;
+    void import('../../dialogs/add/add.page').then(({ AddPage }) => {
+      this.opening = false;
+      if (this.destroyed || this.addRef) return;
+      if (data.start === 'fill' && !this.state().add) return;
+      const ref = this.dialog.open<AddPage, AddDialogData, AddResult>(AddPage, {
+        panelClass: 'add-dialog',
+        width: '960px',
+        maxWidth: '95vw',
+        data,
+        autoFocus: data.start === 'fill' ? '.new-entry' : 'input[name="name"]',
+        restoreFocus,
+      });
+      this.addRef = ref;
+      this.addData = data;
+      const wizard = ref.componentInstance;
+      ref.afterClosed().subscribe((result) => {
+        this.addRef = null;
+        this.addData = null;
+        const outcome = result ?? wizard.outcome();
+        if (outcome?.rankingRun) {
+          void this.rankingOverlay.openForNewEntries(outcome.rankingRun.entryIds, outcome.rankingRun.before);
+        }
+        if (!this.destroyed) closed(outcome);
+      });
+    });
+  }
+
   // --- helpers ---------------------------------------------------------------------------------------------------
 
   private fail(err: unknown, fallback: string, origin: FocusTarget): void {
@@ -646,6 +742,8 @@ export class CollectionPage {
     let el: HTMLElement | null = null;
     if (target.kind === 'header') {
       el = root.querySelector<HTMLElement>('.edit-button');
+    } else if (target.kind === 'add') {
+      el = root.querySelector<HTMLElement>('.add-entries');
     } else if (target.kind === 'child') {
       const card = root.querySelector(`.collection[data-id="${CSS.escape(target.id)}"]`);
       el = card?.querySelector<HTMLElement>(target.source === 'button' ? '.more' : '.collection-link') ?? null;
