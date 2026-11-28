@@ -37,29 +37,11 @@
   @case ('choice') {
     <section class="step-pane choice-step" [attr.data-direction]="direction()">
       <h3 #stepHeading class="step-heading" tabindex="-1">What do you want to add?</h3>
-      <div class="choices">
-        <button type="button" class="choice choice-one" (click)="chooseOne()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">movie</mat-icon>
-          <span class="choice-text">
-            <span class="choice-name">One entry</span>
-            <span class="choice-hint">A movie or series.</span>
-          </span>
-        </button>
-        <button type="button" class="choice choice-several" (click)="chooseSeveral()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">library_add</mat-icon>
-          <span class="choice-text">
-            <span class="choice-name">Several entries</span>
-            <span class="choice-hint">Movies or series one after another.</span>
-          </span>
-        </button>
-        <button type="button" class="choice choice-collection" (click)="chooseCollection()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">collections_bookmark</mat-icon>
-          <span class="choice-text">
-            <span class="choice-name">A collection</span>
-            <span class="choice-hint">Group entries and collections.</span>
-          </span>
-        </button>
-      </div>
+      <app-add-choice
+        (oneChosen)="chooseOne()"
+        (severalChosen)="chooseSeveral()"
+        (collectionChosen)="chooseCollection()"
+      />
     </section>
   }
   @case ('collection') {

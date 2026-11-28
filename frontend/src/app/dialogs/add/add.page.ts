@@ -18,6 +18,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { Observable, Subject, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { AddChoiceComponent } from '../../components/add-choice/add-choice.component';
 import { AddPreviewComponent } from '../../components/add-preview/add-preview.component';
 import { CollectionFillComponent, FillItem, entryDetail } from '../../components/collection-fill/collection-fill.component';
 import { CollectionFormComponent } from '../../components/collection-form/collection-form.component';
@@ -176,6 +177,7 @@ export interface AddResult {
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    AddChoiceComponent,
     AddPreviewComponent,
     CollectionFillComponent,
     CollectionFormComponent,

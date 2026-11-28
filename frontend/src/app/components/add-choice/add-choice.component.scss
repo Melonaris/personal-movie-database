@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: var(--pmdb-radius-control);
+  background: transparent;
+  color: var(--pmdb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--pmdb-motion-base) var(--pmdb-ease-out);
+}
+.choice:hover {
+  border-color: var(--pmdb-amber);
+}
+.choice mat-icon {
+  flex: none;
+  color: var(--pmdb-amber);
+}
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.choice-name {
+  color: var(--pmdb-text-title);
+  font-weight: var(--pmdb-weight-medium);
+}
+.choice-hint {
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+@media (forced-colors: active) {
+  .choice {
+    border-color: ButtonText;
+  }
+}
