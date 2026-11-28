@@ -35,7 +35,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 25 | Genres page | haiku design session, one opus subagent for the build, then the user's review fixes in the same session | high |
 | 26 | Entry page as hero and tabs | opus, one subagent per sub-task | high |
 | 27 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
-| 28 | Collections (built, self-review 28.14 open) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
+| 28 | Collections (built and self-reviewed; branch not merged) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -72,7 +72,5 @@ Per finding: test first where behavior changes, fix, run the affected tests, set
 
 **Done when:** every approved finding is done or explicitly skipped with a reason, all tests are green, and 11.3c is done after step 12.
 
-## Step 28: Collections (28.1 to 28.13 done; 28.14 open)
-The descriptions of 28.1 to 28.13 and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 28: Collections"; the source is [plan.md](plan.md) → Feature 20 (as built).
-
-- 28.14 **Self-review** (fable or opus, high): read-only review of the step's diff against plan.md Feature 20, CLAUDE.md and architecture.md, focused on hidden mode (every new query, the existence rule, the kept-apart rules and the entry hide's 409 / `forceHidden` on every path that hides an entry, the removal rule, the reach rebuild, the build check); S-sized findings fixed directly, the rest into progress.md's "Review notes".
+## Step 28: Collections (done: 28.1 to 28.14)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 28: Collections"; the source is [plan.md](plan.md) → Feature 20 (as built). Open: the user's manual review list (progress.md → "Review notes → Step 28") and the merge.
