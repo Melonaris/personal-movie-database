@@ -11,6 +11,7 @@ import com.pmdb.model.NewCollection;
 import com.pmdb.model.SessionContext;
 import com.pmdb.repository.CollectionRows.Reach;
 import com.pmdb.service.CollectionService;
+import com.pmdb.service.TrashService;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,6 +60,9 @@ class CollectionReachTest {
 
 	@Autowired
 	EntryRepository entries;
+
+	@Autowired
+	TrashService trash;
 
 	CollectionRows rows;
 
@@ -289,6 +294,64 @@ class CollectionReachTest {
 		}
 		finally {
 			pool.shutdownNow();
+		}
+	}
+
+	/**
+	 * Step 28.15 (review note 24): a restore from the trash takes the collections' lock before it reads the entry. A
+	 * removal holds the lock while it finds the collection whose only entry is in the trash empty and deletes it: the
+	 * restore waits, sees nothing of it until the removal commits, and then brings the entry back (without the deleted
+	 * collection, as a removal that ran first would leave it). The reverse order is covered by the lock too: a removal
+	 * that comes second waits for the restore's commit and then finds the entry live.
+	 */
+	@Test
+	void aRestoreWaitsForARemovalThatHoldsTheCollectionsLock() throws Exception {
+		UUID kept = rows.entry("Kept", false, true);
+		UUID onlyOne = rows.collection("Only one", false);
+		rows.member(onlyOne, kept);
+		rows.rebuild();
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		try {
+			CountDownLatch locked = new CountDownLatch(1);
+			CountDownLatch release = new CountDownLatch(1);
+			Future<Boolean> removal = pool.submit(() -> tx.execute(status -> {
+				reach.lock();
+				locked.countDown();
+				await(release);
+				// what the removal rule reads under the lock: the only entry is still in the trash
+				boolean empty = Boolean.TRUE.equals(jdbc.queryForObject(
+						"select deleted_at is not null from entry where id = ?", Boolean.class, kept));
+				if (empty) {
+					jdbc.update("delete from collection where id = ?", onlyOne);
+				}
+				return empty;
+			}));
+			assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+			Future<?> restore = pool.submit(() -> trash.restore(SessionContext.FULL, kept));
+			Thread.sleep(500);
+			assertThat(restore.isDone()).as("the restore waits for the lock").isFalse();
+			assertThat(jdbc.queryForObject("select deleted_at is not null from entry where id = ?", Boolean.class, kept))
+				.as("nothing restored yet")
+				.isTrue();
+			release.countDown();
+			assertThat(removal.get(30, TimeUnit.SECONDS)).as("the removal saw the entry in the trash").isTrue();
+			restore.get(30, TimeUnit.SECONDS);
+			assertThat(jdbc.queryForObject("select deleted_at is null from entry where id = ?", Boolean.class, kept))
+				.isTrue();
+			assertThat(rows.hiddenFlags()).doesNotContainKey(onlyOne);
+		}
+		finally {
+			pool.shutdownNow();
+		}
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(e);
 		}
 	}
 

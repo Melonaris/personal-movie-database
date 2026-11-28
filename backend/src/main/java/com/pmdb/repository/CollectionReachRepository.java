@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
  * only read inside Criteria subqueries ({@code VisibilitySpecs.collectionVisibleTo}, {@code CollectionRepository.reaches}),
  * so this repository returns nothing a session could see and is unguarded (ArchitectureTest,
  * {@code UNGUARDED_REPOSITORIES}). Every method here is a maintenance statement in the caller's transaction: only
- * {@code CollectionService} and {@code ImportService} call them (ArchitectureTest, {@code MAINTENANCE_CALLERS}).
+ * {@code CollectionService} and {@code ImportService} call them, and {@code TrashService} takes {@link #lock()} for a
+ * restore (ArchitectureTest, {@code MAINTENANCE_CALLERS}).
  */
 public interface CollectionReachRepository extends Repository<CollectionReach, CollectionReach.Key> {
 
@@ -24,8 +25,8 @@ public interface CollectionReachRepository extends Repository<CollectionReach, C
 	 * <b>Maintenance statement:</b> takes the collections' advisory lock ({@code pg_advisory_xact_lock}) for the rest of
 	 * the caller's transaction, so collection writes run one after the other: two concurrent link requests can't each
 	 * pass the loop check and together build a loop, and two rebuilds never interleave. The first statement of every
-	 * collection write (under READ COMMITTED every later statement then sees what the previous writer committed);
-	 * released by the commit or rollback. Always answers 1: the call returns once the lock is taken.
+	 * collection write (under READ COMMITTED every later statement then sees what the previous writer committed), and
+	 * of a restore from the trash (step 28.15), which brings memberships back; released by the commit or rollback. Always answers 1: the call returns once the lock is taken.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	@Query(nativeQuery = true, value = "SELECT count(*) FROM pg_advisory_xact_lock(" + LOCK_KEY + ")")

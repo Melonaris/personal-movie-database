@@ -5,6 +5,7 @@ import com.pmdb.model.EntryListQuery;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.repository.CollectionReachRepository;
 import com.pmdb.repository.EntryRepository;
 import java.time.Instant;
 import java.util.UUID;
@@ -29,10 +30,14 @@ public class TrashService {
 
 	private final CollectionService collections;
 
-	public TrashService(EntryRepository entries, EntryService entryService, CollectionService collections) {
+	private final CollectionReachRepository collectionMaintenance;
+
+	public TrashService(EntryRepository entries, EntryService entryService, CollectionService collections,
+			CollectionReachRepository collectionMaintenance) {
 		this.entries = entries;
 		this.entryService = entryService;
 		this.collections = collections;
+		this.collectionMaintenance = collectionMaintenance;
 	}
 
 	/**
@@ -51,7 +56,14 @@ public class TrashService {
 		return entryService.withStates(ctx, entries.findTrash(ctx, request));
 	}
 
+	/**
+	 * Takes the entry out of the trash, with its collection memberships. It takes the collections' lock first (step
+	 * 28.15, review note 24): a removal that runs at the same moment and finds a collection whose only entry is this one
+	 * still in the trash either finishes (and deletes it) before the restore reads the entry, or waits until the restore
+	 * has committed and then sees the entry live, so no collection is deleted under a restore that commits.
+	 */
 	public EntryWithStates restore(SessionContext ctx, UUID id) {
+		collectionMaintenance.lock();
 		Entry entry = entries.findInTrash(ctx, id).orElseThrow(NotFoundException::new);
 		entry.setDeletedAt(null);
 		entry.touch();

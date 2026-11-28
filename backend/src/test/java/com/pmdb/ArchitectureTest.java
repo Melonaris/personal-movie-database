@@ -375,9 +375,11 @@ class ArchitectureTest {
 	static final java.util.Map<String, Set<String>> MAINTENANCE_CALLERS = java.util.Map.of(
 			"CollectionReachRepository.rebuild",
 			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"),
-			// step 28.2: the collections' advisory lock, the same writers
+			// step 28.2: the collections' advisory lock, the same writers; 28.15: and the trash's restore, which brings
+			// back memberships a concurrent removal could otherwise count as empty
 			"CollectionReachRepository.lock",
-			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService"));
+			Set.of("com.pmdb.service.CollectionService", "com.pmdb.service.ImportService",
+					"com.pmdb.service.TrashService"));
 
 	static final ArchRule MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE = onlyCalledFrom(MAINTENANCE_CALLERS,
 			"call the maintenance writes only from the services that change what they derive from");
