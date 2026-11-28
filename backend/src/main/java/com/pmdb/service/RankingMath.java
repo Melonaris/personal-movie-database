@@ -94,6 +94,24 @@ final class RankingMath {
 	}
 
 	/**
+	 * The places of one round in competition numbering over its own entries (step 30): the places in, sorted best first,
+	 * become 1, 2, 3, ... with ties kept (a tie shares the first place of its group, the next place skips). Closes the
+	 * gaps a permanent delete left in a round stored before step 30: 1, 2, 4, 5 becomes 1, 2, 3, 4, and 1, 2, 2, 5
+	 * becomes 1, 2, 2, 4. Valid places come out unchanged.
+	 *
+	 * @param sortedPlaces the round's places, ascending
+	 * @return the renumbered places, in the same order
+	 */
+	static List<Integer> competitionPlaces(List<Integer> sortedPlaces) {
+		List<Integer> result = new ArrayList<>(sortedPlaces.size());
+		for (int i = 0; i < sortedPlaces.size(); i++) {
+			boolean tied = i > 0 && sortedPlaces.get(i).equals(sortedPlaces.get(i - 1));
+			result.add(tied ? result.get(i - 1) : i + 1);
+		}
+		return result;
+	}
+
+	/**
 	 * Applies one stored round (section 6): its order becomes the duels of every pair (10 for 5 entries; a tie counts
 	 * 0.5 for each), applied as one Glicko-1 rating period, so every entry's update uses the values from before the
 	 * round. No RD growth, no RD floor. A round of 2 to 4 entries (step 30: shortened by a permanent delete) is the

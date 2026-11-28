@@ -301,7 +301,7 @@ class ActorPictureTaskTest {
 
 		for (Cookie session : new Cookie[] { normal, full }) {
 			JsonNode export = ok(api.get(session, "/api/export"));
-			assertThat(export.get("version").asInt()).isEqualTo(9);
+			assertThat(export.get("version").asInt()).isEqualTo(10);
 			assertThat(exportedPerson(export, "Ann").get("pictureUnknown").asBoolean()).isTrue();
 			assertThat(exportedPerson(export, "Bob").get("pictureUnknown").asBoolean()).isFalse();
 		}
@@ -338,8 +338,8 @@ class ActorPictureTaskTest {
 	}
 
 	@Test
-	void aVersion10FileIsRefused() throws Exception {
-		MockHttpServletResponse r = importFile(normal, "{\"version\":10,\"entries\":[]}");
+	void aVersion11FileIsRefused() throws Exception {
+		MockHttpServletResponse r = importFile(normal, "{\"version\":11,\"entries\":[]}");
 		assertThat(r.getStatus()).isEqualTo(400);
 		assertThat(read(r).at("/errors/version").asString()).isEqualTo("is not a supported export version");
 	}

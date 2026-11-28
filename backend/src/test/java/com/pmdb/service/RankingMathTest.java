@@ -137,6 +137,18 @@ class RankingMathTest {
 		assertThat(RankingMath.validPlaces(List.of())).isFalse();
 	}
 
+	/** Step 30: the export closes the gaps of a legacy round (sorted places in, competition numbering out, ties kept). */
+	@Test
+	void competitionPlacesCloseGapsAndKeepTies() {
+		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 4, 5))).containsExactly(1, 2, 3, 4);
+		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 2, 5))).containsExactly(1, 2, 2, 4);
+		assertThat(RankingMath.competitionPlaces(List.of(2, 3, 4, 5))).containsExactly(1, 2, 3, 4);
+		assertThat(RankingMath.competitionPlaces(List.of(3, 3, 5))).containsExactly(1, 1, 3);
+		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 2, 4, 5))).containsExactly(1, 2, 2, 4, 5);
+		assertThat(RankingMath.competitionPlaces(List.of(1, 1, 1, 1))).containsExactly(1, 1, 1, 1);
+		assertThat(RankingMath.validPlaces(RankingMath.competitionPlaces(List.of(2, 4, 4, 5)))).isTrue();
+	}
+
 	/**
 	 * Step 30: the update of a shorter round is the same Glicko-1 rating period over its 1 to 4 opponents. Two new
 	 * entries, A above B (by hand: g(500) = 0.53314, E = 0.5, 1/RD'^2 = 1/500^2 + q^2 g^2 / 4): A 1741.5 ± 396.7, B
