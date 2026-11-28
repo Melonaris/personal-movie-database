@@ -607,11 +607,10 @@ export class CollectionPage {
     const here = this.collection();
     const part = this.state().add;
     if (part && here && here.id === this.id() && !this.addRef) {
-      this.openWizard({ start: 'fill', collection: here, part }, false, (result) => {
+      this.openWizard({ start: 'fill', collection: here, part }, false, () => {
         if (this.state().add) this.go({ add: null }, true);
-        // removing its last member deleted this collection: the page leaves with the message
-        if (result?.deleted) this.reload({ message: result.deleted });
-        else this.reload({ focus: { kind: 'add', part } });
+        // nothing is removed in the wizard any more (step 28.16): the page loads again with what Done added
+        this.reload({ focus: { kind: 'add', part } });
       });
     } else if (!this.state().add && this.addRef && this.addData?.start === 'fill') {
       this.addRef.close();

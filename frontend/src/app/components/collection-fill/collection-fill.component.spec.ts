@@ -163,7 +163,7 @@ describe('CollectionFillComponent', () => {
   });
 
   describe('an existing collection', () => {
-    it('"Already in Phase 1", "Add 1", Added so far with Remove from Phase 1, and Done', async () => {
+    it('"Already in Phase 1", "Add 1", To add with Leave out (step 28.16), and Done', async () => {
       await render({
         existing: true,
         results: [heat, thor],
@@ -174,8 +174,8 @@ describe('CollectionFillComponent', () => {
       (el().querySelector('[data-id=e1] input') as HTMLInputElement).click();
       fixture.detectChanges();
       expect(button('button.choose').textContent?.trim()).toBe('Add 1');
-      expect(el().querySelector('.chosen-part .part-heading')?.textContent).toContain('Added so far');
-      expect(button('.chosen-item button.leave-out').getAttribute('aria-label')).toBe('Remove Alien from Phase 1');
+      expect(el().querySelector('.chosen-part .part-heading')?.textContent).toContain('To add');
+      expect(button('.chosen-item button.leave-out').getAttribute('aria-label')).toBe('Leave out Alien');
       expect(el().querySelector('button.create-collection')).toBeNull();
       expect(el().querySelector('.create-reason')).toBeNull();
       button('button.done').click();
@@ -185,6 +185,43 @@ describe('CollectionFillComponent', () => {
     it('says "Nothing added yet." before the first add', async () => {
       await render({ existing: true });
       expect(el().querySelector('.nothing')?.textContent).toBe('Nothing added yet.');
+    });
+
+    it('step 28.16: a pending new one reads "new", a refused one shows its error, a done one has no ×', async () => {
+      await render({
+        existing: true,
+        chosen: [
+          { kind: 'entry', id: 'new-1', name: 'Loki', detail: 'Movie', isNew: true, error: 'Title is too long.' },
+          { kind: 'entry', id: 'e7', name: 'Dark', detail: 'Series', done: true, note: 'Start it on its page.' },
+        ],
+      });
+      expect(el().querySelector('[data-id="new-1"] .new')?.textContent).toContain('new');
+      expect(el().querySelector('[data-id="new-1"] .item-error')?.textContent).toBe('Title is too long.');
+      expect(el().querySelector('[data-id="e7"] .leave-out')).toBeNull();
+      expect(el().querySelector('[data-id="e7"] .start-note')?.textContent).toBe('Start it on its page.');
+    });
+
+    it('step 28.16: New sub-collection shows only when offered and emits', async () => {
+      await render({ existing: true });
+      expect(el().querySelector('.new-collection')).toBeNull();
+      fixture.componentRef.setInput('canCreateCollection', true);
+      fixture.componentInstance.newCollection.subscribe(() => events.push('newCollection'));
+      fixture.detectChanges();
+      button('.collections-part .new-collection').click();
+      expect(events).toContain('newCollection');
+    });
+
+    it('step 28.16: part shows only the entry part or only the collection part', async () => {
+      await render({ existing: true });
+      fixture.componentRef.setInput('part', 'collections');
+      fixture.detectChanges();
+      expect(el().querySelector('.new-part')).toBeNull();
+      expect(el().querySelector('.library-part')).toBeNull();
+      expect(el().querySelector('.collections-part')).not.toBeNull();
+      fixture.componentRef.setInput('part', 'entries');
+      fixture.detectChanges();
+      expect(el().querySelector('.new-part')).not.toBeNull();
+      expect(el().querySelector('.collections-part')).toBeNull();
     });
   });
 });

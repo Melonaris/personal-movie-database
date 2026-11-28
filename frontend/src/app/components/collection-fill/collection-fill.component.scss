@@ -5,7 +5,6 @@
 .fill {
   display: flex;
   flex-direction: column;
-  max-width: 720px;
 }
 .part {
   display: flex;
@@ -19,6 +18,10 @@
   margin: 0;
   color: var(--pmdb-text-title);
   font: var(--mat-sys-title-small);
+}
+.item-error {
+  color: var(--pmdb-note-error-text);
+  font: var(--mat-sys-body-small);
 }
 .part-hint,
 .nothing,

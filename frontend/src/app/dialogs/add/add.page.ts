@@ -17,7 +17,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
-import { Observable, Subject, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, Subject, catchError, firstValueFrom, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AddChoiceComponent } from '../../components/add-choice/add-choice.component';
 import { AddPreviewComponent } from '../../components/add-preview/add-preview.component';
 import { CollectionFillComponent, FillItem, entryDetail } from '../../components/collection-fill/collection-fill.component';
@@ -46,7 +46,7 @@ import { causeOf, failureMessage, fieldErrorsOf, readableErrors } from '../../ut
 import { entryProblem, fittingCollections, fittingEntries } from '../../utils/collection-flag';
 import { CollectionFormValue } from '../../utils/collection-form';
 import { collectionNames, isCollectionsKey, refusedCollections, withoutCollectionErrors } from '../../utils/entry-collections';
-import { ancestorIds, emptiedByRemoval, lastMemberQuestion, membersText } from '../../utils/collection-graph';
+import { ancestorIds, membersText } from '../../utils/collection-graph';
 import { typeYearText } from '../../utils/field-format';
 import { localDate } from '../../utils/dates';
 import { closeGuard } from '../../utils/dialog-close';
@@ -100,14 +100,47 @@ export interface AddDialogData {
   part?: 'entries' | 'collections';
 }
 
-/** An entry made with Several entries: a row of the Added so far list (newest first). */
+/**
+ * A row of Several entries' Added so far list (newest first). Since step 28.16 an entry is pending until Done: `key`
+ * names its create (`new-1`, ...) and becomes the entry's id once created; only a created series whose watchthrough
+ * could not start stays listed after Done (with its note).
+ */
 export interface AddedEntry {
-  id: string;
+  key: string;
   title: string;
   detail: string;
+  /** The names of the collections chosen in its Collections row (pills). */
+  collections: string[];
+  /** Created by Done (it stays listed only with `note`). */
+  created?: boolean;
   /** Decision U7: the watchthrough could not be started. */
   note?: string;
+  /** Done could not create it: why (it stays listed, nothing else is lost). */
+  error?: string;
 }
+
+/** A new entry the dialog keeps until Done / Create collection (step 28.16): the request and the watchthrough start. */
+interface PendingEntry {
+  request: EntryRequest;
+  start: StartProgress | null;
+}
+
+/** A new sub-collection made inside Add sub-collection, kept until Done (step 28.16): its values and members. */
+interface PendingCollection {
+  form: CollectionFormValue;
+  /** Its chosen members, oldest first (new entries among them are in `pendingEntries`). */
+  members: FillItem[];
+}
+
+/** Fill for an existing collection while a new sub-collection of it is being made (its New collection step and Fill). */
+interface FillStash {
+  target: Collection;
+  detail: CollectionDetail | null;
+  chosen: FillItem[];
+}
+
+/** What a pending entry's create came to. */
+type CreateOutcome = { entry: Entry; note?: string } | { error: string };
 
 /** Ends a start note in the wizard's lists: the entry's page is where it is started. */
 const START_ON_PAGE = 'Start it on its page.';
@@ -147,8 +180,6 @@ export interface AddResult {
   strayEntries?: number;
   /** Something was saved that the opener shows (several entries, an existing collection's members). */
   changed?: boolean;
-  /** Fill for an existing collection: removing its last member deleted it; the message to show. */
-  deleted?: string;
 }
 
 /**
@@ -225,10 +256,10 @@ export class AddPage implements OnInit {
     { step: 'preview', label: 'Preview' },
   ];
 
-  /** The parent of a new sub-collection (New sub-collection…). */
-  protected readonly parent = this.data.parent ?? null;
+  /** The parent of a new sub-collection (New sub-collection…, or Add sub-collection's New sub-collection). */
+  protected readonly parent = computed(() => this.stash()?.target ?? this.data.parent ?? null);
   /** Fill for an existing collection: only its entry or its collection part (step 28.16); null = both. */
-  protected readonly fillPart = this.data.part ?? null;
+  protected readonly fillPart = computed(() => (this.stash() ? null : (this.data.part ?? null)));
   /** The wizard started at the New collection step: its Back reads Cancel and closes. */
   protected readonly startedAtCollection = this.data.start === 'collection';
 
@@ -280,10 +311,8 @@ export class AddPage implements OnInit {
 
   // --- several entries and collections (step 28.10) ---------------------------------------------------------------
 
-  /** Several entries: what was made so far, newest first. */
+  /** Several entries: the entries to create on Done, newest first (step 28.16). */
   readonly added = signal<AddedEntry[]>([]);
-  /** Several entries: "Added Thor." after each create (a polite status). */
-  readonly addedMessage = signal('');
   /** Every collection the session sees (loaded when a collection step first needs them). */
   readonly allCollections = signal<Collection[]>([]);
   /** The New collection step's values as typed (before Next), so closing knows there is something to lose. */
@@ -311,7 +340,12 @@ export class AddPage implements OnInit {
   private made = 0;
   private createdCollection: Collection | null = null;
   private changed = false;
-  private deletedMessage: string | null = null;
+  /** The new entries (and new sub-collections) waiting for Done / Create collection, by their item's key. */
+  private readonly pendingEntries = new Map<string, PendingEntry>();
+  private readonly pendingCollections = new Map<string, PendingCollection>();
+  private nextKey = 0;
+  /** Add sub-collection's Fill, kept while a new sub-collection of it is being made (step 28.16). */
+  readonly stash = signal<FillStash | null>(null);
 
   /**
    * The current step's heading; it takes the focus on every step change (not when the dialog opens). The Check step's
@@ -373,6 +407,26 @@ export class AddPage implements OnInit {
   protected readonly fillHeading = computed(() =>
     this.target() ? `Add to ${this.collectionName()}` : `Fill ${this.collectionName()}`,
   );
+  /**
+   * The dialog's pending entries that look like the title being checked (same type, one title contains the other):
+   * the Title step's note "Already in this list" (step 28.16). Only after the check ran.
+   */
+  protected readonly pendingMatches = computed(() => {
+    if (this.similar() === null) return [];
+    const wanted = this.title().trim().toLowerCase();
+    if (wanted === '') return [];
+    const out: string[] = [];
+    for (const pending of this.pendingEntries.values()) {
+      const title = (pending.request.title ?? '').trim();
+      const other = title.toLowerCase();
+      if (pending.request.type !== this.type() || other === '' || !(other.includes(wanted) || wanted.includes(other))) continue;
+      out.push(`${title} (${detailOfRequest(pending.request)})`);
+    }
+    return out;
+  });
+  /** The Title step's note or warnings show, so Next reads "This is a new entry". */
+  protected readonly titleWarned = computed(() => (this.similar()?.length ?? 0) > 0 || this.pendingMatches().length > 0);
+
   /** Entries in the collection or chosen for it: no checkbox, "Already in" on the duplicate note. */
   protected readonly fillAlreadyIn = computed(() => {
     const chosen = this.chosen()
@@ -388,7 +442,7 @@ export class AddPage implements OnInit {
   protected readonly fillExclude = computed(() => {
     const all = this.allCollections();
     const target = this.target();
-    const parents = target ? [target.id] : (this.collectionForm()?.parentIds ?? []);
+    const parents = target ? [target.id] : (this.collectionForm()?.parentIds ?? (this.parent() ? [this.parent()!.id] : []));
     const out = new Set(parents);
     for (const id of parents) for (const a of ancestorIds(all, id)) out.add(a);
     return [...out];
@@ -503,7 +557,7 @@ export class AddPage implements OnInit {
    * button reads "This is a new entry" and goes on to TMDB.
    */
   next(): void {
-    if (this.similar()?.length) {
+    if (this.titleWarned()) {
       this.searchTmdb();
     } else {
       this.checkTitle();
@@ -521,14 +575,15 @@ export class AddPage implements OnInit {
       next: (list) => {
         this.loading.set(false);
         this.similar.set(list);
-        if (list.length === 0) {
+        if (!this.titleWarned()) {
           this.searchTmdb();
         }
       },
       error: () => {
-        // the check is only a warning; go on without it
+        // the check is only a warning; go on without it (the dialog's own pending entries still count)
         this.loading.set(false);
-        this.searchTmdb();
+        this.similar.set([]);
+        if (!this.titleWarned()) this.searchTmdb();
       },
     });
   }
@@ -694,26 +749,23 @@ export class AddPage implements OnInit {
     if (this.busy()) {
       return;
     }
+    if (this.mode() !== 'one') {
+      // step 28.16: nothing is created before Done / Create collection
+      this.addPending(request, start);
+      return;
+    }
     this.busy.set(true);
     this.errors.set({});
-    const target = this.mode() === 'collection' ? this.target() : null;
-    const body: EntryRequest = target ? { ...request, collectionIds: [target.id] } : request;
     // Created as Watched (with its Last watched log) or started as Watching, the entry becomes eligible for the
     // ranking (step 23.8): the status is read first, while it still describes only the other entries (spec 14.2); a
-    // failed read only means 1 round. A run reads it once, before its first eligible entry.
+    // failed read only means 1 round.
     const eligible = !!request.lastWatchedOn || start !== null;
-    const before: Observable<RankingStatus | null> = !eligible
-      ? of(null)
-      : this.mode() === 'one'
-        ? this.ranking.status().pipe(catchError(() => of(null)))
-        : this.runRankingStatus();
+    const before: Observable<RankingStatus | null> = eligible ? this.ranking.status().pipe(catchError(() => of(null))) : of(null);
     before
-      .pipe(switchMap((status) => this.entries.create(body).pipe(map((e) => ({ e, status })))))
+      .pipe(switchMap((status) => this.entries.create(request).pipe(map((e) => ({ e, status })))))
       .subscribe({
         next: ({ e, status }) => {
-          if (this.mode() !== 'one') {
-            this.createdInRun(e, start);
-          } else if (start) {
+          if (start) {
             this.startWatchthrough(e.id, start, status);
           } else {
             this.opened(e.id, undefined, isRankable(e) ? { before: status } : undefined);
@@ -721,12 +773,7 @@ export class AddPage implements OnInit {
         },
         error: (err: unknown) => {
           this.busy.set(false);
-          const errors = errorsOf(err);
-          this.errors.set(
-            this.mode() === 'collection'
-              ? this.collectionErrors(errors)
-              : refusedCollections(errors, body.collectionIds ?? [], this.allCollections()),
-          );
+          this.errors.set(refusedCollections(errorsOf(err), request.collectionIds ?? [], this.allCollections()));
         },
       });
   }
@@ -768,11 +815,52 @@ export class AddPage implements OnInit {
     }
     askConfirm(this.dialog, question).subscribe((answer) => {
       if (answer === 'discard') this.finish();
+      else if (answer === 'create') void this.createFromQuestion();
     });
+  }
+
+  /** "Create them" (step 28.16): what Done or Create collection would do; inside a new sub-collection, the outer Done. */
+  private async createFromQuestion(): Promise<void> {
+    if (this.stash()) this.unstash(null);
+    if (this.mode() === 'collection' && !this.target()) await this.fillCreate();
+    else await this.done();
+  }
+
+  /**
+   * Step 28.16: what the dialog still has to create, as "Close without creating them?" with Create them, Discard and
+   * Keep adding; null when nothing is pending. A new collection asks as soon as it has a member.
+   */
+  private pendingQuestion(): ConfirmDialogData | null {
+    const outer = this.stash()?.chosen ?? [];
+    let message: string;
+    let items: string[];
+    if (this.mode() === 'several') {
+      items = this.added()
+        .filter((r) => !r.created)
+        .map((r) => r.title);
+      message = 'Closing now does not create these entries:';
+    } else if (this.target() || this.stash()) {
+      const target = this.target() ?? this.stash()!.target;
+      items = [...(this.stash() ? outer : this.chosen())].filter((i) => !i.done).map((i) => (i.isNew ? `${i.name} (new)` : i.name));
+      message = `Closing now adds nothing of this to ${target.name}:`;
+    } else {
+      const name = this.collectionForm()?.name;
+      if (!name || this.chosen().length === 0) return null;
+      items = this.chosen()
+        .filter((i) => i.isNew)
+        .map((i) => i.name);
+      message = items.length
+        ? `Closing now does not create the collection "${name}" or these new entries:`
+        : `Closing now does not create the collection "${name}".`;
+      return pendingAnswers(message, items, true);
+    }
+    return items.length ? pendingAnswers(message, items, false) : null;
   }
 
   /** What closing now would lose, as the question to ask; null when nothing would be lost. */
   private closeQuestion(): ConfirmDialogData | null {
+    const pending = this.pendingQuestion();
+    if (pending) return pending;
     const step = this.step();
     const newCollection = this.mode() === 'collection' && !this.target();
     const draft = this.collectionDraft();
@@ -813,52 +901,83 @@ export class AddPage implements OnInit {
     );
   }
 
-  /** A run's entry is created: its watchthrough is started (Watching), then it joins the run. */
-  private createdInRun(entry: Entry, start: StartProgress | null): void {
-    if (!start) {
-      this.addedInRun(entry, isRankable(entry));
-      return;
-    }
-    this.watch.start(entry.id, { startedOn: localDate(), ...start }).subscribe({
-      next: () => this.addedInRun(entry, true),
-      error: (err: unknown) => this.addedInRun(entry, false, startFailedNote(startFailureCause(err), START_ON_PAGE)),
-    });
-  }
-
   /**
-   * Several entries: back to the Title step, emptied (the type kept), with "Added Thor." and the Added so far row.
-   * Collection mode: back to Fill, the entry chosen (a new collection) or listed as added (an existing one, which the
-   * create already put it in). An entry the new collection can't hold (the full build) is not chosen: it stays in
-   * the library, and Fill says why.
+   * A run's Create (step 28.16): the entry waits in the dialog. Several entries: a row of Added so far, back to an
+   * emptied Title step. Collection mode: a new member of Fill (an entry the new collection can't hold, the full build,
+   * is not kept: Fill says why).
    */
-  private addedInRun(entry: Entry, rankable: boolean, note?: string): void {
-    this.busy.set(false);
-    if (rankable) this.rankingEntries.push(entry.id);
-    const detail = entryDetail(entry);
+  private addPending(request: EntryRequest, start: StartProgress | null): void {
+    const key = `new-${++this.nextKey}`;
+    const title = (request.title ?? '').trim();
+    const detail = detailOfRequest(request);
+    this.resetEntrySteps();
     if (this.mode() === 'several') {
-      this.changed = true;
-      this.added.update((list) => [{ id: entry.id, title: entry.title, detail, ...(note ? { note } : {}) }, ...list]);
-      this.resetEntrySteps();
-      this.addedMessage.set(`Added ${entry.title}.`);
+      this.pendingEntries.set(key, { request, start });
+      const collections = collectionNames(this.allCollections(), request.collectionIds ?? []);
+      this.added.update((list) => [{ key, title, detail, collections }, ...list]);
       this.goTo('title');
       return;
     }
-    this.resetEntrySteps();
     this.fillError.set(null);
-    if (this.target()) {
-      this.changed = true;
-      this.chosen.update((list) => [this.entryItem(entry.id, entry.title, detail, true, note), ...list]);
-      this.refreshTarget();
+    const problem = this.target() ? null : entryProblem(request, this.flagItem());
+    if (problem) {
+      this.fillError.set(`${title} ${problem}.`);
     } else {
-      this.made++;
-      const problem = entryProblem(entry, this.flagItem());
-      if (problem) {
-        this.fillError.set(`${entry.title} ${problem}. It is in your library.`);
-      } else {
-        this.chosen.update((list) => [this.entryItem(entry.id, entry.title, detail, true, note), ...list]);
-      }
+      this.pendingEntries.set(key, { request, start });
+      this.chosen.update((list) => [{ kind: 'entry', id: key, name: title, detail, isNew: true }, ...list]);
     }
     this.goTo('fill');
+  }
+
+  /** The pills of a row (step 28.16): one or two names in full; from three the first two and "+n more". */
+  protected pills(names: readonly string[]): string[] {
+    return names.length <= 2 ? [...names] : [names[0], names[1], `+${names.length - 2} more`];
+  }
+
+  /** × on a row of Added so far: the entry is not created. */
+  removeAdded(row: AddedEntry): void {
+    if (this.busy()) return;
+    this.pendingEntries.delete(row.key);
+    this.added.update((list) => list.filter((r) => r.key !== row.key));
+  }
+
+  /**
+   * Creates one pending entry (with `collectionIds` when given): the ranking status first when it will be eligible
+   * (read once per dialog), then the create, then a Watching series' watchthrough. Never throws: a refused create is
+   * its error as one line; a failed start is the U7 note on a created entry.
+   */
+  private async createPending(pending: PendingEntry, collectionIds: string[] | null): Promise<CreateOutcome> {
+    const request: EntryRequest = collectionIds ? { ...pending.request, collectionIds } : pending.request;
+    if (request.lastWatchedOn || pending.start) await firstValueFrom(this.runRankingStatus());
+    let entry: Entry;
+    try {
+      entry = await firstValueFrom(this.entries.create(request));
+    } catch (err: unknown) {
+      return { error: this.createErrorText(err, request) };
+    }
+    if (!pending.start) {
+      if (isRankable(entry)) this.rankingEntries.push(entry.id);
+      return { entry };
+    }
+    try {
+      await firstValueFrom(this.watch.start(entry.id, { startedOn: localDate(), ...pending.start }));
+      this.rankingEntries.push(entry.id);
+      return { entry };
+    } catch (err: unknown) {
+      return { entry, note: startFailedNote(startFailureCause(err), START_ON_PAGE) };
+    }
+  }
+
+  /** A refused create in words: the fields by their labels, a refused collection by its name. */
+  private createErrorText(err: unknown, request: EntryRequest): string {
+    const errors = refusedCollections(errorsOf(err), request.collectionIds ?? [], this.allCollections());
+    const lines = [
+      ...readableErrors(withoutCollectionErrors(errors), (key) => this.fieldService.field(key)?.label),
+      ...Object.entries(errors)
+        .filter(([key]) => isCollectionsKey(key))
+        .map(([, message]) => message),
+    ];
+    return lines.join(' ') || 'The entry could not be created.';
   }
 
   private entryItem(id: string, name: string, detail: string, made = false, note?: string): FillItem {
@@ -877,21 +996,6 @@ export class AddPage implements OnInit {
     this.preview.set(null);
     this.checked.set(null);
     this.errors.set({});
-    this.addedMessage.set('');
-  }
-
-  /**
-   * A create refused for the collection it should go into (Fill for an existing collection: `collectionIds[0]`, e.g.
-   * the full build's hidden entry for a normal collection) is a line naming the collection, like the form's own lines.
-   */
-  private collectionErrors(errors: FieldErrors): FieldErrors {
-    const name = this.collectionName();
-    const result: FieldErrors = {};
-    for (const [key, message] of Object.entries(errors)) {
-      if (key.startsWith('collectionIds')) result['request'] = `${name} ${message}.`;
-      else result[key] = message;
-    }
-    return result;
   }
 
   // --- the New collection step ------------------------------------------------------------------------------------
@@ -917,10 +1021,44 @@ export class AddPage implements OnInit {
     this.goTo('fill');
   }
 
-  /** The New collection step's Back (to the choice) or, when the wizard started there, Cancel. */
+  /**
+   * The New collection step's Back: to the choice, to Add sub-collection's Fill (a new sub-collection, step 28.16), or,
+   * when the wizard started there, Cancel.
+   */
   collectionBack(): void {
-    if (this.startedAtCollection) this.back();
+    if (this.stash()) this.unstash(null);
+    else if (this.startedAtCollection) this.back();
     else this.goTo('choice');
+  }
+
+  /** Add sub-collection's New sub-collection: the New collection step inside this collection; Fill is kept. */
+  fillNewCollection(): void {
+    const target = this.target();
+    if (!target || this.stash()) return;
+    this.stash.set({ target, detail: this.targetDetail(), chosen: this.chosen() });
+    this.target.set(null);
+    this.targetDetail.set(null);
+    this.chosen.set([]);
+    this.collectionForm.set(null);
+    this.collectionDraft.set(null);
+    this.formErrors.set({});
+    this.fillError.set(null);
+    this.fillResults.set(null);
+    this.goTo('collection');
+  }
+
+  /** Back to Add sub-collection's Fill, with the new sub-collection as a pending member (or without, on Back). */
+  private unstash(made: FillItem | null): void {
+    const stash = this.stash();
+    if (!stash) return;
+    this.stash.set(null);
+    this.target.set(stash.target);
+    this.targetDetail.set(stash.detail);
+    this.chosen.set(made ? [made, ...stash.chosen] : stash.chosen);
+    this.collectionForm.set(null);
+    this.collectionDraft.set(null);
+    this.fillResults.set(null);
+    this.goTo('fill');
   }
 
   // --- the Fill step ------------------------------------------------------------------------------------------------
@@ -948,48 +1086,24 @@ export class AddPage implements OnInit {
     this.fillQueries.next(text.trim());
   }
 
-  /** Entries ticked in the library search: chosen, or added at once to an existing collection (the bulk add). */
+  /** Entries ticked in the library search: chosen (step 28.16: also for an existing collection, added on Done). */
   fillChoose(list: Entry[]): void {
     const items = list.map((e) => this.entryItem(e.id, e.title, entryDetail(e)));
-    const target = this.target();
-    if (!target) {
-      this.chosen.update((chosen) => [...items, ...chosen]);
-      return;
-    }
-    this.save(this.collectionService.addEntries(target.id, list.map((e) => e.id)), items, (fields) =>
-      Object.entries(fields).map(([key, message]) => {
-        const index = /^entryIds\[(\d+)\]$/.exec(key);
-        return index && items[+index[1]] ? `${items[+index[1]].name} ${message}.` : readableErrors({ [key]: message })[0];
-      }),
-    );
+    this.chosen.update((chosen) => [...items, ...chosen]);
   }
 
-  /** A collection picked: chosen, or put into the existing collection at once. */
+  /** A collection picked: chosen (added on Done for an existing collection). */
   fillPickCollection(collection: Collection): void {
     const item: FillItem = { kind: 'collection', id: collection.id, name: collection.name, detail: membersText(collection) };
-    const target = this.target();
-    if (!target) {
-      this.chosen.update((chosen) => [item, ...chosen]);
-      return;
-    }
-    this.save(this.collectionService.addChild(target.id, collection.id), [item], (fields) =>
-      Object.values(fields).map((message) => `${collection.name} ${message}.`),
-    );
+    this.chosen.update((chosen) => [item, ...chosen]);
   }
 
-  /** The duplicate note's "Add it to Phase 1": the existing entry is chosen, or added at once; then Fill again. */
+  /** The duplicate note's "Add it to Phase 1": the existing entry is chosen; then Fill again. */
   addExisting(match: SimilarEntry): void {
     const item = this.entryItem(match.id, match.title, typeYearText(match.type, match.year));
-    const target = this.target();
     this.resetEntrySteps();
     this.goTo('fill');
-    if (!target) {
-      this.chosen.update((chosen) => [item, ...chosen.filter((i) => !(i.kind === 'entry' && i.id === item.id))]);
-      return;
-    }
-    this.save(this.collectionService.addEntry(target.id, match.id), [item], (fields) =>
-      Object.values(fields).map((message) => `${match.title} ${message}.`),
-    );
+    this.chosen.update((chosen) => [item, ...chosen.filter((i) => !(i.kind === 'entry' && i.id === item.id))]);
   }
 
   /** The matches the collection can hold (the full build leaves a hidden one out for a normal collection). */
@@ -997,70 +1111,45 @@ export class AddPage implements OnInit {
     return matches.filter((m) => entryProblem(m, this.flagItem()) === null).map((m) => m.id);
   }
 
-  /** Fill for an existing collection: one call, then the items join Added so far and the collection is read again. */
-  private save(call: Observable<void>, items: FillItem[], lines: (fields: Record<string, string>) => string[]): void {
-    this.busy.set(true);
-    this.fillError.set(null);
-    call.subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.changed = true;
-        this.chosen.update((chosen) => [...items, ...chosen]);
-        this.refreshTarget();
-      },
-      error: (err: unknown) => {
-        this.busy.set(false);
-        const fields = fieldErrorsOf(err);
-        this.fillError.set(fields ? lines(fields).join(' ') : failureMessage(err, 'Could not add it.'));
-      },
-    });
-  }
-
   /**
-   * × on a member: a new collection's member is left out (a new entry stays in the library); an existing collection's
-   * is removed at once, after the last-member confirmation where it applies (the collection, and parents it was the
-   * only member of, are then deleted, and the dialog closes).
+   * × on a chosen member (step 28.16): left out, nothing is called; a new entry or sub-collection is then not created
+   * (one already made by an earlier, partly failed Create collection stays in the library).
    */
   fillLeaveOut(item: FillItem): void {
-    const target = this.target();
-    if (!target) {
-      this.chosen.update((chosen) => chosen.filter((i) => !(i.kind === item.kind && i.id === item.id)));
-      return;
+    if (this.busy()) return;
+    if (item.isNew) {
+      this.pendingEntries.delete(item.id);
+      this.pendingCollections.delete(item.id);
     }
-    const emptied = emptiedByRemoval(this.allCollections(), target.id);
-    if (emptied.length > 0 && !window.confirm(lastMemberQuestion(item.name, emptied))) return;
-    const call =
-      item.kind === 'entry'
-        ? this.collectionService.removeEntry(target.id, item.id)
-        : this.collectionService.removeChild(target.id, item.id);
-    this.busy.set(true);
-    this.fillError.set(null);
-    call.subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.changed = true;
-        this.chosen.update((chosen) => chosen.filter((i) => !(i.kind === item.kind && i.id === item.id)));
-        if (emptied.length > 0) {
-          this.deletedMessage = `Removed "${item.name}" from ${target.name}. ${target.name} was deleted.`;
-          this.finish();
-        } else {
-          this.refreshTarget();
-        }
-      },
-      error: (err: unknown) => {
-        this.busy.set(false);
-        this.fillError.set(failureMessage(err, `Could not remove ${item.name}.`));
-      },
-    });
+    this.chosen.update((chosen) => chosen.filter((i) => !(i.kind === item.kind && i.id === item.id)));
   }
 
   /**
-   * Create collection: one `POST /api/collections` with the New collection step's values and every chosen member.
-   * A 400 goes back to the step it belongs to: the form's fields to the New collection step, the members' to Fill.
+   * Create collection (step 28.16): the new entries first, in order (each into the library), then one
+   * `POST /api/collections` with the values and every member, so the collection has its members when it is created.
+   * A new entry that fails stays with its error and the collection waits (the entries made stay chosen as existing
+   * ones, so the next Create collection only makes what is missing). A 400 of the collection goes back to the step it
+   * belongs to: the form's fields to the New collection step, the members' to Fill. Inside Add sub-collection the new
+   * collection is not created here: it goes back to that Fill as a pending member, created on its Done.
    */
-  fillCreate(): void {
+  async fillCreate(): Promise<void> {
     const form = this.collectionForm();
     if (!form || this.busy() || this.chosen().length === 0) return;
+    if (this.stash()) {
+      const key = `new-${++this.nextKey}`;
+      const members = [...this.chosen()].reverse();
+      this.pendingCollections.set(key, { form, members });
+      this.unstash({ kind: 'collection', id: key, name: form.name, detail: `${members.length} ${members.length === 1 ? 'member' : 'members'}`, isNew: true });
+      return;
+    }
+    this.busy.set(true);
+    this.fillError.set(null);
+    // only new entries make it wait: without any, the collection is posted at once
+    if (this.chosen().some((i) => i.isNew) && !(await this.createNewEntries(null))) {
+      this.busy.set(false);
+      this.fillError.set('Some new entries could not be created; the collection waits for them. Leave them out or try again.');
+      return;
+    }
     const members = [...this.chosen()].reverse(); // oldest first
     const entries = members.filter((i) => i.kind === 'entry');
     const children = members.filter((i) => i.kind === 'collection');
@@ -1072,8 +1161,6 @@ export class AddPage implements OnInit {
       ...(entries.length ? { entryIds: entries.map((i) => i.id) } : {}),
       ...(children.length ? { childIds: children.map((i) => i.id) } : {}),
     };
-    this.busy.set(true);
-    this.fillError.set(null);
     this.collectionService.create(request).subscribe({
       next: (created) => {
         this.busy.set(false);
@@ -1109,9 +1196,171 @@ export class AddPage implements OnInit {
     });
   }
 
-  /** Done (Several entries, Fill for an existing collection): the dialog closes with what was made. */
-  done(): void {
-    this.finish();
+  /**
+   * Creates Fill's new entries, oldest first (`collectionIds` for an existing collection): each one made becomes an
+   * existing member (a new collection) or leaves the list (an existing collection, which the create put it in), one
+   * that fails keeps its error. True when none failed.
+   */
+  private async createNewEntries(collectionIds: string[] | null): Promise<boolean> {
+    let ok = true;
+    for (const item of [...this.chosen()].reverse()) {
+      const pending = item.kind === 'entry' && item.isNew ? this.pendingEntries.get(item.id) : undefined;
+      if (!pending) continue;
+      const outcome = await this.createPending(pending, collectionIds);
+      if ('error' in outcome) {
+        ok = false;
+        this.replaceChosen(item, { ...item, error: outcome.error });
+        continue;
+      }
+      this.pendingEntries.delete(item.id);
+      if (collectionIds) {
+        this.changed = true;
+        this.replaceChosen(item, outcome.note ? { ...item, id: outcome.entry.id, isNew: false, done: true, note: outcome.note } : null);
+      } else {
+        this.made++;
+        const { error: _error, ...rest } = item;
+        this.replaceChosen(item, { ...rest, id: outcome.entry.id, isNew: false, made: true, ...(outcome.note ? { note: outcome.note } : {}) });
+      }
+    }
+    return ok;
+  }
+
+  /** Replaces (or, with null, drops) one chosen item. */
+  private replaceChosen(item: FillItem, next: FillItem | null): void {
+    this.chosen.update((list) =>
+      list.flatMap((i) => (i.kind === item.kind && i.id === item.id ? (next ? [next] : []) : [i])),
+    );
+  }
+
+  /**
+   * Done (step 28.16): Several entries creates its pending entries, oldest first; Fill for an existing collection
+   * creates and adds what is pending (below). With nothing left to do the dialog closes with what was made; otherwise
+   * it stays open with what failed (and a series whose watchthrough could not start, with its note).
+   */
+  async done(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    const settled = this.target() ? await this.commitFill() : await this.commitSeveral();
+    this.busy.set(false);
+    if (settled) this.finish();
+  }
+
+  /** Several entries' Done: creates every pending row; true when nothing is left to show. */
+  private async commitSeveral(): Promise<boolean> {
+    const shownBefore = this.added().some((r) => r.note);
+    for (const row of [...this.added()].reverse()) {
+      const pending = this.pendingEntries.get(row.key);
+      if (!pending) continue;
+      const outcome = await this.createPending(pending, null);
+      if ('error' in outcome) {
+        this.added.update((list) => list.map((r) => (r.key === row.key ? { ...r, error: outcome.error } : r)));
+        continue;
+      }
+      this.pendingEntries.delete(row.key);
+      this.changed = true;
+      this.added.update((list) =>
+        outcome.note
+          ? list.map((r) => (r.key === row.key ? { ...r, key: outcome.entry.id, created: true, note: outcome.note, error: undefined } : r))
+          : list.filter((r) => r.key !== row.key),
+      );
+    }
+    const left = this.added();
+    // a failed watchthrough start is shown once; the next Done closes
+    return left.every((r) => r.created) && (shownBefore || left.length === 0);
+  }
+
+  /**
+   * Fill for an existing collection's Done: its new entries (created into it), the chosen library entries (one bulk
+   * add), the picked collections (a child link each), the new sub-collections (their new entries, then the collection
+   * with this one as its parent). Whatever worked leaves the list; true when nothing is left.
+   */
+  private async commitFill(): Promise<boolean> {
+    const target = this.target();
+    if (!target) return true;
+    this.fillError.set(null);
+    const shownBefore = this.chosen().filter((i) => i.done).length;
+    await this.createNewEntries([target.id]);
+    const library = [...this.chosen()].reverse().filter((i) => i.kind === 'entry' && !i.isNew && !i.done);
+    if (library.length > 0) {
+      try {
+        await firstValueFrom(this.collectionService.addEntries(target.id, library.map((i) => i.id)));
+        this.changed = true;
+        for (const item of library) this.replaceChosen(item, null);
+      } catch (err: unknown) {
+        const fields = fieldErrorsOf(err);
+        for (const [index, item] of library.entries()) {
+          const own = fields?.[`entryIds[${index}]`];
+          const error = own ? `${item.name} ${own}.` : fields ? 'Not added: another entry was refused.' : failureMessage(err, 'Could not add it.');
+          this.replaceChosen(item, { ...item, error });
+        }
+      }
+    }
+    for (const item of [...this.chosen()].reverse()) {
+      if (item.kind !== 'collection' || item.isNew) continue;
+      try {
+        await firstValueFrom(this.collectionService.addChild(target.id, item.id));
+        this.changed = true;
+        this.replaceChosen(item, null);
+      } catch (err: unknown) {
+        const fields = fieldErrorsOf(err);
+        this.replaceChosen(item, {
+          ...item,
+          error: fields ? Object.values(fields).map((m) => `${item.name} ${m}.`).join(' ') : failureMessage(err, `Could not add ${item.name}.`),
+        });
+      }
+    }
+    for (const item of [...this.chosen()].reverse()) {
+      const pending = item.kind === 'collection' && item.isNew ? this.pendingCollections.get(item.id) : undefined;
+      if (pending) await this.createSubCollection(target, item, pending);
+    }
+    const left = this.chosen();
+    if (left.length > 0) this.refreshTarget();
+    // a failed watchthrough start is shown once; the next Done closes
+    return left.every((i) => i.done) && (left.length === 0 || shownBefore === left.length);
+  }
+
+  /** A new sub-collection on Done: its new entries first, then the collection inside `parent` with all its members. */
+  private async createSubCollection(parent: Collection, item: FillItem, pending: PendingCollection): Promise<void> {
+    const members: FillItem[] = [];
+    for (const member of pending.members) {
+      const newEntry = member.kind === 'entry' && member.isNew ? this.pendingEntries.get(member.id) : undefined;
+      if (!newEntry) {
+        members.push(member);
+        continue;
+      }
+      const outcome = await this.createPending(newEntry, null);
+      if ('error' in outcome) {
+        this.replaceChosen(item, { ...item, error: `${member.name}: ${outcome.error}` });
+        return;
+      }
+      this.pendingEntries.delete(member.id);
+      this.changed = true;
+      const made: FillItem = { ...member, id: outcome.entry.id, isNew: false, made: true };
+      pending.members = pending.members.map((m) => (m === member ? made : m));
+      members.push(made);
+    }
+    const entryIds = members.filter((m) => m.kind === 'entry').map((m) => m.id);
+    const childIds = members.filter((m) => m.kind === 'collection').map((m) => m.id);
+    const request: CollectionCreateRequest = {
+      ...pending.form.extras,
+      name: pending.form.name,
+      ...(pending.form.description ? { description: pending.form.description } : {}),
+      parentIds: [parent.id],
+      ...(entryIds.length ? { entryIds } : {}),
+      ...(childIds.length ? { childIds } : {}),
+    };
+    try {
+      await firstValueFrom(this.collectionService.create(request));
+      this.changed = true;
+      this.pendingCollections.delete(item.id);
+      this.replaceChosen(item, null);
+    } catch (err: unknown) {
+      const fields = fieldErrorsOf(err);
+      const error = fields
+        ? Object.values(fields).map((m) => `${pending.form.name}: ${m}.`).join(' ')
+        : failureMessage(err, `${pending.form.name} could not be created.`);
+      this.replaceChosen(item, { ...item, error });
+    }
   }
 
   /** Reads the existing collection (its entries and children) and the flat list again (counts for the confirmation). */
@@ -1134,7 +1383,7 @@ export class AddPage implements OnInit {
   /**
    * What the dialog hands its opener, however it is closed (Done, Cancel, ×, Escape, a click beside it): the run's
    * eligible entries for one ranking overlay, the new collection, the new entries of a collection that was not
-   * created, whether anything was saved. Nothing when nothing happened.
+   * created (a partly failed Create collection), whether anything was saved. Nothing when nothing happened.
    */
   outcome(): AddResult | undefined {
     const result: AddResult = {};
@@ -1147,7 +1396,6 @@ export class AddPage implements OnInit {
       result.strayEntries = this.made;
     }
     if (this.changed) result.changed = true;
-    if (this.deletedMessage) result.deleted = this.deletedMessage;
     return Object.keys(result).length > 0 ? result : undefined;
   }
 
@@ -1175,6 +1423,26 @@ export class AddPage implements OnInit {
   protected stepIndex(step: AddStep): number {
     return this.stepLabels.findIndex((s) => s.step === step);
   }
+}
+
+/** "Movie · 2011": a request's type and year. */
+function detailOfRequest(request: EntryRequest): string {
+  return typeYearText(request.type ?? 'MOVIE', request.releaseDate?.slice(0, 4));
+}
+
+/** "Close without creating them?" with Create them (or Create collection), Discard and Keep adding (step 28.16). */
+function pendingAnswers(message: string, items: string[], collection: boolean): ConfirmDialogData {
+  return {
+    title: 'Close without creating them?',
+    message,
+    items,
+    answers: [
+      { value: 'create', label: collection ? 'Create collection' : 'Create them', primary: true },
+      { value: 'discard', label: 'Discard' },
+      { value: 'keep', label: 'Keep adding' },
+    ],
+    safe: 'keep',
+  };
 }
 
 /** "Discard this entry?": Discard closes, Keep editing (also Escape) goes back to the dialog. */

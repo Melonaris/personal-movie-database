@@ -24,6 +24,12 @@ export interface FillItem {
   made?: boolean;
   /** Decision U7: the series was created, but its watchthrough could not be started. */
   note?: string;
+  /** Step 28.16: a new entry or sub-collection, created only by Done / Create collection (`id` is the dialog's key). */
+  isNew?: boolean;
+  /** Done already created it (listed only for its note). */
+  done?: boolean;
+  /** Done / Create collection could not create or add it: why (it stays listed). */
+  error?: string;
 }
 
 /** "Movie · 2001": an entry's type and year. */
@@ -86,6 +92,10 @@ export class CollectionFillComponent {
   readonly created = output<void>();
   /** Existing collection: Done. */
   readonly done = output<void>();
+  /** Offer New sub-collection in the collection part (Add sub-collection, step 28.16). */
+  readonly canCreateCollection = input(false);
+  /** New sub-collection: a new collection inside this one, kept until Done. */
+  readonly newCollection = output<void>();
   /** New collection: Back to its form. */
   readonly back = output<void>();
 
@@ -108,7 +118,7 @@ export class CollectionFillComponent {
     return n > 0 ? `${verb} ${n}` : verb;
   });
   protected readonly canChoose = computed(() => this.ticked().length > 0 && !this.busy());
-  protected readonly listHeading = computed(() => (this.existing() ? 'Added so far' : 'Chosen so far'));
+  protected readonly listHeading = computed(() => (this.existing() ? 'To add' : 'Chosen so far'));
   protected readonly canCreate = computed(() => this.chosen().length > 0 && !this.busy());
 
   constructor() {
@@ -128,7 +138,7 @@ export class CollectionFillComponent {
   }
 
   protected removeLabel(item: FillItem): string {
-    return this.existing() ? `Remove ${item.name} from ${this.name()}` : `Leave out ${item.name}`;
+    return `Leave out ${item.name}`;
   }
 
   protected onSearch(event: Event): void {

@@ -77,6 +77,12 @@
       [(value)]="pickerText"
       (picked)="collectionPicked.emit($event)"
     />
+    @if (canCreateCollection()) {
+      <button mat-stroked-button type="button" class="new-collection" [disabled]="busy()" (click)="newCollection.emit()">
+        <mat-icon fontSet="material-symbols-outlined">create_new_folder</mat-icon>
+        New sub-collection
+      </button>
+    }
   </section>
   }
 
@@ -91,12 +97,16 @@
             <span class="chosen-text">
               <span class="chosen-name">{{ item.name }}</span>
               <span class="chosen-meta"
-                >{{ item.detail }}@if (item.made) {<span class="made"> · new in your library</span>}</span
+                >{{ item.detail }}@if (item.isNew) {<span class="new"> · new</span>}@if (item.made) {<span class="made"> · new in your library</span>}</span
               >
               @if (item.note) {
                 <span class="start-note" role="alert">{{ item.note }}</span>
               }
+              @if (item.error) {
+                <span class="item-error" role="alert">{{ item.error }}</span>
+              }
             </span>
+            @if (!item.done) {
             <button
               mat-icon-button
               type="button"
@@ -107,6 +117,7 @@
             >
               <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
             </button>
+            }
           </li>
         }
       </ul>
@@ -121,7 +132,7 @@
 
   <div class="actions">
     @if (existing()) {
-      <button mat-flat-button type="button" class="done" (click)="done.emit()">Done</button>
+      <button mat-flat-button type="button" class="done" [disabled]="busy()" (click)="done.emit()">Done</button>
     } @else {
       <button mat-button type="button" class="fill-back" [disabled]="busy()" (click)="back.emit()">Back</button>
       <button

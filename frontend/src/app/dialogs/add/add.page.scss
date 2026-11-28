@@ -97,7 +97,6 @@
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  max-width: 720px;
 }
 .type-switch {
   align-self: flex-start;
@@ -136,26 +135,15 @@
   font: var(--mat-sys-body-small);
   font-weight: var(--pmdb-weight-medium);
 }
-.added-status {
-  margin: 0;
-  color: var(--pmdb-text-secondary);
-}
-.added-status:empty {
-  display: none;
-}
 
-// The choice step; its three buttons are `app-add-choice`.
-.choice-step {
-  max-width: 720px;
-}
+// Step 28.16: every step uses the dialog's full width (the content's even 24 px padding); the choice's three cards
+// are `app-add-choice`.
 
-// Several entries' Added so far list under the Title step's form.
+// Several entries' Added so far list under the action row (step 28.16: no divider; the pills name the collections).
 .added {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--pmdb-hairline);
 }
 .added-heading {
   margin: 0;
@@ -166,17 +154,28 @@
   color: var(--pmdb-text-secondary);
   font-weight: normal;
 }
-.added-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.added-list,
+.pills {
   display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.added-list {
   flex-direction: column;
   gap: 6px;
 }
 .added-item {
   display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.added-text {
+  display: flex;
+  flex: 1;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 .added-title {
   color: var(--pmdb-text-title);
@@ -184,6 +183,25 @@
 .added-meta {
   color: var(--pmdb-text-secondary);
   font: var(--mat-sys-body-small);
+}
+.pills {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pill {
+  padding: 0 8px;
+  border: 1px solid var(--pmdb-border);
+  border-radius: var(--pmdb-radius-pill);
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}
+.added-error,
+.pending-duplicates {
+  color: var(--pmdb-note-error-text);
+  font: var(--mat-sys-body-small);
+}
+.pending-duplicates {
+  margin: 0;
 }
 .start-note {
   margin-top: 2px;

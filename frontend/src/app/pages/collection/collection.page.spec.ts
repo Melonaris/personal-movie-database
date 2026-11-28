@@ -467,18 +467,6 @@ describe('CollectionPage', () => {
       await answer('p1', [marvel, phase1], here(), thor);
     });
 
-    it('removing the last member in the wizard deleted the collection: the page leaves with the message', async () => {
-      await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=entries');
-      await fillOpened();
-      pageOf().addDialog!.close({ changed: true, deleted: 'Removed "Thor" from Phase 1. Phase 1 was deleted.' });
-      await closed();
-      await harness.fixture.whenStable();
-      await answer('p1', [marvel], null, null);
-      await harness.fixture.whenStable();
-      expect(url()).toBe('/collections');
-      expect(snack()).toBe('Removed "Thor" from Phase 1. Phase 1 was deleted.');
-    });
-
     it('a run\u2019s new eligible entries get one ranking overlay', async () => {
       const rank = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntries').mockResolvedValue(0);
       await render('p1', [marvel, phase1], here(), thor, '/collections/p1?add=entries');

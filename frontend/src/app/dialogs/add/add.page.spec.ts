@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import type { HttpRequest } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Subject, of } from 'rxjs';
@@ -1246,6 +1247,13 @@ describe('AddPage as a wizard (step 28.10)', () => {
     page().create({ type: 'MOVIE', title, ...extra });
   }
 
+  /** Answers the next request of an async run (Done, Create collection) once it is sent (step 28.16). */
+  async function next(matchUrl: string | ((r: HttpRequest<unknown>) => boolean), body: unknown, opts?: { status: number; statusText: string }) {
+    const req = await vi.waitFor(() => http.expectOne(matchUrl as never));
+    req.flush(body as never, opts);
+    return req;
+  }
+
   describe('the choice', () => {
     it('opens at "What do you want to add?" with three choices, without the step bar or a mode line', async () => {
       await open();
@@ -1283,7 +1291,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
   });
 
   describe('Several entries', () => {
-    it('shows the line; after each create it is back on an emptied Title with "Added Thor." and Added so far', async () => {
+    it('step 28.16: Create only lists the entry (no request); Done creates them oldest first and closes', async () => {
       await open();
       button('.choice-several').click();
       await stable();
@@ -1291,26 +1299,78 @@ describe('AddPage as a wizard (step 28.10)', () => {
       expect(line?.textContent?.trim()).toBe('Adding several entries');
       expect(line?.getAttribute('role')).toBe('note');
       page().setType('SERIES');
-      await createByHand('Thor');
-      http.expectOne('/api/entries').flush(normalEntry('e1', 'Thor'));
+      await createByHand('Thor', { releaseDate: '1995-01-01' });
+      http.expectNone('/api/entries');
       await stable();
       expect(page().step()).toBe('title');
       expect(page().title()).toBe('');
       expect(page().type()).toBe('SERIES');
-      expect(el().querySelector('.added-status[role=status]')?.textContent?.trim()).toBe('Added Thor.');
+      expect(el().querySelector('.added-status')).toBeNull();
       expect(el().querySelector('.back-to-choice')).toBeNull();
-      expect(ref.close).not.toHaveBeenCalled();
       await createByHand('Loki');
-      http.expectOne('/api/entries').flush(normalEntry('e2', 'Loki'));
       await stable();
-      expect([...el().querySelectorAll('.added-item .added-title')].map((t) => t.textContent?.trim())).toEqual([
-        'Loki',
-        'Thor',
-      ]);
-      expect(el().querySelector('.added-item .added-meta')?.textContent).toContain('1995');
+      expect([...el().querySelectorAll('.added-item .added-title')].map((t) => t.textContent?.trim())).toEqual(['Loki', 'Thor']);
+      expect(el().querySelector('.added-item:last-child .added-meta')?.textContent).toContain('1995');
       expect(el().querySelector('.added-count')?.textContent?.trim()).toBe('2');
-      button('.added .done').click();
-      expect(ref.close).toHaveBeenCalledWith({ changed: true });
+      // Done sits in the action row, not under the list
+      expect(el().querySelector('.title-step .actions .done')).not.toBeNull();
+      expect(el().querySelector('.added .done')).toBeNull();
+      button('.title-step .actions .done').click();
+      const first = await next('/api/entries', normalEntry('e1', 'Thor'));
+      expect(first.request.body).toMatchObject({ title: 'Thor' });
+      const second = await next('/api/entries', normalEntry('e2', 'Loki'));
+      expect(second.request.body).toMatchObject({ title: 'Loki' });
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ changed: true }));
+    });
+
+    it('× leaves an entry out; a refused create stays with its error, the rest is created', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      await createByHand('Thor');
+      await createByHand('Loki');
+      await createByHand('Hulk');
+      await stable();
+      button('.added-item[data-key="new-2"] .remove-added').click();
+      await stable();
+      expect([...el().querySelectorAll('.added-title')].map((t) => t.textContent?.trim())).toEqual(['Hulk', 'Thor']);
+      button('.title-step .actions .done').click();
+      await next('/api/entries', { errors: { title: 'is too long' } }, { status: 400, statusText: 'Bad Request' });
+      await next('/api/entries', normalEntry('e3', 'Hulk'));
+      await vi.waitFor(() => expect(el().querySelectorAll('.added-item').length).toBe(1));
+      await stable();
+      expect(el().querySelector('.added-item .added-title')?.textContent?.trim()).toBe('Thor');
+      expect(el().querySelector('.added-item .added-error')?.textContent).toContain('is too long');
+      expect(ref.close).not.toHaveBeenCalled();
+      expect(page().outcome()).toEqual({ changed: true });
+    });
+
+    it('each row shows its collections as pills: two in full, from three the first two and "+n more"', async () => {
+      await open({}, NORMAL_FIELDS, [MARVEL, PHASE, LOKI]);
+      button('.choice-several').click();
+      await stable();
+      await createByHand('Thor', { collectionIds: ['c0'] });
+      await createByHand('Loki', { collectionIds: ['c0', 'c1', 'c2'] });
+      await stable();
+      const pills = (key: string) => [...el().querySelectorAll(`.added-item[data-key="${key}"] .pill`)].map((p) => p.textContent?.trim());
+      expect(pills('new-1')).toEqual(['Marvel']);
+      expect(pills('new-2')).toEqual(['Marvel', 'Phase 1', '+1 more']);
+      expect(page()['pills'](['A', 'B'])).toEqual(['A', 'B']);
+    });
+
+    it('the duplicate check also looks at the pending entries', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      await createByHand('The Lord of the Rings');
+      page().backToTitle();
+      page().setTitle('lord of the rings');
+      page().checkTitle();
+      http.expectOne((r) => r.url === '/api/entries/similar').flush([]);
+      await stable();
+      expect(el().querySelector('.pending-duplicates')?.textContent).toContain('Already in this list: The Lord of the Rings (Movie');
+      expect(button('.next').textContent?.trim()).toBe('This is a new entry');
+      expect(page().step()).toBe('title');
     });
 
     it('Add by hand’s Cancel goes back to Title, not out of the dialog', async () => {
@@ -1325,7 +1385,41 @@ describe('AddPage as a wizard (step 28.10)', () => {
       expect(ref.close).not.toHaveBeenCalled();
     });
 
-    it('a series whose watchthrough could not start shows the U7 note on its row and does not navigate', async () => {
+    it('closing with pending entries asks: Keep adding stays, Create them creates, Discard closes without creating', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      await createByHand('Thor');
+      await stable();
+      const asked = answerConfirmations('keep');
+      button('.add-close').click();
+      expect(asked.mock.calls[0][1]).toMatchObject({
+        data: { title: 'Close without creating them?', items: ['Thor'], safe: 'keep' },
+      });
+      expect((asked.mock.calls[0][1] as { data: { answers: { label: string }[] } }).data.answers.map((a) => a.label)).toEqual([
+        'Create them',
+        'Discard',
+        'Keep adding',
+      ]);
+      expect(ref.close).not.toHaveBeenCalled();
+      asked.mockImplementation((() => ({ afterClosed: () => of('create') })) as never);
+      button('.add-close').click();
+      await next('/api/entries', normalEntry('e1', 'Thor'));
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ changed: true }));
+    });
+
+    it('Discard closes without creating anything', async () => {
+      await open();
+      button('.choice-several').click();
+      await stable();
+      await createByHand('Thor');
+      answerConfirmations('discard');
+      button('.add-close').click();
+      http.expectNone('/api/entries');
+      expect(ref.close).toHaveBeenCalledWith();
+    });
+
+    it('a series whose watchthrough could not start stays listed with the U7 note; the next Done closes', async () => {
       await open();
       button('.choice-several').click();
       await stable();
@@ -1334,19 +1428,22 @@ describe('AddPage as a wizard (step 28.10)', () => {
       page().skipTmdb();
       await stable();
       page().create({ type: 'SERIES', title: 'Dark', status: 'WANT_TO_WATCH' }, { currentSeason: 1, currentEpisode: 1 });
-      http.expectOne('/api/ranking/status').flush(BUILD_UP);
-      http.expectOne('/api/entries').flush({ ...normalEntry('e1', 'Dark'), type: 'SERIES', status: 'WANT_TO_WATCH' });
-      http
-        .expectOne((r) => r.url.endsWith('/watchthroughs'))
-        .flush({ message: 'nope' }, { status: 500, statusText: 'Server Error' });
+      http.expectNone('/api/ranking/status');
+      await stable();
+      button('.title-step .actions .done').click();
+      await next('/api/ranking/status', BUILD_UP);
+      await next('/api/entries', { ...normalEntry('e1', 'Dark'), type: 'SERIES', status: 'WANT_TO_WATCH' });
+      await next((r) => r.url.endsWith('/watchthroughs'), { message: 'nope' }, { status: 500, statusText: 'Server Error' });
+      await vi.waitFor(() => expect(el().querySelector('.added-item .start-note')).not.toBeNull());
       await stable();
       const note = el().querySelector('.added-item .start-note');
       expect(note?.getAttribute('role')).toBe('alert');
       expect(note?.textContent).toContain('Start it on its page.');
+      expect(el().querySelector('.added-item .remove-added')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
       expect(ref.close).not.toHaveBeenCalled();
       // the start failed: the series is not eligible, so no ranking run is handed over
-      page().done();
+      await page().done();
       expect(ref.close).toHaveBeenCalledWith({ changed: true });
     });
 
@@ -1355,22 +1452,19 @@ describe('AddPage as a wizard (step 28.10)', () => {
       button('.choice-several').click();
       await stable();
       await createByHand('Thor', { status: 'WATCHED', lastWatchedOn: '2026-11-01' });
-      http.expectOne('/api/ranking/status').flush(BUILD_UP);
-      http.expectOne('/api/entries').flush({ ...normalEntry('e1', 'Thor'), unranked: true });
-      await stable();
       await createByHand('Loki');
-      http.expectNone('/api/ranking/status');
-      http.expectOne('/api/entries').flush(normalEntry('e2', 'Loki'));
-      await stable();
       await createByHand('Hulk', { status: 'WATCHED', lastWatchedOn: '2026-11-02' });
       http.expectNone('/api/ranking/status');
-      http.expectOne('/api/entries').flush({ ...normalEntry('e3', 'Hulk'), unranked: true });
       await stable();
-      button('.add-close').click();
-      expect(ref.close).toHaveBeenCalledWith({
-        rankingRun: { entryIds: ['e1', 'e3'], before: BUILD_UP },
-        changed: true,
-      });
+      button('.title-step .actions .done').click();
+      await next('/api/ranking/status', BUILD_UP);
+      await next('/api/entries', { ...normalEntry('e1', 'Thor'), unranked: true });
+      await next('/api/entries', normalEntry('e2', 'Loki'));
+      await next('/api/entries', { ...normalEntry('e3', 'Hulk'), unranked: true });
+      http.expectNone('/api/ranking/status');
+      await vi.waitFor(() =>
+        expect(ref.close).toHaveBeenCalledWith({ rankingRun: { entryIds: ['e1', 'e3'], before: BUILD_UP }, changed: true }),
+      );
     });
   });
 
@@ -1532,7 +1626,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
       expect(ref.close).not.toHaveBeenCalled();
     });
 
-    it('Add a new entry runs in collection mode and comes back chosen; closing before Create hands over strayEntries', async () => {
+    it('Add a new entry runs in collection mode and comes back as a pending member; nothing is created before Create collection', async () => {
       await toNewFill();
       button('.new-entry').click();
       await stable();
@@ -1541,17 +1635,56 @@ describe('AddPage as a wizard (step 28.10)', () => {
       expect(button('.back-to-fill').textContent?.trim()).toBe('Back to Phase 1');
       expect(el().querySelector('.back-to-choice')).toBeNull();
       await createByHand('Thor');
-      const created = http.expectOne('/api/entries');
-      expect(created.request.body.collectionIds).toBeUndefined();
-      created.flush(normalEntry('e5', 'Thor'));
+      http.expectNone('/api/entries');
       await stable();
       expect(page().step()).toBe('fill');
       expect(chosenNames()).toEqual(['Thor']);
-      expect(el().querySelector('.chosen-item .made')?.textContent).toContain('new in your library');
-      answerConfirmations('discard');
+      expect(el().querySelector('.chosen-item .new')?.textContent).toContain('new');
+      const asked = answerConfirmations('discard');
       button('.add-close').click();
+      expect(asked.mock.calls[0][1]).toMatchObject({
+        data: { message: 'Closing now does not create the collection "Phase 1" or these new entries:', items: ['Thor'] },
+      });
+      http.expectNone((r) => r.method === 'POST');
+      expect(ref.close).toHaveBeenCalledWith();
+    });
+
+    it('Create collection creates the new entries first, then the collection with every member', async () => {
+      await toNewFill();
+      page().fillPickCollection(LOKI);
+      page().fillNewEntry();
+      await createByHand('Thor');
+      await stable();
+      button('.create-collection').click();
+      const entry = await next('/api/entries', normalEntry('e5', 'Thor'));
+      expect(entry.request.body.collectionIds).toBeUndefined();
+      const post = await next((r) => r.method === 'POST' && r.url === '/api/collections', col('c9', 'Phase 1', 2));
+      expect(post.request.body).toEqual({ name: 'Phase 1', entryIds: ['e5'], childIds: ['c2'] });
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ collection: { id: 'c9', name: 'Phase 1' } }));
+    });
+
+    it('a new entry that fails keeps its error and the collection waits; the next Create collection only makes what is missing', async () => {
+      await toNewFill();
+      page().fillNewEntry();
+      await createByHand('Thor');
+      page().fillNewEntry();
+      await createByHand('Loki');
+      await stable();
+      button('.create-collection').click();
+      await next('/api/entries', normalEntry('e5', 'Thor'));
+      await next('/api/entries', { errors: { title: 'is too long' } }, { status: 400, statusText: 'Bad Request' });
+      await vi.waitFor(() => expect(page().busy()).toBe(false));
+      await stable();
       http.expectNone((r) => r.method === 'POST' && r.url === '/api/collections');
-      expect(ref.close).toHaveBeenCalledWith({ strayEntries: 1 });
+      expect(el().querySelector('.chosen-item[data-id="new-2"] .item-error')?.textContent).toContain('is too long');
+      expect(el().querySelector('.chosen-item[data-id="e5"] .made')).not.toBeNull();
+      expect(el().querySelector('.fill-error')?.textContent).toContain('the collection waits');
+      leaveOut('new-2').click();
+      await stable();
+      button('.create-collection').click();
+      http.expectNone('/api/entries');
+      http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections').flush(col('c9', 'Phase 1', 1));
+      expect(ref.close).toHaveBeenCalledWith({ collection: { id: 'c9', name: 'Phase 1' } });
     });
 
     it('"Back to Phase 1" and Add by hand’s Cancel return to Fill', async () => {
@@ -1610,15 +1743,18 @@ describe('AddPage as a wizard (step 28.10)', () => {
       await toNewFill();
       page().fillNewEntry();
       await createByHand('Thor', { status: 'WATCHED', lastWatchedOn: '2026-11-01' });
-      http.expectOne('/api/ranking/status').flush(BUILD_UP);
-      http.expectOne('/api/entries').flush({ ...normalEntry('e5', 'Thor'), unranked: true });
+      http.expectNone('/api/ranking/status');
       await stable();
       button('.create-collection').click();
-      http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections').flush(col('c9', 'Phase 1', 1));
-      expect(ref.close).toHaveBeenCalledWith({
-        rankingRun: { entryIds: ['e5'], before: BUILD_UP },
-        collection: { id: 'c9', name: 'Phase 1' },
-      });
+      await next('/api/ranking/status', BUILD_UP);
+      await next('/api/entries', { ...normalEntry('e5', 'Thor'), unranked: true });
+      await next((r) => r.method === 'POST' && r.url === '/api/collections', col('c9', 'Phase 1', 1));
+      await vi.waitFor(() =>
+        expect(ref.close).toHaveBeenCalledWith({
+          rankingRun: { entryIds: ['e5'], before: BUILD_UP },
+          collection: { id: 'c9', name: 'Phase 1' },
+        }),
+      );
     });
 
     it.runIf(!FULL_BUILD)('the normal build offers every entry and collection', async () => {
@@ -1637,17 +1773,12 @@ describe('AddPage as a wizard (step 28.10)', () => {
       await stable();
       expect([...el().querySelectorAll('.result')].map((r) => r.getAttribute('data-id'))).toEqual(['e2']);
       page().fillNewEntry();
-      await createByHand('Hidden Thor');
-      http.expectOne('/api/entries').flush(fullEntry('e7', 'Hidden Thor', true));
+      await createByHand('Hidden Thor', { hidden: true });
+      http.expectNone('/api/entries');
       await stable();
       expect(page().step()).toBe('fill');
       expect(chosenNames()).toEqual([]);
-      expect(el().querySelector('.fill-error')?.textContent).toContain(
-        'Hidden Thor is hidden; only a hidden collection can hold it. It is in your library.',
-      );
-      answerConfirmations('discard');
-      page().back();
-      expect(ref.close).toHaveBeenCalledWith({ strayEntries: 1 });
+      expect(el().querySelector('.fill-error')?.textContent).toContain('Hidden Thor is hidden; only a hidden collection can hold it.');
     });
 
     it.runIf(FULL_BUILD)('full build: a hidden collection is offered hidden collections and every entry', async () => {
@@ -1663,7 +1794,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
   });
 
   describe('Fill for an existing collection', () => {
-    it('starts at "Add to Phase 1"; library rows already in show "Already in Phase 1"; Add saves at once', async () => {
+    it('starts at "Add to Phase 1"; rows already in show "Already in Phase 1"; Add only lists them until Done', async () => {
       await toExistingFill();
       expect(page().step()).toBe('fill');
       expect(heading()).toBe('Add to Phase 1');
@@ -1677,100 +1808,112 @@ describe('AddPage as a wizard (step 28.10)', () => {
       await stable();
       expect(button('.choose').textContent?.trim()).toBe('Add 1');
       button('.choose').click();
-      const add = http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections/c1/entries');
-      expect(add.request.body).toEqual({ entryIds: ['e2'] });
-      add.flush(null);
-      flushTarget(PHASE, ['e1', 'e2']);
+      http.expectNone((r) => r.method === 'POST');
       await stable();
+      expect(el().querySelector('.chosen-part .part-heading')?.textContent).toContain('To add');
       expect(chosenNames()).toEqual(['Thor 2']);
-      expect(leaveOut('e2').getAttribute('aria-label')).toBe('Remove Thor 2 from Phase 1');
+      expect(leaveOut('e2').getAttribute('aria-label')).toBe('Leave out Thor 2');
       button('.fill .done').click();
-      expect(ref.close).toHaveBeenCalledWith({ changed: true });
+      const add = await next((r) => r.method === 'POST' && r.url === '/api/collections/c1/entries', null);
+      expect(add.request.body).toEqual({ entryIds: ['e2'] });
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ changed: true }));
     });
 
-    it('a new entry is created into the collection; a refused collectionIds is a line naming it', async () => {
+    it('Done: new entries into the collection, then the bulk add, then the child links; a refused one stays with its error', async () => {
       await toExistingFill();
       page().fillNewEntry();
       await stable();
       expect(el().querySelector('.mode-line')?.textContent?.trim()).toBe('Adding to Phase 1');
       await createByHand('Loki');
-      const refused = http.expectOne('/api/entries');
-      expect(refused.request.body.collectionIds).toEqual(['c1']);
-      refused.flush({ errors: { 'collectionIds[0]': 'is not there' } }, { status: 400, statusText: 'Bad Request' });
+      http.expectNone('/api/entries');
+      page().fillChoose([normalEntry('e2', 'Thor 2')]);
+      page().fillPickCollection(LOKI);
       await stable();
-      expect(page().step()).toBe('manual');
-      expect(el().textContent).toContain('Phase 1 is not there.');
-      page().create({ type: 'MOVIE', title: 'Loki' });
-      http.expectOne('/api/entries').flush(normalEntry('e4', 'Loki'));
-      flushTarget(PHASE, ['e1', 'e4']);
+      expect(chosenNames()).toEqual(['Loki series', 'Thor 2', 'Loki']);
+      button('.fill .done').click();
+      const created = await next('/api/entries', normalEntry('e4', 'Loki'));
+      expect(created.request.body.collectionIds).toEqual(['c1']);
+      await next((r) => r.method === 'POST' && r.url === '/api/collections/c1/entries', null);
+      await next(
+        (r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2',
+        { errors: { child: 'would put the collection inside itself' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      flushTarget(PHASE, ['e1', 'e2', 'e4']);
+      await vi.waitFor(() => expect(page().busy()).toBe(false));
       await stable();
-      expect(page().step()).toBe('fill');
-      expect(chosenNames()).toEqual(['Loki']);
+      expect(chosenNames()).toEqual(['Loki series']);
+      expect(el().querySelector('.chosen-item .item-error')?.textContent).toContain('Loki series would put the collection inside itself.');
+      expect(ref.close).not.toHaveBeenCalled();
+      expect(page().outcome()).toEqual({ changed: true });
     });
 
-    it('a collection is linked at once; the duplicate action adds the match at once; "Already in" for a member', async () => {
+    it('a refused new entry names the collection; the duplicate action only chooses the match', async () => {
       await toExistingFill();
-      page().fillPickCollection(LOKI);
-      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2').flush(null);
-      flushTarget();
-      await stable();
       page().fillNewEntry();
       page().setTitle('Thor');
       page().checkTitle();
       http.expectOne((r) => r.url === '/api/entries/similar').flush([match('e1', 'Thor'), match('e3', 'Thor 3')]);
       await stable();
-      expect(el().querySelector('.duplicates .match[data-id="e1"] .already-in')?.textContent?.trim()).toBe(
-        'Already in Phase 1',
-      );
+      expect(el().querySelector('.duplicates .match[data-id="e1"] .already-in')?.textContent?.trim()).toBe('Already in Phase 1');
       button('.duplicates .match[data-id="e3"] .add-to-collection').click();
-      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/entries/e3').flush(null);
-      flushTarget(PHASE, ['e1', 'e3']);
+      http.expectNone((r) => r.method === 'PUT');
       await stable();
       expect(page().step()).toBe('fill');
-      expect(chosenNames()).toEqual(['Thor 3', 'Loki series']);
-    });
-
-    it('a refused add stays on Fill as a line', async () => {
-      await toExistingFill();
-      page().fillPickCollection(LOKI);
-      http
-        .expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2')
-        .flush({ errors: { childId: 'would make a loop' } }, { status: 400, statusText: 'Bad Request' });
+      page().fillNewEntry();
+      await createByHand('Loki');
       await stable();
-      expect(el().querySelector('.fill-error')?.textContent?.trim()).toBe('Loki series would make a loop.');
-      expect(chosenNames()).toEqual([]);
+      button('.fill .done').click();
+      await next('/api/entries', { errors: { 'collectionIds[0]': 'is not a collection' } }, { status: 400, statusText: 'Bad Request' });
+      await next((r) => r.method === 'POST' && r.url === '/api/collections/c1/entries', null);
+      flushTarget(PHASE, ['e1', 'e3']);
+      await vi.waitFor(() => expect(page().busy()).toBe(false));
+      await stable();
+      expect(el().querySelector('.chosen-item .item-error')?.textContent).toContain('Phase 1 is not a collection');
     });
 
-    it('× removes at once; removing the last member asks first and closes with deleted', async () => {
-      const single = col('c1', 'Phase 1', 1, ['c0']);
-      await toExistingFill();
-      page().fillPickCollection(LOKI);
-      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2').flush(null);
+    it('Add sub-collection: New sub-collection makes one inside this collection, pending until Done', async () => {
+      await open({ start: 'fill', collection: PHASE, part: 'collections' });
       flushTarget();
       await stable();
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-      leaveOut('c2').click();
-      expect(confirm).not.toHaveBeenCalled();
-      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/collections/c1/children/c2').flush(null);
-      flushTarget(single, ['e1'], [MARVEL, single, LOKI]);
+      expect(el().querySelector('.new-part')).toBeNull();
+      button('.collections-part .new-collection').click();
       await stable();
-      expect(chosenNames()).toEqual([]);
-      // the list now says Phase 1 holds one member: removing it empties Phase 1
+      expect(page().step()).toBe('collection');
+      expect(el().querySelector('.collection-step .in-parent')?.textContent?.trim()).toBe('Phase 1');
+      await nameAndNext('Phase 1b');
+      expect(page().step()).toBe('fill');
+      expect(el().querySelector('.new-part')).not.toBeNull();
       page().fillPickCollection(LOKI);
-      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/collections/c1/children/c2').flush(null);
-      flushTarget(single, ['e1'], [MARVEL, single, LOKI]);
+      page().fillNewEntry();
+      await createByHand('Loki');
       await stable();
-      confirm.mockReturnValueOnce(false);
+      button('.create-collection').click();
+      http.expectNone((r) => r.method === 'POST');
+      await stable();
+      expect(heading()).toBe('Add to Phase 1');
+      expect(chosenNames()).toEqual(['Phase 1b']);
+      button('.fill .done').click();
+      const entry = await next('/api/entries', normalEntry('e7', 'Loki'));
+      expect(entry.request.body.collectionIds).toBeUndefined();
+      const post = await next((r) => r.method === 'POST' && r.url === '/api/collections', col('c8', 'Phase 1b', 2, ['c1']));
+      expect(post.request.body).toEqual({ name: 'Phase 1b', parentIds: ['c1'], entryIds: ['e7'], childIds: ['c2'] });
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ changed: true }));
+    });
+
+    it('× leaves a pending one out; closing with pending ones asks first', async () => {
+      await toExistingFill();
+      page().fillPickCollection(LOKI);
+      page().fillChoose([normalEntry('e2', 'Thor 2')]);
+      await stable();
       leaveOut('c2').click();
-      expect(confirm).toHaveBeenCalledTimes(1);
-      http.expectNone((r) => r.method === 'DELETE');
-      leaveOut('c2').click();
-      expect(confirm).toHaveBeenCalledTimes(2);
-      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/collections/c1/children/c2').flush(null);
-      expect(ref.close).toHaveBeenCalledWith({
-        changed: true,
-        deleted: 'Removed "Loki series" from Phase 1. Phase 1 was deleted.',
-      });
+      await stable();
+      expect(chosenNames()).toEqual(['Thor 2']);
+      const asked = answerConfirmations('keep');
+      button('.add-close').click();
+      expect(asked.mock.calls[0][1]).toMatchObject({ data: { message: 'Closing now adds nothing of this to Phase 1:', items: ['Thor 2'] } });
+      expect(ref.close).not.toHaveBeenCalled();
+      http.expectNone((r) => r.method !== 'GET');
     });
 
     it('closing without adding anything closes without a result', async () => {
@@ -2084,19 +2227,23 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
       await byHand('Thor');
       await choose('Phase 1');
       await createByHand();
-      const first = createRequest();
-      expect(first.request.body).toMatchObject({ title: 'Thor', collectionIds: ['c1'] });
-      first.flush(normalEntry('e1', 'Thor'));
+      http.expectNone('/api/entries');
       await stable();
       expect(page().step()).toBe('title');
       await byHand('Loki');
       expect(chips()).toEqual([]);
       await createByHand();
-      const second = createRequest();
-      expect(second.request.body).not.toHaveProperty('collectionIds');
-      second.flush(normalEntry('e2', 'Loki'));
       await stable();
       expect(ref.close).not.toHaveBeenCalled();
+      // step 28.16: Done creates them, each with its own collections
+      void page().done();
+      const first = await vi.waitFor(() => createRequest());
+      expect(first.request.body).toMatchObject({ title: 'Thor', collectionIds: ['c1'] });
+      first.flush(normalEntry('e1', 'Thor'));
+      const second = await vi.waitFor(() => createRequest());
+      expect(second.request.body).not.toHaveProperty('collectionIds');
+      second.flush(normalEntry('e2', 'Loki'));
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ changed: true }));
     });
 
     it('the Check step has the row too, and the Preview its summary', async () => {
@@ -2106,9 +2253,12 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
       await toPreview();
       expect(summary()).toBe('Marvel');
       page().createChecked();
-      const create = createRequest();
+      http.expectNone('/api/entries');
+      void page().done();
+      const create = await vi.waitFor(() => createRequest());
       expect(create.request.body).toMatchObject({ collectionIds: ['c0'] });
       create.flush(normalEntry('e1', 'Heat'));
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalled());
     });
   });
 
@@ -2132,11 +2282,18 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
       expect(el().querySelector('app-entry-form')).not.toBeNull();
       expect(row()).toBeNull();
       await createByHand();
-      const create = createRequest();
-      expect(create.request.body).not.toHaveProperty('collectionIds');
-      create.flush(normalEntry('e1', 'Thor'));
+      http.expectNone('/api/entries');
       await stable();
       expect(page().step()).toBe('fill');
+      void page().fillCreate();
+      const create = await vi.waitFor(() => createRequest());
+      expect(create.request.body).not.toHaveProperty('collectionIds');
+      create.flush(normalEntry('e1', 'Thor'));
+      (await vi.waitFor(() => http.expectOne((r) => r.method === 'POST' && r.url === '/api/collections'))).flush({
+        ...PHASE,
+        id: 'c9',
+        name: 'Phase 2',
+      });
     });
 
     it('an existing collection’s Add a new entry: no row in Check, no summary line; the create goes into it', async () => {
@@ -2155,11 +2312,12 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
       await toPreview();
       expect(el().querySelector('[data-summary=collections]')).toBeNull();
       page().createChecked();
-      const create = createRequest();
+      http.expectNone('/api/entries');
+      void page().done();
+      const create = await vi.waitFor(() => createRequest());
       expect(create.request.body.collectionIds).toEqual(['c1']);
       create.flush(normalEntry('e1', 'Heat'));
-      http.expectOne('/api/collections').flush(LIST);
-      http.expectOne('/api/collections/c1').flush({ collection: PHASE, parents: [], children: [], entryIds: ['e1'] });
+      await vi.waitFor(() => expect(ref.close).toHaveBeenCalledWith({ changed: true }));
     });
   });
 });

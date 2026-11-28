@@ -2,36 +2,44 @@
   display: block;
 }
 .choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  // step 28.16: three cards side by side to pick from; stacked (icon beside the text) on a phone
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 .choice {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 16px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 150px;
+  padding: 20px;
   border: 1px solid var(--pmdb-hairline);
-  border-radius: var(--pmdb-radius-control);
-  background: transparent;
+  border-radius: var(--pmdb-radius-card);
+  background: var(--pmdb-control);
   color: var(--pmdb-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--pmdb-motion-base) var(--pmdb-ease-out);
+  transition:
+    border-color var(--pmdb-motion-base) var(--pmdb-ease-out),
+    transform var(--pmdb-motion-fast) ease;
 }
 .choice:hover {
   border-color: var(--pmdb-amber);
+  transform: var(--pmdb-move-button-hover);
 }
 .choice mat-icon {
   flex: none;
+  width: 32px;
+  height: 32px;
   color: var(--pmdb-amber);
+  font-size: 32px;
 }
 .choice-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 .choice-name {
   color: var(--pmdb-text-title);
@@ -40,6 +48,19 @@
 .choice-hint {
   color: var(--pmdb-text-secondary);
   font: var(--mat-sys-body-small);
+}
+@media (max-width: 599px) {
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .choice {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    min-height: 0;
+    padding: 14px 16px;
+  }
 }
 @media (forced-colors: active) {
   .choice {
