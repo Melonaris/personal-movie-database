@@ -2,7 +2,8 @@
 <div class="side">
   <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
   @if (e.trailer) {
-    <!-- a Dailymotion trailer opens Dailymotion's page in a new tab (step 29.7): the icon and hint say so -->
+    <!-- play icon first for the overlay (YouTube); a Dailymotion trailer opens Dailymotion's page in a new tab
+         (step 29.7): a link icon after the text instead, and a hint -->
     <button
       mat-stroked-button
       type="button"
@@ -11,10 +12,12 @@
       [attr.aria-description]="externalTrailer() ? externalHint : null"
       (click)="trailer.emit(e.trailer)"
     >
-      <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
+      @if (!externalTrailer()) {
+        <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
+      }
       Trailer
       @if (externalTrailer()) {
-        <mat-icon class="external" fontSet="material-symbols-outlined">open_in_new</mat-icon>
+        <mat-icon iconPositionEnd fontSet="material-symbols-outlined">open_in_new</mat-icon>
       }
     </button>
   }

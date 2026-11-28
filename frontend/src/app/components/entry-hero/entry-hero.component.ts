@@ -23,7 +23,8 @@ import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.comp
  * The head of the entry page (step 26, plan.md → Feature 18 "Hero"): the poster, the title with its badge and the
  * ranking score, a meta line (year, runtime or seasons, the status pill), the genre chips (each opens the library
  * filtered by it), the overview cut after 3 lines (with More / Less when it is longer), and the action bar: Trailer
- * (only with one; a Dailymotion one carries an open-in-new icon and a hint), Edit, and the more menu (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of
+ * (only with one; a play icon before the text, for a Dailymotion one instead an open-in-new icon after it and a hint),
+ * Edit, and the more menu (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of
  * `entryMenuOptions`, Move to trash last). Watching is not here: a series' progress is updated on the Watch log tab only.
  * No backdrop. Inputs and outputs only: the page plays the trailer, opens the forms and saves.
  */
