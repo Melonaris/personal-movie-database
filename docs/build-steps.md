@@ -37,6 +37,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 27 | Actor picture tasks (Tasks page section, "Assign a picture" / "Leave empty") | opus | high |
 | 28 | Collections (built and self-reviewed; branch not merged) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
 | 29 | Trailers from Dailymotion (done) | sonnet | high |
+| 30 | Shorts on an entry (planned) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -78,3 +79,26 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 29: Trailers from Dailymotion (done: 29.1 to 29.6)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 29: Trailers from Dailymotion"; the source is [plan.md](plan.md) → Feature 7 and Feature 21 (as built). Open: two real Dailymotion trailer ids for the demo seed (the two in `seed.json` are placeholders) and the merge.
+
+## Step 30: Shorts on an entry
+**Model:** opus, high (one subagent for the whole step) · **Design:** [plan.md](plan.md) → Feature 22 · **Runs after:** step 29
+
+**Before the subagent starts (coordinator):** (1) D1 to D8 of Feature 22 are answered (2026-11-29), nothing to ask; (2) ask the user for two real YouTube Shorts links and two public Instagram Reel links, for 30.1, the demo seed and the manual check. Put both answers in the brief. Branch `feature/shorts` from main.
+
+Test videos from the user (2026-11-29): `https://www.youtube.com/shorts/xizCjjwdhIw`, `https://www.youtube.com/shorts/auQMz7wBCM0`, `https://www.instagram.com/reel/DHYnmSYppVC`, `https://www.instagram.com/reel/DAZrdwpMEiv`. The user then asked (same day) to implement, test and commit on main: the coordinator merges `feature/shorts` into main after verifying it.
+
+**Read first (subagent):** plan.md Feature 22, Feature 7 (links, overlay, security headers) and Feature 3's leak checklist; architecture.md "Hidden filtering", "Export and import", "Trailer (step 16)", "Closing dialogs", "Normal and full build", "Demo build"; this step.
+
+**Rules for this step:** no third-party script is loaded; no new frame origin beyond `www.instagram.com`; no full-mode or demo-only UI; no new property on entry responses; Dailymotion is no short. Run only the affected tests per sub-task; the full suites in 30.9.
+
+- **30.1 Prove the embeds** (throwaway page in the scratchpad, served from localhost, not committed). YouTube nocookie frame with `enablejsapi=1`: play, pause, mute, ended and progress through `postMessage` without YouTube's script. Instagram `/p/<code>/embed/`: loads in a sandboxed frame, plays on click, which origins it navigates to, whether it fits 253 px or needs scaling. Cookies (D7): which of `credentialless` and, for Instagram, no `allow-same-origin` each player still plays with. Where the source button would cover a player's own buttons. Record the message format and findings in progress.md; commit `step 30.1: embed findings`. **If either fails, or cannot be checked in the browser available, stop and ask the user** before building on it.
+- **30.2 Rule and database:** `service/ShortLinks` with `ShortLinksTest` (`SHARED_CASES`), `V16__entry_short.sql`, `model/entity/EntryShort`, `repository/EntryShortRepository` (every read and delete takes `SessionContext`). Commit `step 30.2: short links and table`.
+- **30.3 Service and endpoints:** `ShortService`, `ShortController`, `controller/dto/shorts/`, the mapper; the oEmbed title client with its properties record and WireMock tests (failure, timeout, budget); add, order and remove; validation (20 at most) and ordering tests; normal-mode tests with a hidden entry, `WRITE_ENDPOINT_TESTS`; trash restore and permanent delete. Commit `step 30.3: shorts endpoints`.
+- **30.4 Security headers and export / import:** the frame origins (neutral name, `SecurityHeadersTest`); file version 10, import checks, round trip, normal-mode export test. Commit `step 30.4: shorts in headers and export`.
+- **30.5 Frontend base and button:** `models/short.model.ts`, `services/short.service.ts`, `utils/short-link.ts` (mirrors 30.2, same shared cases), embed URLs and origins (a spec checks them against the CSP list), the button in `entry-hero` (output only; `DetailPage` loads the list and opens the dialog). Commit `step 30.5: shorts button`.
+- **30.6 Dialog and player:** `dialogs/shorts/`, `components/shorts-player/`, pure utils for the player messages and for what plays next; side buttons, the source button, the cookie settings from 30.1, keys, progress, Instagram's disabled buttons, closing, small screens. Specs include messages from a wrong origin or frame being ignored. Commit `step 30.6: shorts player`.
+- **30.7 The list:** `components/shorts-list/` (inputs and outputs only): bar, handle, drag and keys, remembered height (a util like `view-storage`), rows, moves, remove with its confirmation, add, the limit of 20, empty state. Commit `step 30.7: shorts list`.
+- **30.8 Demo seed:** version 10; a visible entry with several shorts of both sites, a hidden and a trashed entry with some; `DemoSeedCoverageTest`; the brief's links (else well-formed placeholders, noted). `./mvnw -q test -Pdemo -Dtest='Demo*Test'`. Commit `step 30.8: shorts in the demo`.
+- **30.9 Docs, full suites, manual check, archive:** plan.md (Feature 22 "As built"; Feature 7 security headers, data model, Backup & export, Trash), architecture.md (a "Shorts (step 30)" section, "the only component that embeds"); full suites and all builds; the demo at desktop width and 375 px with the real links in both modes; move this step to the archive. Commit `step 30.9: docs, checks, archive`.
+
+**Done when:** links of both sites can be added (one or several at once, 20 per entry at most), reordered and removed (after a confirmation) in both modes, and the order survives a reload; the source button opens the video at its source; cookies are allowed only for a player that needs them; the dialog behaves as Feature 22 says, YouTube videos advance by themselves and Instagram's are paged by hand; the list opens at half height the first time and at the last height afterwards; normal mode gets only 404 for a hidden entry's shorts; export and import round-trip them as version 10; the CSP frames exactly two origins (YouTube no-cookie and Instagram; since step 29.7 there is no Dailymotion frame); all suites and the build check are green.

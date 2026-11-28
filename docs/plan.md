@@ -1292,6 +1292,85 @@ The user's request (2026-11-28): a trailer can also be a **Dailymotion** video, 
 - **29.7 (2026-11-29), as built:** `TrailerService.open` opens the Dailymotion watch page in a new tab (`inject(DOCUMENT).defaultView?.open(watchUrl(key), '_blank', 'noopener,noreferrer')`, returns null) and the overlay for a YouTube key only; `embedUrl` and `TRAILER_EMBED_ORIGINS` are YouTube-only again; `SecurityConfig.TRAILER_FRAME_ORIGINS` and `SecurityHeadersTest` are back to the one YouTube origin; `entry-hero` shows the `open_in_new` icon and hint for a Dailymotion trailer. V15, `TrailerLinks`, storage, import / export, TMDB and the demo seed are unchanged.
 - Demo seed: e003 "Paper Moon: Extended Cut" (visible) and e014 "The Crimson Station" (hidden) have a Dailymotion trailer (`dailymotion:x8abc12`, `dailymotion:x9def34`); `DemoSeedCoverageTest.dailymotionTrailersInTheDemo` checks a visible and a hidden one and that visible YouTube trailers remain. **These two ids are placeholders** (the user gave no Dailymotion links): the demo's Dailymotion player may show Dailymotion's "video not found" until two real trailer ids replace them in `backend/src/demo/resources/demo/seed.json`.
 
+## Feature 22: Shorts on an entry (step 30)
+The user's request (2026-11-29), designed with them on an interactive mockup: an entry (movie or series) can have **several short videos**, YouTube Shorts and Instagram Reels, added by link and watched one after another in a dialog. **Status: planned, not built. The user answered D1 to D8 on 2026-11-29.** The sizes below are the approved mockup's.
+
+### Data
+- Table `entry_short` (`V16__entry_short.sql`): `id`, `entry_id` (FK, `ON DELETE CASCADE`), `video_key TEXT NOT NULL`, `title TEXT` (nullable), `position INT NOT NULL`; `UNIQUE (entry_id, video_key)`; `CHECK (video_key ~ '^([A-Za-z0-9_-]{11}|instagram:[A-Za-z0-9_-]{5,64})$')`. No unique constraint on `position`; the order is `position, id`.
+- Not a field of the field system: no unknown marker, no task, not searchable, not in the entry responses. The same short may be on several entries (a uniqueness across entries would let normal mode learn of a hidden one).
+- At most **20** shorts per entry.
+
+### Links
+Stored as a site-tagged key like the trailer (Feature 7), never a URL: the bare 11-character key for YouTube, `instagram:<code>` for Instagram. Rule in `service/ShortLinks` and `utils/short-link.ts`, with a shared case list in both tests (change both together); trimming, length cap and scheme rules as in Feature 7.
+- **YouTube:** every YouTube form Feature 7 accepts (`/shorts/<key>`, `youtu.be`, `watch?v=`, `embed`, `live`, nocookie, bare key). Whether a video is a Short can't be told from its link (D6). Dailymotion is rejected.
+- **Instagram:** host `instagram.com` or `www.instagram.com`; path `/reel/<code>`, `/reels/<code>`, `/p/<code>` or `/tv/<code>`, optionally after one `/<user name>` segment, trailing `/` allowed, query and fragment ignored; also the stored form. Rejected: `/share/...` links (they only resolve through Instagram), profiles, stories, `/reels/audio/...`, other hosts.
+
+### API
+All under the entry, all returning only what the session may see (`SessionContext`, `VisibilitySpecs.entryVisibleTo`); an entry that is hidden from the session, trashed or missing is the same 404, and so is a short id that is not this entry's.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/entries/{id}/shorts` | the ordered list, `[{id, video, title?}]` |
+| `POST /api/entries/{id}/shorts` `{links}` | 1 to 20 links, appended in order, **all or none**; answers the list. 400 keyed `links[n]`: not an accepted link, already on this entry or twice in the request, over 20 on the entry |
+| `PUT /api/entries/{id}/shorts/order` `{ids}` | saves the order; `ids` must be exactly the entry's shorts, else 400 "The list has changed. Reload it."; answers the list || `DELETE /api/entries/{id}/shorts/{shortId}` | removes it (204) |
+
+- **Order is saved** with every move, so it is the same on every open and in every browser.
+- Shorts changes treat `entry.updatedAt` as cast role changes do.
+- **Titles (D4):** for a YouTube link the backend reads the title once, while adding, from YouTube's oEmbed address (`https://www.youtube.com/oembed?format=json&url=...`, no key; the URL built from the checked key only; short timeout, one time budget for the whole request). Any failure leaves the title empty and never blocks the add. Base URL in a `@ConfigurationProperties` record so tests use WireMock. Without a title a row reads "YouTube short" / "Instagram reel". Titles can't be edited.
+- **No Reel names:** Meta's [oEmbed](https://developers.facebook.com/docs/instagram-platform/oembed) returns no title field, and its terms allow the response only for showing the embed (no extracting or storing the caption from its HTML; checked 2026-11-29). Reading Instagram's pages from the server would be scraping, so the app doesn't do that either.
+- **Trash:** a trashed entry keeps its shorts; restore brings them back; permanent deletion removes them (cascade).
+- **Export and import:** file **version 10**; an entry with shorts has `shorts: [{video, title?}]` in order. The import reads 1 to 10, checks each `video` with the same rule (400 `entries[n].shorts[k]`), refuses a repeat within an entry and more than 20, and never asks YouTube for titles. Normal mode exports only visible entries' shorts.
+
+### Entry page button
+Beside **Trailer** under the hero's poster: **Add short** (plus icon) when there are none, **Shorts N** (phone icon, accessible name "Open shorts (N)") otherwise; alone when there is no trailer; nothing until the list has loaded. Side by side (the column may be a little wider than the poster, about 180 px), stacked when they don't fit (a phone). Both modes.
+
+### The dialog
+`dialogs/shorts/` (it calls services), about 390 × 574 px.
+- **Head:** "Shorts", "N of M", the close button.
+- **Player:** 9:16, 253 × 450 px, centered (equal space to the left and right border), a thin progress bar below it. The app draws only the source button and the list **on top of the player** (D3); title, play button and errors are the player's own.
+- **Source button:** the site's mark (YouTube or Instagram, small inline SVG, no icon library) in the player's **bottom right corner**, about 32 px, slightly transparent (about 60 %, solid on hover and focus). A click opens the video at its source in a new tab (`https://www.youtube.com/shorts/<key>`, `https://www.instagram.com/p/<code>/`; `rel="noopener noreferrer"`) and pauses a YouTube video. Accessible name "Open on YouTube" / "Open on Instagram". If it would cover a button of the player's own, it sits just above that button (30.1 checks).
+- **Side buttons** in the right margin, centered under the close button, round, 40 px, 10 px apart, starting 128 px from the dialog's top: **play / pause, mute, repeat**; 32 px below: **up, down**. Hidden while there are no shorts.
+- **Playing:** opens on the first short and plays it. When a YouTube video ends: repeat on plays it again; repeat off plays the next and stops after the last. Up and down wrap around. Mute and repeat hold while the dialog is open (not remembered). An unavailable video stays on the player's own message; no skipping.
+- **Instagram:** its own embed card. Play / pause, mute and repeat are disabled (with a tooltip saying why), the progress bar is hidden, nothing advances by itself; up and down work.
+- **Keys:** up / down page, Space play / pause, M mute; not while typing or with the focus in the list. Keys pressed while the focus is inside a player don't reach the app.
+- **Closing:** Escape closes an open list first, then the dialog (with no shorts it closes the dialog at once); a backdrop click and the close button close the dialog. Closing destroys the frame, which stops playback. Through `utils/dialog-close`.
+- **Small screens:** full screen on a phone; the player shrinks with the height, keeps 9:16 and never goes under 200 × 200 px (black bars if needed); the side buttons move up as far as needed to fit.
+
+### The list
+A panel at the bottom of the dialog, over the player.
+- **Closed:** one bar, "All shorts · N" ("Add a short" without any) with a chevron; a click opens it. **No drag handle while closed.**
+- **Open:** a drag handle above the title bar. **First open: covers half the player** (about 300 px). Dragging the handle or title bar resizes it, from 240 px up to just below the dialog's head; dragged under 190 px it closes and keeps the height it had. **Later opens use the last height**, remembered in the browser (`localStorage`, one value for all entries, unreadable or unwritable storage ignored, clamped to the current dialog). With the focus on the handle, up / down keys change it by 40 px (below 240 closes).
+- **Rows** (the list scrolls by itself, opening at the current one): a box with the site's icon, the title, the site and "now showing" on the current one (marked amber); move up, move down, remove. A click or Enter on a row plays it and closes the list.
+- **Moves** show at once and are saved; a failed save loads the list again with a message.
+- **Remove asks first** (D5): `askConfirm`, "Remove this short?" naming it, Cancel / Remove. Removing the current short plays the one that takes its place.
+- **Add** (fixed under the rows): a field "Paste a Shorts or Reel link" and **Add**; several links separated by spaces or line breaks add at once. Errors under the field: "Paste a link first", "Not a YouTube Short or Instagram Reel link", "That short is already added", "20 shorts at most. Remove one to add another.", or the server's. After adding, the field clears and the list scrolls to the end; the first short ever added starts playing.
+- **No shorts yet:** the dialog opens with the list open and the field focused; the player's place reads "Add your first short".
+
+### Embeds and security
+- **YouTube:** `https://www.youtube-nocookie.com/embed/<key>?autoplay=1&enablejsapi=1&playsinline=1&rel=0&origin=<the app's origin>`, controlled by `postMessage` without YouTube's script (D1): messages are sent to that origin only, and accepted only from that origin **and** the current frame. The play and mute buttons show the player's reported state (a browser may refuse autoplay with sound).
+- **Instagram:** `https://www.instagram.com/p/<code>/embed/` in a plain frame, without Meta's script (D2), sandboxed (`allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation`: it can't navigate the app away). Meta's smallest embed width is about 320 px: if the card doesn't fit 253 px, the frame is drawn at that width and scaled down.
+- **Cookies only if a player needs them (D7):** both frames get the `credentialless` attribute (an empty, throwaway cookie store; Chrome and Edge only, other browsers ignore it). 30.1 also tries Instagram without `allow-same-origin` (no cookie or storage access in any browser). Each player gets the strictest setting it still plays with; if one needs normal cookies, only that one loses the restriction, and the user is told.
+- Resource URLs are built only from a key the util accepted. The trailer overlay and the shorts player are then the only components that embed anything.
+- CSP `frame-src` gains `https://www.instagram.com` (backend list and frontend copy renamed from "trailer" to neutral names, same order on both sides). **If a CSP violation shows a frame being sent to another origin, stop and ask the user before adding it.**
+- Nothing loads from YouTube or Instagram until the dialog is opened.
+
+### Hidden mode
+Shorts are rows reached through their entry: no list or count across entries, no full-mode UI, nothing new in the entry responses. Normal mode on a hidden entry gets the plain 404 on all four endpoints. Leak tests: the GET in `HiddenModeLeakTest` (automatic), the three writes in `WRITE_ENDPOINT_TESTS`, the export.
+
+### Decisions (2026-11-29)
+D1, D2, D3 and D6 stand as proposed (the user changed others and objected to none of these).
+- **D1 YouTube is controlled without its script.** Loading `youtube.com/iframe_api` would run third-party code with the app's session. Cost: the message format is not officially documented, so it can break; sub-task 30.1 proves it first.
+- **D2 Instagram is framed directly.** Meta's documented way is its `embed.js` script (same objection). The direct `/embed/` frame is undocumented; 30.1 proves it. No known way to start, mute or detect the end of an Instagram video.
+- **D3 The list covers the player**, as in the mockup. [YouTube's Required Minimum Functionality](https://developers.google.com/youtube/terms/required-minimum-functionality) forbids anything in front of its player and autoplay while less than half of it is visible. The user was told (2026-11-29) and kept the design. A milder variant if wanted: pause while the list is open.
+- **D3 also covers the source button** (the user's request): it lies on the player too.
+- **D4 Titles** (the user's decision, after asking for Reel names): YouTube titles are fetched; a Reel is taken as it comes, shown as "Instagram reel" in the list (no names, no renaming). The source button leads to the Reel on Instagram. No thumbnails.
+- **D5 Remove asks for confirmation** (the user's decision).
+- **D6 Any YouTube video link is accepted**; a landscape video shows with black bars.
+- **D7 Cookies only if needed** (the user's decision), as in "Embeds and security". The server still sends a YouTube key to YouTube for the title when adding (also for a hidden entry; no cookies involved).
+- **D8 At most 20 shorts per entry** (the user's decision), so also at most 20 per add.
+
+Differences from the mockup: a click on the video can't close the list (the frame takes the click) and the video's title is not drawn over the player; Reel rows have no names of their own; new are the source button and the Remove confirmation.
+
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
 
@@ -1323,6 +1402,7 @@ The user's request (2026-11-28): a trailer can also be a **Dailymotion** video, 
 27. **Actor picture tasks:** Feature 19 (migration V13 with `person.picture_unknown`; the actors without a picture as their own section on the Tasks page, "Assign a picture" or "Leave empty"; export file version 8; `GET /api/people/picture-tasks`, `PUT` / `DELETE /api/people/{id}/picture-unknown`). Design awaiting approval.
 28. **Collections:** Feature 20 (migration V14 with `collection`, `collection_child`, `collection_entry` and the derived `collection_reach`; several parents, loops refused, top level = no parent, own hidden flag fixed at creation with hidden and normal collections kept apart (the entry hide's 409 and `forceHidden`); `/api/collections` with links and members, `collectionIds` on the entry create; no empty collections (the labels' rule) and the first members on create; export file version 9; the Collections page (in More), the collection page with its own entry list, the entry page's Collections tab, the add dialog as a wizard with New collection, Fill and Several entries, moved to `dialogs/add/`; the demo seed). Design approved (2026-11-27), built on branch `feature/collections` (sub-tasks 28.1 to 28.12, 28.3a reworked the hidden rules), not merged.
 29. **Trailers from Dailymotion:** Feature 21 (migration V15 widens the trailer `CHECK` to the stored form `dailymotion:<id>`; `TrailerLinks` and `utils/trailer-link.ts` accept Dailymotion links; a Dailymotion trailer opens Dailymotion's page in a new tab since 29.7 (no in-app player: the embed answers 403, Player IDs are Edge-only); CSP `frame-src` stays YouTube-only; TMDB stays YouTube-only; export version unchanged; two demo entries with a Dailymotion trailer). Built (2026-11-28; 29.7 2026-11-29).
+30. **Shorts on an entry:** Feature 22 (migration V16 with `entry_short`; `/api/entries/{id}/shorts` with add, order and remove, at most 20; export file version 10; CSP `frame-src` gets `www.instagram.com`; the Add short / Shorts N button, the shorts dialog with its player, side buttons and resizable bottom list; demo seed). Planned (2026-11-29).
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.
