@@ -12,6 +12,7 @@ import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.RoundEntry;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.RankingMaintenanceRepository;
 import com.pmdb.repository.RoundEntryRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -45,6 +47,12 @@ import org.springframework.transaction.annotation.Transactional;
  * Rounds over the API (step 23.4): {@link #pick} returns a round with its token ({@link RoundTokens}), and
  * {@link #submit} stores a round the session was given. Ranking is not an edit: it never moves an entry's
  * {@code updatedAt}.
+ * <p>
+ * <b>Permanent delete</b> (step 30, plan.md → Feature 14 "Permanent delete and the rounds"): {@link #permanentDelete}
+ * runs the trash's delete under the ranking's lock and then rebuilds the whole ranking from the rounds left, through
+ * {@link RankingMaintenanceRepository}, the documented unfiltered exception only this service calls. The same lock is
+ * taken by {@link #submit} before it reads the pool and by {@link #storeAndReplay} before it stores, so none of the
+ * three overwrites another's ratings.
  */
 @Service
 @Transactional(readOnly = true)
@@ -71,15 +79,19 @@ public class RankingService {
 
 	private final RoundEntryRepository roundEntries;
 
+	private final RankingMaintenanceRepository maintenance;
+
 	private final RoundTokens tokens;
 
 	private final Clock clock;
 
 	private final Random random = new Random();
 
-	public RankingService(EntryRepository entries, RoundEntryRepository roundEntries, RoundTokens tokens, Clock clock) {
+	public RankingService(EntryRepository entries, RoundEntryRepository roundEntries,
+			RankingMaintenanceRepository maintenance, RoundTokens tokens, Clock clock) {
 		this.entries = entries;
 		this.roundEntries = roundEntries;
+		this.maintenance = maintenance;
 		this.tokens = tokens;
 		this.clock = clock;
 	}
@@ -104,7 +116,8 @@ public class RankingService {
 	 * reason: the token isn't valid for this session (signature, session, older than 24 hours), the places don't name
 	 * exactly the token's 5 entries or aren't valid places ({@link #validPlaces}), one of the entries has left the
 	 * session's pool since the pick (trashed, its last watch log removed, hidden in normal mode), or the round was
-	 * already stored.
+	 * already stored. The ranking's lock is taken before the pool is read (step 30), so a permanent delete's rebuild
+	 * running at the same moment either finishes first (and the round starts from its values) or waits for this round.
 	 */
 	@Transactional
 	public void submit(SessionContext ctx, String sessionToken, String token, List<RoundPlace> places) {
@@ -118,6 +131,7 @@ public class RankingService {
 				|| !validPlaces(places.stream().map(RoundPlace::place).toList())) {
 			throw invalid();
 		}
+		maintenance.lock();
 		Map<UUID, Entry> pool = entries.findEligibleForRanking(ctx)
 			.stream()
 			.collect(Collectors.toMap(Entry::getId, Function.identity()));
@@ -260,7 +274,8 @@ public class RankingService {
 	 * and kept in step on the entities.
 	 * <p>
 	 * The entries must be live entries the session may see (the import's just-created ones); they need not be eligible:
-	 * a stored round counts whatever happened to its entries since (spec 3.1).
+	 * a stored round counts whatever happened to its entries since (spec 3.1). Takes the ranking's lock first (step
+	 * 30), before the import takes the collections' lock.
 	 *
 	 * @throws IllegalArgumentException if a round isn't 2 to 5 different entries with valid places, or an entry isn't a
 	 * live entry the session may see
@@ -270,6 +285,7 @@ public class RankingService {
 		if (rounds.isEmpty()) {
 			return;
 		}
+		maintenance.lock();
 		List<PlacedRound> ordered = new ArrayList<>(rounds);
 		ordered.sort(Comparator.comparing(PlacedRound::submittedAt)); // stable: equal times keep the given order
 		Map<UUID, Entry> touched = new LinkedHashMap<>();
@@ -302,6 +318,56 @@ public class RankingService {
 				throw new IllegalArgumentException("not a live entry the session may see");
 			}
 			entry.setRanking(state.rating(), state.rd(), state.rounds());
+		}
+	}
+
+	/**
+	 * A permanent delete with the ranking rebuilt after it, in the caller's transaction (step 30, plan.md → Feature 14
+	 * "Permanent delete and the rounds"; the trash's Delete permanently and Empty trash). Takes the ranking's lock, runs
+	 * {@code delete} (which answers whether it deleted anything; the cascade takes the deleted entries' rows out of
+	 * their rounds) and, if it did, rebuilds once:
+	 * <ol>
+	 * <li>rounds left with fewer than 2 rows are deleted;</li>
+	 * <li>every round's places are renumbered to competition numbering over its rows (1, 2, 4, 5 → 1, 2, 3, 4; ties
+	 * stay);</li>
+	 * <li>every entry starts again from 1500 / 500 / 0 rounds and all rounds are replayed in {@code submitted_at}, then
+	 * round id order ({@link RankingMath#update}, the math of a submit); an entry left without rounds is unranked.</li>
+	 * </ol>
+	 * Global, whichever mode deletes: trashed, hidden and not eligible entries keep their rounds and are rebuilt too
+	 * (one shared rating, spec 15.1). Only the {@code rank_*} columns are written, so no {@code updatedAt} moves. It
+	 * answers nothing, so a normal session learns nothing about hidden entries from it. The rebuild also cleans rounds a
+	 * database holds from before step 30 (a single row left, gaps in the places).
+	 *
+	 * @param delete the permanent delete; true if it deleted at least one entry
+	 */
+	@Transactional
+	public void permanentDelete(BooleanSupplier delete) {
+		maintenance.lock();
+		if (delete.getAsBoolean()) {
+			rebuild();
+		}
+	}
+
+	/** The rebuild of {@link #permanentDelete}; the caller holds the ranking's lock. */
+	private void rebuild() {
+		maintenance.deleteRoundsBelowTwoRows();
+		maintenance.renumberPlaces();
+		Map<UUID, List<RoundEntry>> byRound = new LinkedHashMap<>();
+		for (RoundEntry row : maintenance.allRowsInReplayOrder()) {
+			byRound.computeIfAbsent(row.getRoundId(), id -> new ArrayList<>()).add(row);
+		}
+		Map<UUID, RankingState> states = new LinkedHashMap<>();
+		for (List<RoundEntry> round : byRound.values()) {
+			List<RankingState> before = round.stream()
+				.map(row -> states.getOrDefault(row.getEntryId(), new RankingState(row.getEntryId(),
+						RankingMath.START_RATING, RankingMath.START_RD, 0)))
+				.toList();
+			RankingMath.update(before, round.stream().map(RoundEntry::getPlace).toList())
+				.forEach(state -> states.put(state.id(), state));
+		}
+		maintenance.resetEntriesWithoutRounds();
+		for (RankingState state : states.values()) {
+			maintenance.writeRanking(state.id(), state.rating(), state.rd(), state.rounds());
 		}
 	}
 

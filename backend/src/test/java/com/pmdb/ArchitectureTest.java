@@ -19,6 +19,7 @@ import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.CollectionChildRepository;
 import com.pmdb.repository.CollectionMemberRepository;
 import com.pmdb.repository.CollectionReachRepository;
+import com.pmdb.repository.RankingMaintenanceRepository;
 import com.pmdb.repository.CollectionRepository;
 import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
@@ -288,11 +289,14 @@ class ArchitectureTest {
 
 	/**
 	 * Repositories that hold nothing hidden-relevant: login sessions, and the collections' reach table, whose repository
-	 * has no read method at all (only the maintenance write {@code rebuild}, see {@link #MAINTENANCE_CALLERS}); plus
-	 * those a build profile adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}.
+	 * has no read method at all (only the maintenance write {@code rebuild}, see {@link #MAINTENANCE_CALLERS}); the
+	 * ranking's maintenance statements (step 30), unfiltered by design but only ever called by {@code RankingService},
+	 * which returns nothing from them ({@link #RANKING_MAINTENANCE_ONLY_FROM_THE_RANKING}); plus those a build profile
+	 * adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}.
 	 */
 	static final Set<String> UNGUARDED_REPOSITORIES = Stream
-		.concat(Stream.of(AuthSessionRepository.class, CollectionReachRepository.class).map(Class::getName),
+		.concat(Stream.of(AuthSessionRepository.class, CollectionReachRepository.class,
+				RankingMaintenanceRepository.class).map(Class::getName),
 				TestSupplement.lines(TestSupplement.UNGUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
@@ -383,6 +387,19 @@ class ArchitectureTest {
 
 	static final ArchRule MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE = onlyCalledFrom(MAINTENANCE_CALLERS,
 			"call the maintenance writes only from the services that change what they derive from");
+
+	/**
+	 * Step 30: the ranking's maintenance statements (its lock and the rebuild after a permanent delete) work on every
+	 * round and entry unfiltered, so no class but {@code RankingService} may use {@link RankingMaintenanceRepository}
+	 * at all (any method, any dependency; plan.md → Feature 14 "Permanent delete and the rounds").
+	 */
+	static final ArchRule RANKING_MAINTENANCE_ONLY_FROM_THE_RANKING = noClasses().that()
+		.doNotHaveFullyQualifiedName("com.pmdb.service.RankingService")
+		.and()
+		.doNotHaveFullyQualifiedName(RankingMaintenanceRepository.class.getName())
+		.should()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName(RankingMaintenanceRepository.class.getName());
 
 	/** The methods in {@code callers} (owner simple name + "." + name) are called only from their listed classes. */
 	static ArchRule onlyCalledFrom(java.util.Map<String, Set<String>> callers, String description) {
@@ -492,6 +509,11 @@ class ArchitectureTest {
 		MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE.check(MAIN);
 	}
 
+	@Test
+	void theRankingsMaintenanceIsOnlyUsedByTheRankingService() {
+		RANKING_MAINTENANCE_ONLY_FROM_THE_RANKING.check(MAIN);
+	}
+
 	/** The system property the demo profile sets for its test run (pom.xml, profile {@code demo}). */
 	static final String DEMO_RUN = "pmdb.demo";
 
@@ -552,6 +574,8 @@ class ArchitectureTest {
 		assertThatThrownBy(() -> MAINTENANCE_WRITES_ONLY_WHERE_COLLECTIONS_CHANGE.check(bad))
 			.isInstanceOf(AssertionError.class)
 			.hasMessageContaining("CollectionReachRepository.rebuild");
+		assertThatThrownBy(() -> RANKING_MAINTENANCE_ONLY_FROM_THE_RANKING.check(bad)).isInstanceOf(AssertionError.class)
+			.hasMessageContaining("RankingMaintenanceRepository");
 		JavaClasses badSecurity = new ClassFileImporter().importClasses(com.pmdb.security.BadSecurity.class);
 		JavaClasses badException = new ClassFileImporter().importClasses(com.pmdb.exception.BadException.class);
 		JavaClasses badUnlisted = new ClassFileImporter().importClasses(com.pmdb.repository.BadUnlistedRepository.class);
@@ -618,6 +642,10 @@ class ArchitectureTest {
 
 		void rebuild(CollectionReachRepository reach) {
 			reach.rebuild();
+		}
+
+		void rebuildRanking(RankingMaintenanceRepository ranking) {
+			ranking.renumberPlaces();
 		}
 
 		Object leak(EntryRepository entries, UUID id) {
