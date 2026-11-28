@@ -73,20 +73,20 @@ Everything here was chosen and tuned by simulation (see [Evidence](#11-evidence-
 
 ### Round entry (one row per entry per submitted round; this is the raw data)
 
-Only **submitted** rounds are stored. A round that was picked but never submitted leaves no trace. Each submitted round is 5 rows in one table, `round_entry`:
+Only **submitted** rounds are stored. A round that was picked but never submitted leaves no trace. Each submitted round is 5 rows in one table, `round_entry` (this app, step 30: a permanent delete can shorten a stored round to 2 to 4 rows, section 9):
 
 | Field | Type | Notes |
 |---|---|---|
-| `round_id` | UUID | The same for the 5 rows of one round. Random, not sequential (section 15.5). Unique per round, so the same round can't be submitted twice. |
+| `round_id` | UUID | The same for all rows of one round. Random, not sequential (section 15.5). Unique per round, so the same round can't be submitted twice. |
 | `entry_id` | entry id | |
-| `place` | int 1–5 | Place 1 is best. Tied entries share a place, e.g. places 1, 2, 2, 4, 5 (section 6.1). |
-| `submitted_at` | timestamp | The same for the 5 rows. Gives the order for replays; round ids are random, so they don't. |
+| `place` | int 1–5 | Place 1 is best. Tied entries share a place, e.g. places 1, 2, 2, 4, 5 (section 6.1); a shortened round is numbered over its own rows (1, 2, 2, 4). |
+| `submitted_at` | timestamp | The same for all rows of one round. Gives the order for replays; round ids are random, so they don't. |
 
-Constraints: primary key `(round_id, entry_id)`; exactly 5 rows per `round_id`, written in one transaction together with the rating update. If several users each rank their own list, add `user_id` here and move `rating`, `rd` and `rounds` from the entry to a per-user table `(user_id, entry_id, rating, rd, rounds)`.
+Constraints: primary key `(round_id, entry_id)`; a submit writes exactly 5 rows per `round_id`, in one transaction together with the rating update. In this app (step 30) a stored round has 2 to 5 rows: a permanently deleted entry's rows go with it, a round left with one row is deleted, and the places of the others are renumbered (section 9). If several users each rank their own list, add `user_id` here and move `rating`, `rd` and `rounds` from the entry to a per-user table `(user_id, entry_id, rating, rd, rounds)`.
 
 No separate round table is needed: the only round-level value, `submitted_at`, is on the rows. The display order isn't stored; it is random (section 5.3), and the algorithm never uses it.
 
-**Duels are derived, not stored.** The 10 duels of a round follow fully from the 5 places. When they are needed, for example for "which entries was this compared with", use a view:
+**Duels are derived, not stored.** The 10 duels of a round follow fully from the 5 places (fewer for a shortened round: 6 for 4 rows, 3 for 3, 1 for 2). When they are needed, for example for "which entries was this compared with", use a view:
 
 ```sql
 CREATE VIEW round_duel AS
@@ -332,7 +332,8 @@ Suggested wording for a label: below 60 % "provisional", 60–80 % "fairly settl
 * **Adding an entry:** create it with `rating = 1500`, `rd = 500`, `rounds = 0`. If it is watched, it will be a seed in the next round, and the application asks for rounds that include it right away: up to 6 if every other entry is settled, otherwise 1 (section 14.2). A watchlist entry waits until its first watch log (section 3.1).
 * **Next round:** pick it only after the previous one was submitted, because the pick depends on the latest ratings.
 * **Rounds that are never submitted** (overlay closed, page reloaded, a second tab): nothing happens and nothing needs cleaning up; nothing was stored. A reload or a second tab simply gets a new pick. If two tabs both submit, both rounds count; the second one was picked from slightly older ratings, which makes no practical difference.
-* **Removing an entry:** delete it from the active set. Keep its past rounds for auditing; the other entries' ratings stay as they are.
+* **Removing an entry:** delete it from the active set. Keep its past rounds for auditing; the other entries' ratings stay as they are. (In this app that is the trash and the loss of the last watch log, section 3.1.)
+* **Deleting an entry for good** (this app, step 30; plan.md Feature 14 "Permanent delete and the rounds"): its rows leave its rounds, so recompute everything like an edited result: delete the rounds left with fewer than 2 rows, renumber the places of the shortened rounds in competition numbering over their rows (1, 2, 4, 5 becomes 1, 2, 3, 4; ties stay ties), then replay every remaining round in `submitted_at` order from the starting values. A shortened round is applied like any round (section 6) over its fewer duels; an entry left without rounds is unranked again. Picked and submitted rounds stay exactly 5.
 * **Editing a submitted result:** recompute all ratings by replaying every submitted round in order from the starting values.
 * **Concurrency:** if several people ever rate, this spec is not enough. Different raters disagree in different ways, and models such as Crowd-BT handle that. Everything here assumes one person.
 
