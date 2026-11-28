@@ -154,7 +154,7 @@ export class RankingOverlayService {
         width: '820px',
         maxWidth: 'calc(100vw - 32px)',
         panelClass: 'ranking-dialog',
-        disableClose: true, // Escape closes (the component), a click beside the dialog doesn't lose the order
+        disableClose: true, // the component closes it: Escape and a click beside it ask first when the order would be lost
         autoFocus: false, // the component focuses the first entry
         restoreFocus: true,
       });

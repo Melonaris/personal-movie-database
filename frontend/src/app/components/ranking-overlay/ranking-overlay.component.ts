@@ -14,12 +14,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RankingEntry, RankingRound, RoundPlace } from '../../models/ranking.model';
+import { closeGuard } from '../../utils/dialog-close';
 import { typeYearText } from '../../utils/field-format';
+import { askConfirm } from '../confirm-dialog/confirm-dialog.component';
 import {
   Slots,
   canTie,
@@ -81,6 +82,7 @@ export class RankingOverlayComponent {
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly dialog = inject(MatDialog);
 
   /** The round on screen; `null` while the first one loads (or after a load failed, with `error`). */
   readonly round = input<RankingRound | null>(null);
@@ -140,15 +142,8 @@ export class RankingOverlayComponent {
   private lastDragEnd = 0;
 
   constructor() {
-    this.ref
-      ?.keydownEvents()
-      .pipe(takeUntilDestroyed())
-      .subscribe((event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          this.close();
-        }
-      });
+    // Escape and a click beside it close it like "Later" (step 28.16), asking first when the round has places filled
+    closeGuard(this.ref, () => this.attemptClose());
     // A new round, the break reminder or an error: the focus goes to its first control.
     effect(() => {
       const target = this.pause()
@@ -223,6 +218,26 @@ export class RankingOverlayComponent {
 
   protected close(): void {
     this.ref?.close();
+  }
+
+  /** Escape, a click beside it: closes, after asking when entries of the round on screen already have a place. */
+  private attemptClose(): void {
+    const placed = !this.pause() && this.round() !== null && this.slots().some((slot) => slot.length > 0);
+    if (!placed) {
+      this.close();
+      return;
+    }
+    askConfirm(this.dialog, {
+      title: 'Stop ranking?',
+      message: 'The order of this round is not saved.',
+      answers: [
+        { value: 'stop', label: 'Stop' },
+        { value: 'keep', label: 'Keep ranking', primary: true },
+      ],
+      safe: 'keep',
+    }).subscribe((answer) => {
+      if (answer === 'stop') this.close();
+    });
   }
 
   /**

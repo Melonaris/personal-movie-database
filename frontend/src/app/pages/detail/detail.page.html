@@ -188,7 +188,7 @@
   @if (entry(); as e) {
     <div class="sheet-head">
       <h2 mat-dialog-title class="sheet-title" [id]="EDIT_SHEET_TITLE">Edit {{ e.title }} <app-item-badge [item]="e" /></h2>
-      <button mat-icon-button type="button" class="sheet-close" aria-label="Close" (click)="closeEdit()">
+      <button mat-icon-button type="button" class="sheet-close dialog-close" aria-label="Close" (click)="closeEdit()">
         <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
       </button>
     </div>

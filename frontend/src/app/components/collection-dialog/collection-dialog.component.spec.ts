@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { Subject, of } from 'rxjs';
 import { Collection, CollectionUpdateRequest } from '../../models/collection.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import {
@@ -20,13 +21,24 @@ describe('CollectionDialogComponent', () => {
   let fixture: ComponentFixture<CollectionDialogComponent>;
   const close = vi.fn();
   let saved: CollectionUpdateRequest[];
+  let keys: Subject<KeyboardEvent>;
+  let backdrop: Subject<MouseEvent>;
+  let answer: string | undefined;
+  const confirmOpen = vi.fn(() => ({ afterClosed: () => of(answer) }));
+
+  afterEach(() => vi.restoreAllMocks());
 
   beforeEach(async () => {
     close.mockReset();
+    confirmOpen.mockClear();
+    answer = undefined;
+    keys = new Subject<KeyboardEvent>();
+    backdrop = new Subject<MouseEvent>();
+    vi.spyOn(MatDialog.prototype, 'open').mockImplementation(confirmOpen as never);
     TestBed.configureTestingModule({
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close } },
+        { provide: MatDialogRef, useValue: { close, keydownEvents: () => keys, backdropClick: () => backdrop } },
       ],
     });
     fixture = TestBed.createComponent(CollectionDialogComponent);
@@ -76,6 +88,33 @@ describe('CollectionDialogComponent', () => {
     expect(close).toHaveBeenCalledTimes(1);
     (el().querySelector('.cancel') as HTMLButtonElement).click();
     expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes at once on Escape and a click beside it while nothing changed (step 28.16)', () => {
+    keys.next(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    backdrop.next(new MouseEvent('click'));
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(confirmOpen).not.toHaveBeenCalled();
+  });
+
+  it('asks "Discard your changes?" before a changed form closes: Keep editing stays, Discard closes', async () => {
+    await type('Marvel Studios');
+    backdrop.next(new MouseEvent('click'));
+    expect(confirmOpen).toHaveBeenCalledTimes(1);
+    expect((confirmOpen.mock.calls[0] as unknown[])[1]).toMatchObject({ data: { title: 'Discard your changes?' } });
+    expect(close).not.toHaveBeenCalled();
+    answer = 'discard';
+    (el().querySelector('.cancel') as HTMLButtonElement).click();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(saved).toEqual([]);
+  });
+
+  it('typing the old value back counts as no change', async () => {
+    await type('Marvel Studios');
+    await type('Marvel');
+    keys.next(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(confirmOpen).not.toHaveBeenCalled();
   });
 
   it("shows the server's errors under the rows and waits while busy", async () => {

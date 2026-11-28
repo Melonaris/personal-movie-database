@@ -23,6 +23,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
+import { DISCARD_CHANGES, askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
 import {
   CastListComponent,
   PersonOptionsEdit,
@@ -66,6 +67,7 @@ import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough }
 import { Season } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { emptiedByRemoval, lastMemberQuestion } from '../../utils/collection-graph';
+import { closeGuard } from '../../utils/dialog-close';
 import { SaveConflict, conflictOf } from '../../utils/entry-conflict';
 import { shownInHero } from '../../utils/entry-hero';
 import { isEntryOption } from '../../utils/entry-options';
@@ -166,6 +168,8 @@ export class DetailPage implements OnInit {
   readonly notFound = signal(false);
   /** The edit sheet's template (step 26) and, while it is open, its dialog. */
   private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
+  /** The edit sheet's form while it is open (its template is this page's). */
+  private readonly editForm = viewChild(EntryFormComponent);
   private editRef: MatDialogRef<unknown> | null = null;
   protected readonly EDIT_SHEET_TITLE = EDIT_SHEET_TITLE;
   /** The edit form is saving. */
@@ -760,14 +764,22 @@ export class DetailPage implements OnInit {
       restoreFocus: true,
     });
     this.editRef = ref;
+    // Escape and a click beside it ask first when a field was changed (step 28.16), like Cancel and the close button
+    closeGuard(ref, () => this.closeEdit());
     ref.afterClosed().subscribe(() => {
       if (this.editRef === ref) this.editRef = null;
     });
   }
 
-  /** Closes the edit sheet (Cancel, the close button). */
+  /** Closes the edit sheet (Cancel, the close button, Escape, a click beside it), asking first when a field changed. */
   closeEdit(): void {
-    this.editRef?.close();
+    if (!this.editForm()?.isDirty()) {
+      this.editRef?.close();
+      return;
+    }
+    askConfirm(this.dialog, DISCARD_CHANGES).subscribe((answer) => {
+      if (answer === 'discard') this.editRef?.close();
+    });
   }
 
   /** Saves the edit form; the sheet closes and the page behind it shows the saved entry. Errors stay in the form. */
@@ -782,7 +794,7 @@ export class DetailPage implements OnInit {
         this.entry.set(updated);
         this.editErrors.set({});
         this.busy.set(false);
-        this.closeEdit();
+        this.editRef?.close();
         if (Object.keys(query).length > 0) this.loadCollections(e);
       },
       error: (err: unknown) => {

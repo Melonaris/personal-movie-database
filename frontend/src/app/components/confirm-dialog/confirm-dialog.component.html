@@ -1,0 +1,24 @@
+<h2 mat-dialog-title class="heading">{{ data.title }}</h2>
+<mat-dialog-content>
+  <p class="message">{{ data.message }}</p>
+  @if (data.items?.length) {
+    <ul class="items">
+      @for (item of data.items; track $index) {
+        <li>{{ item }}</li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  @for (a of data.answers; track a.value) {
+    @if (a.primary) {
+      <button mat-flat-button type="button" class="answer" [attr.data-answer]="a.value" (click)="answer(a.value)">
+        {{ a.label }}
+      </button>
+    } @else {
+      <button mat-button type="button" class="answer" [attr.data-answer]="a.value" (click)="answer(a.value)">
+        {{ a.label }}
+      </button>
+    }
+  }
+</mat-dialog-actions>

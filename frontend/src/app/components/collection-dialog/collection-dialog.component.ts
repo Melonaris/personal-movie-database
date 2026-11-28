@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Collection, CollectionUpdateRequest } from '../../models/collection.model';
 import { collectionChanges, CollectionFormValue } from '../../utils/collection-form';
+import { closeGuard } from '../../utils/dialog-close';
+import { DISCARD_CHANGES, askConfirm } from '../confirm-dialog/confirm-dialog.component';
 import { CollectionFormComponent } from '../collection-form/collection-form.component';
 
 /** What the edit dialog needs: the collection and every collection the session sees (the parents to choose from). */
@@ -57,6 +59,33 @@ export class CollectionDialogComponent {
   /** What changed, for the opener to save. */
   readonly saved = output<CollectionUpdateRequest>();
 
+  private readonly dialog = inject(MatDialog);
+  /** The form's values since the last change; null = nothing typed. */
+  private latest: CollectionFormValue | null = null;
+
+  constructor() {
+    closeGuard(this.ref, () => this.attemptClose());
+  }
+
+  protected edited(value: CollectionFormValue): void {
+    this.latest = value;
+  }
+
+  /**
+   * Cancel, Escape, a click beside it (step 28.16): closes, after "Discard your changes?" when a field differs from the
+   * collection.
+   */
+  protected attemptClose(): void {
+    const changed = this.latest !== null && Object.keys(collectionChanges(this.data.collection, this.latest)).length > 0;
+    if (!changed) {
+      this.ref.close();
+      return;
+    }
+    askConfirm(this.dialog, DISCARD_CHANGES).subscribe((answer) => {
+      if (answer === 'discard') this.ref.close();
+    });
+  }
+
   protected submit(value: CollectionFormValue): void {
     const changes = collectionChanges(this.data.collection, value);
     if (Object.keys(changes).length === 0) this.ref.close();
@@ -64,6 +93,6 @@ export class CollectionDialogComponent {
   }
 
   protected cancel(): void {
-    this.ref.close();
+    this.attemptClose();
   }
 }

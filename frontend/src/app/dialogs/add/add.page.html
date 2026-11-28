@@ -1,6 +1,6 @@
 <div class="add-head">
   <h2 mat-dialog-title>Add</h2>
-  <button mat-icon-button type="button" class="add-close" aria-label="Close" (click)="back()">
+  <button mat-icon-button type="button" class="add-close dialog-close" aria-label="Close" (click)="back()">
     <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
   </button>
 </div>
@@ -57,6 +57,7 @@
         [cancelLabel]="startedAtCollection ? 'Cancel' : 'Back'"
         (submitted)="collectionNext($event)"
         (cancelled)="collectionBack()"
+        (edited)="collectionDraft.set($event)"
       />
     </section>
   }

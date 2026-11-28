@@ -59,7 +59,7 @@ dd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: 8px;
+  padding-right: 64px; // room for the close button (styles.scss `.dialog-close`)
 }
 .sheet-title {
   overflow-wrap: anywhere;

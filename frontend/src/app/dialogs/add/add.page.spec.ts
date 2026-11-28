@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { Subject, of } from 'rxjs';
 import { Router, provideRouter } from '@angular/router';
 import { CollectionFillComponent } from '../../components/collection-fill/collection-fill.component';
 import { EntryFormComponent } from '../../components/entry-form/entry-form.component';
@@ -18,6 +19,17 @@ import { localDate } from '../../utils/dates';
 import { UNKNOWN, known } from '../../utils/field-values';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 import { AddDialogData, AddPage } from './add.page';
+
+
+/**
+ * Step 28.16: answers the next confirmations (closing with input or pending work) with `answer`, without a real dialog;
+ * the spy's calls hold each question's data.
+ */
+function answerConfirmations(answer: string) {
+  return vi
+    .spyOn(MatDialog.prototype, 'open')
+    .mockImplementation((() => ({ afterClosed: () => of(answer) })) as never);
+}
 
 describe('AddPage', () => {
   let fixture: ComponentFixture<AddPage>;
@@ -522,8 +534,13 @@ describe('AddPage', () => {
       expect(row('status').querySelector('[data-error-for=status]')?.textContent).toContain('episode 1 or more');
     });
 
-    it('Cancel closes the dialog without saving', async () => {
+    it('Cancel closes the dialog without saving, after "Discard this entry?" (step 28.16)', async () => {
       await manual('MOVIE');
+      const asked = answerConfirmations('keep');
+      await click('app-entry-form .actions button[type=button]');
+      expect(asked.mock.calls[0][1]).toMatchObject({ data: { title: 'Discard this entry?' } });
+      expect(ref.close).not.toHaveBeenCalled();
+      asked.mockImplementation((() => ({ afterClosed: () => of('discard') })) as never);
       await click('app-entry-form .actions button[type=button]');
       expect(ref.close).toHaveBeenCalledWith();
       http.expectNone('/api/entries');
@@ -559,14 +576,83 @@ describe('AddPage', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('Cancel and the close button close it without a result', async () => {
+    it('Cancel and the close button close it without a result (with input after "Discard")', async () => {
       await render(NORMAL_FIELDS);
+      const asked = answerConfirmations('discard');
       (el().querySelector('.add-close') as HTMLButtonElement).click();
       expect(ref.close).toHaveBeenCalledWith();
+      expect(asked).not.toHaveBeenCalled();
       page().skipTmdb();
       await stable();
       page().back();
+      expect(asked).toHaveBeenCalledTimes(1);
       expect(ref.close).toHaveBeenCalledTimes(2);
+      vi.restoreAllMocks();
+    });
+  });
+
+  describe('closing with Escape or a click beside it (step 28.16)', () => {
+    let keys: Subject<KeyboardEvent>;
+    let backdrop: Subject<MouseEvent>;
+    const ref = { close: vi.fn(), disableClose: false, keydownEvents: () => keys, backdropClick: () => backdrop };
+
+    beforeEach(() => {
+      ref.close.mockClear();
+      keys = new Subject<KeyboardEvent>();
+      backdrop = new Subject<MouseEvent>();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [AddPage],
+        providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: MatDialogRef, useValue: ref }],
+      });
+      http = TestBed.inject(HttpTestingController);
+    });
+
+    it('closes at once at the choice and on an empty Title step; Material’s own closing is off', async () => {
+      await render(NORMAL_FIELDS);
+      const asked = answerConfirmations('keep');
+      expect(ref.disableClose).toBe(true);
+      backdrop.next(new MouseEvent('click'));
+      expect(ref.close).toHaveBeenCalledTimes(1);
+      page().chooseOne();
+      await stable();
+      keys.next(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(ref.close).toHaveBeenCalledTimes(2);
+      expect(asked).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
+    it('asks "Discard this entry?" with a typed title: Keep editing stays, Discard closes', async () => {
+      await render(NORMAL_FIELDS);
+      page().chooseOne();
+      page().setTitle('Heat');
+      await stable();
+      const asked = answerConfirmations('keep');
+      backdrop.next(new MouseEvent('click'));
+      expect(asked.mock.calls[0][1]).toMatchObject({ data: { title: 'Discard this entry?', safe: 'keep' } });
+      expect(ref.close).not.toHaveBeenCalled();
+      asked.mockImplementation((() => ({ afterClosed: () => of('discard') })) as never);
+      keys.next(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(ref.close).toHaveBeenCalledWith();
+      vi.restoreAllMocks();
+    });
+
+    it('asks "Discard this collection?" once the New collection step has a name', async () => {
+      await render(NORMAL_FIELDS);
+      page().chooseCollection();
+      await stable();
+      http.match('/api/collections').forEach((r) => r.flush([]));
+      const name = el().querySelector('app-collection-form input[name=name]') as HTMLInputElement;
+      name.value = 'Phase 1';
+      name.dispatchEvent(new Event('input'));
+      await stable();
+      const asked = answerConfirmations('keep');
+      backdrop.next(new MouseEvent('click'));
+      expect(asked.mock.calls[0][1]).toMatchObject({
+        data: { title: 'Discard this collection?', message: 'Phase 1 is not created yet.' },
+      });
+      expect(ref.close).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
     });
   });
 
@@ -1462,6 +1548,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
       expect(page().step()).toBe('fill');
       expect(chosenNames()).toEqual(['Thor']);
       expect(el().querySelector('.chosen-item .made')?.textContent).toContain('new in your library');
+      answerConfirmations('discard');
       button('.add-close').click();
       http.expectNone((r) => r.method === 'POST' && r.url === '/api/collections');
       expect(ref.close).toHaveBeenCalledWith({ strayEntries: 1 });

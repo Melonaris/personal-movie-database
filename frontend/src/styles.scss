@@ -46,6 +46,15 @@ a {
   color: var(--pmdb-text-placeholder);
 }
 
+// The close button of every dialog that has one (step 28.16, docs/plan.md → Feature 20 "Closing dialogs"): as far
+// from the top as from the right edge, the same in every dialog; the dialog's head leaves room for it.
+.mat-mdc-dialog-surface .dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+
 // The dialog's backdrop (the CDK's own is a fixed translucent black).
 .cdk-overlay-dark-backdrop {
   background: var(--pmdb-backdrop-dim);

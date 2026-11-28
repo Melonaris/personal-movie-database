@@ -67,6 +67,8 @@ export class CollectionFormComponent {
   /** The values the user submitted. */
   readonly submitted = output<CollectionFormValue>();
   readonly cancelled = output<void>();
+  /** The values after every change, for a dialog that asks before losing them (step 28.16). */
+  readonly edited = output<CollectionFormValue>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -147,10 +149,22 @@ export class CollectionFormComponent {
 
   protected typeName(event: Event): void {
     this.name.set((event.target as HTMLInputElement).value);
+    this.edited.emit(this.value());
   }
 
   protected typeDescription(event: Event): void {
     this.description.set((event.target as HTMLTextAreaElement).value);
+    this.edited.emit(this.value());
+  }
+
+  /** The form's values as they are now (trimmed). */
+  private value(): CollectionFormValue {
+    return {
+      name: this.name().trim(),
+      description: this.description().trim(),
+      parentIds: [...this.parentIds()],
+      extras: this.creating() ? { ...this.extras() } : {},
+    };
   }
 
   protected addParent(parent: Collection): void {
@@ -175,11 +189,6 @@ export class CollectionFormComponent {
       this.focusFirst();
       return;
     }
-    this.submitted.emit({
-      name: this.name().trim(),
-      description: this.description().trim(),
-      parentIds: [...this.parentIds()],
-      extras: this.creating() ? { ...this.extras() } : {},
-    });
+    this.submitted.emit(this.value());
   }
 }

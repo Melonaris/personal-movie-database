@@ -14,7 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { Observable, Subject, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
@@ -22,6 +22,7 @@ import { AddChoiceComponent } from '../../components/add-choice/add-choice.compo
 import { AddPreviewComponent } from '../../components/add-preview/add-preview.component';
 import { CollectionFillComponent, FillItem, entryDetail } from '../../components/collection-fill/collection-fill.component';
 import { CollectionFormComponent } from '../../components/collection-form/collection-form.component';
+import { ConfirmDialogData, askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
@@ -48,6 +49,7 @@ import { collectionNames, isCollectionsKey, refusedCollections, withoutCollectio
 import { ancestorIds, emptiedByRemoval, lastMemberQuestion, membersText } from '../../utils/collection-graph';
 import { typeYearText } from '../../utils/field-format';
 import { localDate } from '../../utils/dates';
+import { closeGuard } from '../../utils/dialog-close';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
 import { prefersReducedMotion } from '../../utils/motion';
@@ -206,6 +208,7 @@ export class AddPage implements OnInit {
   /** The dialog this page is the content of; without one (a spec) saving navigates itself. */
   private readonly dialogRef = inject<MatDialogRef<AddPage, AddResult>>(MatDialogRef, { optional: true });
   private readonly data: AddDialogData = inject<AddDialogData | null>(MAT_DIALOG_DATA, { optional: true }) ?? {};
+  private readonly dialog = inject(MatDialog);
 
   protected readonly attribution = TMDB_ATTRIBUTION;
   protected readonly typeOptions = TYPE_OPTIONS;
@@ -276,6 +279,8 @@ export class AddPage implements OnInit {
   readonly addedMessage = signal('');
   /** Every collection the session sees (loaded when a collection step first needs them). */
   readonly allCollections = signal<Collection[]>([]);
+  /** The New collection step's values as typed (before Next), so closing knows there is something to lose. */
+  readonly collectionDraft = signal<CollectionFormValue | null>(null);
   /** The New collection step's values (the collection is created only by Create collection). */
   readonly collectionForm = signal<CollectionFormValue | null>(null);
   /** The create's errors that belong to the New collection step. */
@@ -397,6 +402,8 @@ export class AddPage implements OnInit {
   );
 
   constructor() {
+    // Escape and a click beside the dialog go where the close button goes (step 28.16)
+    closeGuard(this.dialogRef, () => this.requestClose());
     afterRenderEffect(() => {
       const heading = this.currentHeading()?.nativeElement ?? null;
       if (heading && heading !== this.lastHeading) {
@@ -739,7 +746,39 @@ export class AddPage implements OnInit {
    * run's entries for Several entries, ...); without a dialog the page goes to the library.
    */
   back(): void {
-    this.finish();
+    this.requestClose();
+  }
+
+  /**
+   * Every way out of the dialog but Done and Create (the close button, Cancel, Escape, a click beside it; step 28.16):
+   * closes at once when nothing would be lost, else asks first ("Closing dialogs").
+   */
+  requestClose(): void {
+    const question = this.closeQuestion();
+    if (!question) {
+      this.finish();
+      return;
+    }
+    askConfirm(this.dialog, question).subscribe((answer) => {
+      if (answer === 'discard') this.finish();
+    });
+  }
+
+  /** What closing now would lose, as the question to ask; null when nothing would be lost. */
+  private closeQuestion(): ConfirmDialogData | null {
+    const step = this.step();
+    const newCollection = this.mode() === 'collection' && !this.target();
+    const draft = this.collectionDraft();
+    const collectionStarted =
+      newCollection && (this.collectionForm() !== null || !!draft?.name || !!draft?.description || this.chosen().length > 0);
+    const entryStarted =
+      (step === 'title' && this.title().trim() !== '') || ['search', 'check', 'preview', 'manual'].includes(step);
+    if (collectionStarted) {
+      const name = this.collectionForm()?.name || draft?.name;
+      return discardQuestion('Discard this collection?', name ? `${name} is not created yet.` : 'The collection is not created yet.');
+    }
+    if (entryStarted) return discardQuestion('Discard this entry?', 'It is not added yet.');
+    return null;
   }
 
   /**
@@ -1129,6 +1168,19 @@ export class AddPage implements OnInit {
   protected stepIndex(step: AddStep): number {
     return this.stepLabels.findIndex((s) => s.step === step);
   }
+}
+
+/** "Discard this entry?": Discard closes, Keep editing (also Escape) goes back to the dialog. */
+function discardQuestion(title: string, message: string): ConfirmDialogData {
+  return {
+    title,
+    message,
+    answers: [
+      { value: 'discard', label: 'Discard' },
+      { value: 'keep', label: 'Keep editing', primary: true },
+    ],
+    safe: 'keep',
+  };
 }
 
 /** Why the start failed, in words: the field errors of a 400 as lines, else the status' cause. */

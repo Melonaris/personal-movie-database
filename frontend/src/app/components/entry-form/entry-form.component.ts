@@ -265,6 +265,11 @@ export class EntryFormComponent {
     return this.localErrors()[key] ?? this.serverErrors()[key] ?? null;
   }
 
+  /** Whether a field differs from where the form started (step 28.16: the edit sheet asks before losing it). */
+  isDirty(): boolean {
+    return this.formFields().some((f) => !sameValue(this.valueOf(f.key), this.initial()[f.key] ?? this.startValue(f.key)));
+  }
+
   /** Validates and emits the request; returns whether it was valid. */
   submit(): boolean {
     const errors: FieldErrors = {};

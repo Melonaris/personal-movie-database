@@ -255,6 +255,34 @@ describe('DetailPage', () => {
       expect(document.querySelectorAll('.cdk-overlay-pane.edit-sheet').length).toBe(1);
     });
 
+    it('Escape closes an unchanged sheet; a changed one asks "Discard your changes?" first (step 28.16)', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+      await openSheet();
+      const escape = () =>
+        sheet()!
+          .querySelector('[role=dialog]')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      escape();
+      await closed();
+      await openSheet();
+      const title = sheet()!.querySelector('input[name=title], [data-field=title] input') as HTMLInputElement;
+      title.value = 'Heat (1995)';
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+      await fixture.whenStable();
+      escape();
+      const question = () => document.querySelector('app-confirm-dialog');
+      await vi.waitFor(() => expect(question()?.textContent).toContain('Discard your changes?'));
+      expect(sheet()).not.toBeNull();
+      (question()!.querySelector('[data-answer=keep]') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(question()).toBeNull());
+      expect(sheet()).not.toBeNull();
+      (sheet()!.querySelector('button.cancel') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(question()?.querySelector('[data-answer=discard]')).toBeTruthy());
+      (question()!.querySelector('[data-answer=discard]') as HTMLButtonElement).click();
+      await closed();
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
     it('saving closes it and the page behind it shows the saved entry; the focus goes back to Edit', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
       await openSheet();
