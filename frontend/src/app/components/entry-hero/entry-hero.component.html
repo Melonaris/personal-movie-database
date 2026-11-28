@@ -2,9 +2,20 @@
 <div class="side">
   <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
   @if (e.trailer) {
-    <button mat-stroked-button type="button" class="trailer" (click)="trailer.emit(e.trailer)">
+    <!-- a Dailymotion trailer opens Dailymotion's page in a new tab (step 29.7): the icon and hint say so -->
+    <button
+      mat-stroked-button
+      type="button"
+      class="trailer"
+      [attr.title]="externalTrailer() ? externalHint : null"
+      [attr.aria-description]="externalTrailer() ? externalHint : null"
+      (click)="trailer.emit(e.trailer)"
+    >
       <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
       Trailer
+      @if (externalTrailer()) {
+        <mat-icon class="external" fontSet="material-symbols-outlined">open_in_new</mat-icon>
+      }
     </button>
   }
 </div>

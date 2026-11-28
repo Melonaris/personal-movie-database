@@ -31,11 +31,10 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 public class SecurityConfig {
 
 	/**
-	 * The only origins the app may frame, in this order: the trailer overlay's YouTube no-cookie player (step 16) and
-	 * Dailymotion's player (step 29, plan.md → Feature 21).
+	 * The only origin the app may frame: the trailer overlay's YouTube no-cookie player (step 16). Dailymotion trailers
+	 * open Dailymotion's own page in a new tab (step 29.7, plan.md → Feature 21), so nothing of Dailymotion is framed.
 	 */
-	public static final List<String> TRAILER_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com",
-			"https://geo.dailymotion.com");
+	public static final List<String> TRAILER_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com");
 
 	/**
 	 * Restricts frames, plugins and {@code <base>} only; scripts, styles, fonts and pictures load as before (a full CSP
@@ -54,9 +53,8 @@ public class SecurityConfig {
 			.requestCache(r -> r.disable())
 			.anonymous(a -> a.disable())
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			// step 16 (plan.md → Feature 7 "Security headers"), step 29: only the two trailer players (YouTube no-cookie,
-			// Dailymotion) may be framed, nothing may frame the app, and only the origin goes out as referrer (the players
-			// need it)
+			// step 16 (plan.md → Feature 7 "Security headers"): only the YouTube no-cookie player may be framed, nothing
+			// may frame the app, and only the origin goes out as referrer (the player needs it)
 			.headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(CONTENT_SECURITY_POLICY))
 				.frameOptions(f -> f.deny())
 				.referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))

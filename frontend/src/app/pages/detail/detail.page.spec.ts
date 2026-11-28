@@ -129,7 +129,7 @@ describe('DetailPage', () => {
     expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ', 'Heat');
   });
 
-  it('step 29: the Trailer button of a Dailymotion trailer opens the overlay with its stored key', async () => {
+  it('step 29.7: the Trailer button of a Dailymotion trailer hands its stored key to the trailer service (which opens the Dailymotion page)', async () => {
     await render([...NORMAL_FIELDS, TRAILER], {
       ...normalEntry('e1', 'Heat'),
       trailer: 'dailymotion:x8abc12',
