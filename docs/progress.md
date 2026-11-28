@@ -44,6 +44,24 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
 
+- **Step 28 (for the user's manual review; collected by the coordinator 2026-11-28, keep adding until 28.14):** the full closest readings are in each 28.x note below; these are the ones worth a look by hand.
+  - *Design and hidden mode:*
+    1. 28.3a (the coordinator's readings of the user's "no mixing" rules, in plan.md): a collection's hidden flag is chosen at creation and never changes (no Hide / Show on existing ones); linking a hidden and a normal collection, or a hidden entry into a normal one, is a full-mode 400; hiding an entry that sits in normal collections is a 409 with a "Force hidden" retry (`?forceHidden=true`); `top_level` and `visible_path` were dropped from V14.
+    2. 28.2: an "invisible parent" in the delete rule means one the session can't *reach*; plan.md Feature 20 "Deleting" still says "can't see". Confirm and align plan.md.
+    3. 28.3a reading 6: a collection whose only entries are in the trash survives until a removal reaches it (it shows again on restore), against "empty collections are not shown".
+    4. 28.1: the reach table is rebuilt by deleting unreachable pairs and upserting the rest (not wipe and refill); same result.
+    5. Batch ranking (plan.md Feature 20 "Ranking prompt deferred"): Several entries and collection mode open one overlay after the dialog closes, with 1 round per newly eligible entry (up to 6 each in maintenance), counted "k of n"; "Later" ends the whole run. Only entries created as Watched (or a series started) are eligible. Confirm this is wanted (asked by the user 2026-11-28).
+  - *Pages and dialogs:*
+    6. Collection page: Remove is immediate with Undo, unless it empties the collection: then a confirmation and no Undo; a 404 shows "This collection does not exist." the same for deleted and never-existing.
+    7. Delete and the last-member questions use the browser's native `window.confirm`, not a Material dialog: check the look.
+    8. Only the library opens a new collection's page after the wizard; the Collections page and a collection page reload with "Created "x"." and focus the card. Closing the wizard opened by Add entries always reloads the collection page.
+    9. Wizard: Add by hand's Cancel closes only in One entry; Back to the choice is hidden in Several entries once an entry was made; the Fill library search takes 10 rows and then filters by the hidden flag (a normal collection can show fewer than 10 in the full build); "Chosen" / "Already chosen for Phase 1" wording.
+    10. Add to collection… never offers the collection itself, its descendants or its current parents; the picker's `New collection "x"` row appears only when no offered collection has that exact name.
+  - *Build:*
+    11. `dialogs/add/add.page.scss` went over its 4 kB style budget in 28.10 (4.36 kB, a warning); being split (2026-11-28).
+    12. Initial bundle 459 → 471 kB in the normal and full builds (under 500); the demo builds 555 kB (the accepted over-budget warning of 19.8).
+    13. For 28.13: CLAUDE.md (the coordinator's) must name the new link-only methods (`CollectionRepository.reaches`, `reachableParentsOf`) and the maintenance writes (`CollectionReachRepository.rebuild`, `lock`, `markParentlessTopLevel`).
+
 - **Step 23 (self-review 23.9):**
   1. `RankingService.submit` reads the five entries' values and writes the new ones without a lock: two rounds sharing an entry submitted at the same moment (two tabs) could lose one update of that entry's rating (both rounds' rows are stored). Harmless for one person; a `SELECT … FOR UPDATE` of the five rows (or a version column) would close it. Needs no decision now.
   2. Every entry response loads the session's whole eligible pool once per batch (`RankingService.scores(ctx, ids)`, O(batch × pool)), also for one entry (the entry page, a create or update answer); fine at a personal library's size.
