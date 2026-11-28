@@ -84,7 +84,7 @@ Hidden mode is security-relevant (plan.md → Feature 3 and its leak checklist).
 - **Composers** (step 15): `composerVisibleTo` (no hidden flag: only composers of live entries the session sees) and the link-only `ComposerRepository.findForLinking`; see "Composer (step 15)".
 - **Studios and networks** (step 21): two more label kinds, exactly the genres' rules; see "Studio and network (step 21)".
 - **Directors and creators** (step 20): `filmmakerVisibleTo` (no hidden flag: only filmmakers a live entry the session sees names as director or creator) and the link-only `FilmmakerRepository.findForLinking`; see "Director and creator (step 20)".
-- **Collections** (step 28, planned): `collectionVisibleTo` over the derived reach table, the link-only `CollectionRepository.reaches`, `parentsOf`, `holdersOfTrashed` and `isEmpty` (the loop check and the removal rule, on the whole graph) and the maintenance statements `CollectionReachRepository.rebuild` and `lock`; hidden and normal collections are kept apart (the service and `collection_child`'s foreign keys); see "Collections (step 28, planned)".
+- **Collections** (step 28): `collectionVisibleTo` over the derived reach table, the link-only `CollectionRepository.reaches`, `parentsOf`, `holdersOfTrashed` and `isEmpty` (the loop check and the removal rule, on the whole graph) and the maintenance statements `CollectionReachRepository.rebuild` and `lock`; hidden and normal collections are kept apart (the service and `collection_child`'s foreign keys); see "Collections (step 28)".
 
 ### Specifications compose
 
@@ -175,7 +175,7 @@ plan.md → Backup & export. The database backup is `scripts/backup.sh` / `resto
 - **Studios and networks** (step 21, file version 6): see "Studio and network (step 21)".
 - **Ranking rounds** (step 23, file version 7): see "Entry ranking (step 23)" → Export and import.
 - **Actor picture marks** (step 25, file version 8): every person carries `pictureUnknown`; the import reads it only for an actor it creates and only without a picture (absent = false, so version 7 files import unchanged).
-- **Collections** (step 28, file version 9, built in 28.4): see "Collections (step 28, planned)" → Export and import, and plan.md Feature 20.
+- **Collections** (step 28, file version 9, built in 28.4): see "Collections (step 28)" → Export and import, and plan.md Feature 20.
 
 ### Cast (actors)
 
@@ -447,9 +447,9 @@ plan.md → Feature 16. `/genres` lists the genres the session's live entries ca
 
 **Frontend:** `pages/studios-networks/StudiosNetworksPage` (state `utils/companies-query.ts`: `kind`, `q`, `sort`; `services/company.service.ts`; a kind change empties the list and loads the other endpoint); `components/company-card` (inputs `item`, `kind`, `menuOpen`; output `menuRequested`). Slots replaced in both full configurations of `angular.json`: `components/company-mark`, `components/company-list-options`, `utils/company-options.ts` (Hide / Show studio or network), `utils/company-list-options.ts`. `LabelOptionsService.save` already knew `'studio'` and `'network'`. The More menu holds the link (`components/more-menu`, `MORE_ROUTES` in `app.ts`); the `business` icon is in `index.html`'s `icon_names`.
 
-### Collections (step 28, planned)
+### Collections (step 28)
 
-plan.md → Feature 20 (design approved 2026-11-27 and revised the same day by the user's rules on hidden collections; this section is the plan until step 28 is built; 28.1 (data model, repositories), 28.2 (service, endpoints, child links), 28.3 (members, delete, the entry list, `collectionIds`), 28.3a (the rework to the user's rules) 28.4 (export and import, file version 9) and the frontend 28.5 to 28.10 (the dialog move, the pages, the entry tab, the add wizard) are built). Collections hold entries and other collections (several parents, no loops), with their own `hidden` flag, chosen at creation and never changed. **Hidden and normal collections are kept apart:** a link only joins two collections of the same flag, and a normal collection holds no hidden entry; a hidden one holds normal and hidden entries. A collection exists only while it has a live member the session sees (the labels' rule), and a collection left empty is deleted, upward, whichever mode emptied it. Top level is not stored: a collection without parents is at the top level.
+plan.md → Feature 20 (built in step 28, branch `feature/collections`, not merged: the backend 28.1 to 28.4 incl. the rework to the user's rules of 2026-11-27 in 28.3a, the frontend 28.5 to 28.11, the demo seed 28.12). Collections hold entries and other collections (several parents, no loops), with their own `hidden` flag, chosen at creation and never changed. **Hidden and normal collections are kept apart:** a link only joins two collections of the same flag, and a normal collection holds no hidden entry; a hidden one holds normal and hidden entries. A collection exists only while it has a live member the session sees (the labels' rule), and a collection left empty is deleted, upward, whichever mode emptied it. Top level is not stored: a collection without parents is at the top level.
 
 **Backend:**
 - **Naming:** the UI word, routes, API and tables say plain "collection"; the entity is **`EntryCollection`** (`@Table(name = "collection")`), because `Collection` clashes with `java.util.Collection`. Everything else keeps the plain word (`CollectionService`, `CollectionController`, `CollectionRepository`, `CollectionResponse` / `FullCollectionResponse`, `CollectionAggregates`). The existing generic use of the word is renamed to `association` (built in 28.1: `FieldMetadata.association()`, the `association` parameters of `EntrySpecs.hasLabel` / `namesFilmmaker` and `VisibilitySpecs.labelVisibleTo`), so "collection" means one thing in the code.
