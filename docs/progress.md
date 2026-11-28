@@ -50,7 +50,7 @@ Found by the self-reviews, not fixed there because they touch code outside the r
     2. 28.2: an "invisible parent" in the delete rule means one the session can't *reach*; plan.md Feature 20 "Deleting" still says "can't see". Confirm and align plan.md.
     3. 28.3a reading 6: a collection whose only entries are in the trash survives until a removal reaches it (it shows again on restore), against "empty collections are not shown".
     4. 28.1: the reach table is rebuilt by deleting unreachable pairs and upserting the rest (not wipe and refill); same result.
-    5. Batch ranking (plan.md Feature 20 "Ranking prompt deferred"): Several entries and collection mode open one overlay after the dialog closes, with 1 round per newly eligible entry (up to 6 each in maintenance), counted "k of n"; "Later" ends the whole run. Only entries created as Watched (or a series started) are eligible. Confirm this is wanted (asked by the user 2026-11-28).
+    5. Batch ranking (plan.md Feature 20 "Ranking prompt deferred"): Several entries and collection mode open one overlay after the dialog closes, with 1 round per newly eligible entry (up to 6 each in maintenance), counted "k of n"; "Later" ends the whole run. Only entries created as Watched (or a series started) are eligible. **Confirmed by the user (2026-11-28): keep it as it is.**
   - *Pages and dialogs:*
     6. Collection page: Remove is immediate with Undo, unless it empties the collection: then a confirmation and no Undo; a 404 shows "This collection does not exist." the same for deleted and never-existing.
     7. Delete and the last-member questions use the browser's native `window.confirm`, not a Material dialog: check the look.
