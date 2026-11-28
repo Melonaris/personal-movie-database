@@ -1,0 +1,56 @@
+@let c = collection();
+<div class="header">
+  <app-collection-cover class="cover" [posterPaths]="c.posterPaths" [name]="c.name" />
+  <div class="info">
+    <h2 class="title" tabindex="-1"><app-collection-mark [collection]="c" />{{ c.name }}</h2>
+    @if (parents().length) {
+      <div class="in">
+        <span class="in-label" id="collection-in-label">In</span>
+        <ul class="in-chips" aria-label="In collections">
+          @for (p of parents(); track p.id) {
+            <li><a class="in-chip" [routerLink]="['/collections', p.id]">{{ p.name }}</a></li>
+          }
+        </ul>
+      </div>
+    } @else {
+      <p class="in top-level">Top level</p>
+    }
+    <p class="counts">{{ countsText() }}</p>
+    @if (c.description; as text) {
+      <div class="description">
+        <app-clipped-text
+          class="description-text"
+          [text]="text"
+          [lines]="expanded() ? 0 : 3"
+          (cut)="descriptionCut.set($event)"
+        />
+        @if (descriptionCut() || expanded()) {
+          <button type="button" class="more-text" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">
+            {{ expanded() ? 'Less' : 'More' }}
+          </button>
+        }
+      </div>
+    }
+    <div class="actions">
+      <button mat-stroked-button type="button" class="edit-button" (click)="edit.emit()">
+        <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
+        Edit
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        class="more-actions"
+        aria-label="More actions"
+        [matMenuTriggerFor]="actionsMenu"
+      >
+        <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
+      </button>
+      <mat-menu #actionsMenu="matMenu" xPosition="before">
+        <button mat-menu-item type="button" class="menu-add" data-action="add-to-collection" (click)="addToCollection.emit()">
+          Add to collection…
+        </button>
+        <button mat-menu-item type="button" class="menu-delete" data-action="delete" (click)="delete.emit()">Delete…</button>
+      </mat-menu>
+    </div>
+  </div>
+</div>

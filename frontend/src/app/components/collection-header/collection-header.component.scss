@@ -1,0 +1,121 @@
+// The collection page's header: the collage beside the name, the parents, the counts, the description and the actions.
+// Tokens only.
+:host {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.header {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.cover {
+  flex: none;
+  width: 160px;
+  height: 240px;
+  border-radius: var(--pmdb-radius-card);
+  overflow: hidden;
+}
+
+.info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+  &:focus-visible {
+    box-shadow: var(--pmdb-focus-ring);
+    border-radius: 4px;
+  }
+}
+
+.in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+
+.in-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.in-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--pmdb-hairline);
+  border-radius: 999px;
+  color: var(--pmdb-text);
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--pmdb-border-warm);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+
+.counts {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+
+.description {
+  max-width: 72ch;
+  color: var(--pmdb-text);
+}
+
+.more-text {
+  margin-top: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--pmdb-amber);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+@media (max-width: 599px) {
+  .header {
+    gap: 12px;
+  }
+  .cover {
+    width: 110px;
+    height: 165px;
+  }
+}

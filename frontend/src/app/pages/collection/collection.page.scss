@@ -1,0 +1,102 @@
+// One collection's page: breadcrumb, header, the Show filter, the sub-collection cards and the entries. Tokens only;
+// the entry list has the library's rows and cards.
+.breadcrumb {
+  margin-bottom: 12px;
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--pmdb-text-secondary);
+  }
+
+  li + li::before {
+    content: '›';
+    margin: 0 8px;
+  }
+
+  a {
+    color: var(--pmdb-text-secondary);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--pmdb-text);
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: none;
+      border-radius: 2px;
+      box-shadow: var(--pmdb-focus-ring);
+    }
+  }
+
+  [aria-current='page'] {
+    color: var(--pmdb-text);
+    overflow-wrap: anywhere;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.view-switch {
+  margin-left: auto;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.section-count {
+  color: var(--pmdb-text-secondary);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.collections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+.empty {
+  color: var(--pmdb-text-secondary);
+}
+
+.menu-anchor {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}

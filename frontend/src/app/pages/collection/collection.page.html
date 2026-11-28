@@ -1,0 +1,145 @@
+@if (notFound()) {
+  <h2>Not found</h2>
+  <p class="not-found">This collection does not exist.</p>
+  <p><a class="all-collections" routerLink="/collections">All collections</a></p>
+} @else if (collection(); as c) {
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a routerLink="/collections">Collections</a></li>
+      @for (step of crumbs(); track step.id) {
+        <li><a [routerLink]="['/collections', step.id]" [queryParams]="step.via ? { via: step.via } : {}">{{ step.name }}</a></li>
+      }
+      <li aria-current="page">{{ c.name }}</li>
+    </ol>
+  </nav>
+
+  <app-collection-header
+    [collection]="c"
+    [parents]="detail()!.parents"
+    (edit)="editHere()"
+    (addToCollection)="addHereToCollection()"
+    (delete)="deleteHere()"
+  />
+
+  <div class="controls">
+    <app-segmented-control class="show-filter" label="Show" [options]="showOptions()" [value]="show()" (changed)="setShow($event)" />
+    @if (listEntries()) {
+      <app-segmented-control
+        class="view-switch"
+        label="View"
+        [options]="viewOptions"
+        [value]="state().view"
+        (changed)="setView($event)"
+      />
+    }
+  </div>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (listCollections()) {
+    <section class="collections-section" aria-labelledby="collections-heading">
+      <h3 id="collections-heading">
+        Collections <span class="section-count" role="status" aria-live="polite">{{ children().length }}</span>
+      </h3>
+      <ul class="collections">
+        @for (child of children(); track child.id) {
+          <li>
+            <app-collection-card
+              [collection]="child"
+              [via]="childVia()"
+              [menuOpen]="menuIsOpen() && menuTarget()?.kind === 'child' && menuLabel() === 'Actions for ' + child.name"
+              (menuRequested)="openChildMenu(child, $event)"
+            />
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (listEntries()) {
+    <section class="entries-section" aria-labelledby="entries-heading">
+      <h3 id="entries-heading">
+        Entries <span class="section-count" role="status" aria-live="polite">{{ total() }}</span>
+      </h3>
+      @if (entries().length) {
+        <ul class="items" [class.rows]="state().view === 'list'" [class.cards]="state().view === 'cards'">
+          @for (e of entries(); track e.id) {
+            <li>
+              <app-library-item
+                [entry]="e"
+                [view]="state().view === 'cards' ? 'card' : 'row'"
+                [menuOpen]="menuIsOpen() && menuTarget()?.kind === 'entry' && menuLabel() === 'Actions for ' + e.title"
+                (menuRequested)="openEntryMenu(e, $event)"
+              />
+            </li>
+          }
+        </ul>
+      } @else if (entriesLoaded()) {
+        <p class="empty">{{ emptyText() }}</p>
+      }
+      <mat-paginator
+        [length]="total()"
+        [pageIndex]="state().page"
+        [pageSize]="state().size"
+        [pageSizeOptions]="pageSizes"
+        (page)="onPage($event)"
+      />
+    </section>
+  }
+} @else {
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+}
+
+<!-- The one menu: the anchor is placed at the pointer, or below the card's or row's ⋮ button or link, before it opens. -->
+<span
+  class="menu-anchor"
+  aria-hidden="true"
+  [style.left.px]="menuAt().x"
+  [style.top.px]="menuAt().y"
+  [matMenuTriggerFor]="actions"
+  [matMenuTriggerRestoreFocus]="false"
+  (menuOpened)="menuIsOpen.set(true)"
+  (menuClosed)="menuClosed()"
+></span>
+<mat-menu #actions="matMenu" class="collection-page-menu" [overlapTrigger]="false" [aria-label]="menuLabel()">
+  @if (menuTarget(); as t) {
+    @if (t.kind === 'child') {
+      <button mat-menu-item type="button" class="menu-edit" data-action="edit" (click)="edit(t.collection, menuOrigin!)">Edit…</button>
+      <button
+        mat-menu-item
+        type="button"
+        class="menu-add"
+        data-action="add-to-collection"
+        (click)="addToCollection(t.collection, menuOrigin!)"
+      >
+        Add to collection…
+      </button>
+      <button mat-menu-item type="button" class="menu-delete" data-action="delete" (click)="deleteCollection(t.collection, menuOrigin!)">
+        Delete…
+      </button>
+      <mat-divider />
+      <button mat-menu-item type="button" class="menu-remove" data-action="remove-from-collection" (click)="removeChild(t.collection)">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">link_off</mat-icon>
+        <span class="menu-label">Remove from {{ collection()?.name }}</span>
+      </button>
+    } @else {
+      @for (a of t.actions; track a.id) {
+        <button mat-menu-item type="button" class="menu-action" [attr.data-action]="a.id" (click)="run(a)">
+          @if (a.icon) {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ a.icon }}</mat-icon>
+          }
+          <span class="menu-label">{{ a.label }}</span>
+        </button>
+      }
+      <mat-divider />
+      <button mat-menu-item type="button" class="menu-remove" data-action="remove-from-collection" (click)="removeEntry(t.entry)">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">link_off</mat-icon>
+        <span class="menu-label">Remove from {{ collection()?.name }}</span>
+      </button>
+    }
+  }
+</mat-menu>
