@@ -1236,7 +1236,7 @@ class ExportImportTest {
 		MockHttpServletResponse r = post(normal, "/api/import", bad);
 		assertThat(r.getStatus()).isEqualTo(400);
 		assertThat(read(r).get("errors").get("entries[1].trailer").asString())
-			.isEqualTo("Trailer must be a YouTube video link");
+			.isEqualTo("Trailer must be a YouTube or Dailymotion video link");
 		assertThat(titles(export(normal))).containsExactlyInAnyOrder("Key", "Link");
 	}
 
@@ -1249,6 +1249,49 @@ class ExportImportTest {
 		assertThat(v3.get("unknownFields").toString()).doesNotContain("trailer");
 	}
 
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Dailymotion trailers (step 29, Feature 21 D3: the file version stays 9)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	@Test
+	void aDailymotionTrailerSurvivesTheRoundTripAndTheVersionStaysNine() throws Exception {
+		// not Heat, whose YouTube key other assertions use
+		api.createId(full, movie("Ronin").known("trailer", "https://dai.ly/x8abc12"));
+		api.createId(full, series("Dark").known("trailer", "dQw4w9WgXcQ"));
+		JsonNode before = export(full);
+		assertThat(before.get("version").asInt()).isEqualTo(9);
+		assertThat(entryOf(before, "Ronin").get("trailer").asString()).isEqualTo("dailymotion:x8abc12");
+		assertThat(entryOf(before, "Dark").get("trailer").asString()).isEqualTo("dQw4w9WgXcQ");
+
+		TestData.wipe(jdbc);
+		full = AuthTestSupport.full(mvc);
+		assertThat(post(full, "/api/import", before).getStatus()).isEqualTo(200);
+		assertThat(jdbc.queryForObject("select trailer_key from entry where title = 'Ronin'", String.class))
+			.isEqualTo("dailymotion:x8abc12");
+		assertThat(jdbc.queryForObject("select trailer_key from entry where title = 'Dark'", String.class))
+			.isEqualTo("dQw4w9WgXcQ");
+		assertThat(comparable(export(full))).isEqualTo(comparable(before));
+	}
+
+	@Test
+	void aDailymotionLinkInTheFileIsStoredAsItsTaggedIdAndABadOneRejectsTheImport() throws Exception {
+		JsonNode file = JSON.readTree("{\"version\":9,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"Stored\","
+				+ "\"trailer\":\"dailymotion:k1AbC9xyz\"},{\"type\":\"SERIES\",\"title\":\"Link\","
+				+ "\"trailer\":\"https://www.dailymotion.com/video/x7tgad0_some-title_news\"}]}");
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode export = export(normal);
+		assertThat(entryOf(export, "Stored").get("trailer").asString()).isEqualTo("dailymotion:k1AbC9xyz");
+		assertThat(entryOf(export, "Link").get("trailer").asString()).isEqualTo("dailymotion:x7tgad0");
+
+		JsonNode bad = JSON.readTree("{\"version\":9,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"Ok\"},"
+				+ "{\"type\":\"MOVIE\",\"title\":\"Bad\",\"trailer\":\"https://www.dailymotion.com/video/a8abc12\"}]}");
+		MockHttpServletResponse r = post(normal, "/api/import", bad);
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(read(r).get("errors").get("entries[1].trailer").asString())
+			.isEqualTo("Trailer must be a YouTube or Dailymotion video link");
+		assertThat(titles(export(normal))).containsExactlyInAnyOrder("Stored", "Link");
+	}
 	// -----------------------------------------------------------------------------------------------------------------
 	// The removed manual rating (step 23.1)
 	// -----------------------------------------------------------------------------------------------------------------

@@ -445,6 +445,19 @@ class TmdbMapperTest {
 		assertThat(TmdbMapper.trailer(null)).isNull();
 	}
 
+	@Test
+	void theTrailerPickNeverTakesANonYoutubeSite() {
+		// TMDB stays YouTube-only (step 29, plan.md Feature 21 D2): a Dailymotion video, in whatever key form, is skipped
+		TmdbVideos videos = new TmdbVideos(java.util.List.of(
+				new TmdbVideos.Video("x8abc12", "Dailymotion", "Trailer", true, "en", null),
+				new TmdbVideos.Video("dailymotion:x8abc12", "Dailymotion", "Trailer", true, "en", null),
+				new TmdbVideos.Video("dailymotion:x8abc12", "YouTube", "Trailer", true, "en", null)));
+		assertThat(TmdbMapper.trailer(videos)).isNull();
+		assertThat(TmdbMapper.trailer(new TmdbVideos(java.util.List.of(
+				new TmdbVideos.Video("x8abc12", "Dailymotion", "Trailer", true, "en", "2024-01-01T00:00:00.000Z"),
+				new TmdbVideos.Video("dQw4w9WgXcQ", "YouTube", "Trailer", false, "en", null))))).isEqualTo("dQw4w9WgXcQ");
+	}
+
 	// step 21: studios and networks (plan.md → Feature 12 "Source: TMDB")
 
 	@Test

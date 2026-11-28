@@ -90,7 +90,7 @@ public class EntryRequest {
 
 	private SeriesStatus seriesStatus;
 
-	/** step 16: a YouTube link or bare video key (stored as the key; blank or null clears it) */
+	/** step 16: a YouTube or Dailymotion link, or a stored key (stored as the key; blank or null clears it) */
 	@Size(max = TrailerLinks.MAX_LENGTH, message = TrailerLinks.MESSAGE)
 	private String trailer;
 

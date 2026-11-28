@@ -116,6 +116,12 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dQw4w9WgXcQ']);
   });
 
+  it('step 29: Trailer shows for a Dailymotion trailer and emits its stored key', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dailymotion:x8abc12' });
+    (el().querySelector('button.trailer') as HTMLButtonElement).click();
+    expect(emitted.trailer).toEqual(['dailymotion:x8abc12']);
+  });
+
   it('has no progress action for a series: it is updated on the Watch log tab only', async () => {
     await render(series({ watchthroughStatus: 'IN_PROGRESS' }));
     expect(el().querySelector('button.primary')).toBeNull();

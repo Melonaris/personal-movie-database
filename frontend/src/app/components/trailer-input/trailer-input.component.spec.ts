@@ -50,7 +50,35 @@ describe('TrailerInputComponent', () => {
     await render();
     await type('https://vimeo.com/1');
     expect(values.at(-1)).toEqual(known('https://vimeo.com/1'));
-    expect(el().querySelector('.link-error')?.textContent).toContain('Not a YouTube video link');
+    expect(el().querySelector('.link-error')?.textContent).toContain(
+      'Not a YouTube or Dailymotion video link',
+    );
+    expect(button().disabled).toBe(true);
+  });
+
+  it('a Dailymotion link is KNOWN as its stored key, enables Preview and Preview emits the key (step 29)', async () => {
+    await render();
+    await type('https://www.dailymotion.com/video/x8abc12');
+    expect(values.at(-1)).toEqual(known('dailymotion:x8abc12'));
+    expect(el().querySelector('.link-error')).toBeNull();
+    expect(button().disabled).toBe(false);
+    button().click();
+    expect(previews).toEqual(['dailymotion:x8abc12']);
+  });
+
+  it('a stored Dailymotion key shows as its watch link', async () => {
+    await render(known('dailymotion:k8abc12'));
+    expect(input().value).toBe('https://www.dailymotion.com/video/k8abc12');
+    expect(button().disabled).toBe(false);
+  });
+
+  it('a bare Dailymotion id is no link, and the hint names both sites', async () => {
+    await render();
+    expect(el().querySelector('.hint')?.textContent).toContain('A YouTube or Dailymotion link');
+    await type('x8abc12');
+    expect(el().querySelector('.link-error')?.textContent).toContain(
+      'Not a YouTube or Dailymotion video link',
+    );
     expect(button().disabled).toBe(true);
   });
 
@@ -135,4 +163,3 @@ describe('TrailerInputComponent', () => {
     });
   });
 });
-

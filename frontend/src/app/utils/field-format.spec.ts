@@ -42,7 +42,9 @@ describe('formatFieldValue', () => {
     expect(formatFieldValue(RUNTIME, known(170))).toBe('2 h 50 min');
     expect(formatFieldValue(STATUS, known('WANT_TO_WATCH'))).toBe('Want to watch');
     expect(formatFieldValue(FAVORITE, known(false))).toBe('No');
-    expect(formatFieldValue(TAGS, known(['comfort watch', 'rainy day']))).toBe('comfort watch, rainy day');
+    expect(formatFieldValue(TAGS, known(['comfort watch', 'rainy day']))).toBe(
+      'comfort watch, rainy day',
+    );
     expect(formatFieldValue(LAST_WATCHED, known('2024-01-02'))).toBe('2024-01-02');
   });
 
@@ -87,7 +89,9 @@ describe('validateFieldValue', () => {
   it('checks dates and allowed enum values', () => {
     expect(validateFieldValue(RELEASE_DATE, known('1998-05-01'))).toBeNull();
     expect(validateFieldValue(RELEASE_DATE, known('01.05.1998'))).toContain('must be a date');
-    expect(validateFieldValue(STATUS, known('WATCHING'))).toContain('must be one of Want to watch, Watched');
+    expect(validateFieldValue(STATUS, known('WATCHING'))).toContain(
+      'must be one of Want to watch, Watched',
+    );
   });
 
   it('requires a value for required fields', () => {
@@ -105,8 +109,12 @@ describe('validateFieldValue', () => {
 
 describe('the trailer field (step 16)', () => {
   it('shows and edits a stored key as its watch link', () => {
-    expect(formatFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-    expect(inputText(TRAILER, known('dQw4w9WgXcQ'))).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(formatFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+    expect(inputText(TRAILER, known('dQw4w9WgXcQ'))).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
     expect(formatFieldValue(TRAILER, MISSING)).toBe('');
   });
 
@@ -121,8 +129,38 @@ describe('the trailer field (step 16)', () => {
 
   it('only a key is valid', () => {
     expect(validateFieldValue(TRAILER, known('dQw4w9WgXcQ'))).toBeNull();
-    expect(validateFieldValue(TRAILER, known('https://vimeo.com/1'))).toBe('Not a YouTube video link');
+    expect(validateFieldValue(TRAILER, known('https://vimeo.com/1'))).toBe(
+      'Not a YouTube or Dailymotion video link',
+    );
     expect(validateFieldValue(TRAILER, MISSING)).toBeNull();
+  });
+
+  it('shows and edits a stored Dailymotion key as its watch link (step 29)', () => {
+    expect(formatFieldValue(TRAILER, known('dailymotion:x8abc12'))).toBe(
+      'https://www.dailymotion.com/video/x8abc12',
+    );
+    expect(inputText(TRAILER, known('dailymotion:x8abc12'))).toBe(
+      'https://www.dailymotion.com/video/x8abc12',
+    );
+  });
+
+  it('parses a Dailymotion link to its stored key and keeps a bare id as typed (step 29)', () => {
+    expect(parseInput(TRAILER, ' https://dai.ly/x8abc12 ')).toEqual(known('dailymotion:x8abc12'));
+    expect(parseInput(TRAILER, 'https://www.dailymotion.com/video/x8abc12')).toEqual(
+      known('dailymotion:x8abc12'),
+    );
+    expect(parseInput(TRAILER, 'dailymotion:k8abc12')).toEqual(known('dailymotion:k8abc12'));
+    expect(parseInput(TRAILER, 'x8abc12')).toEqual(known('x8abc12'));
+  });
+
+  it('a stored Dailymotion key is valid, a bare id is not (step 29)', () => {
+    expect(validateFieldValue(TRAILER, known('dailymotion:x8abc12'))).toBeNull();
+    expect(validateFieldValue(TRAILER, known('x8abc12'))).toBe(
+      'Not a YouTube or Dailymotion video link',
+    );
+    expect(validateFieldValue(TRAILER, known('https://www.dailymotion.com/playlist/x6hynp'))).toBe(
+      'Not a YouTube or Dailymotion video link',
+    );
   });
 });
 
@@ -137,7 +175,9 @@ describe('typeYearText', () => {
 
 describe('directors and creators (step 20)', () => {
   it('show the names joined by commas, in order', () => {
-    expect(formatFieldValue(DIRECTOR, known(['Lana Wachowski', 'Lilly Wachowski']))).toBe('Lana Wachowski, Lilly Wachowski');
+    expect(formatFieldValue(DIRECTOR, known(['Lana Wachowski', 'Lilly Wachowski']))).toBe(
+      'Lana Wachowski, Lilly Wachowski',
+    );
     expect(inputText(DIRECTOR, known(['A', 'B']))).toBe('A, B');
     expect(parseInput(DIRECTOR, ' A , B ,')).toEqual(known(['A', 'B']));
   });

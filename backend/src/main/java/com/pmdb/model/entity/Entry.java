@@ -89,7 +89,8 @@ public class Entry {
 	private SeriesStatus seriesStatus;
 
 	/**
-	 * Added by {@code V7__trailer.sql} (step 16, plan.md → Feature 7): the trailer's YouTube video key, never a URL
+	 * Added by {@code V7__trailer.sql} (step 16, plan.md → Feature 7), widened by {@code V15__trailer_dailymotion.sql}
+	 * (step 29, Feature 21): the trailer key, never a URL: a bare YouTube video key or {@code dailymotion:<id>}
 	 * ({@code TrailerLinks} turns a link into the key before it is written).
 	 */
 	@EntryField(key = "trailer", label = "Trailer", type = FieldType.TRAILER, searchable = false)

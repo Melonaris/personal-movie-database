@@ -151,7 +151,7 @@ public class TmdbMapper {
 		return videos.results()
 			.stream()
 			.filter(v -> v != null && "YouTube".equalsIgnoreCase(v.site()) && "Trailer".equals(v.type())
-					&& v.key() != null && TrailerLinks.isKey(v.key()))
+					&& v.key() != null && TrailerLinks.isYouTubeKey(v.key()))
 			.sorted(TRAILER_ORDER)
 			.map(TmdbVideos.Video::key)
 			.findFirst()
