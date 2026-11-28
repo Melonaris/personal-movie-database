@@ -565,6 +565,20 @@ class DemoSeedCoverageTest {
 		assertThat(trailers).as("trailers on about half").isBetween(all * 3 / 10, all * 7 / 10);
 	}
 
+	/** Step 29 (plan.md → Feature 21 "Export, import, hidden mode, demo"): both players show up in the demo. */
+	@Test
+	void dailymotionTrailersInTheDemo() {
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.trailer_key like 'dailymotion:%'"))
+			.as("a visible live entry with a Dailymotion trailer")
+			.isPositive();
+		assertThat(count("select count(*) from entry e where " + HIDDEN_LIVE + " and e.trailer_key like 'dailymotion:%'"))
+			.as("a hidden live entry with a Dailymotion trailer")
+			.isPositive();
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.trailer_key ~ '^[A-Za-z0-9_-]{11}$'"))
+			.as("visible YouTube trailers remain")
+			.isPositive();
+	}
+
 	// ---------------------------------------------------------------------------------------------------------------
 	// Collections (step 28, plan.md → Feature 20 "Demo seed")
 	// ---------------------------------------------------------------------------------------------------------------

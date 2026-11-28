@@ -129,6 +129,18 @@ describe('DetailPage', () => {
     expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ', 'Heat');
   });
 
+  it('step 29: the Trailer button of a Dailymotion trailer opens the overlay with its stored key', async () => {
+    await render([...NORMAL_FIELDS, TRAILER], {
+      ...normalEntry('e1', 'Heat'),
+      trailer: 'dailymotion:x8abc12',
+      fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
+    });
+    expect(el().querySelector('[data-field=trailer]')).toBeNull();
+    const open = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
+    (el().querySelector('button.trailer') as HTMLButtonElement).click();
+    expect(open).toHaveBeenCalledWith('dailymotion:x8abc12', 'Heat');
+  });
+
   it('step 20: a Director row shows the names joined by commas; without any it is a dash, never a task', async () => {
     await render([...NORMAL_FIELDS, DIRECTOR, CREATOR], {
       ...normalEntry('e1', 'The Matrix'),

@@ -691,6 +691,20 @@ describe('TmdbCheckComponent: the trailer (step 16)', () => {
     expect(t.ctx.emitted[1].unknownFields).toEqual(['trailer']);
   });
 
+  it('step 29: off, a Dailymotion link is previewed and sent as its stored key', async () => {
+    await render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' });
+    toggle('trailer')!.click();
+    await stable();
+    control('trailer').value = 'https://www.dailymotion.com/video/x8abc12';
+    control('trailer').dispatchEvent(new Event('input'));
+    await stable();
+    (rowEl('trailer').querySelector('button.preview') as HTMLButtonElement).click();
+    expect(t.ctx.played).toEqual(['dailymotion:x8abc12']);
+    cmp().submit();
+    expect(t.ctx.emitted[0].trailer).toBe('dailymotion:x8abc12');
+  });
+
+
   it('off, a bare video key goes through Next: the browser does not validate the form (review R81)', async () => {
     await render({ ...HEAT_PREVIEW, trailer: '14oNcFxiVaQ' });
     expect((t.el().querySelector('form') as HTMLFormElement).noValidate).toBe(true);

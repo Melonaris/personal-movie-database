@@ -118,6 +118,12 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dQw4w9WgXcQ']);
   });
 
+  it('step 29: Trailer shows for a Dailymotion trailer and emits its stored key', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dailymotion:x8abc12' });
+    (el().querySelector('button.trailer') as HTMLButtonElement).click();
+    expect(emitted.trailer).toEqual(['dailymotion:x8abc12']);
+  });
+
   it('the primary action follows the state and emits it', async () => {
     const primary = () => el().querySelector('button.primary') as HTMLButtonElement;
     // a movie's viewings are logged on the Watching tab, so the head has no primary action for it

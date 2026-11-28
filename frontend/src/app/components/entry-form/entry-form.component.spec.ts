@@ -335,6 +335,31 @@ describe('EntryFormComponent: the trailer (step 16)', () => {
     expect(host.saved()).toBeNull();
   });
 
+  it('step 29: the edit form shows a stored Dailymotion trailer as its watch link and saves a typed Dailymotion link as its stored key', async () => {
+    await render({ title: known('Heat'), trailer: known('dailymotion:x8abc12') });
+    expect((el().querySelector('app-trailer-input input') as HTMLInputElement).value).toBe(
+      'https://www.dailymotion.com/video/x8abc12',
+    );
+    form().set('title', known('Heat 2'));
+    form().submit();
+    expect(host.saved()).toEqual({ title: 'Heat 2' });
+    await type('https://dai.ly/k1AbC9xy');
+    expect(form().submit()).toBe(true);
+    expect(host.saved()).toEqual({ title: 'Heat 2', trailer: 'dailymotion:k1AbC9xy' });
+    await type('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    form().submit();
+    expect(host.saved()).toEqual({ title: 'Heat 2', trailer: 'dQw4w9WgXcQ' });
+  });
+
+  it('step 29: Preview hands the stored key of a typed Dailymotion link to the page, and a bare id is refused', async () => {
+    await render({ title: known('Heat') }, true);
+    await type('https://www.dailymotion.com/video/x8abc12');
+    (el().querySelector('app-trailer-input button.preview') as HTMLButtonElement).click();
+    expect(host.played()).toBe('dailymotion:x8abc12');
+    await type('x8abc12');
+    expect(form().submit()).toBe(false);
+  });
+
   it('a new entry without a trailer can be saved (it is never a task)', async () => {
     await render({}, true);
     form().set('title', known('Heat'));

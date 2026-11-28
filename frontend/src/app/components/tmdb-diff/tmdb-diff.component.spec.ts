@@ -369,6 +369,19 @@ describe('TmdbDiffComponent: the trailer (step 16)', () => {
     expect(emitted[0]).toEqual({ trailer: '14oNcFxiVaQ' });
   });
 
+  it("step 29: an entry's Dailymotion trailer shows as its Dailymotion link next to TMDB's YouTube one", async () => {
+    const dm: Entry = { ...entry, trailer: 'dailymotion:x8abc12' };
+    await render(dm, { ...diff, current: { type: 'MOVIE', tmdbId: 949, trailer: 'dailymotion:x8abc12' } });
+    expect(el().querySelector('[data-row=trailer] .current')?.textContent).toContain(
+      'https://www.dailymotion.com/video/x8abc12',
+    );
+    expect(el().querySelector('[data-row=trailer] .tmdb')?.textContent).toContain('watch?v=14oNcFxiVaQ');
+    (el().querySelector('[data-row=trailer] button.tmdb-trailer') as HTMLButtonElement).click();
+    (el().querySelector('[data-row=trailer] button.current-trailer') as HTMLButtonElement).click();
+    expect(played).toEqual(['14oNcFxiVaQ', 'dailymotion:x8abc12']);
+    expect(cmp().submit()).toBe(false);
+  });
+
   it('an entry without a trailer has only the Preview of TMDB', async () => {
     const none: Entry = { ...normalEntry('e1', 'Heat'), fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'MISSING' } };
     await render(none, { ...diff, current: { type: 'MOVIE', tmdbId: 949 } });
