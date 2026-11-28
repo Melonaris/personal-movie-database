@@ -1,5 +1,6 @@
 <div class="add-head">
-  <h2 mat-dialog-title>Add</h2>
+  <!-- step 28.17: on the choice the dialog's title is the question itself -->
+  <h2 mat-dialog-title #dialogTitle tabindex="-1" class="dialog-title">{{ step() === 'choice' ? 'What do you want to add?' : 'Add' }}</h2>
   <button mat-icon-button type="button" class="add-close dialog-close" aria-label="Close" (click)="back()">
     <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
   </button>
@@ -12,10 +13,10 @@
   <ol class="steps" aria-label="Steps">
     @for (s of stepLabels; track s.step; let i = $index) {
       <li
-        [class.current]="s.step === step()"
-        [class.done]="i < stepIndex(step())"
+        [class.current]="s.step === barStep()"
+        [class.done]="i < stepIndex(barStep())"
         [attr.data-step]="s.step"
-        [attr.aria-current]="s.step === step() ? 'step' : null"
+        [attr.aria-current]="s.step === barStep() ? 'step' : null"
       >
         <span class="segment" aria-hidden="true"></span>
         <span class="step-label"><span class="step-number">{{ i + 1 }}</span> {{ s.label }}</span>
@@ -32,7 +33,6 @@
 @switch (step()) {
   @case ('choice') {
     <section class="step-pane choice-step" [attr.data-direction]="direction()">
-      <h3 #stepHeading class="step-heading" tabindex="-1">What do you want to add?</h3>
       <app-add-choice
         (oneChosen)="chooseOne()"
         (severalChosen)="chooseSeveral()"
@@ -145,15 +145,6 @@
                 <span class="added-text">
                   <span class="added-title">{{ a.title }}</span>
                   <span class="added-meta">{{ a.detail }}</span>
-                  @if (pills(a.collections); as p) {
-                    @if (p.length) {
-                      <ul class="pills" [attr.aria-label]="'Into ' + a.collections.join(', ')">
-                        @for (name of p; track $index) {
-                          <li class="pill">{{ name }}</li>
-                        }
-                      </ul>
-                    }
-                  }
                   @if (a.note) {
                     <span class="start-note" role="alert">{{ a.note }}</span>
                   }
@@ -161,6 +152,14 @@
                     <span class="added-error" role="alert">{{ a.error }}</span>
                   }
                 </span>
+                <!-- step 28.17: the pills at the row's right end, before the × -->
+                @if (a.collections.length) {
+                  <ul class="pills" [attr.aria-label]="'Into ' + a.collections.join(', ')">
+                    @for (name of pills(a.collections); track $index) {
+                      <li class="pill">{{ name }}</li>
+                    }
+                  </ul>
+                }
                 @if (!a.created) {
                   <button
                     mat-icon-button
@@ -207,9 +206,18 @@
       }
     </section>
   }
-  @case ('manual') {
-    <section class="step-pane" [attr.data-direction]="direction()">
-      <h3 #stepHeading class="step-heading" tabindex="-1">Add by hand</h3>
+}
+
+
+<!-- Add by hand (step 28.17): goes on to the Preview like Check, and stays mounted (offstage, inert) while it shows -->
+@if (step() === 'manual' || (step() === 'preview' && previewFrom() === 'manual')) {
+    <section
+      class="step-pane manual-step"
+      [class.offstage]="step() === 'preview'"
+      [attr.inert]="step() === 'preview' ? '' : null"
+      [attr.data-direction]="direction()"
+    >
+      <h3 #manualHeading class="step-heading" tabindex="-1">Add by hand</h3>
       <app-segmented-control
         class="type-switch"
         label="Type"
@@ -233,16 +241,16 @@
         [composerSuggestions]="composerSuggestions()"
         [filmmakerSuggestions]="filmmakerSuggestions()"
         (labelSearch)="searchLabels($event)"
-        (created)="create($event.request, $event.start)"
+        submitLabel="Next"
+        (created)="manualToPreview($event.request, $event.start)"
         (cancelled)="cancelManual()"
         (trailerPreview)="playTrailer($event)"
       />
     </section>
-  }
 }
 
 <!-- The Check step stays mounted while Preview shows (offstage and inert), so Back finds it as it was. -->
-@if (step() === 'check' || step() === 'preview') {
+@if (step() === 'check' || (step() === 'preview' && previewFrom() === 'check')) {
   @if (preview(); as values) {
     <section
       class="step-pane check-step"
@@ -287,26 +295,27 @@
         (trailerPreview)="playTrailer($event, values.title)"
       />
     </section>
-    @if (step() === 'preview') {
-      @if (checked(); as result) {
-        <section class="step-pane preview-step" [attr.data-direction]="direction()">
-          <h3 #stepHeading class="step-heading" tabindex="-1">Preview</h3>
-          <app-add-preview
-            [card]="result.card"
-            [errors]="errorLines()"
-            [busy]="busy()"
-            [collections]="previewCollections()"
-            (created)="createChecked()"
-            (back)="backToCheck()"
-            (trailerPreview)="playTrailer($event, values.title)"
-          />
-        </section>
-      }
-    }
   }
 }
 
-@if (step() === 'search' || step() === 'check' || step() === 'preview') {
+@if (step() === 'preview') {
+  @if (checked(); as result) {
+    <section class="step-pane preview-step" [attr.data-direction]="direction()">
+      <h3 #stepHeading class="step-heading" tabindex="-1">Preview</h3>
+      <app-add-preview
+        [card]="result.card"
+        [errors]="errorLines()"
+        [busy]="busy()"
+        [collections]="previewCollections()"
+        (created)="createChecked()"
+        (back)="backToCheck()"
+        (trailerPreview)="playTrailer($event, result.card.title)"
+      />
+    </section>
+  }
+}
+
+@if (step() === 'search' || step() === 'check' || (step() === 'preview' && previewFrom() === 'check')) {
   <footer class="attribution">
     {{ attribution }} Data and images from
     <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">themoviedb.org</a>.

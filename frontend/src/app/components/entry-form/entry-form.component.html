@@ -119,7 +119,7 @@
   @if (!actionsFirst()) {
     <div class="actions">
       <button mat-button type="button" class="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
-      <button mat-flat-button type="submit" [disabled]="busy()">{{ creating() ? 'Create' : 'Save' }}</button>
+      <button mat-flat-button type="submit" [disabled]="busy()">{{ submitLabel() ?? (creating() ? 'Create' : 'Save') }}</button>
     </div>
   }
 </form>

@@ -116,6 +116,8 @@ export class EntryFormComponent {
   /** Only these field keys (e.g. a task's missing fields in the quick-fill); null = every editable field. */
   readonly only = input<string[] | null>(null);
   readonly cancelLabel = input('Cancel');
+  /** The create's submit label (Add by hand goes on to the Preview with Next, step 28.17); null = Create / Save. */
+  readonly submitLabel = input<string | null>(null);
   /** Save and Cancel above the fields instead of below them (the entry screen's edit form). */
   readonly actionsFirst = input(false);
 

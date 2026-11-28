@@ -27,6 +27,7 @@ import { EntryFormComponent, LabelSearch } from '../../components/entry-form/ent
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
 import { CheckResult, TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
+import { EntryCard } from '../../components/entry-card/entry-card.component';
 import { TmdbResultsComponent } from '../../components/tmdb-results/tmdb-results.component';
 import { Collection, CollectionCreateRequest, CollectionDetail } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
@@ -48,7 +49,7 @@ import { CollectionFormValue } from '../../utils/collection-form';
 import { collectionNames, isCollectionsKey, refusedCollections, withoutCollectionErrors } from '../../utils/entry-collections';
 import { ancestorIds, membersText } from '../../utils/collection-graph';
 import { typeYearText } from '../../utils/field-format';
-import { localDate } from '../../utils/dates';
+import { fullDate, localDate } from '../../utils/dates';
 import { closeGuard } from '../../utils/dialog-close';
 import { errorsOf, known } from '../../utils/field-values';
 import { labelSuggestions } from '../../utils/label-suggestions';
@@ -353,9 +354,20 @@ export class AddPage implements OnInit {
    */
   private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
   private readonly checkHeading = viewChild<ElementRef<HTMLElement>>('checkHeading');
-  private readonly currentHeading = computed(() =>
-    this.step() === 'check' ? this.checkHeading() : this.stepHeading(),
-  );
+  private readonly manualHeading = viewChild<ElementRef<HTMLElement>>('manualHeading');
+  /** The dialog's title: on the choice it is the step's question (step 28.17). */
+  private readonly dialogTitle = viewChild<ElementRef<HTMLElement>>('dialogTitle');
+  private readonly currentHeading = computed(() => {
+    const step = this.step();
+    if (step === 'check') return this.checkHeading();
+    if (step === 'manual') return this.manualHeading();
+    if (step === 'choice') return this.dialogTitle();
+    return this.stepHeading();
+  });
+  /** Where the Preview came from (step 28.17: Add by hand goes on to it too); its Back returns there. */
+  readonly previewFrom = signal<'check' | 'manual'>('check');
+  /** The step the bar marks: Add by hand is step 3, in the place of Check. */
+  protected readonly barStep = computed<AddStep>(() => (this.step() === 'manual' ? 'check' : this.step()));
   private lastHeading: HTMLElement | null = null;
   protected readonly fields = this.fieldService.fields;
   /** The strong warning shows: an entry with this TMDB id exists and the warning is not dismissed (or still collapsing). */
@@ -376,11 +388,8 @@ export class AddPage implements OnInit {
     return initial;
   });
 
-  /** The entry steps show the step indicator (not the choice, the collection steps or Add by hand). */
-  protected readonly showSteps = computed(() => {
-    const step = this.step();
-    return ENTRY_STEPS.includes(step) && step !== 'manual';
-  });
+  /** The entry steps show the step indicator, Add by hand too (step 28.17); not the choice or the collection steps. */
+  protected readonly showSteps = computed(() => ENTRY_STEPS.includes(this.step()));
   /** The collection the wizard fills: the existing one's name, or the new one's. */
   readonly collectionName = computed(() => this.target()?.name ?? this.collectionForm()?.name ?? '');
   /** What decides what the collection can hold: the existing collection, or the new one's request properties. */
@@ -719,14 +728,26 @@ export class AddPage implements OnInit {
 
   /** The Check step's Next: its request and card go to the Preview step (the Check step stays as it is). */
   toPreview(result: CheckResult): void {
+    this.previewFrom.set('check');
     this.checked.set(result);
     this.errors.set({});
     this.goTo('preview');
   }
 
-  /** Preview's Back: the Check step again, with everything as it was. */
+  /**
+   * Add by hand's Next (step 28.17): the form's request goes to the Preview like Check's, with a card made from it;
+   * the form stays as it is for Back.
+   */
+  manualToPreview(request: EntryRequest, start: StartProgress | null): void {
+    this.previewFrom.set('manual');
+    this.checked.set({ request, start, card: manualCard(request, start) });
+    this.errors.set({});
+    this.goTo('preview');
+  }
+
+  /** Preview's Back: the Check step or Add by hand again, with everything as it was. */
   backToCheck(): void {
-    this.goTo('check');
+    this.goTo(this.previewFrom());
   }
 
   /** Preview's Create: posts exactly the Check step's request, then starts the watchthrough for Watching. */
@@ -1423,6 +1444,27 @@ export class AddPage implements OnInit {
   protected stepIndex(step: AddStep): number {
     return this.stepLabels.findIndex((s) => s.step === step);
   }
+}
+
+/** The Preview's card of an entry made by hand (step 28.17): what the request says, as far as the card shows it. */
+function manualCard(request: EntryRequest, start: StartProgress | null): EntryCard {
+  const release = request.releaseDate ?? undefined;
+  const year = release ? Number(release.slice(0, 4)) : NaN;
+  return {
+    type: request.type ?? 'MOVIE',
+    title: (request.title ?? '').trim(),
+    year: Number.isFinite(year) ? year : undefined,
+    pill: start ? 'watching' : request.status === 'WATCHED' ? 'watched' : 'watchlist',
+    lastWatched: request.lastWatchedOn ? fullDate(request.lastWatchedOn) : undefined,
+    releaseDate: release ? fullDate(release) : undefined,
+    runtime: request.runtimeMinutes ? `${request.runtimeMinutes} min` : undefined,
+    trailer: request.trailer ?? undefined,
+    castCount: 0,
+    genres: request.genres ?? [],
+    studios: request.studios ?? undefined,
+    networks: request.type === 'SERIES' ? (request.networks ?? undefined) : undefined,
+    posterPath: request.posterPath ?? undefined,
+  };
 }
 
 /** "Movie · 2011": a request's type and year. */

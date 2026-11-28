@@ -433,13 +433,13 @@ describe('AddPage', () => {
       await stable();
     };
 
-    it('shows the Title step\u2019s title in a row, Cancel and Create, and no step bar', async () => {
+    it('shows the Title step\u2019s title in a row, Cancel and Next, and the step bar at Check (step 28.17)', async () => {
       await manual('MOVIE');
-      expect(el().querySelector('.steps')).toBeNull();
+      expect(el().querySelector('.steps li.current')?.getAttribute('data-step')).toBe('check');
       expect((row('title').querySelector('input') as HTMLInputElement).value).toBe('Heat');
       expect([...el().querySelectorAll('app-entry-form .actions button')].map((b) => b.textContent?.trim())).toEqual([
         'Cancel',
-        'Create',
+        'Next',
       ]);
       expect(el().querySelector('app-entry-form app-toggle-switch')).toBeNull();
     });
@@ -448,6 +448,7 @@ describe('AddPage', () => {
       await manual('MOVIE');
       fillTheRest();
       await click('app-entry-form button[type=submit]');
+      await click('app-add-preview button.create');
       http.expectNone('/api/ranking/status'); // a Watchlist entry doesn't take part in the ranking (step 23.8)
       const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'MOVIE', title: 'Heat', status: 'WANT_TO_WATCH' });
@@ -463,6 +464,7 @@ describe('AddPage', () => {
       await click('[data-row=status] [data-value=WATCHED]');
       expect((row('status').querySelector('app-last-watched input') as HTMLInputElement).value).toBe('2000-01-01');
       await click('app-entry-form button[type=submit]');
+      await click('app-add-preview button.create');
       const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'SERIES', status: 'WATCHED', lastWatchedOn: '2000-01-01' });
       create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
@@ -488,6 +490,7 @@ describe('AddPage', () => {
       fillTheRest();
       await click('[data-row=status] [data-value=WATCHING]');
       await click('app-entry-form button[type=submit]');
+      await click('app-add-preview button.create');
       const create = createRequest();
       expect(create.request.body).toMatchObject({ type: 'SERIES', title: 'Breaking Bad', status: 'WANT_TO_WATCH' });
       create.flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
@@ -511,6 +514,7 @@ describe('AddPage', () => {
         input.dispatchEvent(new Event('input'));
       }
       await click('app-entry-form button[type=submit]');
+      await click('app-add-preview button.create');
       createRequest().flush({ ...normalEntry('e7', 'Breaking Bad'), type: 'SERIES' });
       const start = http.expectOne('/api/entries/e7/watchthroughs');
       expect(start.request.body).toMatchObject({ currentSeason: 2, currentEpisode: 5 });
@@ -933,12 +937,25 @@ describe('AddPage', () => {
       expect(done()).toEqual(['title', 'search', 'check']);
     });
 
-    it('Add by hand has no step bar', async () => {
+    it('Add by hand has the step bar at step 3 and goes on to the Preview; Back finds the form as it was (step 28.17)', async () => {
       await render(NORMAL_FIELDS);
+      page().setTitle('Heat');
       page().skipTmdb();
       await stable();
-      expect(el().querySelector('ol.steps')).toBeNull();
+      expect(el().querySelector('ol.steps li[aria-current=step]')?.getAttribute('data-step')).toBe('check');
       expect(heading().textContent).toBe('Add by hand');
+      page().manualToPreview({ type: 'MOVIE', title: 'Heat', releaseDate: '1995-12-15', status: 'WATCHED' }, null);
+      await stable();
+      expect(page().step()).toBe('preview');
+      expect(el().querySelector('ol.steps li[aria-current=step]')?.getAttribute('data-step')).toBe('preview');
+      expect(el().querySelector('app-add-preview')?.textContent).toContain('Heat');
+      expect(el().querySelector('.manual-step.offstage')).not.toBeNull();
+      expect(el().querySelector('.attribution')).toBeNull();
+      (el().querySelector('app-add-preview button.back') as HTMLButtonElement).click();
+      await stable();
+      expect(page().step()).toBe('manual');
+      expect(el().querySelector('.manual-step.offstage')).toBeNull();
+      expect((el().querySelector('[data-row=title] input') as HTMLInputElement).value).toBe('Heat');
     });
 
     it('every step change moves the focus to the new step\'s heading, opening does not', async () => {
@@ -1258,7 +1275,9 @@ describe('AddPage as a wizard (step 28.10)', () => {
     it('opens at "What do you want to add?" with three choices, without the step bar or a mode line', async () => {
       await open();
       expect(page().step()).toBe('choice');
-      expect(heading()).toBe('What do you want to add?');
+      // step 28.17: the question is the dialog's title, with no step heading below it
+      expect(el().querySelector('h2.dialog-title')?.textContent?.trim()).toBe('What do you want to add?');
+      expect(el().querySelector('.choice-step .step-heading')).toBeNull();
       expect([...el().querySelectorAll('.choice .choice-name')].map((n) => n.textContent?.trim())).toEqual([
         'One entry',
         'Several entries',
@@ -1354,6 +1373,10 @@ describe('AddPage as a wizard (step 28.10)', () => {
       await stable();
       const pills = (key: string) => [...el().querySelectorAll(`.added-item[data-key="${key}"] .pill`)].map((p) => p.textContent?.trim());
       expect(pills('new-1')).toEqual(['Marvel']);
+      // step 28.17: the pills sit in the row itself, after its text and before the ×
+      const pillList = el().querySelector('.added-item[data-key="new-1"] > .pills');
+      expect(pillList?.previousElementSibling?.classList).toContain('added-text');
+      expect(pillList?.nextElementSibling?.classList).toContain('remove-added');
       expect(pills('new-2')).toEqual(['Marvel', 'Phase 1', '+1 more']);
       expect(page()['pills'](['A', 'B'])).toEqual(['A', 'B']);
     });
@@ -2053,9 +2076,14 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
     form.set('tag', known(['crime']));
     await stable();
   }
+  /** Add by hand's Next, then (when the form went on, step 28.17) the Preview's Create. */
   const createByHand = async () => {
     button('app-entry-form button[type=submit]').click();
     await stable();
+    if (page().step() === 'preview') {
+      button('app-add-preview button.create').click();
+      await stable();
+    }
   };
 
   describe('Check and Preview (One entry)', () => {
@@ -2191,6 +2219,10 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
         { errors: { 'collectionIds[0]': 'is not a collection', title: 'is too long' } },
         { status: 400, statusText: 'Bad Request' },
       );
+      await stable();
+      expect(page().step()).toBe('preview');
+      expect(el().querySelector('app-add-preview')?.textContent).toContain('Phase 1 is not a collection.');
+      button('app-add-preview button.back').click();
       await stable();
       expect(page().step()).toBe('manual');
       expect(rowError()).toBe('Phase 1 is not a collection.');

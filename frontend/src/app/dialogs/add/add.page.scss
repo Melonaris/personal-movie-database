@@ -167,7 +167,7 @@
 }
 .added-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 .added-text {
@@ -185,7 +185,9 @@
   font: var(--mat-sys-body-small);
 }
 .pills {
+  flex: 0 1 auto;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
 }
 .pill {
@@ -252,6 +254,9 @@
   margin-top: 32px;
   color: var(--pmdb-text-muted);
   font: var(--mat-sys-body-small);
+}
+.dialog-title:focus {
+  outline: none;
 }
 .add-head {
   display: flex;
