@@ -2392,6 +2392,22 @@ class HiddenModeLeakTest {
 			assertThat(r.getStatus()).as(url).isEqualTo(200);
 			assertNoTrace(url, r);
 		}
+		// a malformed forceHidden answers exactly like a parameter that doesn't exist (step 28.14; the edit's own
+		// updatedAt aside)
+		String edit = EntryApi.body().with("title", "Heat").json();
+		java.util.function.Function<String, String> sent = url -> {
+			try {
+				return EntryApi.whole(api.send(normal, HttpMethod.PATCH, url, edit))
+					.toString()
+					.replaceAll("\"updatedAt\":\"[^\"]*\"", "");
+			}
+			catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		};
+		assertThat(sent.apply("/api/entries/" + visibleMovie + "?forceHidden=x"))
+			.isEqualTo(sent.apply("/api/entries/" + visibleMovie + "?noSuchParameter=x"))
+			.contains("status 200");
 		assertThat(EntryApi.ok(api.entry(full, visibleMovie)).get("hidden").asBoolean()).isFalse();
 		assertThat(collections.namesOfEntry(normal, visibleMovie)).containsExactly("Phase One", "Saga", "Shared");
 		assertThat(hiddenCollectionRows()).isEqualTo(before);

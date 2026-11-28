@@ -485,6 +485,12 @@ class CollectionApiTest {
 		assertThat(api.send(full, HttpMethod.PATCH, "/api/entries/" + heat + "?forceHidden=true",
 				EntryApi.body().with("title", "Heat").json()).getStatus()).isEqualTo(200);
 		assertThat(collections.namesOfEntry(full, heat)).containsExactly("Hidden", "Marvel", "Phase");
+		// a malformed forceHidden is a 400 in full mode (normal mode ignores it: HiddenModeLeakTest)
+		MockHttpServletResponse malformed = api.send(full, HttpMethod.PATCH, "/api/entries/" + heat + "?forceHidden=x",
+				EntryApi.body().with("hidden", true).json());
+		assertThat(malformed.getStatus()).isEqualTo(400);
+		assertThat(read(malformed).at("/errors/forceHidden").asString()).isEqualTo("must be true or false");
+		assertThat(ok(api.entry(full, heat)).get("hidden").asBoolean()).isFalse();
 
 		// Force hidden: out of Marvel and Phase (Phase and Wrapper are left empty: deleted), then hidden; Hidden keeps it
 		MockHttpServletResponse forced = api.send(full, HttpMethod.PATCH, "/api/entries/" + heat + "?forceHidden=true",
