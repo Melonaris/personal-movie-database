@@ -1,0 +1,116 @@
+@if (open()) {
+  <!-- the drag handle (only while open); up / down keys resize it too -->
+  <div
+    class="handle"
+    tabindex="0"
+    role="separator"
+    aria-orientation="horizontal"
+    aria-label="Resize the list"
+    [attr.aria-valuenow]="height()"
+    [attr.aria-valuemin]="240"
+    [attr.aria-valuemax]="maxHeight()"
+    (pointerdown)="dragStart($event)"
+    (pointermove)="dragMove($event)"
+    (pointerup)="dragEnd()"
+    (pointercancel)="dragEnd()"
+    (keydown)="handleKey($event)"
+  >
+    <span class="grip"></span>
+  </div>
+}
+<button
+  type="button"
+  class="bar"
+  [attr.aria-expanded]="open()"
+  (pointerdown)="dragStart($event)"
+  (pointermove)="dragMove($event)"
+  (pointerup)="dragEnd()"
+  (pointercancel)="dragEnd()"
+  (click)="barClicked()"
+>
+  <span class="bar-text">{{ barText() }}</span>
+  <mat-icon fontSet="material-symbols-outlined">{{ open() ? 'expand_more' : 'expand_less' }}</mat-icon>
+</button>
+@if (open()) {
+  <ul class="rows" #rowList aria-label="Shorts">
+    @for (r of rows(); track r.short.id) {
+      <li class="row" [class.current]="r.index === current()">
+        <button
+          type="button"
+          class="pick"
+          [attr.aria-current]="r.index === current() ? 'true' : null"
+          (click)="pick(r.index)"
+        >
+          <span class="site-icon" aria-hidden="true">
+            @if (r.instagram) {
+              <svg viewBox="0 0 24 24" focusable="false">
+                <rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="currentColor" stroke-width="2" />
+                <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+                <circle cx="17.3" cy="6.7" r="1.2" fill="currentColor" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" focusable="false">
+                <rect x="2" y="5" width="20" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2" />
+                <path d="M10 9v6l5-3z" fill="currentColor" />
+              </svg>
+            }
+          </span>
+          <span class="text">
+            <span class="name">{{ r.label }}</span>
+            <span class="sub">{{ r.site }}@if (r.index === current()) { · now showing }</span>
+          </span>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          class="move-up"
+          [disabled]="r.index === 0"
+          [attr.aria-label]="'Move up: ' + r.label"
+          (click)="moveBy(r.index, -1)"
+        >
+          <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          class="move-down"
+          [disabled]="r.index === count() - 1"
+          [attr.aria-label]="'Move down: ' + r.label"
+          (click)="moveBy(r.index, 1)"
+        >
+          <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          class="remove"
+          [attr.aria-label]="'Remove: ' + r.label"
+          (click)="remove.emit(r.index)"
+        >
+          <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+  @if (message(); as m) {
+    <p class="message" role="status">{{ m }}</p>
+  }
+  <form class="add" (submit)="submit($event)">
+    <textarea
+      #field
+      class="pmdb-input field"
+      rows="1"
+      wrap="off"
+      placeholder="Paste a Shorts or Reel link"
+      aria-label="Paste a Shorts or Reel link"
+      [value]="text()"
+      [attr.aria-invalid]="error() ? 'true' : null"
+      (input)="typed(field.value)"
+      (keydown)="fieldKey($event)"
+    ></textarea>
+    <button mat-flat-button type="submit" class="add-button" [disabled]="busy()">Add</button>
+  </form>
+  @if (error(); as e) {
+    <p class="error" role="alert">{{ e }}</p>
+  }
+}

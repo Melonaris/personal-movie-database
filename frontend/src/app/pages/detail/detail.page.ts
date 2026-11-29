@@ -43,6 +43,8 @@ import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/wat
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
+import { EntryShort } from '../../models/short.model';
+import type { ShortsDialogData, ShortsPage } from '../../dialogs/shorts/shorts.page';
 import { Label } from '../../models/label.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
@@ -54,6 +56,7 @@ import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { RankingService } from '../../services/ranking.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { ShortService } from '../../services/short.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
@@ -140,6 +143,7 @@ export class DetailPage implements OnInit {
   private readonly collectionService = inject(CollectionService);
   private readonly entryCollections = inject(EntryCollectionsService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly shortService = inject(ShortService);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -156,6 +160,8 @@ export class DetailPage implements OnInit {
 
   readonly entry = signal<Entry | null>(null);
   readonly notFound = signal(false);
+  /** The entry's shorts (step 30); null until loaded (the hero shows no shorts button then). */
+  readonly shorts = signal<EntryShort[] | null>(null);
   /** The edit sheet's template (step 26) and, while it is open, its dialog. */
   private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
   /** The edit sheet's form while it is open (its template is this page's). */
@@ -355,9 +361,46 @@ export class DetailPage implements OnInit {
         this.loadWatchData(e);
         this.loadCast(e);
         this.loadCollections(e, true);
+        this.loadShorts(e);
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Shorts (step 30, plan.md → Feature 22)
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** Loads the entry's shorts; a failure leaves the button away (nothing to open). */
+  private loadShorts(e: Entry): void {
+    this.shortService.list(e.id).subscribe({
+      next: (list) => this.shorts.set(list),
+      error: () => undefined,
+    });
+  }
+
+  /** The shorts dialog is being loaded (its own chunk) or open. */
+  private shortsOpening = false;
+
+  /**
+   * The hero's shorts button: opens the shorts dialog (`dialogs/shorts`, loaded on demand) with the list as loaded;
+   * when it closes the list is read again (the button's count).
+   */
+  protected openShorts(): void {
+    const e = this.entry();
+    const list = this.shorts();
+    if (!e || !list || this.shortsOpening) return;
+    this.shortsOpening = true;
+    void import('../../dialogs/shorts/shorts.page').then(({ ShortsPage, shortsDialogConfig }) => {
+      const ref = this.dialog.open<ShortsPage, ShortsDialogData, EntryShort[]>(
+        ShortsPage,
+        shortsDialogConfig({ entryId: e.id, title: e.title, shorts: list }),
+      );
+      ref.afterClosed().subscribe(() => {
+        this.shortsOpening = false;
+        this.loadShorts(e);
+      });
+    }, () => (this.shortsOpening = false));
   }
 
   // -----------------------------------------------------------------------------------------------------------------

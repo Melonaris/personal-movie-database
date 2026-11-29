@@ -329,7 +329,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(9);
+		assertThat(export.get("version").asInt()).isEqualTo(10);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -723,7 +723,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":10,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":11,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -1255,12 +1255,12 @@ class ExportImportTest {
 	// -----------------------------------------------------------------------------------------------------------------
 
 	@Test
-	void aDailymotionTrailerSurvivesTheRoundTripAndTheVersionStaysNine() throws Exception {
+	void aDailymotionTrailerSurvivesTheRoundTrip() throws Exception {
 		// not Heat, whose YouTube key other assertions use
 		api.createId(full, movie("Ronin").known("trailer", "https://dai.ly/x8abc12"));
 		api.createId(full, series("Dark").known("trailer", "dQw4w9WgXcQ"));
 		JsonNode before = export(full);
-		assertThat(before.get("version").asInt()).isEqualTo(9);
+		assertThat(before.get("version").asInt()).isEqualTo(10);
 		assertThat(entryOf(before, "Ronin").get("trailer").asString()).isEqualTo("dailymotion:x8abc12");
 		assertThat(entryOf(before, "Dark").get("trailer").asString()).isEqualTo("dQw4w9WgXcQ");
 
@@ -1292,6 +1292,99 @@ class ExportImportTest {
 			.isEqualTo("Trailer must be a YouTube or Dailymotion video link");
 		assertThat(titles(export(normal))).containsExactlyInAnyOrder("Stored", "Link");
 	}
+	// -----------------------------------------------------------------------------------------------------------------
+	// Shorts (step 30, file version 10)
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private void addShorts(Cookie session, UUID entry, String... links) throws Exception {
+		StringBuilder json = new StringBuilder("{\"links\":[");
+		for (int i = 0; i < links.length; i++) {
+			json.append(i == 0 ? "" : ",").append('"').append(links[i]).append('"');
+		}
+		assertThat(api.send(session, HttpMethod.POST, "/api/entries/" + entry + "/shorts",
+				json.append("]}").toString()).getStatus()).isEqualTo(200);
+	}
+
+	@Test
+	void shortsSurviveTheRoundTripInTheirOrderWithTheirTitles() throws Exception {
+		UUID ronin = api.createId(full, movie("Ronin"));
+		UUID dark = api.createId(full, series("Dark").with("hidden", true));
+		api.createId(full, movie("Plain"));
+		addShorts(full, ronin, "https://www.youtube.com/shorts/xizCjjwdhIw", "https://www.instagram.com/reel/DHYnmSYppVC",
+				"auQMz7wBCM0");
+		addShorts(full, dark, "instagram:DAZrdwpMEiv");
+		jdbc.update("update entry_short set title = 'Beaux + Oatmeal' where video_key = 'xizCjjwdhIw'");
+		// a saved order: the last first
+		JsonNode list = read(api.get(full, "/api/entries/" + ronin + "/shorts"));
+		api.send(full, HttpMethod.PUT, "/api/entries/" + ronin + "/shorts/order", "{\"ids\":[\""
+				+ list.get(2).get("id").asString() + "\",\"" + list.get(0).get("id").asString() + "\",\""
+				+ list.get(1).get("id").asString() + "\"]}");
+
+		JsonNode before = export(full);
+		assertThat(before.get("version").asInt()).isEqualTo(10);
+		assertThat(entryOf(before, "Ronin").get("shorts").toString()).isEqualTo("[{\"video\":\"auQMz7wBCM0\"},"
+				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"Beaux + Oatmeal\"},{\"video\":\"instagram:DHYnmSYppVC\"}]");
+		assertThat(entryOf(before, "Dark").get("shorts").toString()).isEqualTo("[{\"video\":\"instagram:DAZrdwpMEiv\"}]");
+		assertThat(entryOf(before, "Plain").has("shorts")).as("left out when there are none").isFalse();
+
+		TestData.wipe(jdbc);
+		full = AuthTestSupport.full(mvc);
+		assertThat(post(full, "/api/import", before).getStatus()).isEqualTo(200);
+		assertThat(comparable(export(full))).isEqualTo(comparable(before));
+	}
+
+	@Test
+	void theNormalModeExportHasOnlyTheShortsOfVisibleEntries() throws Exception {
+		UUID ronin = api.createId(full, movie("Ronin"));
+		UUID hidden = api.createId(full, movie(SECRET).with("hidden", true));
+		addShorts(full, ronin, "xizCjjwdhIw");
+		addShorts(full, hidden, "instagram:DHYnmSYppVC");
+		JsonNode normalExport = export(normal);
+		assertThat(normalExport.toString()).doesNotContain("DHYnmSYppVC").doesNotContain(SECRET);
+		assertThat(entryOf(normalExport, "Ronin").get("shorts").toString()).isEqualTo("[{\"video\":\"xizCjjwdhIw\"}]");
+		assertThat(export(full).toString()).contains("instagram:DHYnmSYppVC");
+	}
+
+	@Test
+	void theImportChecksEveryShortAndTakesLinksAndTitlesAsTheyCome() throws Exception {
+		String twentyOne = String.join(",", java.util.stream.IntStream.range(0, 21)
+			.mapToObj(i -> String.format("{\"video\":\"instagram:many%02dxyz\"}", i))
+			.toList());
+		JsonNode bad = JSON.readTree("{\"version\":10,\"entries\":["
+				+ "{\"type\":\"MOVIE\",\"title\":\"A\",\"shorts\":[{\"video\":\"xizCjjwdhIw\"},"
+				+ "{\"video\":\"https://youtu.be/xizCjjwdhIw\"}]},"
+				+ "{\"type\":\"MOVIE\",\"title\":\"B\",\"shorts\":[{\"video\":\"https://www.dailymotion.com/video/x8abc12\"},"
+				+ "{\"title\":\"no video\"}]},"
+				+ "{\"type\":\"MOVIE\",\"title\":\"C\",\"shorts\":[" + twentyOne + "]}]}");
+		for (String url : List.of("/api/import/preview", "/api/import")) {
+			MockHttpServletResponse r = post(normal, url, bad);
+			assertThat(r.getStatus()).as(url).isEqualTo(400);
+			JsonNode errors = read(r).get("errors");
+			assertThat(errors.get("entries[0].shorts[1]").asString()).isEqualTo("repeats a short of this entry");
+			assertThat(errors.get("entries[1].shorts[0]").asString()).isEqualTo("Not a YouTube Short or Instagram Reel link");
+			assertThat(errors.get("entries[1].shorts[1]").asString()).isEqualTo("Not a YouTube Short or Instagram Reel link");
+			assertThat(errors.get("entries[2].shorts").asString()).isEqualTo("must have at most 20 shorts");
+		}
+		MockHttpServletResponse nullShort = post(normal, "/api/import", JSON.readTree(
+				"{\"version\":10,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"D\",\"shorts\":[null]}]}"));
+		assertThat(nullShort.getStatus()).isEqualTo(400);
+		assertThat(read(nullShort).get("errors").has("entries[0].shorts[0]")).as(nullShort.getContentAsString()).isTrue();
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).as("all or nothing").isZero();
+
+		// a version 9 file has no shorts; links become keys, titles are cleaned and kept
+		assertThat(post(normal, "/api/import", JSON.readTree("{\"version\":9,\"entries\":[{\"type\":\"MOVIE\","
+				+ "\"title\":\"Old\"}]}")).getStatus()).isEqualTo(200);
+		JsonNode good = JSON.readTree("{\"version\":10,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"New\",\"shorts\":["
+				+ "{\"video\":\"https://www.youtube.com/shorts/auQMz7wBCM0\",\"title\":\"  Puppies\\nplaying \"},"
+				+ "{\"video\":\"https://www.instagram.com/someone/reel/DHYnmSYppVC/\"},"
+				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"  \"}]}]}");
+		assertThat(post(normal, "/api/import", good).getStatus()).isEqualTo(200);
+		assertThat(entryOf(export(normal), "New").get("shorts").toString())
+			.isEqualTo("[{\"video\":\"auQMz7wBCM0\",\"title\":\"Puppies playing\"},"
+					+ "{\"video\":\"instagram:DHYnmSYppVC\"},{\"video\":\"xizCjjwdhIw\"}]");
+		assertThat(entryOf(export(normal), "Old").has("shorts")).isFalse();
+	}
+
 	// -----------------------------------------------------------------------------------------------------------------
 	// The removed manual rating (step 23.1)
 	// -----------------------------------------------------------------------------------------------------------------

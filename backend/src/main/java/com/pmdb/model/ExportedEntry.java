@@ -2,6 +2,7 @@ package com.pmdb.model;
 
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryShort;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Network;
 import com.pmdb.model.entity.Studio;
@@ -22,16 +23,18 @@ import java.util.TreeSet;
  * actor's), with their actors loaded. {@code composer} (step 15) is the id of the entry's composer (a reference to the
  * file's {@code composers}), or null. {@code directors} / {@code creators} (step 20) are the ids of the entry's lists in
  * order (references to the file's {@code filmmakers}), read inside the transaction. {@code studios} / {@code networks}
- * (step 21) are the ones the session may see, like the genres.
+ * (step 21) are the ones the session may see, like the genres. {@code shorts} (step 30) are the entry's shorts in
+ * their order.
  */
 public record ExportedEntry(Entry entry, Set<String> unknownFields, List<Tag> tags, List<Genre> genres,
 		List<Studio> studios, List<Network> networks, List<SeasonInfo> seasons,
 		List<WatchEvent> watchEvents, List<Watchthrough> watchthroughs, List<CastRole> cast, UUID composer,
-		List<UUID> directors, List<UUID> creators) {
+		List<UUID> directors, List<UUID> creators, List<EntryShort> shorts) {
 
 	public ExportedEntry {
 		directors = List.copyOf(directors);
 		creators = List.copyOf(creators);
+		shorts = List.copyOf(shorts);
 		cast = List.copyOf(cast);
 		unknownFields = Collections.unmodifiableSet(new TreeSet<>(unknownFields));
 		tags = List.copyOf(tags);

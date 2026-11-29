@@ -7,16 +7,13 @@
  * the backend's `TrailerLinksTest` keep them in step.
  */
 
+import { YOUTUBE_EMBED_ORIGIN } from './embed-origins';
+
 export const TRAILER_MAX_LENGTH = 2000;
 
 /** The form's message for text that is no accepted link. */
 export const TRAILER_LINK_ERROR = 'Not a YouTube or Dailymotion video link';
 
-/**
- * The only origins the app frames: the frontend's copy of the backend's CSP `frame-src` (YouTube's no-cookie embed).
- * Dailymotion is never framed: its trailers open Dailymotion's own page in a new tab (step 29.7).
- */
-export const TRAILER_EMBED_ORIGINS = ['https://www.youtube-nocookie.com'] as const;
 
 export type TrailerSite = 'YOUTUBE' | 'DAILYMOTION';
 
@@ -131,13 +128,13 @@ export function watchUrl(key: string): string {
  * The overlay's player URL for a YouTube key; throws for anything else (a Dailymotion key included: those open
  * `watchUrl` in a new tab, see `TrailerService`), so nothing but a YouTube key ever reaches the iframe (the one place
  * that bypasses Angular's resource-URL sanitizing, `components/trailer-dialog`). Always under
- * {@link TRAILER_EMBED_ORIGINS}.
+ * `YOUTUBE_EMBED_ORIGIN` (`utils/embed-origins`, the CSP's frame sources).
  */
 export function embedUrl(key: string): string {
   if (trailerSite(key) !== 'YOUTUBE') {
     throw new Error('not a YouTube trailer key (Dailymotion trailers are not embedded)');
   }
-  return `${TRAILER_EMBED_ORIGINS[0]}/embed/${key}?autoplay=1&rel=0`;
+  return `${YOUTUBE_EMBED_ORIGIN}/embed/${key}?autoplay=1&rel=0`;
 }
 
 /** The first `v` parameter of a watch link's query, if it is a key. */

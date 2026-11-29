@@ -579,6 +579,40 @@ class DemoSeedCoverageTest {
 			.isPositive();
 	}
 
+	/**
+	 * Step 30 (plan.md → Feature 22, build-steps.md → 30.8): a visible entry with several shorts of both sites (the
+	 * user's test links), a hidden one and trashed ones with some; normal mode gets the visible entry's in order and the
+	 * hidden entry's as the plain 404.
+	 */
+	@Test
+	void shortsInTheDemo() throws Exception {
+		UUID visible = jdbc.queryForObject("select e.id from entry e where " + VISIBLE_LIVE
+				+ " and (select count(*) from entry_short s where s.entry_id = e.id) >= 4 limit 1", UUID.class);
+		assertThat(visible).as("a visible live entry with several shorts").isNotNull();
+		List<String> keys = jdbc.queryForList(
+				"select video_key from entry_short where entry_id = ? order by position, id", String.class, visible);
+		assertThat(keys).as("both sites")
+			.anyMatch(k -> k.startsWith("instagram:"))
+			.anyMatch(k -> !k.startsWith("instagram:"))
+			.contains("xizCjjwdhIw", "auQMz7wBCM0", "instagram:DHYnmSYppVC", "instagram:DAZrdwpMEiv");
+		assertThat(count("select count(*) from entry_short s join entry e on e.id = s.entry_id where " + HIDDEN_LIVE))
+			.as("shorts on a hidden live entry")
+			.isPositive();
+		assertThat(count("select count(*) from entry_short s join entry e on e.id = s.entry_id"
+				+ " where e.deleted_at is not null and not e.hidden")).as("shorts on a visible trashed entry").isPositive();
+		assertThat(count("select count(*) from entry_short s join entry e on e.id = s.entry_id"
+				+ " where e.deleted_at is not null and e.hidden")).as("shorts on a hidden trashed entry").isPositive();
+		assertThat(count("select count(*) from entry_short where title is not null")).as("YouTube titles").isPositive();
+
+		JsonNode list = EntryApi.ok(api.get(normal, "/api/entries/" + visible + "/shorts"));
+		assertThat(StreamSupport.stream(list.spliterator(), false).map(s -> s.get("video").asString()).toList())
+			.isEqualTo(keys);
+		UUID hidden = jdbc.queryForObject("select e.id from entry e where " + HIDDEN_LIVE
+				+ " and exists (select 1 from entry_short s where s.entry_id = e.id) limit 1", UUID.class);
+		assertThat(api.get(normal, "/api/entries/" + hidden + "/shorts").getStatus()).isEqualTo(404);
+		assertThat(EntryApi.ok(api.get(full, "/api/entries/" + hidden + "/shorts")).size()).isPositive();
+	}
+
 	// ---------------------------------------------------------------------------------------------------------------
 	// Collections (step 28, plan.md → Feature 20 "Demo seed")
 	// ---------------------------------------------------------------------------------------------------------------

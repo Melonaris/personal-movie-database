@@ -24,7 +24,8 @@ import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.comp
  * ranking score, a meta line (year, runtime or seasons, the status pill), the genre chips (each opens the library
  * filtered by it), the overview cut after 3 lines (with More / Less when it is longer), and the action bar: Trailer
  * (only with one; a play icon before the text, for a Dailymotion one instead an open-in-new icon after it and a hint),
- * Edit, and the more menu (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of
+ * beside it the shorts button (step 30: "Add short" without shorts, "Shorts N" with some, nothing while `shortCount` is
+ * unknown), Edit, and the more menu (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of
  * `entryMenuOptions`, Move to trash last). Watching is not here: a series' progress is updated on the Watch log tab only.
  * No backdrop. Inputs and outputs only: the page plays the trailer, opens the forms and saves.
  */
@@ -53,8 +54,13 @@ export class EntryHeroComponent {
   /** All fields from /api/fields (they decide the more menu's extra items). */
   readonly fields = input<FieldDef[]>([]);
 
+  /** How many shorts the entry has (step 30); null until the list has loaded (no shorts button then). */
+  readonly shortCount = input<number | null>(null);
+
   /** Play the entry's trailer (its key). */
   readonly trailer = output<string>();
+  /** The shorts button was pressed (step 30): the page opens the shorts dialog. */
+  readonly shorts = output<void>();
   /** Edit the entry. */
   readonly edit = output<void>();
   /** Move the entry to the trash. */

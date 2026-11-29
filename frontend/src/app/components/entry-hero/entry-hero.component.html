@@ -1,6 +1,7 @@
 @let e = entry();
 <div class="side">
   <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
+  <div class="side-actions">
   @if (e.trailer) {
     <!-- play icon first for the overlay (YouTube); a Dailymotion trailer opens Dailymotion's page in a new tab
          (step 29.7): a link icon after the text instead, and a hint -->
@@ -21,6 +22,25 @@
       }
     </button>
   }
+  <!-- step 30: the shorts button, once the list has loaded -->
+  @if (shortCount(); as count) {
+    <button
+      mat-stroked-button
+      type="button"
+      class="shorts"
+      [attr.aria-label]="'Open shorts (' + count + ')'"
+      (click)="shorts.emit()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">smartphone</mat-icon>
+      Shorts {{ count }}
+    </button>
+  } @else if (shortCount() === 0) {
+    <button mat-stroked-button type="button" class="shorts" (click)="shorts.emit()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      Add short
+    </button>
+  }
+  </div>
 </div>
 <div class="body">
   <div class="title-line">

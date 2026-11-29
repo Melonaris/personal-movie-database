@@ -23,6 +23,7 @@ import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryShort;
 import com.pmdb.model.entity.Person;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
@@ -35,6 +36,7 @@ import com.pmdb.repository.CollectionMemberRepository;
 import com.pmdb.repository.CollectionReachRepository;
 import com.pmdb.repository.CollectionRepository;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.EntryShortRepository;
 import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchEventRepository;
@@ -122,12 +124,16 @@ public class ImportService {
 
 	private final CollectionReachRepository collectionMaintenance;
 
+	private final EntryShortRepository shorts;
+
 	public ImportService(EntryService entryService, EntryRepository entries, FieldStateService fieldStates,
 			LabelService labels, SeriesSeasonRepository seasons, WatchEventRepository watchEvents,
 			WatchthroughRepository watchthroughs, PersonRepository people, CastRoleRepository roles,
 			ComposerService composers, FilmmakerService filmmakers, RankingService ranking,
 			CollectionRepository collections, CollectionChildRepository collectionLinks,
-			CollectionMemberRepository collectionMembers, CollectionReachRepository collectionMaintenance) {
+			CollectionMemberRepository collectionMembers, CollectionReachRepository collectionMaintenance,
+			EntryShortRepository shorts) {
+		this.shorts = shorts;
 		this.collections = collections;
 		this.collectionLinks = collectionLinks;
 		this.collectionMembers = collectionMembers;
@@ -477,7 +483,29 @@ public class ImportService {
 		validateLabels(e, errors);
 		validateWatchData(e, errors);
 		validateCast(e, actorIds, errors);
+		validateShorts(e, errors);
 		return errors;
+	}
+
+	/**
+	 * The entry's shorts (step 30, file version 10): each {@code video} by the shorts rule ({@link ShortLinks}), no
+	 * repeat within the entry, at most {@link ShortService#MAX_PER_ENTRY}. Titles are taken as the file has them.
+	 */
+	private static void validateShorts(ImportedEntry e, Map<String, String> errors) {
+		if (e.shorts().size() > ShortService.MAX_PER_ENTRY) {
+			errors.put("shorts", "must have at most " + ShortService.MAX_PER_ENTRY + " shorts");
+			return;
+		}
+		Set<String> keys = new HashSet<>();
+		for (int k = 0; k < e.shorts().size(); k++) {
+			String key = ShortLinks.key(e.shorts().get(k).video());
+			if (key == null) {
+				errors.put("shorts[" + k + "]", ShortLinks.MESSAGE);
+			}
+			else if (!keys.add(key)) {
+				errors.put("shorts[" + k + "]", "repeats a short of this entry");
+			}
+		}
 	}
 
 	/** The file's actors (step 13); returns their ids. */
@@ -726,6 +754,12 @@ public class ImportService {
 			if (pairs.add(CharacterNames.pair(person.getId(), r.character()))) {
 				roles.save(new CastRole(entry, person, clean(r.character()), r.voice(), r.order(), r.episodeCount()));
 			}
+		}
+		// step 30: the shorts in the file's order; YouTube is never asked for a title here
+		int position = 0;
+		for (ImportedEntry.Short s : e.shorts()) {
+			shorts.save(new EntryShort(entry, ShortLinks.key(s.video()),
+					s.title() == null ? null : ShortTitles.clean(s.title()), position++));
 		}
 		return entry;
 	}

@@ -14,6 +14,7 @@ import com.pmdb.controller.dto.export.ExportPersonView;
 import com.pmdb.controller.dto.export.ExportResponse;
 import com.pmdb.controller.dto.export.ExportRole;
 import com.pmdb.controller.dto.export.ExportRound;
+import com.pmdb.controller.dto.export.ExportShort;
 import com.pmdb.controller.dto.export.ExportWatchEvent;
 import com.pmdb.controller.dto.export.ExportWatchthrough;
 import com.pmdb.controller.dto.export.FullExportCollection;
@@ -31,6 +32,7 @@ import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.EntryCollection;
+import com.pmdb.model.entity.EntryShort;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Genre;
 import com.pmdb.model.entity.Label;
@@ -116,6 +118,7 @@ public interface ExportMapper {
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
 	@Mapping(target = "creators", source = "creators")
+	@Mapping(target = "shorts", source = "shorts")
 	ExportEntry toNormal(ExportedEntry entry);
 
 	@Mapping(target = ".", source = "entry")
@@ -128,6 +131,7 @@ public interface ExportMapper {
 	@Mapping(target = "composer", source = "composer")
 	@Mapping(target = "directors", source = "directors")
 	@Mapping(target = "creators", source = "creators")
+	@Mapping(target = "shorts", source = "shorts")
 	FullExportEntry toFull(ExportedEntry entry);
 
 	default ExportLabel toLabel(Label label) {
@@ -154,6 +158,11 @@ public interface ExportMapper {
 	SeasonDto toSeason(SeasonInfo season);
 
 	ExportWatchEvent toWatchEvent(WatchEvent event);
+
+	/** Step 30: a short, its stored key and title. */
+	default ExportShort toShort(EntryShort entryShort) {
+		return new ExportShort(entryShort.getVideoKey(), entryShort.getTitle());
+	}
 
 	ExportWatchthrough toWatchthrough(Watchthrough watchthrough);
 

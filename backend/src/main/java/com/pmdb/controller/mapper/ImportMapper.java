@@ -178,7 +178,9 @@ public abstract class ImportMapper {
 							.map(r -> new ImportedEntry.Role(r.person(), r.character(), Boolean.TRUE.equals(r.voice()),
 									r.order(), r.episodeCount()))
 							.toList(),
-				e.composer(), e.directors(), e.creators());
+				e.composer(), e.directors(), e.creators(),
+				e.shorts() == null ? List.of()
+						: e.shorts().stream().map(s -> new ImportedEntry.Short(s.video(), s.title())).toList());
 	}
 
 	private static ImportedRound toRound(ImportRound round) {
