@@ -165,6 +165,9 @@
   min-width: 0;
   height: 36px;
   resize: none;
+  // one line: a long link scrolls sideways instead of wrapping (pasted line breaks still separate links)
+  overflow: hidden;
+  white-space: pre;
 }
 
 .error {

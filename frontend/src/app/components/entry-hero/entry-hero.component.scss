@@ -21,13 +21,13 @@
 }
 
 // Trailer and the shorts button (step 30) side by side; the column may grow a little past the poster (about
-// 180 px); on a phone, where they don't fit beside the smaller poster, they stack
+// 180 to 200 px); on a phone, where they don't fit beside the smaller poster, they stack
 .side-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  max-width: 184px;
+  max-width: 200px;
 
   &:empty {
     display: none;

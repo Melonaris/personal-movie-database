@@ -160,8 +160,9 @@ export class ShortsPlayerComponent {
     afterNextRender(() => {
       const box = this.box()?.nativeElement;
       if (!box || typeof ResizeObserver === 'undefined') return;
+      // the layout size (clientWidth / clientHeight), not the drawn one: the dialog opens with a transform
       const observer = new ResizeObserver(() => {
-        const { width, height } = box.getBoundingClientRect();
+        const { clientWidth: width, clientHeight: height } = box;
         if (width > 0 && height > 0) this.boxSize.set({ width, height });
       });
       observer.observe(box);

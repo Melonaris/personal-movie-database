@@ -62,12 +62,12 @@
   color: var(--pmdb-text-secondary);
 }
 
-// Round 40 px buttons in the right margin, centred under the close button (48 px wide, 12 px from the right),
+// Round 40 px buttons in the right margin, centred under the close button (40 px wide, 12 px from the right),
 // 10 px apart, starting 128 px from the top; 32 px more before up and down. They move up when the height is short.
 .side {
   position: absolute;
   top: max(56px, min(128px, calc(100% - 330px)));
-  right: 16px;
+  right: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
