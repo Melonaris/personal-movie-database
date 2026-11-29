@@ -33,12 +33,10 @@ public class SecurityConfig {
 	/**
 	 * The only origins the app may frame, in this order (the frontend's copy, {@code EMBED_ORIGINS} in
 	 * {@code utils/embed-origins.ts}, has the same): YouTube's no-cookie player (the trailer overlay, step 16, and the
-	 * shorts player, step 30) and Instagram's embed (the shorts player, step 30, plan.md → Feature 22). Dailymotion
-	 * trailers open Dailymotion's own page in a new tab (step 29.7, plan.md → Feature 21), so nothing of Dailymotion is
-	 * framed.
+	 * shorts player, step 30, plan.md → Feature 22). Dailymotion trailers open Dailymotion's own page in a new tab
+	 * (step 29.7, plan.md → Feature 21), so nothing of Dailymotion is framed.
 	 */
-	public static final List<String> EMBED_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com",
-			"https://www.instagram.com");
+	public static final List<String> EMBED_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com");
 
 	/**
 	 * Restricts frames, plugins and {@code <base>} only; scripts, styles, fonts and pictures load as before (a full CSP

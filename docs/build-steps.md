@@ -80,5 +80,5 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 ## Step 29: Trailers from Dailymotion (done: 29.1 to 29.6)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 29: Trailers from Dailymotion"; the source is [plan.md](plan.md) → Feature 7 and Feature 21 (as built). Open: two real Dailymotion trailer ids for the demo seed (the two in `seed.json` are placeholders) and the merge.
 
-## Step 30: Shorts on an entry (done: 30.1 to 30.9)
-All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 30: Shorts on an entry"; the source is [plan.md](plan.md) → Feature 22 (with "As built (step 30)"). Merged into main (2026-11-29); open: the user's check of the source button and of dragging the list.
+## Step 30: Shorts on an entry (done: 30.1 to 30.11)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 30: Shorts on an entry"; the source is [plan.md](plan.md) → Feature 22 (with "As built (step 30)"). Merged into main (2026-11-29); open: the user's check of the source button and of dragging the list. Follow-ups from branch `feature/remove-instagram`, merged into main (the user's requests, 2026-11-29, no description of their own beyond plan.md and progress.md): 30.10 removes Instagram Reels (YouTube only, V17), 30.11 makes YouTube's player as plain as its parameters allow.

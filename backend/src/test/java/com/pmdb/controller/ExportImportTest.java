@@ -1310,9 +1310,9 @@ class ExportImportTest {
 		UUID ronin = api.createId(full, movie("Ronin"));
 		UUID dark = api.createId(full, series("Dark").with("hidden", true));
 		api.createId(full, movie("Plain"));
-		addShorts(full, ronin, "https://www.youtube.com/shorts/xizCjjwdhIw", "https://www.instagram.com/reel/DHYnmSYppVC",
+		addShorts(full, ronin, "https://www.youtube.com/shorts/xizCjjwdhIw", "https://youtu.be/dQw4w9WgXcQ",
 				"auQMz7wBCM0");
-		addShorts(full, dark, "instagram:DAZrdwpMEiv");
+		addShorts(full, dark, "aaaaaaaaaaa");
 		jdbc.update("update entry_short set title = 'Beaux + Oatmeal' where video_key = 'xizCjjwdhIw'");
 		// a saved order: the last first
 		JsonNode list = read(api.get(full, "/api/entries/" + ronin + "/shorts"));
@@ -1323,8 +1323,8 @@ class ExportImportTest {
 		JsonNode before = export(full);
 		assertThat(before.get("version").asInt()).isEqualTo(10);
 		assertThat(entryOf(before, "Ronin").get("shorts").toString()).isEqualTo("[{\"video\":\"auQMz7wBCM0\"},"
-				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"Beaux + Oatmeal\"},{\"video\":\"instagram:DHYnmSYppVC\"}]");
-		assertThat(entryOf(before, "Dark").get("shorts").toString()).isEqualTo("[{\"video\":\"instagram:DAZrdwpMEiv\"}]");
+				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"Beaux + Oatmeal\"},{\"video\":\"dQw4w9WgXcQ\"}]");
+		assertThat(entryOf(before, "Dark").get("shorts").toString()).isEqualTo("[{\"video\":\"aaaaaaaaaaa\"}]");
 		assertThat(entryOf(before, "Plain").has("shorts")).as("left out when there are none").isFalse();
 
 		TestData.wipe(jdbc);
@@ -1338,17 +1338,17 @@ class ExportImportTest {
 		UUID ronin = api.createId(full, movie("Ronin"));
 		UUID hidden = api.createId(full, movie(SECRET).with("hidden", true));
 		addShorts(full, ronin, "xizCjjwdhIw");
-		addShorts(full, hidden, "instagram:DHYnmSYppVC");
+		addShorts(full, hidden, "dQw4w9WgXcQ");
 		JsonNode normalExport = export(normal);
-		assertThat(normalExport.toString()).doesNotContain("DHYnmSYppVC").doesNotContain(SECRET);
+		assertThat(normalExport.toString()).doesNotContain("dQw4w9WgXcQ").doesNotContain(SECRET);
 		assertThat(entryOf(normalExport, "Ronin").get("shorts").toString()).isEqualTo("[{\"video\":\"xizCjjwdhIw\"}]");
-		assertThat(export(full).toString()).contains("instagram:DHYnmSYppVC");
+		assertThat(export(full).toString()).contains("dQw4w9WgXcQ");
 	}
 
 	@Test
 	void theImportChecksEveryShortAndTakesLinksAndTitlesAsTheyCome() throws Exception {
 		String twentyOne = String.join(",", java.util.stream.IntStream.range(0, 21)
-			.mapToObj(i -> String.format("{\"video\":\"instagram:many%02dxyz\"}", i))
+			.mapToObj(i -> String.format("{\"video\":\"many-shrt%02d\"}", i))
 			.toList());
 		JsonNode bad = JSON.readTree("{\"version\":10,\"entries\":["
 				+ "{\"type\":\"MOVIE\",\"title\":\"A\",\"shorts\":[{\"video\":\"xizCjjwdhIw\"},"
@@ -1361,8 +1361,8 @@ class ExportImportTest {
 			assertThat(r.getStatus()).as(url).isEqualTo(400);
 			JsonNode errors = read(r).get("errors");
 			assertThat(errors.get("entries[0].shorts[1]").asString()).isEqualTo("repeats a short of this entry");
-			assertThat(errors.get("entries[1].shorts[0]").asString()).isEqualTo("Not a YouTube Short or Instagram Reel link");
-			assertThat(errors.get("entries[1].shorts[1]").asString()).isEqualTo("Not a YouTube Short or Instagram Reel link");
+			assertThat(errors.get("entries[1].shorts[0]").asString()).isEqualTo("Not a YouTube Short link");
+			assertThat(errors.get("entries[1].shorts[1]").asString()).isEqualTo("Not a YouTube Short link");
 			assertThat(errors.get("entries[2].shorts").asString()).isEqualTo("must have at most 20 shorts");
 		}
 		MockHttpServletResponse nullShort = post(normal, "/api/import", JSON.readTree(
@@ -1376,13 +1376,64 @@ class ExportImportTest {
 				+ "\"title\":\"Old\"}]}")).getStatus()).isEqualTo(200);
 		JsonNode good = JSON.readTree("{\"version\":10,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"New\",\"shorts\":["
 				+ "{\"video\":\"https://www.youtube.com/shorts/auQMz7wBCM0\",\"title\":\"  Puppies\\nplaying \"},"
-				+ "{\"video\":\"https://www.instagram.com/someone/reel/DHYnmSYppVC/\"},"
+				+ "{\"video\":\"https://youtu.be/dQw4w9WgXcQ\"},"
 				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"  \"}]}]}");
 		assertThat(post(normal, "/api/import", good).getStatus()).isEqualTo(200);
 		assertThat(entryOf(export(normal), "New").get("shorts").toString())
 			.isEqualTo("[{\"video\":\"auQMz7wBCM0\",\"title\":\"Puppies playing\"},"
-					+ "{\"video\":\"instagram:DHYnmSYppVC\"},{\"video\":\"xizCjjwdhIw\"}]");
+					+ "{\"video\":\"dQw4w9WgXcQ\"},{\"video\":\"xizCjjwdhIw\"}]");
 		assertThat(entryOf(export(normal), "Old").has("shorts")).isFalse();
+	}
+
+	/**
+	 * A version 10 file written while the app had Instagram Reels (step 30 to 30.10) still imports: its
+	 * {@code instagram:<code>} shorts are left out without an error and don't count toward the 20; Instagram links and
+	 * every other invalid value are refused as before.
+	 */
+	@Test
+	void aVersion10FileWithInstagramReelsImportsWithoutThem() throws Exception {
+		String twentyReels = String.join(",", java.util.stream.IntStream.range(0, 20)
+			.mapToObj(i -> String.format("{\"video\":\"instagram:reel%02dxyz\"}", i))
+			.toList());
+		String twentyYouTube = String.join(",", java.util.stream.IntStream.range(0, 20)
+			.mapToObj(i -> String.format("{\"video\":\"youtube-%03d\"}", i))
+			.toList());
+		JsonNode file = JSON.readTree("{\"version\":10,\"entries\":["
+				+ "{\"type\":\"MOVIE\",\"title\":\"Mixed\",\"shorts\":[{\"video\":\"instagram:DHYnmSYppVC\"},"
+				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"Beaux + Oatmeal\"},{\"video\":\"instagram:DAZrdwpMEiv\"},"
+				+ "{\"video\":\"auQMz7wBCM0\"},{\"video\":\"instagram:DHYnmSYppVC\"}]},"
+				+ "{\"type\":\"MOVIE\",\"title\":\"Only reels\",\"shorts\":[{\"video\":\"instagram:DI6kbw0J9nl\"}]},"
+				+ "{\"type\":\"SERIES\",\"title\":\"Forty\",\"shorts\":[" + twentyReels + "," + twentyYouTube
+				+ "]}]}");
+		assertThat(read(post(normal, "/api/import/preview", file)).get("entries").asInt()).isEqualTo(3);
+		assertThat(post(normal, "/api/import", file).getStatus()).isEqualTo(200);
+		JsonNode after = export(normal);
+		assertThat(entryOf(after, "Mixed").get("shorts").toString())
+			.isEqualTo("[{\"video\":\"xizCjjwdhIw\",\"title\":\"Beaux + Oatmeal\"},{\"video\":\"auQMz7wBCM0\"}]");
+		assertThat(entryOf(after, "Only reels").has("shorts")).isFalse();
+		assertThat(entryOf(after, "Forty").get("shorts").size()).isEqualTo(20);
+		assertThat(after.toString()).doesNotContain("instagram");
+		assertThat(jdbc.queryForObject("select count(*) from entry_short where video_key like 'instagram:%'",
+				Integer.class)).isZero();
+
+		// an Instagram link, a near miss of the old stored form and other invalid values are still refused
+		TestData.wipe(jdbc);
+		normal = AuthTestSupport.normal(mvc);
+		JsonNode bad = JSON.readTree("{\"version\":10,\"entries\":[{\"type\":\"MOVIE\",\"title\":\"Bad\",\"shorts\":["
+				+ "{\"video\":\"instagram:DHYnmSYppVC\"},{\"video\":\"https://www.instagram.com/reel/DHYnmSYppVC\"},"
+				+ "{\"video\":\"Instagram:DHYnmSYppVC\"},{\"video\":\"instagram:abcd\"},"
+				+ "{\"video\":\"dailymotion:x8abc12\"}]}]}");
+		for (String url : List.of("/api/import/preview", "/api/import")) {
+			MockHttpServletResponse r = post(normal, url, bad);
+			assertThat(r.getStatus()).as(url).isEqualTo(400);
+			JsonNode errors = read(r).get("errors");
+			assertThat(errors.has("entries[0].shorts[0]")).as("a removed Reel is no error").isFalse();
+			for (int k = 1; k <= 4; k++) {
+				assertThat(errors.get("entries[0].shorts[" + k + "]").asString()).as("shorts[%d]", k)
+					.isEqualTo("Not a YouTube Short link");
+			}
+		}
+		assertThat(jdbc.queryForObject("select count(*) from entry", Integer.class)).isZero();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

@@ -23,8 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * oEmbed address (no key, no cookies), {@code <oembedUrl>?format=json&url=https://www.youtube.com/watch?v=<key>}, the
  * URL built from a checked key only. All titles of one add are asked for at the same time; each request has
  * {@link YouTubeProperties#timeout()}, and the whole call waits at most {@link YouTubeProperties#budget()}. Any failure
- * (a timeout, an error status, a body without a title) leaves that title empty and never blocks the add. Instagram has
- * no title (Meta's oEmbed has none, and its terms forbid taking the caption), so its keys are never asked for.
+ * (a timeout, an error status, a body without a title) leaves that title empty and never blocks the add.
  */
 @Service
 public class ShortTitles {

@@ -16,7 +16,7 @@ describe('ShortsListComponent', () => {
 
   const SHORTS: EntryShort[] = [
     { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
-    { id: 's2', video: 'instagram:DHYnmSYppVC' },
+    { id: 's2', video: 'dQw4w9WgXcQ' },
     { id: 's3', video: 'auQMz7wBCM0' },
   ];
 
@@ -63,15 +63,15 @@ describe('ShortsListComponent', () => {
     expect(text('.bar-text')).toBe('Add a short');
   });
 
-  it('open: the handle, the rows with their site and "now showing" on the current one, at the given height', async () => {
+  it('open: the handle, the rows with YouTube and "now showing" on the current one, at the given height', async () => {
     await render({ open: true, current: 1, height: 320 });
     expect(el().style.height).toBe('320px');
     expect(q('.handle').getAttribute('aria-label')).toBe('Resize the list');
     const rows = all('.row');
-    expect(rows.map((r) => r.querySelector('.name')?.textContent)).toEqual(['Puppies', 'Instagram reel', 'YouTube short']);
+    expect(rows.map((r) => r.querySelector('.name')?.textContent)).toEqual(['Puppies', 'YouTube short', 'YouTube short']);
     expect(rows.map((r) => r.querySelector('.sub')?.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'YouTube',
-      'Instagram · now showing',
+      'YouTube · now showing',
       'YouTube',
     ]);
     expect(rows[1].classList).toContain('current');
@@ -103,12 +103,13 @@ describe('ShortsListComponent', () => {
   it('the add field checks the links first and sends one or several', async () => {
     await render({ open: true });
     const field = q<HTMLTextAreaElement>('textarea.field');
-    expect(field.getAttribute('placeholder')).toBe('Paste a Shorts or Reel link');
+    expect(field.getAttribute('placeholder')).toBe('Paste a Shorts link');
     q<HTMLButtonElement>('.add-button').click();
     await fixture.whenStable();
     expect(text('.error')).toBe('Paste a link first');
     for (const [value, message] of [
-      ['https://vimeo.com/1', 'Not a YouTube Short or Instagram Reel link'],
+      ['https://vimeo.com/1', 'Not a YouTube Short link'],
+      ['https://www.instagram.com/reel/DAZrdwpMEiv', 'Not a YouTube Short link'],
       ['https://youtu.be/xizCjjwdhIw', 'That short is already added'],
     ]) {
       field.value = value;
@@ -118,12 +119,12 @@ describe('ShortsListComponent', () => {
       expect(text('.error')).toBe(message);
     }
     expect(out.add).toEqual([]);
-    field.value = 'https://www.instagram.com/reel/DAZrdwpMEiv\nhttps://youtu.be/dQw4w9WgXcQ';
+    field.value = 'https://www.youtube.com/shorts/aaaaaaaaaaa\nhttps://youtu.be/bbbbbbbbbbb';
     field.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(q('.error')).toBeNull();
     q<HTMLButtonElement>('.add-button').click();
-    expect(out.add).toEqual([['https://www.instagram.com/reel/DAZrdwpMEiv', 'https://youtu.be/dQw4w9WgXcQ']]);
+    expect(out.add).toEqual([['https://www.youtube.com/shorts/aaaaaaaaaaa', 'https://youtu.be/bbbbbbbbbbb']]);
 
     // the server's refusal shows under the field; a saved add clears it
     await set({ addError: '20 shorts at most. Remove one to add another.' });
@@ -137,7 +138,7 @@ describe('ShortsListComponent', () => {
   });
 
   it('twenty shorts: the field says so before sending', async () => {
-    const twenty = Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, video: `instagram:reel${i}xyz` }));
+    const twenty = Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, video: `twenty-sh${String(i).padStart(2, '0')}` }));
     await render({ open: true, shorts: twenty });
     const field = q<HTMLTextAreaElement>('textarea.field');
     field.value = 'xizCjjwdhIw';

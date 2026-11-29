@@ -61,9 +61,9 @@ class ShortTitlesTest {
 		title("xizCjjwdhIw", "{\"title\":\"  Puppies\\nplaying \",\"author_name\":\"x\"}");
 		title("auQMz7wBCM0", "{\"title\":\"Second\"}");
 		Map<String, String> found = titles(Duration.ofSeconds(2), Duration.ofSeconds(4))
-			.of(List.of("xizCjjwdhIw", "instagram:DHYnmSYppVC", "auQMz7wBCM0", "xizCjjwdhIw"));
+			.of(List.of("xizCjjwdhIw", "not a key", "auQMz7wBCM0", "xizCjjwdhIw"));
 		assertThat(found).containsExactly(Map.entry("xizCjjwdhIw", "Puppies playing"), Map.entry("auQMz7wBCM0", "Second"));
-		// one request per key, none for Instagram
+		// one request per key, none for a value that is no YouTube key
 		assertThat(server.getAllServeEvents()).hasSize(2);
 		server.verify(1, getRequestedFor(urlPathEqualTo("/oembed")).withQueryParam("url",
 				equalTo("https://www.youtube.com/watch?v=xizCjjwdhIw")));

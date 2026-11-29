@@ -26,41 +26,32 @@
 
 @if (current()) {
   <div class="side" role="group" aria-label="Player">
-    <span class="side-tip" [matTooltip]="controllable() ? '' : INSTAGRAM_CONTROLS_HINT" matTooltipPosition="left">
-      <button
-        type="button"
-        class="side-button play"
-        [disabled]="!controllable()"
-        [attr.aria-label]="playing() ? 'Pause' : 'Play'"
-        (click)="togglePlay()"
-      >
-        <mat-icon fontSet="material-symbols-outlined">{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
-      </button>
-    </span>
-    <span class="side-tip" [matTooltip]="controllable() ? '' : INSTAGRAM_CONTROLS_HINT" matTooltipPosition="left">
-      <button
-        type="button"
-        class="side-button mute"
-        [disabled]="!controllable()"
-        [attr.aria-label]="'Mute'"
-        [attr.aria-pressed]="muted()"
-        (click)="toggleMute()"
-      >
-        <mat-icon fontSet="material-symbols-outlined">{{ muted() ? 'volume_off' : 'volume_up' }}</mat-icon>
-      </button>
-    </span>
-    <span class="side-tip" [matTooltip]="controllable() ? '' : INSTAGRAM_CONTROLS_HINT" matTooltipPosition="left">
-      <button
-        type="button"
-        class="side-button repeat"
-        [disabled]="!controllable()"
-        aria-label="Repeat"
-        [attr.aria-pressed]="repeat()"
-        (click)="toggleRepeat()"
-      >
-        <mat-icon fontSet="material-symbols-outlined">repeat</mat-icon>
-      </button>
-    </span>
+    <button
+      type="button"
+      class="side-button play"
+      [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+      (click)="togglePlay()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="side-button mute"
+      aria-label="Mute"
+      [attr.aria-pressed]="muted()"
+      (click)="toggleMute()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">{{ muted() ? 'volume_off' : 'volume_up' }}</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="side-button repeat"
+      aria-label="Repeat"
+      [attr.aria-pressed]="repeat()"
+      (click)="toggleRepeat()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">repeat</mat-icon>
+    </button>
     <button type="button" class="side-button up" aria-label="Previous short" (click)="page(-1)">
       <mat-icon fontSet="material-symbols-outlined">keyboard_arrow_up</mat-icon>
     </button>

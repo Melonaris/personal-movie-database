@@ -11,7 +11,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable, map } from 'rxjs';
 import { askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
 import { ShortMove, ShortsListComponent } from '../../components/shorts-list/shorts-list.component';
@@ -20,7 +19,7 @@ import { EntryShort } from '../../models/short.model';
 import { ShortService } from '../../services/short.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
 import { closeGuard } from '../../utils/dialog-close';
-import { shortLabel, shortSite } from '../../utils/short-link';
+import { shortLabel } from '../../utils/short-link';
 import { LIST_FIRST_HEIGHT, clampListHeight, readListHeight, writeListHeight } from '../../utils/shorts-list-height';
 import { afterEnd, indexAfterMove, indexAfterRemove, moveItem, step } from '../../utils/shorts-queue';
 import { PlayerInfo, isPlayingState } from '../../utils/youtube-player';
@@ -36,9 +35,6 @@ export interface ShortsDialogData {
 
 /** The dialog's head (the list grows to just below it). */
 const HEAD_HEIGHT = 56;
-
-/** The tooltip of the buttons Instagram's player can't follow. */
-export const INSTAGRAM_CONTROLS_HINT = "Instagram's player can't be controlled from here";
 
 /** The dialog's size (plan.md → Feature 22 "The dialog"; full screen on a phone, `styles.scss`). */
 export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<ShortsDialogData> {
@@ -60,8 +56,7 @@ export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<Shor
  * entry page. The head ("Shorts", "N of M", close), the player (`components/shorts-player`) and the side buttons
  * (play / pause, mute, repeat; up, down). It opens on the first short and plays it; a YouTube video that ends plays
  * again (repeat on) or the next one, stopping after the last; up and down wrap around; mute and repeat hold while the
- * dialog is open. Instagram's player can't be controlled: its play, mute and repeat are disabled with a hint, nothing
- * advances by itself. Keys (not while typing or in the list): up / down page, Space play / pause, M mute. Escape and a
+ * dialog is open. Keys (not while typing or in the list): up / down page, Space play / pause, M mute. Escape and a
  * click beside it close it (`utils/dialog-close`); closing destroys the frame, which stops playback.
  *
  * The list (`components/shorts-list`, step 30.7) lies over the player at the bottom: Escape closes an open list first;
@@ -71,7 +66,7 @@ export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<Shor
  */
 @Component({
   selector: 'app-shorts-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule, ShortsListComponent, ShortsPlayerComponent],
+  imports: [MatButtonModule, MatDialogModule, MatIconModule, ShortsListComponent, ShortsPlayerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shorts.page.html',
   styleUrl: './shorts.page.scss',
@@ -100,7 +95,6 @@ export class ShortsPage {
   /** The index of the short on the player. */
   readonly index = signal(0);
   readonly current = computed(() => this.shorts()[this.index()] ?? null);
-  protected readonly site = computed(() => shortSite(this.current()?.video));
   protected readonly label = computed(() => {
     const c = this.current();
     return c ? shortLabel(c) : '';
@@ -109,14 +103,11 @@ export class ShortsPage {
     this.shorts().length > 0 ? `${this.index() + 1} of ${this.shorts().length}` : '',
   );
 
-  /** The player's reported state (YouTube), null until it reported one for this video. */
+  /** The player's reported state, null until it reported one for this video. */
   readonly state = signal<number | null>(null);
   readonly playing = computed(() => isPlayingState(this.state()));
   readonly muted = signal(false);
   readonly repeat = signal(false);
-  /** Instagram's player can't follow play, mute and repeat. */
-  protected readonly controllable = computed(() => this.site() === 'YOUTUBE');
-  protected readonly INSTAGRAM_CONTROLS_HINT = INSTAGRAM_CONTROLS_HINT;
   protected readonly command = signal<ShortsCommand | null>(null);
   private seq = 0;
 
@@ -171,21 +162,15 @@ export class ShortsPage {
   }
 
   togglePlay(): void {
-    if (this.controllable()) {
-      this.send(this.playing() ? 'pause' : 'play');
-    }
+    this.send(this.playing() ? 'pause' : 'play');
   }
 
   toggleMute(): void {
-    if (this.controllable()) {
-      this.muted.update((m) => !m);
-    }
+    this.muted.update((m) => !m);
   }
 
   toggleRepeat(): void {
-    if (this.controllable()) {
-      this.repeat.update((r) => !r);
-    }
+    this.repeat.update((r) => !r);
   }
 
   protected onInfo(info: PlayerInfo): void {
@@ -193,7 +178,7 @@ export class ShortsPage {
     if (info.muted !== undefined) this.muted.set(info.muted);
   }
 
-  /** A YouTube video ended: repeat, the next, or stop after the last. */
+  /** The video ended: repeat, the next, or stop after the last. */
   protected onEnded(): void {
     const next = afterEnd(this.index(), this.shorts().length, this.repeat());
     if (next.kind === 'replay') {
