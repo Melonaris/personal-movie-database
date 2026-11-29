@@ -64,7 +64,7 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 - [x] 30.6 Dialog and player
 - [x] 30.7 The list
 - [x] 30.8 Demo seed
-- [ ] 30.9 Docs, full suites, manual check, archive
+- [~] 30.9 Docs, full suites, manual check, archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.
