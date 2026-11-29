@@ -38,6 +38,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 28 | Collections (built and self-reviewed; branch not merged) | per sub-task: opus for the data model, hidden mode, export and the add wizard; sonnet for the pattern-following pages and the demo; fable or opus for the self-review | per sub-task |
 | 29 | Trailers from Dailymotion (done) | sonnet | high |
 | 30 | Shorts on an entry (done) | opus | high |
+| 31 | Actors with several roles on one entry (done) | sonnet | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -82,3 +83,6 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 30: Shorts on an entry (done: 30.1 to 30.11)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 30: Shorts on an entry"; the source is [plan.md](plan.md) → Feature 22 (with "As built (step 30)"). Merged into main (2026-11-29); open: the user's check of dragging the list (the source button was removed in 30.12). Follow-ups from branch `feature/remove-instagram`, merged into main (the user's requests, 2026-11-29, no description of their own beyond plan.md and progress.md): 30.10 removes Instagram Reels (YouTube only, V17), 30.11 makes YouTube's player as plain as its parameters allow. On branch `feature/shorts-buttons` (the user's requests, 2026-11-29): 30.12 removes the source button and polishes the hero's Trailer and shorts buttons (+ Short / Shorts with YouTube's Shorts symbol, no count).
+
+## Step 31: Actors with several roles on one entry (done: 31.1 to 31.4)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 31: Actors with several roles on one entry"; the source is [plan.md](plan.md) → Feature 23 (as built). Merged into main (2026-11-29).

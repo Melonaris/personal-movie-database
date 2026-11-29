@@ -548,6 +548,14 @@ class DemoSeedCoverageTest {
 				+ " where " + VISIBLE_LIVE + " group by r.entry_id, r.person_id having count(*) >= 2) x"))
 			.as("one actor, two characters on one entry")
 			.isGreaterThanOrEqualTo(1);
+		// step 31: the entry page's Cast tab shows such an actor once, on a movie and on a series (both visible actors)
+		for (String type : List.of("MOVIE", "SERIES")) {
+			assertThat(count("select count(*) from (select r.entry_id, r.person_id from entry_cast r join entry e on e.id = r.entry_id"
+					+ " join person p on p.id = r.person_id where " + VISIBLE_LIVE + " and not p.hidden and e.type = '" + type
+					+ "' group by r.entry_id, r.person_id having count(*) >= 2) x"))
+				.as("a visible actor with two roles on a visible " + type)
+				.isGreaterThanOrEqualTo(1);
+		}
 		assertThat(count("select count(*) from (select r.entry_id from entry_cast r join entry e on e.id = r.entry_id where "
 				+ VISIBLE_LIVE + " group by r.entry_id having count(*) > 20) x")).as("an entry with more than 20 roles")
 			.isGreaterThanOrEqualTo(1);

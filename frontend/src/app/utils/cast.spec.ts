@@ -1,5 +1,6 @@
 import { TEST_CAST, TEST_CAST_ATTACHED } from '../testing/test-tmdb';
-import { castRows, choiceOf, episodesText, startState } from './cast';
+import { CastRole } from '../models/cast.model';
+import { castRows, choiceOf, episodesText, groupRolesByActor, startState } from './cast';
 
 describe('cast utils', () => {
   it('turns the TMDB cast into rows per actor, marking the roles the server says are attached', () => {
@@ -53,5 +54,43 @@ describe('cast utils', () => {
   it('words episode counts', () => {
     expect(episodesText(1)).toBe('1 episode');
     expect(episodesText(10)).toBe('10 episodes');
+  });
+
+  describe('groupRolesByActor', () => {
+    const a = { id: 'a', name: 'Anna' };
+    const b = { id: 'b', name: 'Ben' };
+    const role = (id: string, person: { id: string; name: string }, character?: string): CastRole => ({
+      id,
+      person,
+      character,
+      voice: false,
+    });
+
+    it('returns no groups for no roles', () => {
+      expect(groupRolesByActor([])).toEqual([]);
+    });
+
+    it('keeps single roles as single-role groups, in order', () => {
+      const roles = [role('r1', a, 'X'), role('r2', b, 'Y')];
+      expect(groupRolesByActor(roles)).toEqual([
+        { person: a, roles: [roles[0]] },
+        { person: b, roles: [roles[1]] },
+      ]);
+    });
+
+    it("puts an actor's roles in one group at the first role's place, also with another actor between", () => {
+      const roles = [role('r1', a, 'X'), role('r2', b, 'Y'), role('r3', a, 'Z'), role('r4', a)];
+      const groups = groupRolesByActor(roles);
+      expect(groups.map((g) => g.person.id)).toEqual(['a', 'b']);
+      expect(groups[0].roles.map((r) => r.id)).toEqual(['r1', 'r3', 'r4']);
+      expect(groups[1].roles.map((r) => r.id)).toEqual(['r2']);
+    });
+
+    it('groups by person id only: the same name with another id stays apart', () => {
+      const other = { id: 'c', name: 'Anna' };
+      const withTmdb = { id: 'd', name: 'Anna', tmdbPersonId: 5 };
+      const groups = groupRolesByActor([role('r1', a), role('r2', other), role('r3', withTmdb), role('r4', a)]);
+      expect(groups.map((g) => g.roles.map((r) => r.id))).toEqual([['r1', 'r4'], ['r2'], ['r3']]);
+    });
   });
 });

@@ -1,68 +1,47 @@
 @if (roles().length) {
   <ul class="cast-list">
-    @for (r of roles(); track r.id) {
-      <li class="role" [attr.data-role]="r.id">
-        <!-- Pictures are changed on the actor's page only, so the entry shows the picture (or the stand-in) as it is -->
-        <app-person-picture [person]="r.person" [editable]="false" />
-        <div class="role-text">
-          <span class="name">
-            <a class="person-link" [routerLink]="['/people', r.person.id]">{{ r.person.name }}</a>
-            <app-item-badge [item]="r.person" />
-          </span>
-          @if (editingId() === r.id) {
-            <form class="role-edit" (submit)="$event.preventDefault(); save(r)">
-              <mat-form-field class="character" subscriptSizing="dynamic">
-                <mat-label>Character</mat-label>
-                <input
-                  matInput
-                  maxlength="200"
-                  [value]="draftCharacter()"
-                  (input)="draftCharacter.set($any($event.target).value)"
-                />
-              </mat-form-field>
-              <mat-checkbox class="voice" [checked]="draftVoice()" (change)="draftVoice.set($event.checked)">Voice</mat-checkbox>
-              <button mat-flat-button type="submit" class="save" [disabled]="busy()">Save</button>
-              <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
-            </form>
-          } @else {
-            <span class="details">
-              @if (r.character) {
-                <span class="character">as {{ r.character }}</span>
-              }
-              @if (r.voice) {
-                <span class="voice-mark">voice</span>
-              }
-              @if (episodes(r); as text) {
-                <span class="episodes">{{ text }}</span>
-              }
+    @for (g of groups(); track g.person.id) {
+      @if (g.roles.length === 1) {
+        <!-- One role: a row with the picture, the text and the actions (right of the row, under the text on a phone) -->
+        <li class="role" [attr.data-person]="g.person.id" [attr.data-role]="g.roles[0].id">
+          <!-- Pictures are changed on the actor's page only, so the entry shows the picture (or the stand-in) as it is -->
+          <app-person-picture [person]="g.person" [editable]="false" />
+          <div class="role-text">
+            <span class="name">
+              <a class="person-link" [routerLink]="['/people', g.person.id]">{{ g.person.name }}</a>
+              <app-item-badge [item]="g.person" />
             </span>
+            <ng-container *ngTemplateOutlet="roleBody; context: { $implicit: g.roles[0], grouped: false }" />
+          </div>
+          @if (editingId() !== g.roles[0].id) {
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: g.roles[0], grouped: false }" />
           }
-        </div>
-        @if (editingId() !== r.id) {
-          <!-- Right of the row on a wide screen, under the text on a phone (cast-list.component.scss) -->
-          <span class="role-actions">
-            <button
-              mat-icon-button
-              type="button"
-              class="edit"
-              [attr.aria-label]="'Edit the character of ' + r.person.name"
-              (click)="edit(r)"
-            >
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit_note</mat-icon>
-            </button>
-            <button
-              mat-icon-button
-              type="button"
-              class="remove"
-              [attr.aria-label]="'Remove ' + r.person.name + ' from the cast'"
-              [disabled]="busy()"
-              (click)="removed.emit(r)"
-            >
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
-            </button>
-          </span>
-        }
-      </li>
+        </li>
+      } @else {
+        <!-- Several roles of one actor (step 31): the picture and the name once, one line per role -->
+        <li class="role group" [attr.data-person]="g.person.id">
+          <app-person-picture class="group-picture" [person]="g.person" [editable]="false" />
+          <div class="group-body">
+            <span class="name">
+              <a class="person-link" [routerLink]="['/people', g.person.id]">{{ g.person.name }}</a>
+              <app-item-badge [item]="g.person" />
+              <span class="role-count">· {{ g.roles.length }} roles</span>
+            </span>
+            <ul class="role-lines">
+              @for (r of g.roles; track r.id) {
+                <li class="role-line" [attr.data-role]="r.id">
+                  <div class="role-text">
+                    <ng-container *ngTemplateOutlet="roleBody; context: { $implicit: r, grouped: true }" />
+                  </div>
+                  @if (editingId() !== r.id) {
+                    <ng-container *ngTemplateOutlet="actions; context: { $implicit: r, grouped: true }" />
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </li>
+      }
     }
   </ul>
 } @else if (fromTmdb()) {
@@ -70,3 +49,62 @@
 } @else {
   <p class="empty">No actors yet.</p>
 }
+
+<!-- The role's edit form, or its details (character, voice mark, episodes) -->
+<ng-template #roleBody let-r let-grouped="grouped">
+  @if (editingId() === r.id) {
+    <form class="role-edit" (submit)="$event.preventDefault(); save(r)">
+      <mat-form-field class="character" subscriptSizing="dynamic">
+        <mat-label>Character</mat-label>
+        <input
+          matInput
+          maxlength="200"
+          [value]="draftCharacter()"
+          (input)="draftCharacter.set($any($event.target).value)"
+        />
+      </mat-form-field>
+      <mat-checkbox class="voice" [checked]="draftVoice()" (change)="draftVoice.set($event.checked)">Voice</mat-checkbox>
+      <button mat-flat-button type="submit" class="save" [disabled]="busy()">Save</button>
+      <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
+    </form>
+  } @else {
+    <span class="details">
+      @if (r.character) {
+        <span class="character">as {{ r.character }}</span>
+      } @else if (grouped) {
+        <span class="no-character">without a character</span>
+      }
+      @if (r.voice) {
+        <span class="voice-mark">voice</span>
+      }
+      @if (episodes(r); as text) {
+        <span class="episodes">{{ text }}</span>
+      }
+    </span>
+  }
+</ng-template>
+
+<!-- The role's own edit and remove buttons; named by the role, since an actor can have several -->
+<ng-template #actions let-r let-grouped="grouped">
+  <span class="role-actions">
+    <button
+      mat-icon-button
+      type="button"
+      class="edit"
+      [attr.aria-label]="'Edit the character of ' + roleLabel(r, grouped)"
+      (click)="edit(r)"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit_note</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      class="remove"
+      [attr.aria-label]="'Remove ' + roleLabel(r, grouped) + ' from the cast'"
+      [disabled]="busy()"
+      (click)="removed.emit(r)"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+    </button>
+  </span>
+</ng-template>
