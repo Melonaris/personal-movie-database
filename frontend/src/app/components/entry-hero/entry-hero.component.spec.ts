@@ -145,7 +145,7 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dailymotion:x8abc12']);
   });
 
-  it('step 30: no shorts button until the count is known; Add short without shorts, Shorts N with some; both emit', async () => {
+  it('step 30: no shorts button until the count is known; + Short without shorts, the Shorts symbol and Shorts with some (no count); both emit', async () => {
     await render({ ...normalEntry('e1', 'Heat'), trailer: 'dQw4w9WgXcQ' });
     expect(el().querySelector('button.shorts')).toBeNull();
     let opened = 0;
@@ -154,15 +154,25 @@ describe('EntryHeroComponent', () => {
     fixture.componentRef.setInput('shortCount', 0);
     await fixture.whenStable();
     let button = el().querySelector('button.shorts') as HTMLButtonElement;
-    expect(buttonContent(button)).toEqual(['icon:add', 'Add short']);
-    expect(button.hasAttribute('aria-label')).toBe(false);
+    // step 30.12: the plus icon and "Short" (no literal "+"), named "Add Short"
+    expect(buttonContent(button)).toEqual(['icon:add', 'Short']);
+    expect(button.getAttribute('aria-label')).toBe('Add Short');
+    expect(button.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     button.click();
 
     fixture.componentRef.setInput('shortCount', 3);
     await fixture.whenStable();
     button = el().querySelector('button.shorts') as HTMLButtonElement;
-    expect(buttonContent(button)).toEqual(['icon:smartphone', 'Shorts 3']);
-    expect(button.getAttribute('aria-label')).toBe('Open shorts (3)');
+    // step 30.12: YouTube's Shorts symbol (inline SVG in the text colour, decorative) and "Shorts", no count anywhere
+    expect(buttonContent(button)).toEqual(['Shorts']);
+    expect(button.getAttribute('aria-label')).toBe('Open Shorts');
+    const icon = button.querySelector('mat-icon.icon-shorts') as HTMLElement;
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    const svg = icon.querySelector('svg') as SVGElement;
+    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg.getAttribute('fill')).toBe('currentColor');
+    expect(svg.querySelector('path')?.getAttribute('d')).toMatch(/^m13\.974 2\.052-8 4\.7.*ZM10 15V9l5 3-5 3Z$/);
+    expect(button.textContent).not.toContain('3');
     button.click();
     expect(opened).toBe(2);
     // beside Trailer, in one group under the poster
@@ -177,7 +187,7 @@ describe('EntryHeroComponent', () => {
     fixture.componentRef.setInput('shortCount', 1);
     await fixture.whenStable();
     expect(el().querySelectorAll('.side-actions button').length).toBe(1);
-    expect(text('button.shorts')).toBe('smartphone Shorts 1');
+    expect(text('button.shorts')).toBe('Shorts');
   });
 
   it('has no progress action for a series: it is updated on the Watch log tab only', async () => {

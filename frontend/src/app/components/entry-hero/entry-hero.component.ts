@@ -24,8 +24,8 @@ import { PillStatus, StatusPillComponent } from '../status-pill/status-pill.comp
  * ranking score, a meta line (year, runtime or seasons, the status pill), the genre chips (each opens the library
  * filtered by it), the overview cut after 3 lines (with More / Less when it is longer), and the action bar: Trailer
  * (only with one; a play icon before the text, for a Dailymotion one instead an open-in-new icon after it and a hint),
- * beside it the shorts button (step 30: "Add short" without shorts, "Shorts N" with some, nothing while `shortCount` is
- * unknown), Edit, and the more menu (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of
+ * beside it the shorts button (step 30; since 30.12 the plus and "Short", named "Add Short", without shorts, YouTube's
+ * Shorts symbol and "Shorts", named "Open Shorts", with some; nothing while `shortCount` is unknown), Edit, and the more menu (Refresh from TMDB with a TMDB id, Add to collection…, the extra items of
  * `entryMenuOptions`, Move to trash last). Watching is not here: a series' progress is updated on the Watch log tab only.
  * No backdrop. Inputs and outputs only: the page plays the trailer, opens the forms and saves.
  */

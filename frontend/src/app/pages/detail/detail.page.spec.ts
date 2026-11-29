@@ -1299,16 +1299,16 @@ describe('DetailPage', () => {
     });
   });
 
-  it('step 30: loads the shorts and shows the hero button with their count, Add short without any', async () => {
+  it('step 30: loads the shorts and shows the hero Shorts button, + Short without any', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
       shorts: [
         { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
         { id: 's2', video: 'auQMz7wBCM0' },
       ],
     });
-    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open Shorts');
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    expect(el().querySelector('app-entry-hero button.shorts')?.textContent).toContain('Add short');
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Add Short');
   });
 
   it('step 30: the shorts button opens the shorts dialog with the list and reads the list again when it closes', async () => {
@@ -1325,8 +1325,10 @@ describe('DetailPage', () => {
     expect(config.panelClass).toBe('shorts-dialog');
     closed.next(undefined);
     closed.complete();
-    http.expectOne('/api/entries/e1/shorts').flush([...shorts, { id: 's2', video: 'auQMz7wBCM0' }]);
+    // the short was removed in the dialog: the list read again turns the button into + Short
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open Shorts');
+    http.expectOne('/api/entries/e1/shorts').flush([]);
     await fixture.whenStable();
-    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Add Short');
   });
 });

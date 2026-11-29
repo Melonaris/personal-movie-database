@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlayerInfo } from '../../utils/youtube-player';
-import { SOURCE_BUTTON_BOTTOM, SOURCE_FADE_MS, ShortsCommand, ShortsPlayerComponent } from './shorts-player.component';
+import { ShortsCommand, ShortsPlayerComponent } from './shorts-player.component';
 
 describe('ShortsPlayerComponent', () => {
   let fixture: ComponentFixture<ShortsPlayerComponent>;
@@ -37,7 +37,7 @@ describe('ShortsPlayerComponent', () => {
     window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(data), origin, source: source as Window }));
   }
 
-  it('frames a YouTube short from the no-cookie origin without cookies, with the source button above its controls', async () => {
+  it('frames a YouTube short from the no-cookie origin without cookies and draws nothing of its own on it', async () => {
     await render('xizCjjwdhIw', { label: 'Puppies' });
     const f = frame();
     expect(f.getAttribute('src')).toBe(
@@ -48,19 +48,15 @@ describe('ShortsPlayerComponent', () => {
     expect(f.hasAttribute('sandbox')).toBe(false);
     expect(f.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
     expect(f.getAttribute('title')).toBe('Puppies');
-    const source = el().querySelector('a.source') as HTMLAnchorElement;
-    expect(source.getAttribute('href')).toBe('https://www.youtube.com/shorts/xizCjjwdhIw');
-    expect(source.getAttribute('target')).toBe('_blank');
-    expect(source.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(source.getAttribute('aria-label')).toBe('Open on YouTube');
-    expect(source.style.bottom).toBe(`${SOURCE_BUTTON_BOTTOM}px`);
+    // no source button (removed in step 30.12): the box holds the frame only, no link or button
+    expect(el().querySelector('.box')!.children.length).toBe(1);
+    expect(el().querySelector('a, button')).toBeNull();
     expect(el().querySelector('.progress')).not.toBeNull();
   });
 
   it('frames nothing for a value that is no YouTube key', async () => {
     await render('dailymotion:x8abc12');
     expect(frame()).toBeNull();
-    expect(el().querySelector('a.source')).toBeNull();
   });
 
   it('asks the YouTube player to listen after it loaded, then sends the mute and the pending command', async () => {
@@ -114,86 +110,6 @@ describe('ShortsPlayerComponent', () => {
     fromFrame(message, YT, null);
     expect(infos).toEqual([]);
     expect(ended).toBe(0);
-  });
-
-  it('pauses YouTube when the source button is used', async () => {
-    await render('xizCjjwdhIw');
-    const out = posted();
-    fromFrame({ event: 'onReady' });
-    const source = el().querySelector('a.source') as HTMLAnchorElement;
-    source.addEventListener('click', (e) => e.preventDefault()); // no navigation in the spec
-    source.click();
-    expect(out.calls.map((c) => (c as { func?: string }).func)).toContain('pauseVideo');
-  });
-
-  describe('the source button fades while the video plays', () => {
-    afterEach(() => vi.useRealTimers());
-
-    const source = () => el().querySelector('a.source') as HTMLAnchorElement;
-    function state(s: number) {
-      fromFrame({ event: 'infoDelivery', info: { playerState: s } });
-      fixture.detectChanges();
-    }
-    function later(ms: number) {
-      vi.advanceTimersByTime(ms);
-      fixture.detectChanges();
-    }
-
-    it('fades 3 s after playing starts and comes back when paused or ended', async () => {
-      await render('xizCjjwdhIw');
-      vi.useFakeTimers();
-      posted();
-      expect(source().classList).not.toContain('faded');
-      state(1);
-      later(SOURCE_FADE_MS - 100);
-      expect(source().classList).not.toContain('faded');
-      later(100);
-      expect(source().classList).toContain('faded');
-      // still in the page and focusable (the keyboard focus shows it, CSS)
-      expect(source().getAttribute('tabindex')).toBeNull();
-      state(2);
-      expect(source().classList).not.toContain('faded');
-      state(1);
-      later(SOURCE_FADE_MS);
-      expect(source().classList).toContain('faded');
-      state(0);
-      expect(source().classList).not.toContain('faded');
-      later(SOURCE_FADE_MS * 2);
-      expect(source().classList).not.toContain('faded');
-    });
-
-    it('comes back when the pointer enters the player and fades again while it plays; buffering changes nothing', async () => {
-      await render('xizCjjwdhIw');
-      vi.useFakeTimers();
-      posted();
-      state(1);
-      later(SOURCE_FADE_MS);
-      expect(source().classList).toContain('faded');
-      state(3);
-      state(1);
-      expect(source().classList).toContain('faded');
-      el().querySelector('.box')!.dispatchEvent(new Event('pointerenter'));
-      fixture.detectChanges();
-      expect(source().classList).not.toContain('faded');
-      later(SOURCE_FADE_MS);
-      expect(source().classList).toContain('faded');
-    });
-
-    it('a paused video keeps it when the pointer enters; a new video shows it again', async () => {
-      await render('xizCjjwdhIw');
-      vi.useFakeTimers();
-      posted();
-      state(2);
-      el().querySelector('.box')!.dispatchEvent(new Event('pointerenter'));
-      later(SOURCE_FADE_MS * 2);
-      expect(source().classList).not.toContain('faded');
-      state(1);
-      later(SOURCE_FADE_MS);
-      expect(source().classList).toContain('faded');
-      fixture.componentRef.setInput('video', 'auQMz7wBCM0');
-      fixture.detectChanges();
-      expect(source().classList).not.toContain('faded');
-    });
   });
 
   it('a new video is a new frame', async () => {

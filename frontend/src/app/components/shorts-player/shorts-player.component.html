@@ -1,4 +1,4 @@
-<div class="box" (pointerenter)="pointerEntered()">
+<div class="box">
   @for (f of frames(); track f.key) {
     <!-- no cookies (credentialless, step 30.1); controlled through postMessage, see utils/youtube-player -->
     <iframe
@@ -12,24 +12,6 @@
       referrerpolicy="strict-origin-when-cross-origin"
       (load)="frameLoaded()"
     ></iframe>
-  }
-  @if (source(); as href) {
-    <a
-      class="source"
-      [class.faded]="!sourceShown()"
-      [href]="href"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Open on YouTube"
-      title="Open on YouTube"
-      [style.bottom.px]="SOURCE_BUTTON_BOTTOM"
-      (click)="sourceOpened()"
-    >
-      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <rect x="1.5" y="5" width="21" height="14" rx="4" fill="#ff0000" />
-        <path d="M10 8.8v6.4l5.6-3.2z" fill="#fff" />
-      </svg>
-    </a>
   }
 </div>
 <div class="progress" aria-hidden="true">

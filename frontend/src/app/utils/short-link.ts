@@ -2,7 +2,7 @@
  * The shorts rule (step 30, plan.md → Feature 22 "Links"): a YouTube video link in any form the trailer accepts, or a
  * bare YouTube key, becomes the bare 11-character key; anything else (Dailymotion and, since step 30.10, Instagram
  * included) is rejected. Follows the backend's `ShortLinks`; the shared cases in `short-link.spec.ts` and the
- * backend's `ShortLinksTest` keep them in step. Every URL the app builds for a short (the player and the source page)
+ * backend's `ShortLinksTest` keep them in step. Every URL the app builds for a short (the player's frame)
  * is made here from a key this rule accepted.
  */
 
@@ -61,11 +61,6 @@ export function newShortLinks(text: string, existing: readonly string[]): { link
     return { error: SHORT_MESSAGES.tooMany };
   }
   return { links };
-}
-
-/** The video on YouTube, for the source button (opened in a new tab). Throws for a non-key. */
-export function sourceUrl(key: string): string {
-  return `https://www.youtube.com/shorts/${checked(key)}`;
 }
 
 /**

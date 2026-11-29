@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { YOUTUBE_EMBED_ORIGIN } from '../../utils/embed-origins';
-import { isShortKey, shortEmbedUrl, sourceUrl } from '../../utils/short-link';
+import { isShortKey, shortEmbedUrl } from '../../utils/short-link';
 import {
   PLAYER_STATE,
   PlayerFunction,
@@ -33,17 +33,6 @@ export interface ShortsCommand {
   seq: number;
 }
 
-/**
- * Where the source button sits above the player's bottom edge (step 30.11, measured on the 253 × 450 player with
- * `controls=0`): YouTube draws its "Shorts" logo 24 to 47 px from the bottom (paused, ended, on hover) and, before a
- * video has started, the channel and title lines up to about 68 px from the bottom, both reaching to about 36 to 42 px
- * from the right. So the button sits just above them.
- */
-export const SOURCE_BUTTON_BOTTOM = 76;
-
-/** The source button fades out this long after the video started playing (step 30.11). */
-export const SOURCE_FADE_MS = 3000;
-
 /** How often and how long the player is asked to start talking after its frame loaded. */
 const LISTEN_EVERY_MS = 250;
 const LISTEN_TRIES = 40;
@@ -55,11 +44,9 @@ interface Frame {
 
 /**
  * The shorts player (step 30, plan.md → Feature 22 "The dialog" and "Embeds and security"): one YouTube short in a
- * 9:16 box, the source button on top of it (bottom right, above the player's own marks) and a thin progress bar
- * under it (the app's own, from the player's messages; YouTube's controls are off, step 30.11). The source button
- * fades out {@link SOURCE_FADE_MS} after the video started playing and comes back when it is paused or ended, when the
- * pointer enters the player and while it has the keyboard focus (CSS). With the trailer overlay the only component
- * that embeds anything.
+ * 9:16 box and a thin progress bar under it (the app's own, from the player's messages; YouTube's controls are off,
+ * step 30.11). Nothing of the app's lies on the player but the dialog's list (the source button was removed in step
+ * 30.12). With the trailer overlay the only component that embeds anything.
  *
  * YouTube's no-cookie player runs in a `credentialless` frame (no cookies, step 30.1), controlled through
  * `postMessage` without YouTube's script (`utils/youtube-player`): messages go to its origin only and are taken only
@@ -103,16 +90,11 @@ export class ShortsPlayerComponent {
     const origin = this.document.location?.origin ?? '';
     return [{ key, url: this.sanitizer.bypassSecurityTrustResourceUrl(shortEmbedUrl(key, origin)) }];
   });
-  protected readonly source = computed(() => (this.playable() ? sourceUrl(this.video()) : null));
-  protected readonly SOURCE_BUTTON_BOTTOM = SOURCE_BUTTON_BOTTOM;
   protected readonly frameTitle = computed(() => this.label() || 'Short');
 
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
 
   protected readonly progress = signal(0);
-  /** The source button is shown (it fades out while the video plays). */
-  protected readonly sourceShown = signal(true);
-  private fadeTimer: ReturnType<typeof setTimeout> | null = null;
   private ready = false;
   private lastState: number | null = null;
   private time: { current?: number; duration?: number } = {};
@@ -127,7 +109,6 @@ export class ShortsPlayerComponent {
     destroyRef.onDestroy(() => {
       view?.removeEventListener('message', onMessage);
       this.stopListening();
-      this.stopFade();
     });
 
     // a new video: a new frame, nothing known about it yet
@@ -168,16 +149,6 @@ export class ShortsPlayerComponent {
     this.listenTimer = setInterval(ask, LISTEN_EVERY_MS);
   }
 
-  /** The pointer entered the player: the source button shows (and fades again while the video plays). */
-  protected pointerEntered(): void {
-    this.showSource();
-  }
-
-  /** The source button: the page opens in a new tab (the link itself); the video pauses. */
-  protected sourceOpened(): void {
-    this.send('pauseVideo');
-  }
-
   private onMessage(event: MessageEvent): void {
     if (!fromPlayer(event, this.frame()?.nativeElement.contentWindow, YOUTUBE_EMBED_ORIGIN)) return;
     const info = readPlayerMessage(event.data);
@@ -201,13 +172,6 @@ export class ShortsPlayerComponent {
       if (info.state === PLAYER_STATE.ENDED) {
         this.progress.set(1);
         this.ended.emit();
-      }
-      if (info.state === PLAYER_STATE.PLAYING) {
-        // the fade starts once (also after buffering at the start); playing on after buffering keeps it faded
-        if (this.sourceShown() && this.fadeTimer === null) this.showSource();
-      } else if (info.state !== PLAYER_STATE.BUFFERING) {
-        this.stopFade();
-        this.sourceShown.set(true);
       }
     }
   }
@@ -237,27 +201,6 @@ export class ShortsPlayerComponent {
     this.time = {};
     this.pending = [];
     this.progress.set(0);
-    this.stopFade();
-    this.sourceShown.set(true);
-  }
-
-  /** Shows the source button; while the video plays it fades out again after {@link SOURCE_FADE_MS}. */
-  private showSource(): void {
-    this.stopFade();
-    this.sourceShown.set(true);
-    if (this.lastState === PLAYER_STATE.PLAYING) {
-      this.fadeTimer = setTimeout(() => {
-        this.fadeTimer = null;
-        this.sourceShown.set(false);
-      }, SOURCE_FADE_MS);
-    }
-  }
-
-  private stopFade(): void {
-    if (this.fadeTimer !== null) {
-      clearTimeout(this.fadeTimer);
-      this.fadeTimer = null;
-    }
   }
 
   private stopListening(): void {
