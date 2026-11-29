@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import type { HttpRequest } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subject, of } from 'rxjs';
 import { Router, provideRouter } from '@angular/router';
 import { CollectionFillComponent } from '../../components/collection-fill/collection-fill.component';
@@ -236,6 +237,92 @@ describe('AddPage', () => {
       page().backToCheck();
       await stable();
       expect(checkPane().querySelector('[data-error-for=title]')?.textContent?.trim()).toBe('is too long');
+    });
+  });
+
+  describe('shorts added with the new entry', () => {
+    const LINKS = ['https://www.youtube.com/shorts/xizCjjwdhIw', 'https://youtu.be/auQMz7wBCM0'];
+    const type = async (selector: string, value: string) => {
+      const field = el().querySelector(selector) as HTMLTextAreaElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await stable();
+    };
+    const tick = () => new Promise((done) => setTimeout(done));
+
+    it('Check: a wrong link holds Next back; good ones show in the Preview and are added after the create', async () => {
+      await render();
+      await toPreview();
+      await type('#check-shorts', 'https://vimeo.com/1');
+      expect(component(TmdbCheckComponent).submit()).toBe(false);
+      await stable();
+      expect(el().querySelector('[data-error-for=shorts]')?.textContent?.trim()).toBe('Not a YouTube Short link');
+      await type('#check-shorts', LINKS.join('\n'));
+      expect(el().querySelector('[data-error-for=shorts]')).toBeNull();
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
+      await stable();
+      expect(el().querySelector('[data-summary=shorts] dd')?.textContent?.trim()).toBe('2 shorts');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page().createChecked();
+      const create = createRequest();
+      expect(create.request.body).not.toHaveProperty('shorts');
+      http.expectNone('/api/entries/e1/shorts');
+      create.flush(normalEntry('e1', 'Heat'));
+      const add = http.expectOne('/api/entries/e1/shorts');
+      expect(add.request.body).toEqual({ links: LINKS });
+      expect(navigate).not.toHaveBeenCalled(); // the entry opens once its shorts are there
+      add.flush([]);
+      expect(navigate).toHaveBeenCalledWith(['/entries', 'e1']);
+    });
+
+    it('the Shorts row is optional, and the entry options head both creation forms', async () => {
+      await render();
+      await toPreview();
+      expect(el().querySelector('form.tmdb-check')?.firstElementChild?.tagName).toBe('APP-ENTRY-OPTIONS');
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
+      await stable();
+      expect(el().querySelector('[data-summary=shorts]')).toBeNull();
+      page().skipTmdb();
+      await stable();
+      expect(el().querySelector('form.entry-form')?.firstElementChild?.tagName).toBe('APP-ENTRY-OPTIONS');
+      expect(el().querySelector('#new-entry-shorts')).not.toBeNull();
+    });
+
+    it('shorts that can not be added leave the entry made and say so until dismissed', async () => {
+      const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue(undefined as never);
+      await render();
+      await toPreview();
+      await type('#check-shorts', LINKS[0]);
+      component(TmdbCheckComponent).submit();
+      await stable();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page().createChecked();
+      createRequest().flush(normalEntry('e1', 'Heat'));
+      http.expectOne('/api/entries/e1/shorts').flush('', { status: 500, statusText: 'Server Error' });
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.calls[0][0]).toMatch(/^The shorts of "Heat" could not be added \(.+\)\. Add them with/);
+      expect(open.mock.calls[0][1]).toBe('OK');
+      expect(navigate).toHaveBeenCalledWith(['/entries', 'e1']);
+    });
+
+    it('Several entries: the shorts are added on Done, after their entry', async () => {
+      await render();
+      page().chooseSeveral();
+      await stable();
+      await toPreview();
+      await type('#check-shorts', LINKS[1]);
+      component(TmdbCheckComponent).submit();
+      await stable();
+      page().createChecked();
+      http.expectNone('/api/entries');
+      const done = page().done();
+      await tick();
+      createRequest().flush(normalEntry('e1', 'Heat'));
+      await tick();
+      const add = http.expectOne('/api/entries/e1/shorts');
+      expect(add.request.body).toEqual({ links: [LINKS[1]] });
+      add.flush([]);
+      await done;
     });
   });
 

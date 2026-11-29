@@ -37,6 +37,8 @@ export class AddPreviewComponent {
   readonly createLabel = input('Create');
   /** The names of the collections the entry goes into (step 28.11); null for no line (collection mode). */
   readonly collections = input<string[] | null>(null);
+  /** How many shorts are added with the entry; no line without any. */
+  readonly shorts = input(0);
 
   readonly created = output<void>();
   readonly back = output<void>();
@@ -61,6 +63,7 @@ export class AddPreviewComponent {
       { key: 'studio', label: 'Studio', text: list(c.studios) },
       ...(c.type === 'SERIES' ? [{ key: 'network', label: 'Network', text: list(c.networks) }] : []),
       { key: 'cast', label: 'Cast', text: cast },
+      ...(this.shorts() > 0 ? [{ key: 'shorts', label: 'Shorts', text: this.shorts() === 1 ? '1 short' : `${this.shorts()} shorts` }] : []),
       // Watched: the day the new entry's one viewing is logged on
       ...(c.lastWatched ? [{ key: 'lastWatched', label: 'Last watched', text: c.lastWatched }] : []),
       // step 28.11: the collections row of the Check step

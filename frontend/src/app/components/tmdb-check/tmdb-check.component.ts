@@ -38,6 +38,7 @@ import {
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
+import { optionalShortLinks } from '../../utils/short-link';
 import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { candidatesOf, checkedOf, firstTwo, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
@@ -73,6 +74,8 @@ export interface CheckResult {
   request: EntryRequest;
   card: EntryCard;
   start: StartProgress | null;
+  /** The links of the Shorts row, added to the entry after the create; absent without any. */
+  shorts?: string[];
 }
 
 /** How a row's value cell is drawn. */
@@ -199,6 +202,14 @@ export class TmdbCheckComponent {
   private readonly options = viewChild(EntryOptionsComponent);
   /** The collections row's chosen ids (step 28.11). */
   readonly collectionIds = signal<string[]>([]);
+  /** The Shorts row's links as typed. */
+  protected readonly shortsText = signal('');
+  protected readonly shortsError = computed(() => this.localErrors()['shorts'] ?? null);
+
+  protected setShorts(text: string): void {
+    this.shortsText.set(text);
+    this.localErrors.update(({ shorts: _removed, ...rest }) => rest);
+  }
   /** The entry being made as far as the collections row cares: the entry options' part of the request. */
   protected readonly optionsPart = computed(() => {
     const part = {} as EntryRequest;
@@ -333,6 +344,7 @@ export class TmdbCheckComponent {
         this.companyTicks.set({ studio: firstOnly(tmdb.studios), network: firstOnly(tmdb.networks) });
         this.genreQuery.set('');
         this.collectionIds.set([]);
+        this.shortsText.set('');
         this.localErrors.set({});
       });
     });
@@ -514,8 +526,12 @@ export class TmdbCheckComponent {
     if (misfits) {
       errors[COLLECTIONS_KEY] = misfits;
     }
+    const shorts = optionalShortLinks(this.shortsText());
+    if ('error' in shorts) {
+      errors['shorts'] = shorts.error;
+    }
     this.localErrors.set(errors);
-    if (Object.keys(errors).length) {
+    if (Object.keys(errors).length || 'error' in shorts) {
       // review R86: to the first row with an error once it is rendered
       afterNextRender(() => focusFirstError(this.host.nativeElement), { injector: this.injector });
       return false;
@@ -563,6 +579,7 @@ export class TmdbCheckComponent {
       request,
       card: this.card(),
       start: start && 'progress' in start ? start.progress : null,
+      ...(shorts.links.length ? { shorts: shorts.links } : {}),
     });
     return true;
   }

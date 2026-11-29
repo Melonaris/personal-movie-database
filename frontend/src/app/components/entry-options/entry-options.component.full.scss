@@ -3,6 +3,11 @@
   margin: 16px 0;
 }
 
+// at the top of a creation form (nothing above it inside the form)
+:host(:first-child) .hide-toggle {
+  margin-top: 0;
+}
+
 // Step 26: an item of the entry page's more menu, a checkbox drawn inside the hero's `mat-menu-item` (the item itself
 // has `role="menuitemcheckbox"`); the look of the Actors page's menu item (`person-menu-options`).
 :host(.menu-item) {

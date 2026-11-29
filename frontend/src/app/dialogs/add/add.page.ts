@@ -14,6 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
@@ -40,6 +41,7 @@ import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { RankingService } from '../../services/ranking.service';
 import { SearchService } from '../../services/search.service';
+import { ShortService } from '../../services/short.service';
 import { TmdbService } from '../../services/tmdb.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
@@ -124,6 +126,7 @@ export interface AddedEntry {
 interface PendingEntry {
   request: EntryRequest;
   start: StartProgress | null;
+  shorts: string[];
 }
 
 /** A new sub-collection made inside Add sub-collection, kept until Done (step 28.16): its values and members. */
@@ -239,6 +242,10 @@ export class AddPage implements OnInit {
   private readonly router = inject(Router);
   private readonly trailers = inject(TrailerService);
   private readonly watch = inject(WatchService);
+  private readonly shortService = inject(ShortService);
+  private readonly snackBar = inject(MatSnackBar);
+  /** The titles of the entries created here whose shorts could not be added. */
+  private readonly shortsFailed: string[] = [];
   private readonly ranking = inject(RankingService);
   private readonly collectionService = inject(CollectionService);
   private readonly searchService = inject(SearchService);
@@ -738,9 +745,9 @@ export class AddPage implements OnInit {
    * Add by hand's Next (step 28.17): the form's request goes to the Preview like Check's, with a card made from it;
    * the form stays as it is for Back.
    */
-  manualToPreview(request: EntryRequest, start: StartProgress | null): void {
+  manualToPreview(request: EntryRequest, start: StartProgress | null, shorts?: string[]): void {
     this.previewFrom.set('manual');
-    this.checked.set({ request, start, card: manualCard(request, start) });
+    this.checked.set({ request, start, card: manualCard(request, start), ...(shorts ? { shorts } : {}) });
     this.errors.set({});
     this.goTo('preview');
   }
@@ -754,7 +761,7 @@ export class AddPage implements OnInit {
   createChecked(): void {
     const result = this.checked();
     if (result) {
-      this.create(result.request, result.start);
+      this.create(result.request, result.start, result.shorts);
     }
   }
 
@@ -764,15 +771,16 @@ export class AddPage implements OnInit {
    * season and episode, which sets the status to Watched. If that start fails, the entry stays on the watchlist and
    * opens with the note; nothing is deleted or retried. A failed create keeps the dialog open with its errors. In
    * Several entries and collection mode (step 28.10) the entry is not opened: it joins the run (below); Fill for an
-   * existing collection creates it into that collection (`collectionIds`).
+   * existing collection creates it into that collection (`collectionIds`). The links of the Shorts row are added to the
+   * created entry before anything else.
    */
-  create(request: EntryRequest, start: StartProgress | null = null): void {
+  create(request: EntryRequest, start: StartProgress | null = null, shorts: string[] = []): void {
     if (this.busy()) {
       return;
     }
     if (this.mode() !== 'one') {
       // step 28.16: nothing is created before Done / Create collection
-      this.addPending(request, start);
+      this.addPending(request, start, shorts);
       return;
     }
     this.busy.set(true);
@@ -783,7 +791,10 @@ export class AddPage implements OnInit {
     const eligible = !!request.lastWatchedOn || start !== null;
     const before: Observable<RankingStatus | null> = eligible ? this.ranking.status().pipe(catchError(() => of(null))) : of(null);
     before
-      .pipe(switchMap((status) => this.entries.create(request).pipe(map((e) => ({ e, status })))))
+      .pipe(
+        switchMap((status) => this.entries.create(request).pipe(map((e) => ({ e, status })))),
+        switchMap((made) => this.addShorts(made.e.id, request, shorts).pipe(map(() => made))),
+      )
       .subscribe({
         next: ({ e, status }) => {
           if (start) {
@@ -805,6 +816,23 @@ export class AddPage implements OnInit {
       next: () => this.opened(entryId, undefined, { before }),
       error: (err: unknown) => this.opened(entryId, startFailedNote(startFailureCause(err))),
     });
+  }
+
+  /**
+   * Adds a created entry's shorts. Never fails: the entry is made, so a refusal or a lost connection only shows a
+   * message (it stays until dismissed, also after the dialog closed) naming every entry it happened to.
+   */
+  private addShorts(entryId: string, request: EntryRequest, links: string[]): Observable<unknown> {
+    if (links.length === 0) return of(null);
+    return this.shortService.add(entryId, links).pipe(
+      catchError((err: unknown) => {
+        this.shortsFailed.push((request.title ?? '').trim() || 'the new entry');
+        const errors = fieldErrorsOf(err);
+        const cause = (errors && Object.values(errors)[0]) || (causeOf(err) ?? 'the server gave no reason');
+        this.snackBar.open(shortsFailedMessage(this.shortsFailed, cause), 'OK', { politeness: 'assertive' });
+        return of(null);
+      }),
+    );
   }
 
   searchLabels(search: LabelSearch): void {
@@ -927,13 +955,13 @@ export class AddPage implements OnInit {
    * emptied Title step. Collection mode: a new member of Fill (an entry the new collection can't hold, the full build,
    * is not kept: Fill says why).
    */
-  private addPending(request: EntryRequest, start: StartProgress | null): void {
+  private addPending(request: EntryRequest, start: StartProgress | null, shorts: string[]): void {
     const key = `new-${++this.nextKey}`;
     const title = (request.title ?? '').trim();
     const detail = detailOfRequest(request);
     this.resetEntrySteps();
     if (this.mode() === 'several') {
-      this.pendingEntries.set(key, { request, start });
+      this.pendingEntries.set(key, { request, start, shorts });
       const collections = collectionNames(this.allCollections(), request.collectionIds ?? []);
       this.added.update((list) => [{ key, title, detail, collections }, ...list]);
       this.goTo('title');
@@ -944,7 +972,7 @@ export class AddPage implements OnInit {
     if (problem) {
       this.fillError.set(`${title} ${problem}.`);
     } else {
-      this.pendingEntries.set(key, { request, start });
+      this.pendingEntries.set(key, { request, start, shorts });
       this.chosen.update((list) => [{ kind: 'entry', id: key, name: title, detail, isNew: true }, ...list]);
     }
     this.goTo('fill');
@@ -964,7 +992,7 @@ export class AddPage implements OnInit {
 
   /**
    * Creates one pending entry (with `collectionIds` when given): the ranking status first when it will be eligible
-   * (read once per dialog), then the create, then a Watching series' watchthrough. Never throws: a refused create is
+   * (read once per dialog), then the create, its shorts, then a Watching series' watchthrough. Never throws: a refused create is
    * its error as one line; a failed start is the U7 note on a created entry.
    */
   private async createPending(pending: PendingEntry, collectionIds: string[] | null): Promise<CreateOutcome> {
@@ -976,6 +1004,7 @@ export class AddPage implements OnInit {
     } catch (err: unknown) {
       return { error: this.createErrorText(err, request) };
     }
+    if (pending.shorts.length) await firstValueFrom(this.addShorts(entry.id, request, pending.shorts));
     if (!pending.start) {
       if (isRankable(entry)) this.rankingEntries.push(entry.id);
       return { entry };
@@ -1498,6 +1527,12 @@ function discardQuestion(title: string, message: string): ConfirmDialogData {
     ],
     safe: 'keep',
   };
+}
+
+/** "The shorts of "Heat" could not be added (...)": what to tell when created entries are left without their shorts. */
+export function shortsFailedMessage(titles: readonly string[], cause: string): string {
+  const names = titles.map((t) => `"${t}"`).join(', ');
+  return `The shorts of ${names} could not be added (${cause.replace(/\.\s*$/, '')}). Add them with + Short on the entry's page.`;
 }
 
 /** Why the start failed, in words: the field errors of a 400 as lines, else the status' cause. */

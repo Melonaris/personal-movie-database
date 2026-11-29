@@ -242,7 +242,7 @@
         [filmmakerSuggestions]="filmmakerSuggestions()"
         (labelSearch)="searchLabels($event)"
         submitLabel="Next"
-        (created)="manualToPreview($event.request, $event.start)"
+        (created)="manualToPreview($event.request, $event.start, $event.shorts)"
         (cancelled)="cancelManual()"
         (trailerPreview)="playTrailer($event)"
       />
@@ -307,6 +307,7 @@
         [errors]="errorLines()"
         [busy]="busy()"
         [collections]="previewCollections()"
+        [shorts]="result.shorts?.length ?? 0"
         [createLabel]="mode() === 'one' ? 'Create' : 'Add'"
         (created)="createChecked()"
         (back)="backToCheck()"

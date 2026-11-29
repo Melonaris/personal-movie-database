@@ -27,6 +27,7 @@ import {
 } from '../../utils/entry-collections';
 import { validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
+import { optionalShortLinks } from '../../utils/short-link';
 import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { CheckStatus, LAST_WATCHED_DEFAULT, lastWatchedProblem, statusOptionsFor } from '../../utils/add-status';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
@@ -47,6 +48,8 @@ export const NEEDS_VALUE_OR_UNKNOWN = 'needs a value or must be marked unknown';
 export interface CreatedEntry {
   request: EntryRequest;
   start: StartProgress | null;
+  /** The links of the Shorts row, added to the entry after the create; absent without any. */
+  shorts?: string[];
 }
 
 /**
@@ -158,6 +161,14 @@ export class EntryFormComponent {
   private readonly options = viewChild(EntryOptionsComponent);
   /** The collections row's chosen ids (step 28.11). */
   readonly collectionIds = signal<string[]>([]);
+  /** Create: the Shorts row's links as typed. */
+  protected readonly shortsText = signal('');
+  protected readonly shortsError = computed(() => this.localErrors()['shorts'] ?? null);
+
+  protected setShorts(text: string): void {
+    this.shortsText.set(text);
+    this.clearError('shorts');
+  }
   /** The collections row shows: creating, with the collections given. */
   protected readonly collectionsRow = computed(() => (this.creating() ? this.collections() : null));
   /** The entry being made as far as the collections row cares: the entry options' part of the request. */
@@ -301,8 +312,12 @@ export class EntryFormComponent {
     if (misfits) {
       errors[COLLECTIONS_KEY] = misfits;
     }
+    const shorts = optionalShortLinks(this.creating() ? this.shortsText() : '');
+    if ('error' in shorts) {
+      errors['shorts'] = shorts.error;
+    }
     this.localErrors.set(errors);
-    if (Object.keys(errors).length) {
+    if (Object.keys(errors).length || 'error' in shorts) {
       // review R86: to the first row with an error once it is rendered
       afterNextRender(() => focusFirstError(this.host.nativeElement), { injector: this.injector });
       return false;
@@ -327,7 +342,11 @@ export class EntryFormComponent {
       request.collectionIds = [...this.collectionIds()];
     }
     if (this.creating()) {
-      this.created.emit({ request, start: start && 'progress' in start ? start.progress : null });
+      this.created.emit({
+        request,
+        start: start && 'progress' in start ? start.progress : null,
+        ...(shorts.links.length ? { shorts: shorts.links } : {}),
+      });
     } else {
       this.saved.emit(request);
     }

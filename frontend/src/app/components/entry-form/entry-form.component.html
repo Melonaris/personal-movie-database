@@ -6,6 +6,10 @@
       <button mat-flat-button type="submit" [disabled]="busy()">Save</button>
     </div>
   }
+  <!-- creating: the entry options head the form; editing: they follow the fields -->
+  @if (creating() && only() === null) {
+    <app-entry-options [fields]="fields()" [source]="source()" [creating]="true" />
+  }
   @for (f of formFields(); track f.key) {
     <div class="row" [attr.data-row]="f.key" [class.tall]="f.widget === 'textarea'">
       <span class="row-label">{{ f.label }}</span>
@@ -99,8 +103,28 @@
       }
     </div>
   }
-  @if (only() === null) {
-    <app-entry-options [fields]="fields()" [source]="source()" [creating]="creating()" />
+  @if (!creating() && only() === null) {
+    <app-entry-options [fields]="fields()" [source]="source()" />
+  }
+  @if (creating()) {
+    <div class="row tall" data-row="shorts">
+      <label class="row-label" for="new-entry-shorts">Shorts</label>
+      <div class="row-value">
+        <textarea
+          id="new-entry-shorts"
+          class="pmdb-input shorts-links"
+          rows="2"
+          wrap="off"
+          placeholder="Paste Shorts links (optional)"
+          [value]="shortsText()"
+          [attr.aria-invalid]="shortsError() ? 'true' : null"
+          (input)="setShorts($any($event.target).value)"
+        ></textarea>
+      </div>
+      @if (shortsError(); as message) {
+        <div class="form-error" role="alert" data-error-for="shorts">{{ message }}</div>
+      }
+    </div>
   }
   @if (collectionsRow(); as list) {
     <div class="row tall" data-row="collections">

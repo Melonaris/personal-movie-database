@@ -64,6 +64,14 @@ export function newShortLinks(text: string, existing: readonly string[]): { link
 }
 
 /**
+ * The optional shorts field of a new entry (the add dialog): empty is fine (no links), else the same check as the add
+ * field of an entry without shorts.
+ */
+export function optionalShortLinks(text: string): { links: string[] } | { error: string } {
+  return splitLinks(text).length === 0 ? { links: [] } : newShortLinks(text, []);
+}
+
+/**
  * The player's frame URL, always under the no-cookie origin (`EMBED_ORIGINS`) and built only from an accepted key (the
  * frame is one of the two places that bypass Angular's resource-URL sanitizing): YouTube's player controlled through
  * `postMessage` (`enablejsapi=1`, the app's `origin`), as plain as YouTube's documented parameters make it (step

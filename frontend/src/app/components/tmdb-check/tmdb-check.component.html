@@ -1,4 +1,5 @@
 <form class="tmdb-check" novalidate (submit)="$event.preventDefault(); submit()">
+  <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />
   <div class="rows-head" aria-hidden="true">
     <span></span>
     <span></span>
@@ -213,7 +214,25 @@
       />
     </section>
   }
-  <app-entry-options [fields]="fields()" [source]="tmdb()" [creating]="true" />
+  <div class="row tall" data-row="shorts">
+    <label class="row-label" for="check-shorts">Shorts</label>
+    <div class="row-value">
+      <textarea
+        id="check-shorts"
+        class="pmdb-input shorts-links"
+        rows="2"
+        wrap="off"
+        placeholder="Paste Shorts links (optional)"
+        [value]="shortsText()"
+        [attr.aria-invalid]="shortsError() ? 'true' : null"
+        (input)="setShorts($any($event.target).value)"
+      ></textarea>
+    </div>
+    <div class="row-switch"></div>
+    @if (shortsError(); as message) {
+      <div class="form-error" role="alert" data-error-for="shorts">{{ message }}</div>
+    }
+  </div>
   @if (collections(); as list) {
     <div class="row tall" data-row="collections">
       <span class="row-label">Collections</span>
