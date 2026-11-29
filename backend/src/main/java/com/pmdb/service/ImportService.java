@@ -72,8 +72,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <b>Ranking rounds</b> (step 23.6, file version 7; plan.md → Feature 14 "Export, import and demo"): the file's rounds
  * name its entries by their {@code id} in the file. They are stored and replayed in {@code submittedAt} order from the
  * starting values ({@link RankingService#storeAndReplay}), so the new entries' ratings follow from the rounds alone. A
- * round naming an entry that isn't in the file is a 400 ({@code rounds[2].places[0].entry}); a round naming a skipped
- * entry is left out whole (rounds stay whole, spec 15.5). An older file has no rounds: its entries come in unranked.
+ * round has 2 to 5 places (step 32, file version 11: a full export carries rounds a permanent delete shortened), in
+ * both modes. A round naming an entry that isn't in the file is a 400 ({@code rounds[2].places[0].entry}); a round
+ * naming a skipped entry is left out whole (rounds stay whole, spec 15.5). An older file has no rounds: its entries
+ * come in unranked.
  * <p>
  * <b>Collections</b> (step 28, file version 9; plan.md → Feature 20 "Export and import"): always created new, never
  * matched by name, and checked with the rest of the file (all or nothing): ids required and unique, every parent a
@@ -265,9 +267,9 @@ public class ImportService {
 	}
 
 	/**
-	 * The file's rounds (step 23.6): each has an id not used by another round, a {@code submittedAt}, and 5 places
-	 * naming 5 different entries of the file with valid places (competition numbering, spec 6.1). Keyed by position:
-	 * {@code rounds[2].places[0].entry}.
+	 * The file's rounds (step 23.6): each has an id not used by another round, a {@code submittedAt}, and 2 to 5 places
+	 * (step 32) naming different entries of the file with valid places (competition numbering over the round's size,
+	 * spec 6.1: 1, 2, 2, 4, 5 or 1, 2, 2, 4). Keyed by position: {@code rounds[2].places[0].entry}.
 	 */
 	private static void validateRounds(List<ImportedRound> rounds, Set<String> entryIds, Map<String, String> errors) {
 		Set<String> roundIds = new HashSet<>();
@@ -288,8 +290,10 @@ public class ImportService {
 				errors.put(prefix + ".submittedAt", "is required");
 			}
 			List<ImportedRound.Place> places = round.places();
-			if (places == null || places.size() != RankingService.ROUND_SIZE) {
-				errors.put(prefix + ".places", "must have " + RankingService.ROUND_SIZE + " places");
+			if (places == null || places.size() < RankingService.MIN_STORED_ROUND_SIZE
+					|| places.size() > RankingService.ROUND_SIZE) {
+				errors.put(prefix + ".places", "must have " + RankingService.MIN_STORED_ROUND_SIZE + " to "
+						+ RankingService.ROUND_SIZE + " places");
 				continue;
 			}
 			boolean complete = true;
@@ -313,20 +317,20 @@ public class ImportService {
 			if (!complete) {
 				continue;
 			}
-			if (places.stream().map(ImportedRound.Place::entry).distinct().count() != RankingService.ROUND_SIZE) {
-				errors.put(prefix + ".places", "must name " + RankingService.ROUND_SIZE + " different entries");
+			if (places.stream().map(ImportedRound.Place::entry).distinct().count() != places.size()) {
+				errors.put(prefix + ".places", "must name different entries");
 			}
 			else if (!RankingService.validPlaces(places.stream().map(ImportedRound.Place::place).toList())) {
-				errors.put(prefix + ".places",
-						"must be the places 1 to 5 of a round; tied entries share a place (1, 2, 2, 4, 5)");
+				errors.put(prefix + ".places", "must be the places 1 to " + places.size()
+						+ " of a round; tied entries share a place and the next place skips (1, 2, 2, 4)");
 			}
 		}
 	}
 
 	/**
 	 * The file's rounds with the created entries (step 23.6). A round naming an entry the import skipped is left out
-	 * whole: rounds stay whole (spec 15.5), and a round with fewer than 5 entries can't be stored or replayed (a replay
-	 * skips such a round, plan.md → Feature 14 "Data model"). The rounds were validated before.
+	 * whole: rounds stay whole (spec 15.5); keeping the rest of it would make up a round nobody ranked. The rounds were
+	 * validated before.
 	 */
 	private static List<PlacedRound> placedRounds(List<ImportedRound> rounds, Map<String, Entry> byFileId) {
 		List<PlacedRound> result = new ArrayList<>();

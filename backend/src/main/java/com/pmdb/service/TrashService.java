@@ -32,12 +32,15 @@ public class TrashService {
 
 	private final CollectionReachRepository collectionMaintenance;
 
+	private final RankingService ranking;
+
 	public TrashService(EntryRepository entries, EntryService entryService, CollectionService collections,
-			CollectionReachRepository collectionMaintenance) {
+			CollectionReachRepository collectionMaintenance, RankingService ranking) {
 		this.entries = entries;
 		this.entryService = entryService;
 		this.collections = collections;
 		this.collectionMaintenance = collectionMaintenance;
+		this.ranking = ranking;
 	}
 
 	/**
@@ -72,22 +75,32 @@ public class TrashService {
 
 	/**
 	 * Deletes an entry in the trash for good, with everything attached to it; a collection it leaves empty is deleted
-	 * by the removal rule, hidden ones included (step 28, plan.md → Feature 20, decision 5).
+	 * by the removal rule, hidden ones included (step 28, plan.md → Feature 20, decision 5). Its ranking rows go with it,
+	 * and the ranking is rebuilt from the rounds left in the same transaction (step 32, {@link RankingService#permanentDelete}:
+	 * the ranking's lock first, then the collections' lock).
 	 */
 	public void deletePermanently(SessionContext ctx, UUID id) {
-		collections.deleteFromTrash(ctx, id, () -> {
-			if (!entries.deletePermanently(ctx, id)) {
-				throw new NotFoundException();
-			}
+		ranking.permanentDelete(() -> {
+			collections.deleteFromTrash(ctx, id, () -> {
+				if (!entries.deletePermanently(ctx, id)) {
+					throw new NotFoundException();
+				}
+			});
+			return true;
 		});
 	}
 
 	/**
 	 * Deletes everything in the trash the session can see; in normal mode hidden entries in the trash stay. Collections
-	 * left empty go by the removal rule, hidden ones included (whichever mode empties them).
+	 * left empty go by the removal rule, hidden ones included (whichever mode empties them). The ranking is rebuilt once
+	 * afterwards, if anything was deleted (step 32).
 	 */
 	public void empty(SessionContext ctx) {
-		collections.deleteFromTrash(ctx, null, () -> entries.emptyTrash(ctx));
+		ranking.permanentDelete(() -> {
+			long[] deleted = new long[1];
+			collections.deleteFromTrash(ctx, null, () -> deleted[0] = entries.emptyTrash(ctx));
+			return deleted[0] > 0;
+		});
 	}
 
 }

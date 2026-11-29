@@ -329,7 +329,7 @@ class ExportImportTest {
 	void theExportHasEverythingOfAnEntryAndLeavesOutTheTrash() throws Exception {
 		seed();
 		JsonNode export = export(full);
-		assertThat(export.get("version").asInt()).isEqualTo(10);
+		assertThat(export.get("version").asInt()).isEqualTo(11);
 		assertThat(titles(export)).containsExactlyInAnyOrder("Heat", "Lost", SECRET + " movie", SECRET + " series",
 				"Ronin");
 		JsonNode heat = entryOf(export, "Heat");
@@ -723,7 +723,7 @@ class ExportImportTest {
 
 	@Test
 	void malformedFilesAreA400() throws Exception {
-		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":11,\"entries\":[]}",
+		for (String json : List.of("{}", "{\"entries\":null}", "{\"entries\":[null]}", "{\"version\":12,\"entries\":[]}",
 				"{\"version\":2,\"people\":[null],\"entries\":[]}",
 				"{\"entries\":[{\"type\":\"BOOK\",\"title\":\"x\"}]}", "{\"entries\":[{\"type\":\"MOVIE\",\"title\":\"x\","
 						+ "\"tags\":[null]}]}", "not json")) {
@@ -1260,7 +1260,7 @@ class ExportImportTest {
 		api.createId(full, movie("Ronin").known("trailer", "https://dai.ly/x8abc12"));
 		api.createId(full, series("Dark").known("trailer", "dQw4w9WgXcQ"));
 		JsonNode before = export(full);
-		assertThat(before.get("version").asInt()).isEqualTo(10);
+		assertThat(before.get("version").asInt()).isEqualTo(11);
 		assertThat(entryOf(before, "Ronin").get("trailer").asString()).isEqualTo("dailymotion:x8abc12");
 		assertThat(entryOf(before, "Dark").get("trailer").asString()).isEqualTo("dQw4w9WgXcQ");
 
@@ -1321,7 +1321,7 @@ class ExportImportTest {
 				+ list.get(1).get("id").asString() + "\"]}");
 
 		JsonNode before = export(full);
-		assertThat(before.get("version").asInt()).isEqualTo(10);
+		assertThat(before.get("version").asInt()).isEqualTo(11);
 		assertThat(entryOf(before, "Ronin").get("shorts").toString()).isEqualTo("[{\"video\":\"auQMz7wBCM0\"},"
 				+ "{\"video\":\"xizCjjwdhIw\",\"title\":\"Beaux + Oatmeal\"},{\"video\":\"dQw4w9WgXcQ\"}]");
 		assertThat(entryOf(before, "Dark").get("shorts").toString()).isEqualTo("[{\"video\":\"aaaaaaaaaaa\"}]");

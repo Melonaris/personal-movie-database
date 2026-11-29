@@ -6,12 +6,17 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.model.EntryScore;
+import com.pmdb.model.PlacedRound;
 import com.pmdb.model.RankingScores;
+import com.pmdb.model.RankingState;
 import com.pmdb.model.RankingStatus;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.repository.EntryRepository;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -199,6 +204,70 @@ class RankingServiceTest {
 		assertThat(round).allMatch(entry -> entry.getRankRounds() == 0);
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 4, 5))).isTrue();
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 3, 4))).isFalse();
+		// step 32: a stored round may be shorter (2 to 5 places); a submit still needs 5 (RankingApiTest, "four")
+		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 4))).isTrue();
+		assertThat(RankingService.validPlaces(List.of(1, 2, 4, 5))).isFalse();
+		assertThat(RankingService.validPlaces(List.of(1))).isFalse();
+	}
+
+	/**
+	 * Step 32: the import's replay stores and replays rounds of 2 to 5 entries (each its own size's competition
+	 * numbering, ties kept) with the same math as a submit, and refuses one entry or a gap.
+	 */
+	@Test
+	void storeAndReplayTakesRoundsOfTwoToFiveEntries() {
+		List<UUID> ids = visibleNew(5);
+		List<Entry> five = ids.stream().map(id -> entries.findLive(SessionContext.NORMAL, id).orElseThrow()).toList();
+		Instant t = Instant.parse("2026-11-01T10:00:00Z");
+		List<PlacedRound> rounds = List.of(
+				new PlacedRound(t, placed(five.subList(0, 2), 1, 2)),
+				new PlacedRound(t.plusSeconds(1), placed(five.subList(1, 4), 1, 1, 3)),
+				new PlacedRound(t.plusSeconds(2), placed(five.subList(0, 4), 1, 2, 2, 4)),
+				new PlacedRound(t.plusSeconds(3), placed(five, 5, 4, 3, 2, 1)));
+		ranking.storeAndReplay(SessionContext.NORMAL, rounds);
+
+		assertThat(jdbc.queryForObject("select count(distinct round_id) from round_entry", Integer.class)).isEqualTo(4);
+		assertThat(jdbc.queryForObject("select count(*) from round_entry", Integer.class)).isEqualTo(2 + 3 + 4 + 5);
+		assertThat(jdbc.queryForList("select place from round_entry where submitted_at = ? order by place", Integer.class,
+				Timestamp.from(t.plusSeconds(2)))).containsExactly(1, 2, 2, 4);
+		// the same values as the math applied round by round
+		List<RankingState> states = new ArrayList<>(ids.stream()
+			.map(id -> new RankingState(id, 1500, 500, 0))
+			.toList());
+		int[][] members = { { 0, 1 }, { 1, 2, 3 }, { 0, 1, 2, 3 }, { 0, 1, 2, 3, 4 } };
+		int[][] places = { { 1, 2 }, { 1, 1, 3 }, { 1, 2, 2, 4 }, { 5, 4, 3, 2, 1 } };
+		for (int r = 0; r < members.length; r++) {
+			List<RankingState> before = Arrays.stream(members[r]).mapToObj(states::get).toList();
+			List<RankingState> after = RankingMath.update(before,
+					Arrays.stream(places[r]).boxed().toList());
+			for (int i = 0; i < members[r].length; i++) {
+				states.set(members[r][i], after.get(i));
+			}
+		}
+		for (int i = 0; i < 5; i++) {
+			Map<String, Object> row = jdbc.queryForMap("select rank_rating, rank_rd, rank_rounds from entry where id = ?",
+					ids.get(i));
+			assertThat((Double) row.get("rank_rating")).isCloseTo(states.get(i).rating(), within(1e-9));
+			assertThat((Double) row.get("rank_rd")).isCloseTo(states.get(i).rd(), within(1e-9));
+			assertThat(row.get("rank_rounds")).isEqualTo(states.get(i).rounds());
+		}
+		assertThat(states.stream().mapToInt(RankingState::rounds).toArray()).containsExactly(3, 4, 3, 3, 1);
+
+		Entry first = five.getFirst();
+		assertThatThrownBy(() -> ranking.storeAndReplay(SessionContext.NORMAL,
+				List.of(new PlacedRound(t, placed(List.of(first), 1)))))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> ranking.storeAndReplay(SessionContext.NORMAL,
+				List.of(new PlacedRound(t, placed(five.subList(0, 4), 1, 2, 4, 5)))))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	private static Map<Entry, Integer> placed(List<Entry> round, int... places) {
+		Map<Entry, Integer> result = new LinkedHashMap<>();
+		for (int i = 0; i < round.size(); i++) {
+			result.put(round.get(i), places[i]);
+		}
+		return result;
 	}
 
 }

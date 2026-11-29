@@ -155,21 +155,30 @@ public class ExportService {
 	}
 
 	/**
-	 * The ranking rounds of the export (step 23.6, plan.md → Feature 14 "Export, import and demo"): every round whose 5
-	 * entries are exported, whole, oldest first. Normal mode gets only rounds of visible entries, so a round with a hidden
-	 * entry is absent like one that never happened (spec 15.5: rounds stay whole); in both modes a round with a trashed
-	 * entry, or one that lost a permanently deleted entry, is left out (its entries can't all be named in the file).
+	 * The ranking rounds of the export (step 23.6; step 32, plan.md → Feature 14 "Export, import and demo"): every
+	 * round {@link RoundEntryRepository#findExportableRounds} gives, whole, oldest first. A round with a trashed entry or
+	 * one the session can't see is left out whole (spec 15.5: rounds stay whole; in normal mode a round with a hidden
+	 * entry is absent like one that never happened); normal mode exports only rounds of 5 entries, full mode rounds of 2
+	 * to 5 (shortened by a permanent delete). The places are written in competition numbering over the round's entries
+	 * ({@link RankingMath#competitionPlaces}), so a round a database holds from before step 32 with a gap (1, 2, 4, 5)
+	 * goes out as 1, 2, 3, 4 and the file is valid for the import.
 	 */
 	private List<ExportedRound> rounds(SessionContext ctx) {
 		Map<UUID, List<RoundEntry>> byRound = new LinkedHashMap<>();
-		for (RoundEntry row : roundEntries.findWholeRoundsOfLiveEntries(ctx)) {
+		for (RoundEntry row : roundEntries.findExportableRounds(ctx)) {
 			byRound.computeIfAbsent(row.getRoundId(), id -> new ArrayList<>()).add(row);
 		}
-		return byRound.entrySet()
-			.stream()
-			.map(round -> new ExportedRound(round.getKey(), round.getValue().getFirst().getSubmittedAt(),
-					round.getValue().stream().map(row -> new RoundPlace(row.getEntryId(), row.getPlace())).toList()))
-			.toList();
+		List<ExportedRound> result = new ArrayList<>();
+		for (Map.Entry<UUID, List<RoundEntry>> round : byRound.entrySet()) {
+			List<RoundEntry> rows = round.getValue(); // by place
+			List<Integer> places = RankingMath.competitionPlaces(rows.stream().map(RoundEntry::getPlace).toList());
+			List<RoundPlace> exported = new ArrayList<>();
+			for (int i = 0; i < rows.size(); i++) {
+				exported.add(new RoundPlace(rows.get(i).getEntryId(), places.get(i)));
+			}
+			result.add(new ExportedRound(round.getKey(), rows.getFirst().getSubmittedAt(), exported));
+		}
+		return result;
 	}
 
 	private static List<UUID> ids(List<Filmmaker> list) {

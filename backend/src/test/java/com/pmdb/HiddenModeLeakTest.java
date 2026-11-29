@@ -596,9 +596,11 @@ class HiddenModeLeakTest {
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
-					+ "aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed"),
+					+ "aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed," + ME
+					+ "aNormalModePermanentDeleteRebuildsTheHiddenEntriesRankingUnnoticed"),
 			Map.entry("DELETE /api/trash", ME + "theTrashOnlyContainsVisibleEntriesAndEmptyingItKeepsHiddenOnes," + ME
-					+ "aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed"),
+					+ "aNormalModePermanentDeleteDeletesAHiddenCollectionItEmptiesUnnoticed," + ME
+					+ "aNormalModePermanentDeleteRebuildsTheHiddenEntriesRankingUnnoticed"),
 			Map.entry("POST /api/entries/search", ME + "theSearchInNormalModeReturnsNoTraceOfHiddenData"),
 			Map.entry("PATCH /api/entries/{id}/fields", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
@@ -2005,6 +2007,9 @@ class HiddenModeLeakTest {
 	 * Step 23.6 (plan.md → Feature 14 "Export, import and demo"; checklist: "the JSON export only contains visible
 	 * entries"): normal mode exports only whole rounds of entries it exports, so a round with a hidden entry (also one
 	 * mixed with visible entries) or a trashed one is absent like one that never happened; full mode exports it.
+	 * Step 32: a round is never exported in part, and normal mode exports only rounds of 5, so a shortened round (4
+	 * visible entries, which may once have had a hidden fifth) is absent too; full mode exports the shortened rounds,
+	 * the one with a hidden entry included.
 	 */
 	@Test
 	void theNormalModeExportHasNoRoundWithAHiddenEntry() throws Exception {
@@ -2012,12 +2017,15 @@ class HiddenModeLeakTest {
 		UUID visibleRound = UUID.randomUUID();
 		UUID mixedRound = UUID.randomUUID();
 		UUID trashedRound = UUID.randomUUID();
+		UUID shortVisibleRound = UUID.randomUUID();
+		UUID shortMixedRound = UUID.randomUUID();
 		List<List<UUID>> rounds = List.of(visible,
 				List.of(visible.get(0), visible.get(1), visible.get(2), visible.get(3), hiddenMovie),
-				List.of(visible.get(0), visible.get(1), visible.get(2), hiddenSeries, visibleTrashed));
-		List<UUID> roundIds = List.of(visibleRound, mixedRound, trashedRound);
+				List.of(visible.get(0), visible.get(1), visible.get(2), hiddenSeries, visibleTrashed),
+				visible.subList(1, 5), List.of(visible.get(0), hiddenMovie, visible.get(4)));
+		List<UUID> roundIds = List.of(visibleRound, mixedRound, trashedRound, shortVisibleRound, shortMixedRound);
 		for (int r = 0; r < rounds.size(); r++) {
-			for (int i = 0; i < 5; i++) {
+			for (int i = 0; i < rounds.get(r).size(); i++) {
 				jdbc.update("insert into round_entry (round_id, entry_id, place, submitted_at) values (?, ?, ?, now())",
 						roundIds.get(r), rounds.get(r).get(i), i + 1);
 			}
@@ -2025,10 +2033,81 @@ class HiddenModeLeakTest {
 		MockHttpServletResponse export = api.get(normal, "/api/export");
 		assertNoTrace("export", export);
 		assertThat(export.getContentAsString()).doesNotContain(hiddenMovie.toString(), hiddenSeries.toString(),
-				mixedRound.toString(), trashedRound.toString(), visibleTrashed.toString());
+				mixedRound.toString(), trashedRound.toString(), visibleTrashed.toString(), shortVisibleRound.toString(),
+				shortMixedRound.toString());
 		assertThat(read(export).get("rounds").findValuesAsString("id")).containsExactly(visibleRound.toString());
+		read(export).get("rounds").forEach(round -> assertThat(round.get("places")).hasSize(5));
 		assertThat(read(api.get(full, "/api/export")).get("rounds").findValuesAsString("id"))
-			.containsExactlyInAnyOrder(visibleRound.toString(), mixedRound.toString());
+			.containsExactlyInAnyOrder(visibleRound.toString(), mixedRound.toString(), shortVisibleRound.toString(),
+					shortMixedRound.toString());
+	}
+
+	/**
+	 * Step 32 (plan.md → Feature 14 "Permanent delete and the rounds"): a normal-mode permanent delete (one entry, then
+	 * Empty trash) rebuilds the whole ranking, the hidden entries' ratings included, from the rounds left: the deleted
+	 * entries' rows leave rounds that mix them with a hidden entry, those rounds are renumbered, and every entry's round
+	 * count is its rows. The answers are the plain 204s, and nothing in normal mode shows a trace of the hidden entry or
+	 * of the rounds it is in.
+	 */
+	@Test
+	void aNormalModePermanentDeleteRebuildsTheHiddenEntriesRankingUnnoticed() throws Exception {
+		List<UUID> visible = fiveVisibleEligible();
+		UUID shared = UUID.randomUUID();
+		UUID hiddenOnly = UUID.randomUUID();
+		List<UUID> first = List.of(visibleTrashed, hiddenMovie, visible.get(0), visible.get(1), visible.get(2));
+		List<UUID> second = List.of(hiddenMovie, visible.get(1), visible.get(2), visible.get(3), visible.get(4));
+		for (int i = 0; i < 5; i++) {
+			jdbc.update("insert into round_entry (round_id, entry_id, place, submitted_at) values (?, ?, ?,"
+					+ " '2026-11-01T10:00:00Z')", shared, first.get(i), i + 1);
+			jdbc.update("insert into round_entry (round_id, entry_id, place, submitted_at) values (?, ?, ?,"
+					+ " '2026-11-01T10:01:00Z')", hiddenOnly, second.get(i), i + 1);
+		}
+		jdbc.update("update entry set rank_rating = 1234.5, rank_rd = 321, rank_rounds = 9");
+
+		MockHttpServletResponse deleted = api.delete(normal, "/api/trash/" + visibleTrashed);
+		assertThat(deleted.getStatus()).isEqualTo(204);
+		assertThat(deleted.getContentAsString()).isEmpty();
+		assertThat(jdbc.queryForList("select place from round_entry where round_id = ? order by place", Integer.class,
+				shared)).containsExactly(1, 2, 3, 4);
+		assertThat(jdbc.queryForObject("select place from round_entry where round_id = ? and entry_id = ?",
+				Integer.class, shared, hiddenMovie)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select rank_rounds from entry where id = ?", Integer.class, hiddenMovie))
+			.isEqualTo(2);
+		assertThat(jdbc.queryForObject("select rank_rating from entry where id = ?", Double.class, hiddenMovie))
+			.as("rebuilt, not the old value")
+			.isNotEqualTo(1234.5)
+			.isGreaterThan(1500);
+		assertEveryRoundCountIsItsRows();
+
+		// Empty trash in normal mode: a visible entry of the hidden entry's other round goes, the hidden one in the trash
+		// stays, and the rebuild runs again
+		assertThat(api.delete(normal, "/api/entries/" + visible.get(4)).getStatus()).isEqualTo(204);
+		MockHttpServletResponse emptied = api.delete(normal, "/api/trash");
+		assertThat(emptied.getStatus()).isEqualTo(204);
+		assertThat(emptied.getContentAsString()).isEmpty();
+		assertThat(jdbc.queryForObject("select count(*) from entry where id = ?", Integer.class, hiddenTrashed))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForList("select place from round_entry where round_id = ? order by place", Integer.class,
+				hiddenOnly)).containsExactly(1, 2, 3, 4);
+		assertThat(jdbc.queryForObject("select rank_rounds from entry where id = ?", Integer.class, hiddenMovie))
+			.isEqualTo(2);
+		assertEveryRoundCountIsItsRows();
+
+		for (String url : List.of("/api/export", "/api/ranking/status", "/api/ranking/round", "/api/entries?size=50",
+				"/api/trash")) {
+			MockHttpServletResponse r = api.get(normal, url);
+			assertNoTrace(url, r);
+			assertThat(r.getContentAsString()).as(url).doesNotContain(shared.toString(), hiddenOnly.toString());
+		}
+		assertThat(read(api.get(normal, "/api/export")).get("rounds")).as("both rounds name the hidden movie").isEmpty();
+	}
+
+	/** Every entry's {@code rank_rounds} is the number of stored rows naming it (0 and the starting values if none). */
+	private void assertEveryRoundCountIsItsRows() {
+		assertThat(jdbc.queryForObject("select count(*) from entry e where e.rank_rounds <>"
+				+ " (select count(*) from round_entry r where r.entry_id = e.id)", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from entry where rank_rounds = 0"
+				+ " and (rank_rating <> 1500 or rank_rd <> 500)", Integer.class)).isZero();
 	}
 
 	/**

@@ -39,6 +39,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 29 | Trailers from Dailymotion (done) | sonnet | high |
 | 30 | Shorts on an entry (done) | opus | high |
 | 31 | Actors with several roles on one entry (done) | sonnet | high |
+| 32 | Rebuild the ranking after a permanent delete (built; branch not merged) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -46,7 +47,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R and 12 to 27, and of 28.1 to 28.13, are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R and 12 to 27, of 28.1 to 28.13 and of steps 29 to 32 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
@@ -86,3 +87,6 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 31: Actors with several roles on one entry (done: 31.1 to 31.4)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 31: Actors with several roles on one entry"; the source is [plan.md](plan.md) → Feature 23 (as built). Merged into main (2026-11-29).
+
+## Step 32: Rebuild the ranking after a permanent delete (done: 32.1 to 32.4)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 32: Rebuild the ranking after a permanent delete"; the source is [plan.md](plan.md) → Feature 14 "Permanent delete and the rounds". Built as step 30 (commits `step 30.1` to `30.4`), renumbered at the merge of main's steps 30 and 31 into the branch (export file version 11). Open: merging branch `feature/ranking-delete-rebuild` into main.

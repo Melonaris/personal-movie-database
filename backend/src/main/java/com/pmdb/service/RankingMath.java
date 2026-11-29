@@ -23,10 +23,20 @@ import java.util.random.RandomGenerator;
  */
 final class RankingMath {
 
-	/** {@code K}: entries per round. */
+	/** {@code K}: entries per round. Every picked and submitted round has exactly this many. */
 	static final int ROUND_SIZE = 5;
 
-	/** {@code RD0}: the starting rating deviation (the starting rating 1500 is the column default). */
+	/**
+	 * The fewest entries a <b>stored</b> round may have (step 32): a permanent delete takes an entry's rows out of its
+	 * rounds, so a stored round has 2 to {@link #ROUND_SIZE} entries; one with a single entry left is no round (no
+	 * duel) and is deleted.
+	 */
+	static final int MIN_STORED_ROUND_SIZE = 2;
+
+	/** The starting rating (also the column default). */
+	static final double START_RATING = 1500;
+
+	/** {@code RD0}: the starting rating deviation (also the column default). */
 	static final double START_RD = 500;
 
 	/** An entry leaves the spread phase after this many rounds. */
@@ -64,11 +74,14 @@ final class RankingMath {
 	}
 
 	/**
-	 * Whether these are the places of one round: 5 places in competition numbering (section 6.1), place 1 best, tied
-	 * entries share a place and the next place skips accordingly, e.g. 1, 2, 2, 4, 5. In any order.
+	 * Whether these are the places of one stored round: 2 to 5 places (step 32: a submitted round has 5, a permanent
+	 * delete can shorten it) in competition numbering over their own number (section 6.1), place 1 best, tied entries
+	 * share a place and the next place skips accordingly, e.g. 1, 2, 2, 4, 5 or 1, 2, 2, 4. In any order. A submit
+	 * checks for exactly 5 places itself.
 	 */
 	static boolean validPlaces(List<Integer> places) {
-		if (places == null || places.size() != ROUND_SIZE || places.stream().anyMatch(Objects::isNull)) {
+		if (places == null || places.size() < MIN_STORED_ROUND_SIZE || places.size() > ROUND_SIZE
+				|| places.stream().anyMatch(Objects::isNull)) {
 			return false;
 		}
 		List<Integer> sorted = places.stream().sorted().toList();
@@ -81,19 +94,40 @@ final class RankingMath {
 	}
 
 	/**
-	 * Applies one submitted round (section 6): its order becomes 10 duels (a tie counts 0.5 for each), applied as one
-	 * Glicko-1 rating period, so every entry's update uses the values from before the round. No RD growth, no RD floor.
+	 * The places of one round in competition numbering over its own entries (step 32): the places in, sorted best first,
+	 * become 1, 2, 3, ... with ties kept (a tie shares the first place of its group, the next place skips). Closes the
+	 * gaps a permanent delete left in a round stored before step 32: 1, 2, 4, 5 becomes 1, 2, 3, 4, and 1, 2, 2, 5
+	 * becomes 1, 2, 2, 4. Valid places come out unchanged.
 	 *
-	 * @param round the 5 entries of the round
+	 * @param sortedPlaces the round's places, ascending
+	 * @return the renumbered places, in the same order
+	 */
+	static List<Integer> competitionPlaces(List<Integer> sortedPlaces) {
+		List<Integer> result = new ArrayList<>(sortedPlaces.size());
+		for (int i = 0; i < sortedPlaces.size(); i++) {
+			boolean tied = i > 0 && sortedPlaces.get(i).equals(sortedPlaces.get(i - 1));
+			result.add(tied ? result.get(i - 1) : i + 1);
+		}
+		return result;
+	}
+
+	/**
+	 * Applies one stored round (section 6): its order becomes the duels of every pair (10 for 5 entries; a tie counts
+	 * 0.5 for each), applied as one Glicko-1 rating period, so every entry's update uses the values from before the
+	 * round. No RD growth, no RD floor. A round of 2 to 4 entries (step 32: shortened by a permanent delete) is the
+	 * same period over fewer opponents.
+	 *
+	 * @param round the 2 to 5 entries of the round
 	 * @param places the place of each entry, in the same order ({@link #validPlaces})
 	 * @return the new values in the same order, each with one more round
 	 */
 	static List<RankingState> update(List<RankingState> round, List<Integer> places) {
 		if (round.size() != places.size() || !validPlaces(places)) {
-			throw new IllegalArgumentException("a round has 5 entries with places 1 to 5 in competition numbering");
+			throw new IllegalArgumentException(
+					"a round has 2 to 5 entries with places in competition numbering from 1");
 		}
 		if (round.stream().map(RankingState::id).distinct().count() != round.size()) {
-			throw new IllegalArgumentException("a round has 5 different entries");
+			throw new IllegalArgumentException("a round has different entries");
 		}
 		List<RankingState> after = new ArrayList<>(round.size());
 		for (int i = 0; i < round.size(); i++) {

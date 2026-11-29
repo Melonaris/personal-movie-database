@@ -38,6 +38,9 @@ import tools.jackson.databind.node.ObjectNode;
  * (whole rounds of exported entries only, normal mode none with a hidden entry), the import stores them and replays
  * them in {@code submittedAt} order so the ratings follow from the rounds, a round naming an entry that isn't in the
  * file is a 400 keyed by position, a round naming a skipped entry is left out whole, and older files import unranked.
+ * Step 32 (file version 11): a round a permanent delete shortened (2 to 4 entries) is exported only in full mode, with
+ * its places in competition numbering (also a legacy round's gaps), never one below 2 rows; the import takes 2 to 5
+ * places in both modes, and a round trip with short rounds gives the same ratings.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -197,8 +200,9 @@ class RankingExportImportTest {
 
 	/**
 	 * Plan: "Normal mode exports only rounds whose 5 entries it exports (rounds stay whole, spec 15.5). Full mode exports
-	 * all of them": every round whose 5 entries are in the file. A round with a trashed entry, or one that lost a
-	 * permanently deleted entry, is in neither export (its entries can't all be named).
+	 * all of them": every round whose entries are all in the file. A round with a trashed entry is in neither export
+	 * (its entries can't all be named). Step 32: a round that lost a permanently deleted entry keeps 4 rows (the
+	 * rebuild renumbers them); full mode exports it, normal mode only rounds of 5.
 	 */
 	@Test
 	void theExportCarriesWholeRoundsOfExportedEntriesOnlyOldestFirst() throws Exception {
@@ -227,6 +231,7 @@ class RankingExportImportTest {
 		assertThat(api.delete(full, "/api/entries/" + deleted).getStatus()).isEqualTo(204);
 		assertThat(api.delete(full, "/api/trash/" + deleted).getStatus()).isEqualTo(204);
 		assertThat(count("select count(*) from round_entry where round_id = '" + deletedRound + "'")).isEqualTo(4);
+		assertThat(count("select count(*) from round_entry where round_id = '" + trashedRound + "'")).isEqualTo(5);
 
 		MockHttpServletResponse normalResponse = api.get(normal, "/api/export");
 		String normalJson = normalResponse.getContentAsString();
@@ -235,7 +240,7 @@ class RankingExportImportTest {
 			.doesNotContain(hiddenRound.toString())
 			.doesNotContainIgnoringCase("hidden");
 		JsonNode normalExport = read(normalResponse);
-		assertThat(normalExport.get("version").asInt()).isEqualTo(10);
+		assertThat(normalExport.get("version").asInt()).isEqualTo(11);
 		JsonNode normalRounds = normalExport.get("rounds");
 		assertThat(normalRounds).hasSize(2);
 		assertThat(normalRounds.get(0).toString()).isEqualTo("{\"id\":\"" + earlierRound
@@ -253,8 +258,125 @@ class RankingExportImportTest {
 
 		JsonNode fullExport = export(full);
 		assertThat(fullExport.get("rounds").findValuesAsString("id")).containsExactly(earlierRound.toString(),
-				visibleRound.toString(), hiddenRound.toString());
+				visibleRound.toString(), hiddenRound.toString(), deletedRound.toString());
 		assertThat(places(fullExport.get("rounds").get(2), titleById(fullExport))).contains(SECRET + " movie:3");
+		assertThat(places(fullExport.get("rounds").get(3), titleById(fullExport))).containsExactly("V0:1", "V1:2", "V2:3",
+				"V3:4");
+	}
+
+	/**
+	 * Step 32: rounds a permanent delete shortened (to 4 entries with a tie, and to 3) are exported only by full mode,
+	 * renumbered, and one left with a single entry is gone; export, wipe, import gives the same ratings, RDs and round
+	 * counts and the same rounds, in both modes' imports (the import takes 2 to 5 places in either).
+	 */
+	@Test
+	void shortenedRoundsGoOnlyIntoTheFullExportAndRoundTripToTheSameRatings() throws Exception {
+		List<UUID> v = new ArrayList<>();
+		for (int i = 0; i < 7; i++) {
+			v.add(watchedMovie(full, "V" + i, false));
+		}
+		UUID gone = watchedMovie(full, "Gone", false);
+		UUID alsoGone = watchedMovie(full, "Also gone", false);
+		Instant t = Instant.parse("2026-11-01T10:00:00Z");
+		UUID whole = UUID.randomUUID();
+		UUID toFour = UUID.randomUUID();
+		UUID toThree = UUID.randomUUID();
+		UUID toOne = UUID.randomUUID();
+		round(whole, t, places(v.subList(0, 5), 1, 2, 3, 4, 5));
+		round(toFour, t.plusSeconds(60), places(List.of(gone, v.get(1), v.get(2), v.get(3), v.get(5)), 1, 2, 2, 4, 5));
+		round(toThree, t.plusSeconds(120), places(List.of(v.get(6), gone, v.get(0), alsoGone, v.get(4)), 1, 2, 3, 3, 5));
+		round(toOne, t.plusSeconds(180), places(List.of(gone, alsoGone, v.get(5)), 1, 2, 3));
+		for (UUID id : List.of(gone, alsoGone)) {
+			assertThat(api.delete(full, "/api/entries/" + id).getStatus()).isEqualTo(204);
+		}
+		assertThat(api.delete(full, "/api/trash").getStatus()).isEqualTo(204);
+		Map<String, double[]> before = ratings();
+		assertThat(before.get("V6")[2]).isEqualTo(1);
+		assertThat(before.get("V5")[2]).as("its 3-row round lost two: only toFour is left").isEqualTo(1);
+
+		JsonNode normalExport = export(normal);
+		assertThat(normalExport.get("rounds").findValuesAsString("id")).containsExactly(whole.toString());
+		JsonNode exported = export(full);
+		assertThat(exported.get("rounds").findValuesAsString("id")).as("the round left with one entry is gone")
+			.containsExactly(whole.toString(), toFour.toString(), toThree.toString());
+		Map<String, String> titles = titleById(exported);
+		assertThat(places(exported.get("rounds").get(1), titles).subList(0, 2)).containsExactlyInAnyOrder("V1:1",
+				"V2:1");
+		assertThat(places(exported.get("rounds").get(1), titles).subList(2, 4)).containsExactly("V3:3", "V5:4");
+		assertThat(places(exported.get("rounds").get(2), titles)).containsExactly("V6:1", "V0:2", "V4:3");
+
+		for (boolean fullImport : List.of(true, false)) {
+			TestData.wipe(jdbc);
+			Cookie session = fullImport ? AuthTestSupport.full(mvc) : AuthTestSupport.normal(mvc);
+			MockHttpServletResponse imported = post(session, "/api/import", exported);
+			assertThat(imported.getStatus()).as(imported.getContentAsString()).isEqualTo(200);
+			assertSameRatings(ratings(), before);
+			assertThat(jdbc.queryForList("select count(*) from round_entry group by round_id order by 1", Integer.class))
+				.containsExactly(3, 4, 5);
+			full = AuthTestSupport.full(mvc);
+			assertThat(ExportImportTest.comparable(export(full)).get("rounds"))
+				.isEqualTo(ExportImportTest.comparable(exported).get("rounds"));
+		}
+	}
+
+	/**
+	 * Step 32, no migration: rounds a database holds from before step 32 (a gap left by a permanent delete, a single row
+	 * left) make no invalid file. The full export renumbers the gaps (1, 2, 4, 5 to 1, 2, 3, 4; 1, 2, 2, 5 to 1, 2, 2, 4)
+	 * and never exports a round below 2 rows; normal mode exports neither (not 5 rows). The file imports.
+	 */
+	@Test
+	void legacyShortRoundsAreExportedAsValidRounds() throws Exception {
+		List<UUID> v = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			v.add(watchedMovie(full, "V" + i, false));
+		}
+		Instant t = Instant.parse("2026-11-01T10:00:00Z");
+		UUID gap = UUID.randomUUID();
+		UUID tiedGap = UUID.randomUUID();
+		UUID single = UUID.randomUUID();
+		round(gap, t, places(v.subList(0, 4), 1, 2, 4, 5));
+		round(tiedGap, t.plusSeconds(60), places(v.subList(1, 5), 1, 2, 2, 5));
+		round(single, t.plusSeconds(120), places(v.subList(2, 3), 3));
+
+		assertThat(export(normal).get("rounds")).isEmpty();
+		JsonNode exported = export(full);
+		assertThat(exported.get("rounds").findValuesAsString("id")).containsExactly(gap.toString(), tiedGap.toString());
+		Map<String, String> titles = titleById(exported);
+		assertThat(places(exported.get("rounds").get(0), titles)).containsExactly("V0:1", "V1:2", "V2:3", "V3:4");
+		assertThat(places(exported.get("rounds").get(1), titles).subList(0, 1)).containsExactly("V1:1");
+		assertThat(places(exported.get("rounds").get(1), titles).subList(1, 3)).containsExactlyInAnyOrder("V2:2", "V3:2");
+		assertThat(places(exported.get("rounds").get(1), titles).subList(3, 4)).containsExactly("V4:4");
+		// the export doesn't change the stored rows (only a permanent delete's rebuild does)
+		assertThat(jdbc.queryForList("select place from round_entry where round_id = ? order by place", Integer.class,
+				gap)).containsExactly(1, 2, 4, 5);
+
+		TestData.wipe(jdbc);
+		full = AuthTestSupport.full(mvc);
+		MockHttpServletResponse imported = post(full, "/api/import", exported);
+		assertThat(imported.getStatus()).as(imported.getContentAsString()).isEqualTo(200);
+		assertThat(count("select count(distinct round_id) from round_entry")).isEqualTo(2);
+		assertThat(count("select count(*) from round_entry")).isEqualTo(8);
+	}
+
+	/**
+	 * Step 32: the import takes rounds of 2 to 5 places in normal mode too, each in competition numbering over its size
+	 * (ties kept), and replays them like the full rounds.
+	 */
+	@Test
+	void theImportTakesRoundsOfTwoToFivePlacesInNormalMode() throws Exception {
+		String rounds = String.join(",", fileRound("a", "2026-01-01T00:00:00Z", "e0:2", "e1:1"),
+				fileRound("b", "2026-01-02T00:00:00Z", "e0:1", "e2:1", "e3:3"),
+				fileRound("c", "2026-01-03T00:00:00Z", "e1:1", "e2:2", "e3:2", "e4:4"),
+				fileRound("d", "2026-01-04T00:00:00Z", "e0:1", "e1:2", "e2:3", "e3:4", "e4:5"));
+		MockHttpServletResponse r = post(normal, "/api/import", file(sixMovies(), rounds));
+		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+		assertThat(jdbc.queryForList("select count(*) from round_entry group by round_id order by 1", Integer.class))
+			.containsExactly(2, 3, 4, 5);
+		Map<String, double[]> ratings = ratings();
+		assertThat(ratings.get("M0")[2]).isEqualTo(3);
+		assertThat(ratings.get("M1")[2]).isEqualTo(3);
+		assertThat(ratings.get("M5")[2]).isZero();
+		assertThat(ratings.get("M1")[0]).as("won its 2-entry round").isNotEqualTo(1500);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------
@@ -403,7 +525,9 @@ class RankingExportImportTest {
 				fileRound("x6", "2026-01-01T00:00:00Z", "e0:1", "e1:1", "e2:1", "e3:5", "e4:5"),
 				"{\"id\":\"x7\",\"submittedAt\":\"2026-01-01T00:00:00Z\",\"places\":[{\"entry\":\"e0\"},"
 						+ "{\"entry\":\"e1\",\"place\":2},{\"entry\":\"e2\",\"place\":3},{\"entry\":\"e3\",\"place\":4},"
-						+ "{\"entry\":\"e4\",\"place\":5}]}");
+						+ "{\"entry\":\"e4\",\"place\":5}]}",
+				fileRound("x8", "2026-01-01T00:00:00Z", "e0:1", "e1:2", "e2:4"),
+				fileRound("x9", "2026-01-01T00:00:00Z", "e0:1", "e1:2", "e2:3", "e3:4", "e4:5", "e5:6"));
 		for (String url : List.of("/api/import/preview", "/api/import")) {
 			MockHttpServletResponse r = post(normal, url, file(entries, rounds));
 			assertThat(r.getStatus()).as(url).isEqualTo(400);
@@ -414,9 +538,13 @@ class RankingExportImportTest {
 			assertThat(errors.get("rounds[2].places[0].entry").asString()).isEqualTo("is not an entry of the file");
 			assertThat(errors.get("rounds[3].id").asString()).isEqualTo("is used by another round of the file");
 			assertThat(errors.get("rounds[4].submittedAt").asString()).isEqualTo("is required");
-			assertThat(errors.get("rounds[4].places").asString()).isEqualTo("must have 5 places");
-			assertThat(errors.get("rounds[5].places").asString()).isEqualTo("must name 5 different entries");
+			assertThat(errors.get("rounds[4].places").asString()).isEqualTo("must have 2 to 5 places");
+			assertThat(errors.get("rounds[5].places").asString()).isEqualTo("must name different entries");
 			assertThat(errors.get("rounds[6].places").asString()).contains("places 1 to 5");
+			assertThat(errors.get("rounds[8].places").asString()).as("a gap in a short round")
+				.isEqualTo("must be the places 1 to 3 of a round; tied entries share a place and the next place skips"
+						+ " (1, 2, 2, 4)");
+			assertThat(errors.get("rounds[9].places").asString()).isEqualTo("must have 2 to 5 places");
 			assertThat(errors.get("rounds[7].places[0].place").asString()).isEqualTo("is required");
 		}
 		assertThat(count("select count(*) from entry")).isZero();

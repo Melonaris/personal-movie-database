@@ -110,10 +110,70 @@ class RankingMathTest {
 		assertThat(RankingMath.validPlaces(List.of(1, 2, 3, 4, 6))).isFalse();
 		assertThat(RankingMath.validPlaces(List.of(0, 2, 3, 4, 5))).isFalse();
 		assertThat(RankingMath.validPlaces(List.of(2, 2, 3, 4, 5))).isFalse();
-		assertThat(RankingMath.validPlaces(List.of(1, 2, 3, 4))).isFalse();
 		assertThat(RankingMath.validPlaces(List.of(1, 2, 3, 4, 5, 6))).isFalse();
 		assertThat(RankingMath.validPlaces(Arrays.asList(1, 2, null, 4, 5))).isFalse();
 		assertThat(RankingMath.validPlaces(null)).isFalse();
+	}
+
+	/**
+	 * Step 32: a stored round may have 2 to 5 entries (a permanent delete shortens one); its places are competition
+	 * numbering over its own size, ties kept. One entry and more than 5 are no round.
+	 */
+	@Test
+	void storedRoundsOfTwoToFourEntriesFollowCompetitionNumberingOverTheirSize() {
+		assertThat(RankingMath.validPlaces(List.of(1, 2, 3, 4))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(1, 2, 2, 4))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(4, 1, 1, 1))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(3, 1, 2))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(1, 1, 3))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(2, 1))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(1, 1))).isTrue();
+		assertThat(RankingMath.validPlaces(List.of(1, 2, 4, 5))).as("a gap left by a deleted entry").isFalse();
+		assertThat(RankingMath.validPlaces(List.of(1, 2, 2, 3))).as("dense numbering").isFalse();
+		assertThat(RankingMath.validPlaces(List.of(1, 2, 3, 5))).isFalse();
+		assertThat(RankingMath.validPlaces(List.of(1, 3))).isFalse();
+		assertThat(RankingMath.validPlaces(List.of(2, 2))).isFalse();
+		assertThat(RankingMath.validPlaces(List.of(1))).as("one entry is no round").isFalse();
+		assertThat(RankingMath.validPlaces(List.of())).isFalse();
+	}
+
+	/** Step 32: the export closes the gaps of a legacy round (sorted places in, competition numbering out, ties kept). */
+	@Test
+	void competitionPlacesCloseGapsAndKeepTies() {
+		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 4, 5))).containsExactly(1, 2, 3, 4);
+		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 2, 5))).containsExactly(1, 2, 2, 4);
+		assertThat(RankingMath.competitionPlaces(List.of(2, 3, 4, 5))).containsExactly(1, 2, 3, 4);
+		assertThat(RankingMath.competitionPlaces(List.of(3, 3, 5))).containsExactly(1, 1, 3);
+		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 2, 4, 5))).containsExactly(1, 2, 2, 4, 5);
+		assertThat(RankingMath.competitionPlaces(List.of(1, 1, 1, 1))).containsExactly(1, 1, 1, 1);
+		assertThat(RankingMath.validPlaces(RankingMath.competitionPlaces(List.of(2, 4, 4, 5)))).isTrue();
+	}
+
+	/**
+	 * Step 32: the update of a shorter round is the same Glicko-1 rating period over its 1 to 4 opponents. Two new
+	 * entries, A above B (by hand: g(500) = 0.53314, E = 0.5, 1/RD'^2 = 1/500^2 + q^2 g^2 / 4): A 1741.5 ± 396.7, B
+	 * the mirror image; tied, both stay at 1500.
+	 */
+	@Test
+	void shorterRoundsUpdateLikeAFullOne() {
+		List<RankingState> two = List.of(fresh(), fresh());
+		List<RankingState> after = RankingMath.update(two, List.of(1, 2));
+		assertValues(after.get(0), 1741.5, 396.7, 1);
+		assertValues(after.get(1), 1258.5, 396.7, 1);
+		for (RankingState entry : RankingMath.update(two, List.of(1, 1))) {
+			assertValues(entry, 1500.0, 396.7, 1);
+		}
+		// four entries with a tie: the tied pair ends exactly between, the order holds, the sum stays (all start equal)
+		List<RankingState> four = IntStream.range(0, 4).mapToObj(i -> fresh()).toList();
+		List<RankingState> tied = RankingMath.update(four, List.of(1, 2, 2, 4));
+		assertThat(tied.get(1).rating()).isEqualTo(tied.get(2).rating());
+		assertThat(tied.get(0).rating()).isGreaterThan(tied.get(1).rating());
+		assertThat(tied.get(2).rating()).isGreaterThan(tied.get(3).rating());
+		assertThat(tied.stream().mapToDouble(RankingState::rating).sum()).isCloseTo(6000, within(1e-6));
+		assertThat(tied).allMatch(entry -> entry.rounds() == 1 && entry.rd() < 500);
+		// a shorter round moves less than a full one: fewer duels
+		assertThat(RankingMath.update(fiveNew(), List.of(1, 2, 3, 4, 5)).getFirst().rating())
+			.isGreaterThan(RankingMath.update(four, List.of(1, 2, 3, 4)).getFirst().rating());
 	}
 
 	@Test
@@ -124,6 +184,14 @@ class RankingMathTest {
 		assertThatThrownBy(() -> RankingMath.update(fiveNew().subList(0, 4), List.of(1, 2, 3, 4, 5)))
 			.isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> RankingMath.update(List.of(one, one, fresh(), fresh(), fresh()), List.of(1, 2, 3, 4, 5)))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> RankingMath.update(List.of(fresh()), List.of(1)))
+			.as("one entry is no round")
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> RankingMath.update(List.of(one, one), List.of(1, 2)))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> RankingMath.update(fiveNew().subList(0, 4), List.of(1, 2, 4, 5)))
+			.as("a gap")
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
