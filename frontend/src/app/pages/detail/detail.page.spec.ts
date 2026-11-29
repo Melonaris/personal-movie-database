@@ -237,7 +237,11 @@ describe('DetailPage', () => {
 
   describe('edit sheet (step 26)', () => {
     const sheet = () => document.querySelector('.cdk-overlay-pane.edit-sheet') as HTMLElement | null;
-    const opened = () => vi.waitFor(() => expect(sheet()?.querySelector('app-entry-form') ?? null).not.toBeNull());
+    /** The sheet is open and rendered (its content's bindings follow its creation with the next change detection). */
+    const opened = async () => {
+      await vi.waitFor(() => expect(sheet()?.querySelector('app-entry-form') ?? null).not.toBeNull());
+      await fixture.whenStable();
+    };
     const closed = () => vi.waitFor(() => expect(sheet()).toBeNull());
     const editButton = () => el().querySelector('app-entry-hero button.edit') as HTMLButtonElement;
 

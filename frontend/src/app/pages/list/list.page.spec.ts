@@ -1036,10 +1036,17 @@ describe('ListPage', () => {
 
   describe('the add dialog', () => {
     const dialogEl = () => document.querySelector('.add-dialog');
-    /** The dialog is open; the session's collections it reads when it opens (step 28.11) are answered with none. */
+    /**
+     * The dialog is open and rendered; the session's collections it reads when it opens (step 28.11) are answered with
+     * none. The dialog's content is created when the lazily loaded chunk arrives, but only its creation pass runs then
+     * (static DOM such as the close icon); its first change detection (the title's binding, and the collections request
+     * of its init) follows with the next scheduled tick. So the helper waits for that request, which proves the first
+     * pass ran, answers it and lets the app settle before a test reads the dialog.
+     */
     const opened = async () => {
       await vi.waitFor(() => expect(dialogEl()?.querySelector('app-add-page') ?? null).not.toBeNull());
-      http.match('/api/collections').forEach((r) => r.flush([]));
+      (await vi.waitFor(() => http.expectOne('/api/collections'))).flush([]);
+      await harness.fixture.whenStable();
     };
     const closed = () => vi.waitFor(() => expect(dialogEl()).toBeNull());
 
