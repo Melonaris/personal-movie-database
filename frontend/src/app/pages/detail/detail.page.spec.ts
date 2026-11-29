@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
@@ -1304,5 +1305,24 @@ describe('DetailPage', () => {
     expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
     expect(el().querySelector('app-entry-hero button.shorts')?.textContent).toContain('Add short');
+  });
+
+  it('step 30: the shorts button opens the shorts dialog with the list and reads the list again when it closes', async () => {
+    const shorts: EntryShort[] = [{ id: 's1', video: 'xizCjjwdhIw' }];
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { shorts });
+    const closed = new Subject<unknown>();
+    const open = vi
+      .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => closed } as unknown as ReturnType<MatDialog['open']>);
+    (el().querySelector('app-entry-hero button.shorts') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    const config = open.mock.calls[0][1] as { data: { entryId: string; title: string; shorts: EntryShort[] }; panelClass: string };
+    expect(config.data).toEqual({ entryId: 'e1', title: 'Heat', shorts });
+    expect(config.panelClass).toBe('shorts-dialog');
+    closed.next(undefined);
+    closed.complete();
+    http.expectOne('/api/entries/e1/shorts').flush([...shorts, { id: 's2', video: 'auQMz7wBCM0' }]);
+    await fixture.whenStable();
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
   });
 });

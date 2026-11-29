@@ -44,6 +44,7 @@ import { CastRole, NewRoleRequest } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryShort } from '../../models/short.model';
+import type { ShortsDialogData, ShortsPage } from '../../dialogs/shorts/shorts.page';
 import { Label } from '../../models/label.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
@@ -378,9 +379,28 @@ export class DetailPage implements OnInit {
     });
   }
 
-  /** The hero's shorts button: opens the shorts dialog (step 30.6). */
+  /** The shorts dialog is being loaded (its own chunk) or open. */
+  private shortsOpening = false;
+
+  /**
+   * The hero's shorts button: opens the shorts dialog (`dialogs/shorts`, loaded on demand) with the list as loaded;
+   * when it closes the list is read again (the button's count).
+   */
   protected openShorts(): void {
-    // the dialog follows in 30.6
+    const e = this.entry();
+    const list = this.shorts();
+    if (!e || !list || this.shortsOpening) return;
+    this.shortsOpening = true;
+    void import('../../dialogs/shorts/shorts.page').then(({ ShortsPage, shortsDialogConfig }) => {
+      const ref = this.dialog.open<ShortsPage, ShortsDialogData, EntryShort[]>(
+        ShortsPage,
+        shortsDialogConfig({ entryId: e.id, title: e.title, shorts: list }),
+      );
+      ref.afterClosed().subscribe(() => {
+        this.shortsOpening = false;
+        this.loadShorts(e);
+      });
+    }, () => (this.shortsOpening = false));
   }
 
   // -----------------------------------------------------------------------------------------------------------------
