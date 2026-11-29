@@ -23,22 +23,29 @@
     </button>
   }
   <!-- step 30: the shorts button, once the list has loaded; with shorts YouTube's Shorts symbol and "Shorts" (no
-       count, step 30.12), without them the plus and "Short" (named "Add Short") -->
-  @if (shortCount()) {
-    <button mat-stroked-button type="button" class="shorts" aria-label="Open Shorts" (click)="shorts.emit()">
-      <mat-icon class="icon-shorts" fontSet="material-symbols-outlined">
-        <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-          <path
-            d="m13.974 2.052-8 4.7a4 4 0 00.385 7.097l.942.423-1.327.78a4 4 0 004.052 6.897l8-4.7a4.001 4.001 0 00-.384-7.096L16.7 9.73l1.326-.78a4 4 0 10-4.052-6.897ZM10 15V9l5 3-5 3Z"
-          />
-        </svg>
-      </mat-icon>
-      Shorts
-    </button>
-  } @else if (shortCount() === 0) {
-    <button mat-stroked-button type="button" class="shorts" aria-label="Add Short" (click)="shorts.emit()">
-      <mat-icon class="icon-add" fontSet="material-symbols-outlined">add</mat-icon>
-      Short
+       count, step 30.12), without them the plus and "Short" (named "Add Short"). One button for both, so a change while
+       the shorts dialog is open keeps it (and the dialog gives the focus back to it on close). -->
+  @if (shortCount() !== null) {
+    <button
+      mat-stroked-button
+      type="button"
+      class="shorts"
+      [attr.aria-label]="shortCount() ? 'Open Shorts' : 'Add Short'"
+      (click)="shorts.emit()"
+    >
+      <!-- one node per branch, so Material projects the icon into its icon slot -->
+      @if (shortCount()) {
+        <mat-icon class="icon-shorts" fontSet="material-symbols-outlined">
+          <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+            <path
+              d="m13.974 2.052-8 4.7a4 4 0 00.385 7.097l.942.423-1.327.78a4 4 0 004.052 6.897l8-4.7a4.001 4.001 0 00-.384-7.096L16.7 9.73l1.326-.78a4 4 0 10-4.052-6.897ZM10 15V9l5 3-5 3Z"
+            />
+          </svg>
+        </mat-icon>
+      } @else {
+        <mat-icon class="icon-add" fontSet="material-symbols-outlined">add</mat-icon>
+      }
+      {{ shortCount() ? 'Shorts' : 'Short' }}
     </button>
   }
   </div>

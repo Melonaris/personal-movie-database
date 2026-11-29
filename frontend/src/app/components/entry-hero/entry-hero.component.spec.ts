@@ -162,6 +162,8 @@ describe('EntryHeroComponent', () => {
 
     fixture.componentRef.setInput('shortCount', 3);
     await fixture.whenStable();
+    // the same button element (step 30.12: it changes while the shorts dialog is open, which gives the focus back to it)
+    expect(el().querySelector('button.shorts')).toBe(button);
     button = el().querySelector('button.shorts') as HTMLButtonElement;
     // step 30.12: YouTube's Shorts symbol (inline SVG in the text colour, decorative) and "Shorts", no count anywhere
     expect(buttonContent(button)).toEqual(['Shorts']);
