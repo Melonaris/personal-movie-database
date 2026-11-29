@@ -31,16 +31,20 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 public class SecurityConfig {
 
 	/**
-	 * The only origin the app may frame: the trailer overlay's YouTube no-cookie player (step 16). Dailymotion trailers
-	 * open Dailymotion's own page in a new tab (step 29.7, plan.md → Feature 21), so nothing of Dailymotion is framed.
+	 * The only origins the app may frame, in this order (the frontend's copy, {@code EMBED_ORIGINS} in
+	 * {@code utils/embed-origins.ts}, has the same): YouTube's no-cookie player (the trailer overlay, step 16, and the
+	 * shorts player, step 30) and Instagram's embed (the shorts player, step 30, plan.md → Feature 22). Dailymotion
+	 * trailers open Dailymotion's own page in a new tab (step 29.7, plan.md → Feature 21), so nothing of Dailymotion is
+	 * framed.
 	 */
-	public static final List<String> TRAILER_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com");
+	public static final List<String> EMBED_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com",
+			"https://www.instagram.com");
 
 	/**
 	 * Restricts frames, plugins and {@code <base>} only; scripts, styles, fonts and pictures load as before (a full CSP
 	 * would need nonces for Angular's inline styles; plan.md → Feature 7).
 	 */
-	public static final String CONTENT_SECURITY_POLICY = "frame-src " + String.join(" ", TRAILER_FRAME_ORIGINS)
+	public static final String CONTENT_SECURITY_POLICY = "frame-src " + String.join(" ", EMBED_FRAME_ORIGINS)
 			+ "; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 	@Bean

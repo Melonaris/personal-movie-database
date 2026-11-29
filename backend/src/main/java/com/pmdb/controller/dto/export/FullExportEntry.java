@@ -21,5 +21,6 @@ public record FullExportEntry(UUID id, EntryType type, EntryStatus status, Strin
 		List<FullExportLabel> tags, List<FullExportLabel> genres, List<FullExportCompany> studios,
 		List<FullExportCompany> networks, Set<String> unknownFields,
 		List<SeasonDto> seasons, List<ExportWatchEvent> watchEvents, List<ExportWatchthrough> watchthroughs,
-		List<ExportRole> cast) implements ExportEntryView {
+		List<ExportRole> cast,
+		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExportShort> shorts) implements ExportEntryView {
 }

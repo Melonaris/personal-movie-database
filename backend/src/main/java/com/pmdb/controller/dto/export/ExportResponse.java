@@ -22,9 +22,9 @@ public record ExportResponse(int version, Instant exportedAt, List<ExportPersonV
 		@JsonInclude(JsonInclude.Include.NON_EMPTY) List<ExportCollectionView> collections) {
 
 	/** The file format version the export writes. */
-	public static final int VERSION = 9;
+	public static final int VERSION = 10;
 
 	/** The file format versions the import accepts. */
-	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
+	public static final Set<Integer> READABLE_VERSIONS = Set.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
 }
