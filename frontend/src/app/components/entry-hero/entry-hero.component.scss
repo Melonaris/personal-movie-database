@@ -62,6 +62,12 @@
   }
 }
 
+// One width for both states of the shorts button, so it doesn't grow or shrink when its icon and text change: a little
+// over the wider one ("Shorts", about 86 px); the narrower one is centred in it
+.side-actions .shorts {
+  min-width: 88px;
+}
+
 // play_arrow is drawn from 8 to 19 of 24, add from 5 to 19, open_in_new from 3 to 21, the Shorts symbol from 4 to 20
 // (measured in the browser, step 30.12)
 .icon-play {
