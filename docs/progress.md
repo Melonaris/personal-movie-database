@@ -67,6 +67,7 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 - [x] 30.8 Demo seed
 - [x] 30.9 Docs, full suites, manual check, archive
 - [x] 30.10 Remove Instagram Reels (YouTube Shorts only; the user's decision 2026-11-29; the app's progress bar stays)
+- [~] 30.11 A plain YouTube player (controls=0, fs=0, iv_load_policy=3; the source button fades while playing; the user's request)
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.

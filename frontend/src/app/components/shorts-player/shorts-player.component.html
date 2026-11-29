@@ -1,4 +1,4 @@
-<div class="box">
+<div class="box" (pointerenter)="pointerEntered()">
   @for (f of frames(); track f.key) {
     <!-- no cookies (credentialless, step 30.1); controlled through postMessage, see utils/youtube-player -->
     <iframe
@@ -16,6 +16,7 @@
   @if (source(); as href) {
     <a
       class="source"
+      [class.faded]="!sourceShown()"
       [href]="href"
       target="_blank"
       rel="noopener noreferrer"

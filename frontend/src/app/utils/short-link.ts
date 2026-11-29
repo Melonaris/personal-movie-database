@@ -71,12 +71,16 @@ export function sourceUrl(key: string): string {
 /**
  * The player's frame URL, always under the no-cookie origin (`EMBED_ORIGINS`) and built only from an accepted key (the
  * frame is one of the two places that bypass Angular's resource-URL sanitizing): YouTube's player controlled through
- * `postMessage` (`enablejsapi=1`, the app's `origin`). Throws for a non-key.
+ * `postMessage` (`enablejsapi=1`, the app's `origin`), as plain as YouTube's documented parameters make it (step
+ * 30.11): no controls (`controls=0`: no volume, captions, time bar or fullscreen button; the dialog has its own
+ * buttons and bar), no fullscreen button (`fs=0`), no annotations (`iv_load_policy=3`), related videos from the same
+ * channel only (`rel=0`), inline on phones (`playsinline=1`). Captions are left to the viewer's settings. Throws for a
+ * non-key.
  */
 export function shortEmbedUrl(key: string, appOrigin: string): string {
   return (
-    `${YOUTUBE_EMBED_ORIGIN}/embed/${checked(key)}?autoplay=1&enablejsapi=1&playsinline=1&rel=0` +
-    `&origin=${encodeURIComponent(appOrigin)}`
+    `${YOUTUBE_EMBED_ORIGIN}/embed/${checked(key)}?autoplay=1&controls=0&enablejsapi=1&fs=0&iv_load_policy=3` +
+    `&playsinline=1&rel=0&origin=${encodeURIComponent(appOrigin)}`
   );
 }
 

@@ -24,8 +24,9 @@
   border: 0;
 }
 
-// YouTube's mark in the bottom right corner, above the player's own buttons (`bottom`, step 30.1); slightly
-// transparent, solid on hover and focus
+// YouTube's mark in the bottom right corner, above the player's own marks (`bottom`, step 30.11); slightly
+// transparent, solid on hover and focus; faded out while the video plays (step 30.11), but always shown with the
+// keyboard focus. The fade is a motion token, so it is instant under reduced motion.
 .source {
   position: absolute;
   right: 8px;
@@ -38,11 +39,17 @@
   border-radius: 50%;
   background: var(--pmdb-badge-bg);
   opacity: 0.6;
-  transition: opacity var(--pmdb-motion-fast) linear;
+  transition: opacity var(--pmdb-motion-slow) linear;
+
+  &.faded {
+    opacity: 0;
+    pointer-events: none;
+  }
 
   &:hover,
   &:focus-visible {
     opacity: 1;
+    pointer-events: auto;
   }
 
   &:focus-visible {
