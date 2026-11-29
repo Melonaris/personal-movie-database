@@ -192,8 +192,8 @@ describe('trailer links', () => {
     for (const key of ['dQw4w9WgXcQ', 'a-b_c-d_e-f']) {
       expect(EMBED_ORIGINS.some((origin) => embedUrl(key).startsWith(origin + '/'))).toBe(true);
     }
-    // the backend's SecurityConfig.EMBED_FRAME_ORIGINS, same order (step 30: YouTube and Instagram)
-    expect(EMBED_ORIGINS).toEqual(['https://www.youtube-nocookie.com', 'https://www.instagram.com']);
+    // the backend's SecurityConfig.EMBED_FRAME_ORIGINS, same order
+    expect(EMBED_ORIGINS).toEqual(['https://www.youtube-nocookie.com']);
     // Dailymotion is never embedded (step 29.7): its trailers open the watch page in a new tab
     expect(() => embedUrl('dailymotion:x8abc12')).toThrow(/not a YouTube trailer key/);
     expect(() => embedUrl('dailymotion:k1AbC9')).toThrow();

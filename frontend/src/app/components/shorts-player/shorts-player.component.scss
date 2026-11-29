@@ -1,4 +1,4 @@
-// The shorts player (step 30): the frame fills the 9:16 box the dialog sizes; a thin progress bar under it for YouTube.
+// The shorts player (step 30): the frame fills the 9:16 box the dialog sizes; a thin progress bar under it.
 :host {
   display: flex;
   flex-direction: column;
@@ -19,22 +19,13 @@
 .frame {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   border: 0;
 }
 
-.youtube {
-  width: 100%;
-  height: 100%;
-}
-
-// Meta's card, drawn at its smallest width and scaled down from the top left (the bottom of the card is cut)
-.instagram {
-  inset: 0 auto auto 0;
-  transform-origin: 0 0;
-}
-
-// The site's mark in the bottom right corner, above the player's own buttons (`bottom` per site, step 30.1);
-// slightly transparent, solid on hover and focus
+// YouTube's mark in the bottom right corner, above the player's own buttons (`bottom`, step 30.1); slightly
+// transparent, solid on hover and focus
 .source {
   position: absolute;
   right: 8px;

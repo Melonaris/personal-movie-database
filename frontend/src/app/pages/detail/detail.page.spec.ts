@@ -1303,7 +1303,7 @@ describe('DetailPage', () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
       shorts: [
         { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
-        { id: 's2', video: 'instagram:DHYnmSYppVC' },
+        { id: 's2', video: 'auQMz7wBCM0' },
       ],
     });
     expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');

@@ -52,30 +52,14 @@ describe('ShortsPlayerComponent', () => {
     expect(source.getAttribute('target')).toBe('_blank');
     expect(source.getAttribute('rel')).toBe('noopener noreferrer');
     expect(source.getAttribute('aria-label')).toBe('Open on YouTube');
-    expect(source.style.bottom).toBe(`${SOURCE_BUTTON_BOTTOM.YOUTUBE}px`);
+    expect(source.style.bottom).toBe(`${SOURCE_BUTTON_BOTTOM}px`);
     expect(el().querySelector('.progress')).not.toBeNull();
   });
 
-  it('frames an Instagram reel sandboxed without same-origin, scaled from 326 px, with no progress bar', async () => {
-    await render('instagram:DHYnmSYppVC');
-    const f = frame();
-    expect(f.getAttribute('src')).toBe('https://www.instagram.com/p/DHYnmSYppVC/embed/');
-    expect(f.hasAttribute('credentialless')).toBe(true);
-    expect(f.getAttribute('sandbox')).toBe(
-      'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation',
-    );
-    expect(f.getAttribute('scrolling')).toBe('no');
-    expect(f.style.width).toBe('326px');
-    expect(f.style.transform).toMatch(/^scale\(0\.77/);
-    const source = el().querySelector('a.source') as HTMLAnchorElement;
-    expect(source.getAttribute('href')).toBe('https://www.instagram.com/p/DHYnmSYppVC/');
-    expect(source.getAttribute('aria-label')).toBe('Open on Instagram');
-    expect(source.style.bottom).toBe(`${SOURCE_BUTTON_BOTTOM.INSTAGRAM}px`);
-    expect(el().querySelector('.progress')).toBeNull();
-    // Instagram's messages (origin "null" in the sandbox) are never read
-    fromFrame({ event: 'infoDelivery', info: { playerState: 1 } }, 'null');
-    fromFrame({ event: 'infoDelivery', info: { playerState: 1 } }, 'https://www.instagram.com');
-    expect(infos).toEqual([]);
+  it('frames nothing for a value that is no YouTube key', async () => {
+    await render('dailymotion:x8abc12');
+    expect(frame()).toBeNull();
+    expect(el().querySelector('a.source')).toBeNull();
   });
 
   it('asks the YouTube player to listen after it loaded, then sends the mute and the pending command', async () => {
@@ -106,13 +90,17 @@ describe('ShortsPlayerComponent', () => {
   it('reports the state and progress and tells once when the video ended', async () => {
     await render('xizCjjwdhIw');
     posted();
-    fromFrame({ event: 'infoDelivery', info: { playerState: 1, currentTime: 2, duration: 8 } });
+    fromFrame({ event: 'infoDelivery', info: { playerState: 1, currentTime: 2, duration: 8, muted: true } });
     await fixture.whenStable();
-    expect(infos.at(-1)).toEqual({ ready: true, state: 1, currentTime: 2, duration: 8 });
+    expect(infos.at(-1)).toEqual({ ready: true, state: 1, currentTime: 2, duration: 8, muted: true });
     expect((el().querySelector('.fill') as HTMLElement).style.width).toBe('25%');
     fromFrame({ event: 'infoDelivery', info: { playerState: 0, currentTime: 8 } });
     fromFrame({ event: 'infoDelivery', info: { playerState: 0, currentTime: 8 } });
     expect(ended).toBe(1);
+    // a new state after the end, then the end again (repeat): told again
+    fromFrame({ event: 'infoDelivery', info: { playerState: 1 } });
+    fromFrame({ event: 'infoDelivery', info: { playerState: 0 } });
+    expect(ended).toBe(2);
   });
 
   it('ignores messages from another origin or another frame', async () => {

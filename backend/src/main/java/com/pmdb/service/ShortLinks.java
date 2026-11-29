@@ -11,8 +11,6 @@ import java.util.regex.Pattern;
  */
 public final class ShortLinks {
 
-	public static final int MAX_LENGTH = TrailerLinks.MAX_LENGTH;
-
 	/** The one message for every violation (it only describes what the client sent). */
 	public static final String MESSAGE = "Not a YouTube Short link";
 

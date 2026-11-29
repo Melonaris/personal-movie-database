@@ -1,36 +1,17 @@
-<div class="box" #box>
+<div class="box">
   @for (f of frames(); track f.key) {
-    @if (f.site === 'YOUTUBE') {
-      <!-- no cookies (credentialless, step 30.1); controlled through postMessage, see utils/youtube-player -->
-      <iframe
-        #frame
-        class="frame youtube"
-        credentialless
-        [src]="f.url"
-        [title]="frameTitle()"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowfullscreen
-        referrerpolicy="strict-origin-when-cross-origin"
-        (load)="frameLoaded()"
-      ></iframe>
-    } @else {
-      <!-- no cookies and no storage (credentialless, no allow-same-origin, step 30.1); Meta's card is drawn 326 px
-           wide and scaled to the box; it can't navigate the app away -->
-      <iframe
-        #frame
-        class="frame instagram"
-        credentialless
-        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation"
-        scrolling="no"
-        [src]="f.url"
-        [title]="frameTitle()"
-        [style.width.px]="326"
-        [style.height.px]="instagramHeight()"
-        [style.transform]="'scale(' + scale() + ')'"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        referrerpolicy="strict-origin-when-cross-origin"
-      ></iframe>
-    }
+    <!-- no cookies (credentialless, step 30.1); controlled through postMessage, see utils/youtube-player -->
+    <iframe
+      #frame
+      class="frame"
+      credentialless
+      [src]="f.url"
+      [title]="frameTitle()"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+      (load)="frameLoaded()"
+    ></iframe>
   }
   @if (source(); as href) {
     <a
@@ -38,37 +19,18 @@
       [href]="href"
       target="_blank"
       rel="noopener noreferrer"
-      [attr.aria-label]="sourceName()"
-      [attr.title]="sourceName()"
-      [style.bottom.px]="sourceBottom()"
+      aria-label="Open on YouTube"
+      title="Open on YouTube"
+      [style.bottom.px]="SOURCE_BUTTON_BOTTOM"
       (click)="sourceOpened()"
     >
-      @if (site() === 'INSTAGRAM') {
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="shorts-instagram-mark" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stop-color="#feda75" />
-              <stop offset="0.35" stop-color="#fa7e1e" />
-              <stop offset="0.65" stop-color="#d62976" />
-              <stop offset="1" stop-color="#4f5bd5" />
-            </linearGradient>
-          </defs>
-          <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#shorts-instagram-mark)" />
-          <rect x="6.5" y="6.5" width="11" height="11" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8" />
-          <circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.8" />
-          <circle cx="16.6" cy="7.4" r="1" fill="#fff" />
-        </svg>
-      } @else {
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <rect x="1.5" y="5" width="21" height="14" rx="4" fill="#ff0000" />
-          <path d="M10 8.8v6.4l5.6-3.2z" fill="#fff" />
-        </svg>
-      }
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="5" width="21" height="14" rx="4" fill="#ff0000" />
+        <path d="M10 8.8v6.4l5.6-3.2z" fill="#fff" />
+      </svg>
     </a>
   }
 </div>
-@if (site() === 'YOUTUBE') {
-  <div class="progress" aria-hidden="true">
-    <div class="fill" [style.width.%]="progress() * 100"></div>
-  </div>
-}
+<div class="progress" aria-hidden="true">
+  <div class="fill" [style.width.%]="progress() * 100"></div>
+</div>

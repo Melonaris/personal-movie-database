@@ -16,7 +16,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { EntryShort } from '../../models/short.model';
-import { MAX_SHORTS, newShortLinks, shortLabel, shortSite } from '../../utils/short-link';
+import { MAX_SHORTS, newShortLinks, shortLabel } from '../../utils/short-link';
 import { LIST_CLOSE_BELOW, LIST_KEY_STEP, LIST_MIN_HEIGHT } from '../../utils/shorts-list-height';
 
 /** A move of the list: the short at `from` goes to `to`. */
@@ -32,8 +32,8 @@ const DRAG_START = 4;
  * The shorts list (step 30, plan.md → Feature 22 "The list"): a panel at the bottom of the shorts dialog, over the
  * player. Closed it is one bar ("All shorts · N", "Add a short" without any) that opens it. Open it has a drag handle
  * above its title bar; dragging either (or the up / down keys on the handle, 40 px a press) resizes it between 240 px
- * and `maxHeight`; dragged under 190 px (or a key under 240) it closes and keeps the height it had. Rows: the site's
- * icon, the label, the site and "now showing" on the current one; a click or Enter plays one; move up, move down and
+ * and `maxHeight`; dragged under 190 px (or a key under 240) it closes and keeps the height it had. Rows: YouTube.s
+ * icon, the label, "YouTube" and "now showing" on the current one; a click or Enter plays one; move up, move down and
  * remove. The add field takes one or several links (spaces or line breaks) and checks them before they are sent.
  * Inputs and outputs only: the dialog keeps the list, saves and remembers the height.
  */
@@ -90,8 +90,6 @@ export class ShortsListComponent {
       short: s,
       index: i,
       label: shortLabel(s),
-      site: shortSite(s.video) === 'INSTAGRAM' ? 'Instagram' : 'YouTube',
-      instagram: shortSite(s.video) === 'INSTAGRAM',
     })),
   );
   protected readonly full = computed(() => this.count() >= MAX_SHORTS);
