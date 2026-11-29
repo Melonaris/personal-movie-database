@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlayerInfo } from '../../utils/youtube-player';
-import { SOURCE_BUTTON_BOTTOM, SOURCE_HIDE_MS, ShortsCommand, ShortsPlayerComponent } from './shorts-player.component';
+import { SOURCE_BUTTON_BOTTOM, SOURCE_FADE_MS, ShortsCommand, ShortsPlayerComponent } from './shorts-player.component';
 
 describe('ShortsPlayerComponent', () => {
   let fixture: ComponentFixture<ShortsPlayerComponent>;
@@ -145,7 +145,7 @@ describe('ShortsPlayerComponent', () => {
       posted();
       expect(source().classList).not.toContain('faded');
       state(1);
-      later(SOURCE_HIDE_MS - 100);
+      later(SOURCE_FADE_MS - 100);
       expect(source().classList).not.toContain('faded');
       later(100);
       expect(source().classList).toContain('faded');
@@ -154,11 +154,11 @@ describe('ShortsPlayerComponent', () => {
       state(2);
       expect(source().classList).not.toContain('faded');
       state(1);
-      later(SOURCE_HIDE_MS);
+      later(SOURCE_FADE_MS);
       expect(source().classList).toContain('faded');
       state(0);
       expect(source().classList).not.toContain('faded');
-      later(SOURCE_HIDE_MS * 2);
+      later(SOURCE_FADE_MS * 2);
       expect(source().classList).not.toContain('faded');
     });
 
@@ -167,7 +167,7 @@ describe('ShortsPlayerComponent', () => {
       vi.useFakeTimers();
       posted();
       state(1);
-      later(SOURCE_HIDE_MS);
+      later(SOURCE_FADE_MS);
       expect(source().classList).toContain('faded');
       state(3);
       state(1);
@@ -175,7 +175,7 @@ describe('ShortsPlayerComponent', () => {
       el().querySelector('.box')!.dispatchEvent(new Event('pointerenter'));
       fixture.detectChanges();
       expect(source().classList).not.toContain('faded');
-      later(SOURCE_HIDE_MS);
+      later(SOURCE_FADE_MS);
       expect(source().classList).toContain('faded');
     });
 
@@ -185,10 +185,10 @@ describe('ShortsPlayerComponent', () => {
       posted();
       state(2);
       el().querySelector('.box')!.dispatchEvent(new Event('pointerenter'));
-      later(SOURCE_HIDE_MS * 2);
+      later(SOURCE_FADE_MS * 2);
       expect(source().classList).not.toContain('faded');
       state(1);
-      later(SOURCE_HIDE_MS);
+      later(SOURCE_FADE_MS);
       expect(source().classList).toContain('faded');
       fixture.componentRef.setInput('video', 'auQMz7wBCM0');
       fixture.detectChanges();

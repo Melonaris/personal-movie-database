@@ -42,7 +42,7 @@ export interface ShortsCommand {
 export const SOURCE_BUTTON_BOTTOM = 76;
 
 /** The source button fades out this long after the video started playing (step 30.11). */
-export const SOURCE_HIDE_MS = 3000;
+export const SOURCE_FADE_MS = 3000;
 
 /** How often and how long the player is asked to start talking after its frame loaded. */
 const LISTEN_EVERY_MS = 250;
@@ -57,7 +57,7 @@ interface Frame {
  * The shorts player (step 30, plan.md → Feature 22 "The dialog" and "Embeds and security"): one YouTube short in a
  * 9:16 box, the source button on top of it (bottom right, above the player's own marks) and a thin progress bar
  * under it (the app's own, from the player's messages; YouTube's controls are off, step 30.11). The source button
- * fades out {@link SOURCE_HIDE_MS} after the video started playing and comes back when it is paused or ended, when the
+ * fades out {@link SOURCE_FADE_MS} after the video started playing and comes back when it is paused or ended, when the
  * pointer enters the player and while it has the keyboard focus (CSS). With the trailer overlay the only component
  * that embeds anything.
  *
@@ -112,7 +112,7 @@ export class ShortsPlayerComponent {
   protected readonly progress = signal(0);
   /** The source button is shown (it fades out while the video plays). */
   protected readonly sourceShown = signal(true);
-  private hideTimer: ReturnType<typeof setTimeout> | null = null;
+  private fadeTimer: ReturnType<typeof setTimeout> | null = null;
   private ready = false;
   private lastState: number | null = null;
   private time: { current?: number; duration?: number } = {};
@@ -127,7 +127,7 @@ export class ShortsPlayerComponent {
     destroyRef.onDestroy(() => {
       view?.removeEventListener('message', onMessage);
       this.stopListening();
-      this.clearHide();
+      this.stopFade();
     });
 
     // a new video: a new frame, nothing known about it yet
@@ -204,9 +204,9 @@ export class ShortsPlayerComponent {
       }
       if (info.state === PLAYER_STATE.PLAYING) {
         // the fade starts once (also after buffering at the start); playing on after buffering keeps it faded
-        if (this.sourceShown() && this.hideTimer === null) this.showSource();
+        if (this.sourceShown() && this.fadeTimer === null) this.showSource();
       } else if (info.state !== PLAYER_STATE.BUFFERING) {
-        this.clearHide();
+        this.stopFade();
         this.sourceShown.set(true);
       }
     }
@@ -237,26 +237,26 @@ export class ShortsPlayerComponent {
     this.time = {};
     this.pending = [];
     this.progress.set(0);
-    this.clearHide();
+    this.stopFade();
     this.sourceShown.set(true);
   }
 
-  /** Shows the source button; while the video plays it fades out again after {@link SOURCE_HIDE_MS}. */
+  /** Shows the source button; while the video plays it fades out again after {@link SOURCE_FADE_MS}. */
   private showSource(): void {
-    this.clearHide();
+    this.stopFade();
     this.sourceShown.set(true);
     if (this.lastState === PLAYER_STATE.PLAYING) {
-      this.hideTimer = setTimeout(() => {
-        this.hideTimer = null;
+      this.fadeTimer = setTimeout(() => {
+        this.fadeTimer = null;
         this.sourceShown.set(false);
-      }, SOURCE_HIDE_MS);
+      }, SOURCE_FADE_MS);
     }
   }
 
-  private clearHide(): void {
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
-      this.hideTimer = null;
+  private stopFade(): void {
+    if (this.fadeTimer !== null) {
+      clearTimeout(this.fadeTimer);
+      this.fadeTimer = null;
     }
   }
 
