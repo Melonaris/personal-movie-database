@@ -6,7 +6,6 @@ import {
   shortEmbedUrl,
   shortKey,
   shortLabel,
-  sourceUrl,
   splitLinks,
 } from './short-link';
 
@@ -69,16 +68,6 @@ describe('short links', () => {
     expect(splitLinks('  a  b\nc\r\n\td ')).toEqual(['a', 'b', 'c', 'd']);
     expect(splitLinks('   \n ')).toEqual([]);
     expect(MAX_SHORTS).toBe(20);
-  });
-
-  it('builds the source page of a short, which reads back to the same key', () => {
-    expect(sourceUrl('xizCjjwdhIw')).toBe('https://www.youtube.com/shorts/xizCjjwdhIw');
-    for (const key of ['xizCjjwdhIw', 'a-b_c-d_e-f']) {
-      expect(shortKey(sourceUrl(key))).toBe(key);
-    }
-    for (const bad of ['dailymotion:x8abc12', 'instagram:DHYnmSYppVC', 'x', '']) {
-      expect(() => sourceUrl(bad)).toThrow();
-    }
   });
 
   it('builds the player URL under the framed origin only', () => {

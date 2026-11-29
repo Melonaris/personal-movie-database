@@ -328,4 +328,37 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(page().addError()).toBe('20 shorts at most. Remove one to add another.');
     expect(page().shorts().length).toBe(1);
   });
+
+  it('step 30.12: tells every list the server answered while open (add, move, remove, the reload after a failure), none for a refusal', async () => {
+    await render([]);
+    const told: string[][] = [];
+    page().changed.subscribe((list) => told.push(list.map((s) => s.id)));
+
+    list().add.emit(['xizCjjwdhIw']);
+    http.expectOne('/api/entries/e1/shorts').flush([SHORTS[0], SHORTS[1]]);
+    expect(told).toEqual([['s1', 's2']]); // the first short added: told at once, the dialog still open
+    expect(closed).toEqual([]);
+
+    list().add.emit(['xizCjjwdhIw']);
+    http.expectOne('/api/entries/e1/shorts').flush(
+      { errors: { 'links[0]': 'That short is already added' } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    expect(told.length).toBe(1); // nothing changed
+
+    list().move.emit({ from: 0, to: 1 });
+    http.expectOne('/api/entries/e1/shorts/order').flush([SHORTS[1], SHORTS[0]]);
+    expect(told.at(-1)).toEqual(['s2', 's1']);
+
+    list().move.emit({ from: 0, to: 1 });
+    http.expectOne('/api/entries/e1/shorts/order').flush('', { status: 500, statusText: 'Server Error' });
+    http.expectOne('/api/entries/e1/shorts').flush([SHORTS[0]]);
+    expect(told.at(-1)).toEqual(['s1']); // the reload after the failure
+
+    page().confirmRemove = () => of(true);
+    list().remove.emit(0);
+    http.expectOne('/api/entries/e1/shorts/s1').flush(null);
+    expect(told.at(-1)).toEqual([]); // the last one removed: told at once
+    expect(closed).toEqual([]);
+  });
 });

@@ -6,6 +6,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  output,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -63,6 +64,10 @@ export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<Shor
  * without shorts the dialog opens with the list open and the add field focused. Moves show at once and are saved (a
  * failed save loads the list again with a message); Remove asks first; added links append and the first short ever
  * added starts playing. The list's height is remembered in the browser (`utils/shorts-list-height`).
+ *
+ * Every list the server answered while the dialog is open (an add, a move, a remove, the reload after a failed change)
+ * is told through {@link changed} (step 30.12), so the entry page's button follows at once; the dialog's result on
+ * close is the list as well.
  */
 @Component({
   selector: 'app-shorts-dialog',
@@ -89,6 +94,9 @@ export class ShortsPage {
       ],
       safe: 'cancel',
     }).pipe(map((answer) => answer === 'remove'));
+
+  /** The list as the server has it now, after each change while the dialog is open (step 30.12; the page subscribes). */
+  readonly changed = output<EntryShort[]>();
 
   /** The entry's shorts, in order (changed by the list, step 30.7). */
   readonly shorts = signal<EntryShort[]>([...this.data.shorts]);
@@ -240,6 +248,7 @@ export class ShortsPage {
           this.shorts.set(list);
           this.index.set(indexAfterRemove(current, at, list.length));
           this.listMessage.set(null);
+          this.changed.emit(list);
           if (list.length === 0) this.focusAdd.update((n) => n + 1);
         },
         error: (err: unknown) => this.reload(failureMessage(err, 'Could not remove the short.')),
@@ -271,7 +280,7 @@ export class ShortsPage {
     });
   }
 
-  /** The server's list, keeping the current short on the player when it is still there. */
+  /** The server's list, keeping the current short on the player when it is still there; told to the page. */
   private replaceList(list: EntryShort[]): void {
     const currentId = this.current()?.id;
     this.shorts.set(list);
@@ -281,6 +290,7 @@ export class ShortsPage {
     } else if (this.index() >= list.length) {
       this.index.set(Math.max(0, list.length - 1));
     }
+    this.changed.emit(list);
   }
 
   /** Loads the list again after a failed change, with the message why. */
