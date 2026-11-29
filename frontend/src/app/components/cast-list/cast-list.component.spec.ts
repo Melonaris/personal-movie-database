@@ -142,7 +142,7 @@ describe('CastListComponent', () => {
       input.dispatchEvent(new Event('input'));
       (el().querySelector('[data-role=g3] button.save') as HTMLButtonElement).click();
       fixture.detectChanges();
-      expect(edits).toEqual([{ role: grouped[2], change: { character: 'Lionel' } }]);
+      expect(edits).toEqual([{ role: grouped[2], change: { character: 'Lionel', voice: true } }]);
       expect(el().querySelector('.role-edit')).toBeNull();
     });
 
