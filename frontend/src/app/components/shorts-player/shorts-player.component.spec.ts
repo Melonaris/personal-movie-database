@@ -71,6 +71,7 @@ describe('ShortsPlayerComponent', () => {
 
     fromFrame({ event: 'onReady', info: null, channel: 'widget', id: 1 });
     expect(out.calls.slice(1)).toEqual([
+      { event: 'command', func: 'setVolume', args: [100], id: 1, channel: 'widget' },
       { event: 'command', func: 'mute', args: [], id: 1, channel: 'widget' },
       { event: 'command', func: 'pauseVideo', args: [], id: 1, channel: 'widget' },
     ]);
@@ -79,13 +80,13 @@ describe('ShortsPlayerComponent', () => {
     fixture.componentRef.setInput('command', { kind: 'restart', seq: 2 } satisfies ShortsCommand);
     fixture.componentRef.setInput('muted', false);
     await fixture.whenStable();
-    expect(out.calls.slice(3).map((c) => (c as { func: string; args: unknown[] }).func)).toEqual(
+    expect(out.calls.slice(4).map((c) => (c as { func: string; args: unknown[] }).func)).toEqual(
       expect.arrayContaining(['seekTo', 'playVideo', 'unMute']),
     );
   });
 
   it('reports the state and progress and tells once when the video ended', async () => {
-    await render('xizCjjwdhIw');
+    await render('xizCjjwdhIw', { muted: true });
     posted();
     fromFrame({ event: 'infoDelivery', info: { playerState: 1, currentTime: 2, duration: 8, muted: true } });
     await fixture.whenStable();
@@ -98,6 +99,39 @@ describe('ShortsPlayerComponent', () => {
     fromFrame({ event: 'infoDelivery', info: { playerState: 1 } });
     fromFrame({ event: 'infoDelivery', info: { playerState: 0 } });
     expect(ended).toBe(2);
+  });
+
+  it('sends the volume, and a new volume does not end a mute', async () => {
+    await render('xizCjjwdhIw', { volume: 40 });
+    const out = posted();
+    fromFrame({ event: 'onReady', info: null });
+    const sent = () => out.calls.map((c) => [(c as { func: string }).func, (c as { args: unknown[] }).args]);
+    expect(sent()).toEqual([
+      ['setVolume', [40]],
+      ['unMute', []],
+    ]);
+    fixture.componentRef.setInput('muted', true);
+    await fixture.whenStable();
+    out.calls.length = 0;
+    fixture.componentRef.setInput('volume', 60);
+    await fixture.whenStable();
+    expect(sent()).toEqual([
+      ['setVolume', [60]],
+      ['mute', []],
+    ]);
+  });
+
+  it('drops a new player\'s old report of the mute, and tells a change the player made itself', async () => {
+    await render('xizCjjwdhIw', { muted: true });
+    posted();
+    // not muted yet: the app's mute is on its way
+    fromFrame({ event: 'initialDelivery', info: { muted: false } });
+    expect(infos.at(-1)).toEqual({ ready: true });
+    fromFrame({ event: 'infoDelivery', info: { muted: true } });
+    expect(infos.at(-1)).toEqual({ ready: true, muted: true });
+    // after it did as asked, a change is its own
+    fromFrame({ event: 'infoDelivery', info: { muted: false } });
+    expect(infos.at(-1)).toEqual({ ready: true, muted: false });
   });
 
   it('ignores messages from another origin or another frame', async () => {

@@ -1,0 +1,32 @@
+// A round 40 px button of the shorts dialog's side column (the dialog's own and the volume's).
+@mixin side-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--pmdb-border);
+  border-radius: 50%;
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+  cursor: pointer;
+  transition:
+    border-color var(--pmdb-motion-fast) linear,
+    color var(--pmdb-motion-fast) linear;
+
+  &:hover {
+    border-color: var(--pmdb-amber);
+    color: var(--pmdb-amber);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--pmdb-amber);
+    color: var(--pmdb-amber);
+  }
+}

@@ -16,6 +16,7 @@ import { Observable, map } from 'rxjs';
 import { askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
 import { ShortMove, ShortsListComponent } from '../../components/shorts-list/shorts-list.component';
 import { ShortsCommand, ShortsPlayerComponent } from '../../components/shorts-player/shorts-player.component';
+import { ShortsVolumeComponent } from '../../components/shorts-volume/shorts-volume.component';
 import { EntryShort } from '../../models/short.model';
 import { ShortService } from '../../services/short.service';
 import { failureMessage, fieldErrorsOf } from '../../utils/api-error';
@@ -55,9 +56,9 @@ export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<Shor
 /**
  * The shorts dialog (step 30, plan.md → Feature 22 "The dialog"): dialog content that calls services, opened by the
  * entry page. The head ("Shorts", "N of M", close), the player (`components/shorts-player`) and the side buttons
- * (play / pause, mute, repeat; up, down). It opens on the first short and plays it; a YouTube video that ends plays
- * again (repeat on) or the next one, stopping after the last; up and down wrap around; mute and repeat hold while the
- * dialog is open. Keys (not while typing or in the list): up / down page, Space play / pause, M mute. Escape and a
+ * (play / pause, mute with its volume slider (`components/shorts-volume`), repeat; up, down). It opens on the first short and plays it; a YouTube video that ends plays
+ * again (repeat on) or the next one, stopping after the last; up and down wrap around; volume, mute and repeat
+ * hold while the dialog is open. Keys (not while typing or in the list): up / down page, Space play / pause, M mute. Escape and a
  * click beside it close it (`utils/dialog-close`); closing destroys the frame, which stops playback.
  *
  * The list (`components/shorts-list`, step 30.7) lies over the player at the bottom: Escape closes an open list first;
@@ -71,7 +72,14 @@ export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<Shor
  */
 @Component({
   selector: 'app-shorts-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, ShortsListComponent, ShortsPlayerComponent],
+  imports: [
+    MatButtonModule,
+    MatDialogModule,
+    MatIconModule,
+    ShortsListComponent,
+    ShortsPlayerComponent,
+    ShortsVolumeComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shorts.page.html',
   styleUrl: './shorts.page.scss',
@@ -115,6 +123,10 @@ export class ShortsPage {
   readonly state = signal<number | null>(null);
   readonly playing = computed(() => isPlayingState(this.state()));
   readonly muted = signal(false);
+  /** The volume to play at, 0 to 100; a mute keeps it for the unmute. */
+  readonly volume = signal(100);
+  /** The level the slider was last let go at above 0: restored when it is slid down to 0. */
+  private settledVolume = 100;
   readonly repeat = signal(false);
   protected readonly command = signal<ShortsCommand | null>(null);
   private seq = 0;
@@ -175,6 +187,21 @@ export class ShortsPage {
 
   toggleMute(): void {
     this.muted.update((m) => !m);
+  }
+
+  /** The slider moves: 0 mutes (keeping the volume), anything above sets the volume and unmutes. */
+  protected slideVolume(level: number): void {
+    if (level > 0) this.volume.set(level);
+    this.muted.set(level === 0);
+  }
+
+  /** The slider was let go. Left at 0, an unmute goes back to where it was before this slide. */
+  protected settleVolume(level: number): void {
+    if (level > 0) {
+      this.settledVolume = level;
+    } else {
+      this.volume.set(this.settledVolume);
+    }
   }
 
   toggleRepeat(): void {

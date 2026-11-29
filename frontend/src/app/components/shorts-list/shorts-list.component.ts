@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,13 +34,14 @@ const DRAG_START = 4;
  * player. Closed it is one bar ("All shorts · N", "Add a short" without any) that opens it. Open it has a drag handle
  * above its title bar; dragging either (or the up / down keys on the handle, 40 px a press) resizes it between 240 px
  * and `maxHeight`; dragged under 190 px (or a key under 240) it closes and keeps the height it had. Rows: YouTube.s
- * icon, the label, "YouTube" and "now showing" on the current one; a click or Enter plays one; move up, move down and
- * remove. The add field takes one or several links (spaces or line breaks) and checks them before they are sent.
+ * icon, the label, "YouTube" and "now showing" on the current one; a click or Enter plays one; remove. A row is moved
+ * by dragging it (on touch after a short hold, so a swipe still scrolls), or with the up / down keys on its grip. The
+ * add field takes one or several links (spaces or line breaks) and checks them before they are sent.
  * Inputs and outputs only: the dialog keeps the list, saves and remembers the height.
  */
 @Component({
   selector: 'app-shorts-list',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [CdkDrag, CdkDropList, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shorts-list.component.html',
   styleUrl: './shorts-list.component.scss',
@@ -103,6 +105,8 @@ export class ShortsListComponent {
 
   private drag: { startY: number; startHeight: number; moved: boolean; last: number } | null = null;
   private suppressClick = false;
+  /** A row is being dragged: the click that ends the drag plays and removes nothing. */
+  private rowDragged = false;
 
   constructor() {
     // opening shows the current short's row
@@ -189,14 +193,37 @@ export class ShortsListComponent {
   }
 
   protected pick(index: number): void {
-    this.play.emit(index);
+    if (!this.rowDragged) this.play.emit(index);
   }
 
-  protected moveBy(index: number, delta: -1 | 1): void {
-    const to = index + delta;
-    if (to >= 0 && to < this.count()) {
-      this.move.emit({ from: index, to });
+  protected removeClicked(index: number): void {
+    if (!this.rowDragged) this.remove.emit(index);
+  }
+
+  protected rowDragStarted(): void {
+    this.rowDragged = true;
+  }
+
+  /** The click that ends a drag comes right after it, before this timer. */
+  protected rowDragEnded(): void {
+    setTimeout(() => (this.rowDragged = false));
+  }
+
+  protected rowDropped(event: CdkDragDrop<unknown>): void {
+    if (event.previousIndex !== event.currentIndex) {
+      this.move.emit({ from: event.previousIndex, to: event.currentIndex });
     }
+  }
+
+  /** Up / down on a row's grip move it one place; the focus stays on the grip. */
+  protected gripKey(event: KeyboardEvent, index: number): void {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= this.count()) return;
+    const grip = event.currentTarget as HTMLElement;
+    this.move.emit({ from: index, to });
+    this.afterRender(() => grip.focus());
   }
 
   protected typed(value: string): void {

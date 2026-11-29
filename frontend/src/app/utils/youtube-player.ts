@@ -21,7 +21,7 @@ export const PLAYER_STATE = {
   CUED: 5,
 } as const;
 
-export type PlayerFunction = 'playVideo' | 'pauseVideo' | 'mute' | 'unMute' | 'seekTo';
+export type PlayerFunction = 'playVideo' | 'pauseVideo' | 'mute' | 'unMute' | 'setVolume' | 'seekTo';
 
 /** What a player message told: only the values it carried. */
 export interface PlayerInfo {

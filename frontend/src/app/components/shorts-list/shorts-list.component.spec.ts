@@ -1,4 +1,6 @@
+import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { EntryShort } from '../../models/short.model';
 import { ShortMove, ShortsListComponent } from './shorts-list.component';
 
@@ -81,23 +83,51 @@ describe('ShortsListComponent', () => {
     expect(out.open).toEqual([false]);
   });
 
-  it('a row plays its short; moves and remove emit, the ends can not move further', async () => {
+  it('a row plays its short and remove emits; there are no up and down buttons', async () => {
     await render({ open: true });
     (all('.row')[2].querySelector('.pick') as HTMLButtonElement).click();
     expect(out.play).toEqual([2]);
-    const up = all('.move-up') as HTMLButtonElement[];
-    const down = all('.move-down') as HTMLButtonElement[];
-    expect(up[0].disabled).toBe(true);
-    expect(down[2].disabled).toBe(true);
-    expect(up[0].getAttribute('aria-label')).toBe('Move up: Puppies');
-    up[1].click();
-    down[0].click();
+    expect(q('.move-up, .move-down')).toBeNull();
+    (all('.remove')[1] as HTMLButtonElement).click();
+    expect(out.remove).toEqual([1]);
+  });
+
+  it('a dropped row moves; the click ending the drag plays and removes nothing', async () => {
+    await render({ open: true });
+    expect(all('.row.cdk-drag').length).toBe(3);
+    const rows = fixture.debugElement.queryAll(By.directive(CdkDrag));
+    const list = fixture.debugElement.query(By.directive(CdkDropList));
+    rows[0].triggerEventHandler('cdkDragStarted', {});
+    list.triggerEventHandler('cdkDropListDropped', { previousIndex: 0, currentIndex: 2 });
+    rows[0].triggerEventHandler('cdkDragEnded', {});
+    (all('.pick')[0] as HTMLButtonElement).click();
+    (all('.remove')[0] as HTMLButtonElement).click();
+    expect(out.move).toEqual([{ from: 0, to: 2 }]);
+    expect(out.play).toEqual([]);
+    expect(out.remove).toEqual([]);
+    // dropped where it was: no move; the next click works again
+    list.triggerEventHandler('cdkDropListDropped', { previousIndex: 1, currentIndex: 1 });
+    await new Promise((done) => setTimeout(done));
+    (all('.pick')[0] as HTMLButtonElement).click();
+    expect(out.move.length).toBe(1);
+    expect(out.play).toEqual([0]);
+  });
+
+  it('up and down on a grip move its row; the ends can not move further', async () => {
+    await render({ open: true });
+    const grips = all('.grip-button');
+    expect(grips[0].getAttribute('aria-label')).toBe('Move: Puppies');
+    const press = (grip: HTMLElement, key: string) =>
+      grip.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+    press(grips[0], 'ArrowUp');
+    press(grips[2], 'ArrowDown');
+    expect(out.move).toEqual([]);
+    press(grips[1], 'ArrowUp');
+    press(grips[0], 'ArrowDown');
     expect(out.move).toEqual([
       { from: 1, to: 0 },
       { from: 0, to: 1 },
     ]);
-    (all('.remove')[1] as HTMLButtonElement).click();
-    expect(out.remove).toEqual([1]);
   });
 
   it('the add field checks the links first and sends one or several', async () => {

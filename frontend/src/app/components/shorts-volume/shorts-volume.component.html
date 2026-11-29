@@ -1,0 +1,29 @@
+<button
+  type="button"
+  class="side-button mute"
+  aria-label="Mute"
+  [attr.aria-pressed]="muted()"
+  (pointerdown)="pressed($event)"
+  (click)="clicked()"
+>
+  <mat-icon fontSet="material-symbols-outlined">{{ level() === 0 ? 'volume_off' : 'volume_up' }}</mat-icon>
+</button>
+<!-- always there (the keyboard reaches it; focusing it opens it), seen and clickable only while open -->
+<div class="panel">
+  <!-- the well carries the background: a native range input does not paint its own -->
+  <div class="well">
+    <input
+      #slider
+      type="range"
+      class="slider"
+      min="0"
+      max="100"
+      step="5"
+      aria-label="Volume"
+      aria-orientation="vertical"
+      [value]="level()"
+      (input)="volumeChange.emit(slider.valueAsNumber)"
+      (change)="volumeSettled.emit(slider.valueAsNumber)"
+    />
+  </div>
+</div>

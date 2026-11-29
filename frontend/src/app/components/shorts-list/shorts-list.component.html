@@ -32,9 +32,33 @@
   <mat-icon fontSet="material-symbols-outlined">{{ open() ? 'expand_more' : 'expand_less' }}</mat-icon>
 </button>
 @if (open()) {
-  <ul class="rows" #rowList aria-label="Shorts">
+  <ul
+    class="rows"
+    #rowList
+    aria-label="Shorts"
+    cdkDropList
+    cdkDropListLockAxis="y"
+    (cdkDropListDropped)="rowDropped($event)"
+  >
     @for (r of rows(); track r.short.id) {
-      <li class="row" [class.current]="r.index === current()">
+      <li
+        class="row"
+        [class.current]="r.index === current()"
+        cdkDrag
+        cdkDragPreviewContainer="parent"
+        [cdkDragStartDelay]="{ touch: 150, mouse: 0 }"
+        (cdkDragStarted)="rowDragStarted()"
+        (cdkDragEnded)="rowDragEnded()"
+      >
+        <button
+          type="button"
+          class="grip-button"
+          [attr.aria-label]="'Move: ' + r.label"
+          title="Drag to move, or use the up and down keys"
+          (keydown)="gripKey($event, r.index)"
+        >
+          <mat-icon fontSet="material-symbols-outlined">drag_indicator</mat-icon>
+        </button>
         <button
           type="button"
           class="pick"
@@ -55,29 +79,9 @@
         <button
           mat-icon-button
           type="button"
-          class="move-up"
-          [disabled]="r.index === 0"
-          [attr.aria-label]="'Move up: ' + r.label"
-          (click)="moveBy(r.index, -1)"
-        >
-          <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
-        </button>
-        <button
-          mat-icon-button
-          type="button"
-          class="move-down"
-          [disabled]="r.index === count() - 1"
-          [attr.aria-label]="'Move down: ' + r.label"
-          (click)="moveBy(r.index, 1)"
-        >
-          <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
-        </button>
-        <button
-          mat-icon-button
-          type="button"
           class="remove"
           [attr.aria-label]="'Remove: ' + r.label"
-          (click)="remove.emit(r.index)"
+          (click)="removeClicked(r.index)"
         >
           <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
         </button>

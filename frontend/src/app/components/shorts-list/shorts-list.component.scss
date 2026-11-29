@@ -85,9 +85,47 @@
   border: 1px solid var(--pmdb-border);
   border-radius: var(--pmdb-radius-control);
   background: var(--pmdb-control);
+  cursor: grab;
+  user-select: none;
 
   &.current {
     border-color: var(--pmdb-amber);
+  }
+}
+
+// Dragging: the row under the pointer is lifted, its place stays faint, the others slide out of the way
+.row.cdk-drag-preview {
+  box-sizing: border-box;
+  box-shadow: var(--pmdb-card-hover-shadow);
+  cursor: grabbing;
+}
+
+.row.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.row.cdk-drag-animating,
+.rows.cdk-drop-list-dragging .row:not(.cdk-drag-placeholder) {
+  transition: transform var(--pmdb-motion-fast) ease;
+}
+
+.grip-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: none;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pmdb-text-secondary);
+  cursor: grab;
+
+  &:focus-visible {
+    outline: none;
+    border-radius: var(--pmdb-radius-dense);
+    box-shadow: var(--pmdb-focus-ring);
   }
 }
 
@@ -97,7 +135,7 @@
   gap: 10px;
   flex: 1;
   min-width: 0;
-  padding: 4px 8px;
+  padding: 4px 8px 4px 0;
   border: 0;
   background: none;
   color: var(--pmdb-text);
@@ -164,6 +202,8 @@
   flex: 1;
   min-width: 0;
   height: 36px;
+  // 36 px less the borders and the 20 px line: the same room above and below the text
+  padding: 7px 12px;
   resize: none;
   // one line: a long link scrolls sideways instead of wrapping (pasted line breaks still separate links)
   overflow: hidden;

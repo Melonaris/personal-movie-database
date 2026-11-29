@@ -1,0 +1,59 @@
+@use './side-button' as *;
+
+// The mute button and the slider that drops down from it, over the buttons below.
+:host {
+  position: relative;
+  display: block;
+}
+
+.side-button {
+  @include side-button;
+}
+
+// starts right under the button (no gap the pointer could fall into); the 4 px of room are its own padding
+.panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  padding-top: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--pmdb-motion-fast) linear;
+}
+
+:host(.open) .panel {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.well {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  padding: 12px 0;
+  border: 1px solid var(--pmdb-border);
+  border-radius: 20px;
+  background: var(--pmdb-control);
+  box-shadow: var(--pmdb-card-hover-shadow);
+}
+
+// an upright range input, loud at the top
+.slider {
+  display: block;
+  width: 16px;
+  height: 108px;
+  margin: 0;
+  accent-color: var(--pmdb-amber);
+  writing-mode: vertical-lr;
+  direction: rtl;
+  cursor: pointer;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: none;
+    border-radius: 8px;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}

@@ -72,6 +72,8 @@ export class ShortsPlayerComponent {
   readonly label = input('');
   /** Mute the player (held across videos while the dialog is open). */
   readonly muted = input(false);
+  /** The player's volume, 0 to 100 (held across videos like the mute). */
+  readonly volume = input(100);
   /** Play, pause or restart. */
   readonly command = input<ShortsCommand | null>(null);
 
@@ -99,6 +101,9 @@ export class ShortsPlayerComponent {
   private lastState: number | null = null;
   private time: { current?: number; duration?: number } = {};
   private pending: { func: PlayerFunction; args: unknown[] }[] = [];
+  /** The mute the player last reported, and whether it caught up with the mute asked for. */
+  private reportedMuted: boolean | null = null;
+  private muteConfirmed = false;
   private listenTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -118,7 +123,18 @@ export class ShortsPlayerComponent {
     });
     effect(() => {
       const muted = this.muted();
-      untracked(() => this.send(muted ? 'mute' : 'unMute'));
+      untracked(() => {
+        this.muteConfirmed = this.reportedMuted === muted;
+        this.send(muted ? 'mute' : 'unMute');
+      });
+    });
+    effect(() => {
+      const volume = this.volume();
+      untracked(() => {
+        this.send('setVolume', [volume]);
+        // a new volume must not end a mute
+        if (this.muted()) this.send('mute');
+      });
     });
     effect(() => {
       const command = this.command();
@@ -156,7 +172,8 @@ export class ShortsPlayerComponent {
     if (!this.ready) {
       this.ready = true;
       this.stopListening();
-      // what was asked before the player listened, and the mute that holds for every video
+      // what was asked before the player listened, and the volume and mute that hold for every video
+      this.post(commandMessage('setVolume', [this.volume()]));
       this.post(commandMessage(this.muted() ? 'mute' : 'unMute'));
       for (const { func, args } of this.pending) {
         this.post(commandMessage(func, args));
@@ -166,6 +183,7 @@ export class ShortsPlayerComponent {
     if (info.currentTime !== undefined) this.time.current = info.currentTime;
     if (info.duration !== undefined) this.time.duration = info.duration;
     this.progress.set(progressOf(this.time.current, this.time.duration));
+    this.checkMute(info);
     this.info.emit(info);
     if (info.state !== undefined && info.state !== this.lastState) {
       this.lastState = info.state;
@@ -176,13 +194,27 @@ export class ShortsPlayerComponent {
     }
   }
 
+  /**
+   * A report of the mute that contradicts what was asked, before the player did as asked, is old news (a new player
+   * starts unmuted): it is dropped. A later change is the player's own and is told.
+   */
+  private checkMute(info: PlayerInfo): void {
+    if (info.muted === undefined) return;
+    this.reportedMuted = info.muted;
+    if (info.muted === this.muted()) {
+      this.muteConfirmed = true;
+    } else if (!this.muteConfirmed) {
+      delete info.muted;
+    }
+  }
+
   /** Sends a command to the player now, or once it listens. */
   private send(func: PlayerFunction, args: unknown[] = []): void {
     if (!this.ready) {
-      // mute / unMute is sent on ready anyway; keep only the latest play / pause / seek
+      // volume and mute are sent on ready anyway; keep only the latest play / pause / seek
       if (func === 'seekTo') {
         this.pending = [...this.pending, { func, args }];
-      } else if (func !== 'mute' && func !== 'unMute') {
+      } else if (func !== 'mute' && func !== 'unMute' && func !== 'setVolume') {
         this.pending = [...this.pending.filter((p) => p.func === 'seekTo'), { func, args }];
       }
       return;
@@ -200,6 +232,8 @@ export class ShortsPlayerComponent {
     this.lastState = null;
     this.time = {};
     this.pending = [];
+    this.reportedMuted = null;
+    this.muteConfirmed = false;
     this.progress.set(0);
   }
 

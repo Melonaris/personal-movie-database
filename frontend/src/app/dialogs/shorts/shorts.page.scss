@@ -1,3 +1,5 @@
+@use '../../components/shorts-volume/side-button' as *;
+
 // The shorts dialog (step 30, plan.md → Feature 22 "The dialog"): about 390 × 574 px, full screen on a phone. The
 // head on top, the 9:16 player centred below it (equal room left and right), the side buttons in the right margin
 // under the close button, the list's bar at the bottom (step 30.7).
@@ -78,33 +80,5 @@
 }
 
 .side-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--pmdb-border);
-  border-radius: 50%;
-  background: var(--pmdb-control);
-  color: var(--pmdb-text);
-  cursor: pointer;
-  transition:
-    border-color var(--pmdb-motion-fast) linear,
-    color var(--pmdb-motion-fast) linear;
-
-  &:hover {
-    border-color: var(--pmdb-amber);
-    color: var(--pmdb-amber);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--pmdb-focus-ring);
-  }
-
-  &[aria-pressed='true'] {
-    border-color: var(--pmdb-amber);
-    color: var(--pmdb-amber);
-  }
+  @include side-button;
 }

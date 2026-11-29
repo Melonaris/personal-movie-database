@@ -207,6 +207,33 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(closed.length).toBe(2);
   });
 
+  it('the volume slider sets the player\'s volume; slid to 0 it mutes and an unmute goes back', async () => {
+    await render();
+    const slider = el().querySelector('app-shorts-volume .slider') as HTMLInputElement;
+    const slide = async (value: number, release = true) => {
+      slider.value = String(value);
+      slider.dispatchEvent(new Event('input'));
+      if (release) slider.dispatchEvent(new Event('change'));
+      await settle();
+    };
+    await slide(60);
+    expect(player()!.volume()).toBe(60);
+    expect(player()!.muted()).toBe(false);
+    await slide(5, false);
+    await slide(0);
+    expect(player()!.muted()).toBe(true);
+    expect(slider.value).toBe('0');
+    button('mute').click();
+    await settle();
+    expect(player()!.muted()).toBe(false);
+    expect(player()!.volume()).toBe(60);
+    // sliding up while muted unmutes
+    button('mute').click();
+    await slide(30);
+    expect(player()!.muted()).toBe(false);
+    expect(player()!.volume()).toBe(30);
+  });
+
   // --- the list (step 30.7) ------------------------------------------------------------------------------------
 
   const list = () => fixture.debugElement.query(By.directive(ShortsListComponent)).componentInstance as ShortsListComponent;
