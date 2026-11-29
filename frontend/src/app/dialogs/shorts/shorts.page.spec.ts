@@ -4,7 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
+import { ShortsListComponent } from '../../components/shorts-list/shorts-list.component';
 import { ShortsPlayerComponent } from '../../components/shorts-player/shorts-player.component';
 import { EntryShort } from '../../models/short.model';
 import { INSTAGRAM_CONTROLS_HINT, ShortsDialogData, ShortsPage, shortsDialogConfig } from './shorts.page';
@@ -203,5 +204,127 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(closed.length).toBe(1);
     backdrop.next(new MouseEvent('click'));
     expect(closed.length).toBe(2);
+  });
+
+  // --- the list (step 30.7) ------------------------------------------------------------------------------------
+
+  const list = () => fixture.debugElement.query(By.directive(ShortsListComponent)).componentInstance as ShortsListComponent;
+
+  it('the list starts closed with shorts; Escape closes an open list first, a click beside it the dialog', async () => {
+    localStorage.clear();
+    await render();
+    expect(list().open()).toBe(false);
+    list().openChange.emit(true);
+    await settle();
+    expect(list().open()).toBe(true);
+    expect(list().height()).toBe(300); // the first open covers half the player
+    key('Escape');
+    await settle();
+    expect(list().open()).toBe(false);
+    expect(closed).toEqual([]);
+    list().openChange.emit(true);
+    await settle();
+    backdrop.next(new MouseEvent('click'));
+    expect(closed.length).toBe(1);
+  });
+
+  it('without shorts the list is open with the field focused, and Escape closes the dialog at once', async () => {
+    await render([]);
+    await settle();
+    expect(list().open()).toBe(true);
+    expect(document.activeElement).toBe(el().querySelector('textarea.field'));
+    key('Escape');
+    expect(closed.length).toBe(1);
+  });
+
+  it('the height is remembered (one value) and clamped to the dialog', async () => {
+    localStorage.clear();
+    await render();
+    list().heightSettled.emit(420);
+    expect(localStorage.getItem('pmdb.shortsListHeight')).toBe('420');
+    list().heightSettled.emit(9000);
+    expect(Number(localStorage.getItem('pmdb.shortsListHeight'))).toBeLessThanOrEqual(574 - 56);
+    TestBed.resetTestingModule();
+    await render();
+    list().openChange.emit(true);
+    await settle();
+    expect(list().height()).toBe(Number(localStorage.getItem('pmdb.shortsListHeight')));
+    localStorage.clear();
+  });
+
+  it('a picked row plays and closes the list', async () => {
+    await render();
+    list().openChange.emit(true);
+    list().play.emit(2);
+    await settle();
+    expect(page().index()).toBe(2);
+    expect(list().open()).toBe(false);
+  });
+
+  it('a move shows at once and is saved; a failed save loads the list again with a message', async () => {
+    await render();
+    list().move.emit({ from: 0, to: 1 });
+    await settle();
+    expect(page().shorts().map((s) => s.id)).toEqual(['s2', 's1', 's3']);
+    expect(page().index()).toBe(1); // the current short moved along
+    const save = http.expectOne('/api/entries/e1/shorts/order');
+    expect(save.request.method).toBe('PUT');
+    expect(save.request.body).toEqual({ ids: ['s2', 's1', 's3'] });
+    save.flush([SHORTS[1], SHORTS[0], SHORTS[2]]);
+
+    list().move.emit({ from: 2, to: 1 });
+    http.expectOne('/api/entries/e1/shorts/order').flush(
+      { errors: { ids: 'The list has changed. Reload it.' } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    http.expectOne('/api/entries/e1/shorts').flush(SHORTS);
+    await settle();
+    expect(page().shorts()).toEqual(SHORTS);
+    expect(page().listMessage()).toMatch(/^Could not save the order\./);
+  });
+
+  it('remove asks first; removing the current short plays the one taking its place', async () => {
+    await render();
+    const asked: string[] = [];
+    let answer = false;
+    page().confirmRemove = (label) => {
+      asked.push(label);
+      return of(answer);
+    };
+    list().remove.emit(0);
+    expect(asked).toEqual(['Puppies']);
+    http.expectNone('/api/entries/e1/shorts/s1');
+    answer = true;
+    list().remove.emit(0);
+    const del = http.expectOne('/api/entries/e1/shorts/s1');
+    expect(del.request.method).toBe('DELETE');
+    del.flush(null);
+    await settle();
+    expect(page().shorts().map((s) => s.id)).toEqual(['s2', 's3']);
+    expect(page().index()).toBe(0);
+    expect(player()?.video()).toBe('instagram:DHYnmSYppVC');
+  });
+
+  it('adding appends the server list; a refusal shows its message; the first short ever starts playing', async () => {
+    await render([]);
+    list().add.emit(['https://www.youtube.com/shorts/xizCjjwdhIw']);
+    const add = http.expectOne('/api/entries/e1/shorts');
+    expect(add.request.method).toBe('POST');
+    expect(add.request.body).toEqual({ links: ['https://www.youtube.com/shorts/xizCjjwdhIw'] });
+    expect(page().addBusy()).toBe(true);
+    add.flush([SHORTS[0]]);
+    await settle();
+    expect(page().addBusy()).toBe(false);
+    expect(player()?.video()).toBe('xizCjjwdhIw');
+    expect(el().querySelector('.position')?.textContent?.trim()).toBe('1 of 1');
+
+    list().add.emit(['instagram:DHYnmSYppVC']);
+    http.expectOne('/api/entries/e1/shorts').flush(
+      { errors: { 'links[0]': '20 shorts at most. Remove one to add another.' } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+    expect(page().addError()).toBe('20 shorts at most. Remove one to add another.');
+    expect(page().shorts().length).toBe(1);
   });
 });

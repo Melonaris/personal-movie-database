@@ -69,3 +69,23 @@
     </button>
   </div>
 }
+
+<app-shorts-list
+  [shorts]="shorts()"
+  [current]="index()"
+  [open]="listOpen()"
+  [height]="listShownHeight()"
+  [maxHeight]="listMax()"
+  [busy]="addBusy()"
+  [addError]="addError()"
+  [message]="listMessage()"
+  [added]="added()"
+  [focusAdd]="focusAdd()"
+  (openChange)="setListOpen($event)"
+  (heightChange)="listResized($event)"
+  (heightSettled)="listSettled($event)"
+  (play)="picked($event)"
+  (move)="moved($event)"
+  (remove)="removeAt($event)"
+  (add)="addLinks($event)"
+/>

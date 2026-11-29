@@ -56,9 +56,9 @@
   width: auto;
 }
 
+// above the list, which is open without shorts
 .empty {
-  align-self: center;
-  margin: 0;
+  margin: 96px 0 0;
   color: var(--pmdb-text-secondary);
 }
 

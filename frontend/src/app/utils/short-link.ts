@@ -71,6 +71,33 @@ export function splitLinks(text: string): string[] {
   return text.split(/[\x00-\x20]+/).filter((part) => part !== '');
 }
 
+/**
+ * The add field's own check (the server checks again): the pasted links, or the first problem. `existing` are the
+ * entry's stored keys. Empty text, a link that is no accepted one, one the entry has or that is pasted twice, and
+ * more than {@link MAX_SHORTS} on the entry each have their message.
+ */
+export function newShortLinks(text: string, existing: readonly string[]): { links: string[] } | { error: string } {
+  const links = splitLinks(text);
+  if (links.length === 0) {
+    return { error: SHORT_MESSAGES.empty };
+  }
+  const taken = new Set(existing);
+  for (const link of links) {
+    const key = shortKey(link);
+    if (key === null) {
+      return { error: SHORT_MESSAGES.invalid };
+    }
+    if (taken.has(key)) {
+      return { error: SHORT_MESSAGES.duplicate };
+    }
+    taken.add(key);
+  }
+  if (existing.length + links.length > MAX_SHORTS) {
+    return { error: SHORT_MESSAGES.tooMany };
+  }
+  return { links };
+}
+
 /** The video at its source, for the source button (opened in a new tab). Throws for a non-key. */
 export function sourceUrl(key: string): string {
   switch (shortSite(key)) {

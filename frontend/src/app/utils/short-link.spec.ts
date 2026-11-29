@@ -1,6 +1,7 @@
 import { EMBED_ORIGINS } from './embed-origins';
 import {
   MAX_SHORTS,
+  newShortLinks,
   shortEmbedOrigin,
   shortEmbedUrl,
   shortKey,
@@ -140,5 +141,25 @@ describe('short links', () => {
     expect(shortLabel({ video: 'xizCjjwdhIw', title: 'Puppies' })).toBe('Puppies');
     expect(shortLabel({ video: 'xizCjjwdhIw' })).toBe('YouTube short');
     expect(shortLabel({ video: 'instagram:DHYnmSYppVC' })).toBe('Instagram reel');
+  });
+
+  it("checks the add field's links before they are sent", () => {
+    expect(newShortLinks('  \n', [])).toEqual({ error: 'Paste a link first' });
+    expect(newShortLinks('https://youtu.be/xizCjjwdhIw nope', [])).toEqual({
+      error: 'Not a YouTube Short or Instagram Reel link',
+    });
+    expect(newShortLinks('https://youtu.be/xizCjjwdhIw', ['xizCjjwdhIw'])).toEqual({
+      error: 'That short is already added',
+    });
+    expect(newShortLinks('xizCjjwdhIw https://www.youtube.com/shorts/xizCjjwdhIw', [])).toEqual({
+      error: 'That short is already added',
+    });
+    const nineteen = Array.from({ length: 19 }, (_, i) => `instagram:reel${String(i).padStart(2, '0')}x`);
+    expect(newShortLinks('instagram:moreAAA instagram:moreBBB', nineteen)).toEqual({
+      error: '20 shorts at most. Remove one to add another.',
+    });
+    expect(newShortLinks(' https://youtu.be/xizCjjwdhIw\ninstagram:DHYnmSYppVC ', nineteen.slice(1))).toEqual({
+      links: ['https://youtu.be/xizCjjwdhIw', 'instagram:DHYnmSYppVC'],
+    });
   });
 });
