@@ -63,6 +63,7 @@
 }
 
 // play_arrow is drawn from 8 to 19 of 24, add from 5 to 19, open_in_new from 3 to 21, the Shorts symbol from 4 to 20
+// (measured in the browser, step 30.12)
 .icon-play {
   --ink-left: 6px;
   --ink-right: 3.75px;
@@ -80,8 +81,8 @@
 
 // YouTube's Shorts symbol (inline, the button's text colour), the same 18 px box as the font icons
 .icon-shorts {
-  --ink-left: 2.25px;
-  --ink-right: 2.25px;
+  --ink-left: 3px;
+  --ink-right: 3px;
 
   svg {
     display: block;
