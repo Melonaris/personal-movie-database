@@ -100,3 +100,11 @@ The original sketch: the "Tags and genres pages" idea from the 2026-11-26 decisi
 
 ## 13. Hiding labels and modal scope — checked and fixed (no plan change)
 The "where is hiding set" and "which page or modal offers which actions" checks were resolved in the code: hiding is set where each object's own view offers it, and each page and modal only offers actions for its own concern.
+
+## 14. Trailers from Dailymotion — built in step 29
+**Built as plan.md → Feature 7 and Feature 21 (step 29):** a trailer can be a Dailymotion video, entered as a Dailymotion link and played in the same overlay; stored as `dailymotion:<id>` next to the bare YouTube key (migration V15). Other sites are still open (future-features.md). The original item, as written before the step:
+
+- **L, Trailers from other sites (e.g. Dailymotion):** trailers are YouTube-only today: the database accepts only the 11-character YouTube key, TMDB's trailers are picked only when the site is YouTube, and the entry form asks for a YouTube link. Supporting other sites means storing the site with the key (a column and its check), picking TMDB's trailers for every supported site, accepting the matching links in the form, and embedding each site's player on the trailer dialog. **Dailymotion is planned as step 29** (plan.md Feature 21: one site-tagged value instead of a second column; TMDB stays YouTube-only).
+
+## 14. Multi-Character Actor Display — built in step 31
+**Built as plan.md → Feature 23 (step 31):** the entry page's Cast tab shows an actor with several roles once (layout B, stacked lines), each role with its own edit and remove. Original line: "Display actors that portray multiple characters in a movie more cleanly."

@@ -22,7 +22,7 @@ export interface EntryCard {
   runtime?: string;
   /** A series' seasons ("5 seasons · 62 episodes"), when taken. */
   seasons?: string;
-  /** The trailer's YouTube key, when known. */
+  /** The trailer key (YouTube or Dailymotion), when known. */
   trailer?: string;
   /** The number of picked cast roles. */
   castCount: number;

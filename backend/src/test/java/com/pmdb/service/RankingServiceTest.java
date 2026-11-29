@@ -204,14 +204,14 @@ class RankingServiceTest {
 		assertThat(round).allMatch(entry -> entry.getRankRounds() == 0);
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 4, 5))).isTrue();
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 3, 4))).isFalse();
-		// step 30: a stored round may be shorter (2 to 5 places); a submit still needs 5 (RankingApiTest, "four")
+		// step 32: a stored round may be shorter (2 to 5 places); a submit still needs 5 (RankingApiTest, "four")
 		assertThat(RankingService.validPlaces(List.of(1, 2, 2, 4))).isTrue();
 		assertThat(RankingService.validPlaces(List.of(1, 2, 4, 5))).isFalse();
 		assertThat(RankingService.validPlaces(List.of(1))).isFalse();
 	}
 
 	/**
-	 * Step 30: the import's replay stores and replays rounds of 2 to 5 entries (each its own size's competition
+	 * Step 32: the import's replay stores and replays rounds of 2 to 5 entries (each its own size's competition
 	 * numbering, ties kept) with the same math as a submit, and refuses one entry or a gap.
 	 */
 	@Test

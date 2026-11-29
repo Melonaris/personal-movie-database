@@ -48,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link #submit} stores a round the session was given. Ranking is not an edit: it never moves an entry's
  * {@code updatedAt}.
  * <p>
- * <b>Permanent delete</b> (step 30, plan.md → Feature 14 "Permanent delete and the rounds"): {@link #permanentDelete}
+ * <b>Permanent delete</b> (step 32, plan.md → Feature 14 "Permanent delete and the rounds"): {@link #permanentDelete}
  * runs the trash's delete under the ranking's lock and then rebuilds the whole ranking from the rounds left, through
  * {@link RankingMaintenanceRepository}, the documented unfiltered exception only this service calls. The same lock is
  * taken by {@link #submit} before it reads the pool and by {@link #storeAndReplay} before it stores, so none of the
@@ -62,7 +62,7 @@ public class RankingService {
 	public static final int ROUND_SIZE = RankingMath.ROUND_SIZE;
 
 	/**
-	 * The fewest entries a stored (and so an imported) round may have (step 30): a permanent delete shortens a round,
+	 * The fewest entries a stored (and so an imported) round may have (step 32): a permanent delete shortens a round,
 	 * so stored rounds have 2 to {@link #ROUND_SIZE} entries.
 	 */
 	public static final int MIN_STORED_ROUND_SIZE = RankingMath.MIN_STORED_ROUND_SIZE;
@@ -116,7 +116,7 @@ public class RankingService {
 	 * reason: the token isn't valid for this session (signature, session, older than 24 hours), the places don't name
 	 * exactly the token's 5 entries or aren't valid places ({@link #validPlaces}), one of the entries has left the
 	 * session's pool since the pick (trashed, its last watch log removed, hidden in normal mode), or the round was
-	 * already stored. The ranking's lock is taken before the pool is read (step 30), so a permanent delete's rebuild
+	 * already stored. The ranking's lock is taken before the pool is read (step 32), so a permanent delete's rebuild
 	 * running at the same moment either finishes first (and the round starts from its values) or waits for this round.
 	 */
 	@Transactional
@@ -224,7 +224,7 @@ public class RankingService {
 	}
 
 	/**
-	 * Whether these are the places of a stored round (spec 6.1): 2 to 5 places (step 30), place 1 best, in competition
+	 * Whether these are the places of a stored round (spec 6.1): 2 to 5 places (step 32), place 1 best, in competition
 	 * numbering over their number (tied entries share a place and the next place skips: 1, 2, 2, 4, 5 or 1, 2, 2, 4), in
 	 * any order. {@link #submit} also demands exactly 5.
 	 */
@@ -267,7 +267,7 @@ public class RankingService {
 	 * "Export, import and demo"; spec 9 "Editing a submitted result"): in {@code submittedAt} order (rounds with the same
 	 * time in the given order), each round one Glicko-1 rating period from the values the previous rounds left
 	 * ({@link RankingMath#update}), starting from the entries' current values, which for the import's new entries are the
-	 * starting values (1500, 500, 0 rounds). A round has 2 to 5 entries (step 30: a file can carry rounds a permanent
+	 * starting values (1500, 500, 0 rounds). A round has 2 to 5 entries (step 32: a file can carry rounds a permanent
 	 * delete shortened), each with its place in competition numbering over the round's size. Every round gets one
 	 * {@code round_entry} row per entry under a new round id with its own {@code submitted_at}. The final values are
 	 * written once per entry with {@link EntryRepository#updateRanking} (ranking is not an edit: {@code updatedAt} stays)
@@ -322,7 +322,7 @@ public class RankingService {
 	}
 
 	/**
-	 * A permanent delete with the ranking rebuilt after it, in the caller's transaction (step 30, plan.md → Feature 14
+	 * A permanent delete with the ranking rebuilt after it, in the caller's transaction (step 32, plan.md → Feature 14
 	 * "Permanent delete and the rounds"; the trash's Delete permanently and Empty trash). Takes the ranking's lock, runs
 	 * {@code delete} (which answers whether it deleted anything; the cascade takes the deleted entries' rows out of
 	 * their rounds) and, if it did, rebuilds once:
@@ -336,7 +336,7 @@ public class RankingService {
 	 * Global, whichever mode deletes: trashed, hidden and not eligible entries keep their rounds and are rebuilt too
 	 * (one shared rating, spec 15.1). Only the {@code rank_*} columns are written, so no {@code updatedAt} moves. It
 	 * answers nothing, so a normal session learns nothing about hidden entries from it. The rebuild also cleans rounds a
-	 * database holds from before step 30 (a single row left, gaps in the places).
+	 * database holds from before step 32 (a single row left, gaps in the places).
 	 *
 	 * @param delete the permanent delete; true if it deleted at least one entry
 	 */

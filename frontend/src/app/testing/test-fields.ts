@@ -167,7 +167,7 @@ export const CREATOR = def({
   supportsUnknown: false,
   operators: ['IN', 'HAS_VALUE', 'IS_MISSING'],
 });
-/** The trailer (step 16): a YouTube key, entered as a link; not in ALL_FIELDS (specs add it). */
+/** The trailer (step 16): a stored trailer key (YouTube or Dailymotion), entered as a link; not in ALL_FIELDS (specs add it). */
 export const TRAILER = def({
   key: 'trailer',
   label: 'Trailer',

@@ -1,0 +1,82 @@
+<div class="head">
+  <h2 class="title" mat-dialog-title>Shorts</h2>
+  @if (position(); as pos) {
+    <span class="position" aria-live="polite">{{ pos }}</span>
+  }
+</div>
+<button mat-icon-button type="button" class="dialog-close" aria-label="Close the shorts" (click)="close()">
+  <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+</button>
+
+<div class="stage">
+  @if (current(); as c) {
+    <app-shorts-player
+      class="player"
+      [video]="c.video"
+      [label]="label()"
+      [muted]="muted()"
+      [command]="command()"
+      (info)="onInfo($event)"
+      (ended)="onEnded()"
+    />
+  } @else {
+    <p class="empty">Add your first short</p>
+  }
+</div>
+
+@if (current()) {
+  <div class="side" role="group" aria-label="Player">
+    <button
+      type="button"
+      class="side-button play"
+      [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+      (click)="togglePlay()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="side-button mute"
+      aria-label="Mute"
+      [attr.aria-pressed]="muted()"
+      (click)="toggleMute()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">{{ muted() ? 'volume_off' : 'volume_up' }}</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="side-button repeat"
+      aria-label="Repeat"
+      [attr.aria-pressed]="repeat()"
+      (click)="toggleRepeat()"
+    >
+      <mat-icon fontSet="material-symbols-outlined">repeat</mat-icon>
+    </button>
+    <button type="button" class="side-button up" aria-label="Previous short" (click)="page(-1)">
+      <mat-icon fontSet="material-symbols-outlined">keyboard_arrow_up</mat-icon>
+    </button>
+    <button type="button" class="side-button down" aria-label="Next short" (click)="page(1)">
+      <mat-icon fontSet="material-symbols-outlined">keyboard_arrow_down</mat-icon>
+    </button>
+  </div>
+}
+
+<app-shorts-list
+  [shorts]="shorts()"
+  [current]="index()"
+  [open]="listOpen()"
+  [height]="listShownHeight()"
+  [maxHeight]="listMax()"
+  [busy]="addBusy()"
+  [addError]="addError()"
+  [message]="listMessage()"
+  [added]="added()"
+  [focusAdd]="focusAdd()"
+  (openChange)="setListOpen($event)"
+  (heightChange)="listResized($event)"
+  (heightSettled)="listSettled($event)"
+  (play)="picked($event)"
+  (move)="moved($event)"
+  (remove)="removeAt($event)"
+  (add)="addLinks($event)"
+/>

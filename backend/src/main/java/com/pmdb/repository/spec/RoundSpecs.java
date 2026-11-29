@@ -20,14 +20,14 @@ public final class RoundSpecs {
 	/** Rows of a picked and submitted round, and the most a stored round has. */
 	static final int ROUND_SIZE = 5;
 
-	/** The fewest rows a stored round has (step 30: a permanent delete shortens rounds; one row is no round). */
+	/** The fewest rows a stored round has (step 32: a permanent delete shortens rounds; one row is no round). */
 	static final int MIN_STORED_ROUND_SIZE = 2;
 
 	private RoundSpecs() {
 	}
 
 	/**
-	 * Rows of the rounds the session's export carries (step 23.6; step 30, plan.md → Feature 14 "Export, import and
+	 * Rows of the rounds the session's export carries (step 23.6; step 32, plan.md → Feature 14 "Export, import and
 	 * demo"), always <b>whole</b> (ranking-spec.md 15.5), never a part of a round whose other rows were filtered out:
 	 * <ul>
 	 * <li>a round with <b>any</b> row on a trashed entry, or on an entry the session can't see
@@ -35,7 +35,7 @@ public final class RoundSpecs {
 	 * with a hidden entry is absent like one that never happened);</li>
 	 * <li><b>normal mode</b> exports only rounds of 5 rows, so a round a permanent delete shortened never hints that a
 	 * hidden entry might have been in it; <b>full mode</b> exports rounds of 2 to 5 rows;</li>
-	 * <li>a round below 2 rows (left in a database from before step 30) is never exported.</li>
+	 * <li>a round below 2 rows (left in a database from before step 32) is never exported.</li>
 	 * </ul>
 	 * Places are not renumbered here (the export closes legacy gaps, {@code ExportService}).
 	 */

@@ -38,7 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
  * (whole rounds of exported entries only, normal mode none with a hidden entry), the import stores them and replays
  * them in {@code submittedAt} order so the ratings follow from the rounds, a round naming an entry that isn't in the
  * file is a 400 keyed by position, a round naming a skipped entry is left out whole, and older files import unranked.
- * Step 30 (file version 10): a round a permanent delete shortened (2 to 4 entries) is exported only in full mode, with
+ * Step 32 (file version 11): a round a permanent delete shortened (2 to 4 entries) is exported only in full mode, with
  * its places in competition numbering (also a legacy round's gaps), never one below 2 rows; the import takes 2 to 5
  * places in both modes, and a round trip with short rounds gives the same ratings.
  */
@@ -201,7 +201,7 @@ class RankingExportImportTest {
 	/**
 	 * Plan: "Normal mode exports only rounds whose 5 entries it exports (rounds stay whole, spec 15.5). Full mode exports
 	 * all of them": every round whose entries are all in the file. A round with a trashed entry is in neither export
-	 * (its entries can't all be named). Step 30: a round that lost a permanently deleted entry keeps 4 rows (the
+	 * (its entries can't all be named). Step 32: a round that lost a permanently deleted entry keeps 4 rows (the
 	 * rebuild renumbers them); full mode exports it, normal mode only rounds of 5.
 	 */
 	@Test
@@ -240,7 +240,7 @@ class RankingExportImportTest {
 			.doesNotContain(hiddenRound.toString())
 			.doesNotContainIgnoringCase("hidden");
 		JsonNode normalExport = read(normalResponse);
-		assertThat(normalExport.get("version").asInt()).isEqualTo(10);
+		assertThat(normalExport.get("version").asInt()).isEqualTo(11);
 		JsonNode normalRounds = normalExport.get("rounds");
 		assertThat(normalRounds).hasSize(2);
 		assertThat(normalRounds.get(0).toString()).isEqualTo("{\"id\":\"" + earlierRound
@@ -265,7 +265,7 @@ class RankingExportImportTest {
 	}
 
 	/**
-	 * Step 30: rounds a permanent delete shortened (to 4 entries with a tie, and to 3) are exported only by full mode,
+	 * Step 32: rounds a permanent delete shortened (to 4 entries with a tie, and to 3) are exported only by full mode,
 	 * renumbered, and one left with a single entry is gone; export, wipe, import gives the same ratings, RDs and round
 	 * counts and the same rounds, in both modes' imports (the import takes 2 to 5 places in either).
 	 */
@@ -320,7 +320,7 @@ class RankingExportImportTest {
 	}
 
 	/**
-	 * Step 30, no migration: rounds a database holds from before step 30 (a gap left by a permanent delete, a single row
+	 * Step 32, no migration: rounds a database holds from before step 32 (a gap left by a permanent delete, a single row
 	 * left) make no invalid file. The full export renumbers the gaps (1, 2, 4, 5 to 1, 2, 3, 4; 1, 2, 2, 5 to 1, 2, 2, 4)
 	 * and never exports a round below 2 rows; normal mode exports neither (not 5 rows). The file imports.
 	 */
@@ -359,7 +359,7 @@ class RankingExportImportTest {
 	}
 
 	/**
-	 * Step 30: the import takes rounds of 2 to 5 places in normal mode too, each in competition numbering over its size
+	 * Step 32: the import takes rounds of 2 to 5 places in normal mode too, each in competition numbering over its size
 	 * (ties kept), and replays them like the full rounds.
 	 */
 	@Test

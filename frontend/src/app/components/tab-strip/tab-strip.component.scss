@@ -89,6 +89,21 @@
   }
 }
 
+// The icon before a tab's label (step 29): as big as the label's text.
+.tab-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+// Between two groups of tabs (step 29): the entry's tabs, then the user's own. A plain line; no tab gets focus.
+.group-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 9px 10px 8px;
+  background: var(--tab-line);
+}
+
 .count {
   color: var(--pmdb-text-muted);
   font-weight: var(--pmdb-weight-regular);

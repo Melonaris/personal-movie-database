@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The ranking's maintenance statements (step 30, plan.md → Feature 14 "Permanent delete and the rounds"): its advisory
+ * The ranking's maintenance statements (step 32, plan.md → Feature 14 "Permanent delete and the rounds"): its advisory
  * lock and the rebuild after a permanent delete. A <b>documented unfiltered exception</b> like
  * {@code CollectionReachRepository.rebuild} / {@code lock}: the ratings are one shared ranking over all entries (spec
  * 15.1), so the rebuild works on every round and every entry, trashed, hidden and not eligible ones included, whichever
@@ -40,7 +40,7 @@ public interface RankingMaintenanceRepository extends Repository<RoundEntry, Rou
 
 	/**
 	 * <b>Maintenance write:</b> deletes every round left with fewer than 2 rows (a permanent delete took the others; one
-	 * entry alone is no duel). Also cleans such rounds that a database holds from before step 30.
+	 * entry alone is no duel). Also cleans such rounds that a database holds from before step 32.
 	 *
 	 * @return the rows deleted
 	 */

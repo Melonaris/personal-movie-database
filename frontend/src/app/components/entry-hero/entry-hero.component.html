@@ -1,12 +1,54 @@
 @let e = entry();
 <div class="side">
   <app-poster class="poster" size="page" [path]="e.posterPath" [title]="e.title" />
+  <div class="side-actions">
   @if (e.trailer) {
-    <button mat-stroked-button type="button" class="trailer" (click)="trailer.emit(e.trailer)">
-      <mat-icon fontSet="material-symbols-outlined">play_arrow</mat-icon>
+    <!-- play icon first for the overlay (YouTube); a Dailymotion trailer opens Dailymotion's page in a new tab
+         (step 29.7): a link icon after the text instead, and a hint -->
+    <button
+      mat-stroked-button
+      type="button"
+      class="trailer"
+      [attr.title]="externalTrailer() ? externalHint : null"
+      [attr.aria-description]="externalTrailer() ? externalHint : null"
+      (click)="trailer.emit(e.trailer)"
+    >
+      @if (!externalTrailer()) {
+        <mat-icon class="icon-play" fontSet="material-symbols-outlined">play_arrow</mat-icon>
+      }
       Trailer
+      @if (externalTrailer()) {
+        <mat-icon class="icon-open" iconPositionEnd fontSet="material-symbols-outlined">open_in_new</mat-icon>
+      }
     </button>
   }
+  <!-- step 30: the shorts button, once the list has loaded; with shorts YouTube's Shorts symbol and "Shorts" (no
+       count, step 30.12), without them the plus and "Short" (named "Add Short"). One button for both, so a change while
+       the shorts dialog is open keeps it (and the dialog gives the focus back to it on close). -->
+  @if (shortCount() !== null) {
+    <button
+      mat-stroked-button
+      type="button"
+      class="shorts"
+      [attr.aria-label]="shortCount() ? 'Open Shorts' : 'Add Short'"
+      (click)="shorts.emit()"
+    >
+      <!-- one node per branch, so Material projects the icon into its icon slot -->
+      @if (shortCount()) {
+        <mat-icon class="icon-shorts" fontSet="material-symbols-outlined">
+          <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+            <path
+              d="m13.974 2.052-8 4.7a4 4 0 00.385 7.097l.942.423-1.327.78a4 4 0 004.052 6.897l8-4.7a4.001 4.001 0 00-.384-7.096L16.7 9.73l1.326-.78a4 4 0 10-4.052-6.897ZM10 15V9l5 3-5 3Z"
+            />
+          </svg>
+        </mat-icon>
+      } @else {
+        <mat-icon class="icon-add" fontSet="material-symbols-outlined">add</mat-icon>
+      }
+      {{ shortCount() ? 'Shorts' : 'Short' }}
+    </button>
+  }
+  </div>
 </div>
 <div class="body">
   <div class="title-line">
@@ -60,16 +102,6 @@
       }
     </div>
   }
-  <div class="actions">
-    <!-- A movie's viewings are logged on the Watching tab, so only a series has the primary action here -->
-    @if (e.type !== 'MOVIE') {
-      @let a = action();
-      <button mat-flat-button type="button" class="primary" [attr.data-action]="a.id" (click)="primary.emit(a.id)">
-        <mat-icon fontSet="material-symbols-outlined">{{ a.icon }}</mat-icon>
-        {{ a.label }}
-      </button>
-    }
-  </div>
 </div>
 <mat-menu #entryMenu="matMenu" xPosition="before">
   @if (e.tmdbId) {

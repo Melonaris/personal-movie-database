@@ -184,6 +184,12 @@ class HiddenModeLeakTest {
 				hiddenSeries);
 		jdbc.update("insert into watch_event (id, entry_id, watched_on) values (?, ?, current_date)", UUID.randomUUID(),
 				hiddenMovie);
+		// step 30: shorts of hidden entries (one in the trash), keys ("zzsecretsht", 11 characters) and titles with the
+		// marker
+		for (UUID owner : List.of(hiddenMovie, hiddenSeries, hiddenTrashed)) {
+			jdbc.update("insert into entry_short (id, entry_id, video_key, title, position) values (?, ?, ?, ?, 0)",
+					UUID.randomUUID(), owner, SECRET + "sht", SECRET + " short");
+		}
 
 		// a visible entry in the trash, so the trash isn't trivially empty
 		visibleTrashed = api.createId(normal, movie("Ronin"));
@@ -389,7 +395,8 @@ class HiddenModeLeakTest {
 				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
 				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse", "/api/tags/browse",
 				"/api/studios/browse", "/api/networks/browse", "/api/people/picture-tasks", "/api/collections",
-				"/api/collections/{id}", "/api/collections/{id}/entries", "/api/entries/{id}/collections");
+				"/api/collections/{id}", "/api/collections/{id}/entries", "/api/entries/{id}/collections",
+				"/api/entries/{id}/shorts");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -654,7 +661,14 @@ class HiddenModeLeakTest {
 					+ "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
 			Map.entry("DELETE /api/collections/{id}/entries/{entryId}", ME
 					+ "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
-			Map.entry("POST /api/collections/{id}/entries", ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404")),
+			Map.entry("POST /api/collections/{id}/entries", ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
+			// step 30: the shorts of an entry
+			Map.entry("POST /api/entries/{id}/shorts",
+					"com.pmdb.controller.ShortApiTest#aHiddenEntrysShortsAreA404InNormalModeLikeANonexistentOne"),
+			Map.entry("PUT /api/entries/{id}/shorts/order",
+					"com.pmdb.controller.ShortApiTest#aHiddenEntrysShortsAreA404InNormalModeLikeANonexistentOne"),
+			Map.entry("DELETE /api/entries/{id}/shorts/{shortId}",
+					"com.pmdb.controller.ShortApiTest#aHiddenEntrysShortsAreA404InNormalModeLikeANonexistentOne")),
 			TestSupplement.WRITE_ENDPOINT_TESTS);
 
 	@Test
@@ -1993,7 +2007,7 @@ class HiddenModeLeakTest {
 	 * Step 23.6 (plan.md → Feature 14 "Export, import and demo"; checklist: "the JSON export only contains visible
 	 * entries"): normal mode exports only whole rounds of entries it exports, so a round with a hidden entry (also one
 	 * mixed with visible entries) or a trashed one is absent like one that never happened; full mode exports it.
-	 * Step 30: a round is never exported in part, and normal mode exports only rounds of 5, so a shortened round (4
+	 * Step 32: a round is never exported in part, and normal mode exports only rounds of 5, so a shortened round (4
 	 * visible entries, which may once have had a hidden fifth) is absent too; full mode exports the shortened rounds,
 	 * the one with a hidden entry included.
 	 */
@@ -2029,7 +2043,7 @@ class HiddenModeLeakTest {
 	}
 
 	/**
-	 * Step 30 (plan.md → Feature 14 "Permanent delete and the rounds"): a normal-mode permanent delete (one entry, then
+	 * Step 32 (plan.md → Feature 14 "Permanent delete and the rounds"): a normal-mode permanent delete (one entry, then
 	 * Empty trash) rebuilds the whole ranking, the hidden entries' ratings included, from the rounds left: the deleted
 	 * entries' rows leave rounds that mix them with a hidden entry, those rounds are renumbered, and every entry's round
 	 * count is its rows. The answers are the plain 204s, and nothing in normal mode shows a trace of the hidden entry or

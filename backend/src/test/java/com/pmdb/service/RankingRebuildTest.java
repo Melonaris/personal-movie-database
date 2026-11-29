@@ -26,12 +26,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Step 30 (plan.md → Feature 14 "Permanent delete and the rounds"): after a permanent delete (one entry, or Empty
+ * Step 32 (plan.md → Feature 14 "Permanent delete and the rounds"): after a permanent delete (one entry, or Empty
  * trash) the ranking is rebuilt from the rounds left. Rounds left with one row are deleted, the places of shortened
  * rounds are renumbered (ties kept), and every entry's values equal a replay from scratch of the remaining rounds in
  * {@code submitted_at} order; entries without rounds are unranked. Global: trashed, hidden and not eligible entries
  * keep their rounds and are rebuilt too, also when normal mode deletes. Only the {@code rank_*} columns change. Rounds
- * a database holds from before step 30 (gaps, a single row) are cleaned by the same rebuild.
+ * a database holds from before step 32 (gaps, a single row) are cleaned by the same rebuild.
  * <p>
  * The rounds are inserted directly (with made-up stored ratings, which the rebuild must replace); the expected values
  * come from {@link RankingMath#update} applied to the expected rounds, independent of the service.
@@ -170,10 +170,17 @@ class RankingRebuildTest {
 		UUID pair = round(4, deleted, 1, lonely, 2);
 		UUID legacySingle = round(5, e, 3);
 		UUID legacyGap = round(6, c, 1, d, 3, hidden, 5);
+		// step 30's shorts: the deleted entry's go with it (cascade), the kept trashed entry's stay
+		jdbc.update("insert into entry_short (id, entry_id, video_key, position) values (?, ?, 'xizCjjwdhIw', 0)",
+				UUID.randomUUID(), deleted);
+		jdbc.update("insert into entry_short (id, entry_id, video_key, position) values (?, ?, 'auQMz7wBCM0', 0)",
+				UUID.randomUUID(), trashed);
 
 		trash.deletePermanently(SessionContext.FULL, deleted);
 
 		assertThat(count("select count(*) from entry where id = '" + deleted + "'")).isZero();
+		assertThat(count("select count(*) from entry_short where entry_id = '" + deleted + "'")).isZero();
+		assertThat(count("select count(*) from entry_short where entry_id = '" + trashed + "'")).isEqualTo(1);
 		assertThat(places(full)).containsEntry(a, 1).containsEntry(b, 2).containsEntry(c, 3).containsEntry(d, 4)
 			.containsEntry(e, 5)
 			.hasSize(5);

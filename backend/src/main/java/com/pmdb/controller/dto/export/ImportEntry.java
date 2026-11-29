@@ -21,7 +21,7 @@ import java.util.Set;
  * {@code directors} / {@code creators} (step 20, file version 5) are ids of the file's {@code filmmakers}, in order.
  * {@code studios} / {@code networks} (step 21, file version 6) are labels like {@code genres}, with their TMDB ids.
  * {@code id} (step 23.6, file version 7) is any text, unique among the file's entries, that the file's rounds name;
- * optional (older files have none).
+ * optional (older files have none). {@code shorts} (step 30, file version 10): the entry's shorts in order.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ImportEntry(String id, EntryType type, EntryStatus status, String title, String originalTitle,
@@ -33,5 +33,6 @@ public record ImportEntry(String id, EntryType type, EntryStatus status, String 
 		List<@NotNull(message = "must not be null") @Valid ImportCompany> networks, Set<@NotBlank(message = "must only contain field keys") String> unknownFields,
 		List<@NotNull(message = "must not be null") @Valid SeasonDto> seasons, List<@NotNull(message = "must not be null") @Valid ImportWatchEvent> watchEvents,
 		List<@NotNull(message = "must not be null") @Valid ImportWatchthrough> watchthroughs,
-		List<@NotNull(message = "must not be null") ImportRole> cast) {
+		List<@NotNull(message = "must not be null") ImportRole> cast,
+		List<@NotNull(message = "must not be null") ImportShort> shorts) {
 }

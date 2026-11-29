@@ -11,7 +11,7 @@ import java.util.List;
  * import itself, the positions
  * of the entries to leave out ({@code skip}, e.g. the duplicates the preview reported). Since step 23.6 (file version 7)
  * the ranking {@code rounds}, naming the file's entries by their {@code id}. Since step 28 (file version 9) the
- * {@code collections}, naming each other and the file's entries by their {@code id}. Since step 30 (file version 10)
+ * {@code collections}, naming each other and the file's entries by their {@code id}. Since step 32 (file version 11)
  * a round may have 2 to 5 places.
  */
 public record ImportRequest(Integer version,

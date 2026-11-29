@@ -3,6 +3,7 @@ package com.pmdb.config;
 import com.pmdb.security.SessionAuthFilter;
 import com.pmdb.service.AuthService;
 import jakarta.servlet.DispatcherType;
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -29,14 +30,19 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 @Configuration
 public class SecurityConfig {
 
-	/** The one origin the app may frame: the trailer overlay's player (step 16). */
-	public static final String TRAILER_FRAME_ORIGIN = "https://www.youtube-nocookie.com";
+	/**
+	 * The only origins the app may frame, in this order (the frontend's copy, {@code EMBED_ORIGINS} in
+	 * {@code utils/embed-origins.ts}, has the same): YouTube's no-cookie player (the trailer overlay, step 16, and the
+	 * shorts player, step 30, plan.md → Feature 22). Dailymotion trailers open Dailymotion's own page in a new tab
+	 * (step 29.7, plan.md → Feature 21), so nothing of Dailymotion is framed.
+	 */
+	public static final List<String> EMBED_FRAME_ORIGINS = List.of("https://www.youtube-nocookie.com");
 
 	/**
 	 * Restricts frames, plugins and {@code <base>} only; scripts, styles, fonts and pictures load as before (a full CSP
 	 * would need nonces for Angular's inline styles; plan.md → Feature 7).
 	 */
-	public static final String CONTENT_SECURITY_POLICY = "frame-src " + TRAILER_FRAME_ORIGIN
+	public static final String CONTENT_SECURITY_POLICY = "frame-src " + String.join(" ", EMBED_FRAME_ORIGINS)
 			+ "; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
 	@Bean
@@ -49,8 +55,8 @@ public class SecurityConfig {
 			.requestCache(r -> r.disable())
 			.anonymous(a -> a.disable())
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			// step 16 (plan.md → Feature 7 "Security headers"): only YouTube's no-cookie embed may be framed, nothing may
-			// frame the app, and only the origin goes out as referrer (YouTube's player needs it)
+			// step 16 (plan.md → Feature 7 "Security headers"): only the YouTube no-cookie player may be framed, nothing
+			// may frame the app, and only the origin goes out as referrer (the player needs it)
 			.headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives(CONTENT_SECURITY_POLICY))
 				.frameOptions(f -> f.deny())
 				.referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))

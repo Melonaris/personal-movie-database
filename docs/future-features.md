@@ -8,7 +8,7 @@ All of them follow the usual rules: [architecture.md](architecture.md), hidden m
 
 **Status (checked against the code on 2026-11-27):** the built ideas are listed in [archive/future-features-built.md](archive/future-features-built.md) with their plan.md feature, and are no longer part of the To do list below. The Tags page is built too, but plan.md does not describe it yet (its Feature 16 covers only the Genres page).
 
-Still to do, by a check of the code: the entry page has no direct status control (status changes only through the watch actions and the edit form); the picture editor has no position or zoom; trailers are accepted and picked only from YouTube.
+Still to do, by a check of the code: the entry page has no direct status control (status changes only through the watch actions and the edit form); the picture editor has no position or zoom; trailers are accepted from YouTube and Dailymotion only (TMDB's pick: YouTube).
 
 ---
 
@@ -18,10 +18,9 @@ Grouped by kind, smallest effort first within each group. Effort is a rough gues
 
 ### UI fixes
 - **M, Position an actor's picture in the circle:** a control to drag or zoom an actor's picture inside the round frame (the cast rows, the Actors page and the picture dialog), so the face sits where you want it. The picture is one per actor (shared by all their roles), so the position can be stored on the actor's row as a few numbers (for example horizontal and vertical offset and zoom), not in a new table. A new table would only be needed if an actor could have several pictures. The position is shared like the picture is, so the same hidden-mode note applies (plan.md, Feature 3, residual risk 7).
-- **?, Multi-Character Actor Display:** Display actors that protray multiple characters in a movie more cleanly.
 ### Feature expansion
 - **M, Change the watch status on the entry page:** the status (Watchlist · Watching · Watched) can be changed right on an entry's page, without opening the edit form: from Watchlist to Watched, or to Watching (series only), or back to Watchlist. The add flow already has this control (a sliding Watchlist · Watching · Watched switch, Watching only for a series); the entry page would reuse it. Setting Watched or Watching must follow the existing rules: a movie logs a viewing, a series starts or finishes a watchthrough (see plan.md Feature 15, the library's quick actions), so the control and those actions stay consistent.
-- **L, Trailers from other sites (e.g. Dailymotion):** trailers are YouTube-only today: the database accepts only the 11-character YouTube key, TMDB's trailers are picked only when the site is YouTube, and the entry form asks for a YouTube link. Supporting other sites means storing the site with the key (a column and its check), picking TMDB's trailers for every supported site, accepting the matching links in the form, and embedding each site's player on the trailer dialog. **Dailymotion is planned as step 29** (plan.md Feature 21: one site-tagged value instead of a second column; TMDB stays YouTube-only).
+- **L, Trailers from sites other than YouTube and Dailymotion (e.g. Vimeo):** YouTube and Dailymotion are built (step 29); another site would be one more stored form, link rule and frame origin the same way (plan.md Feature 21), and TMDB's own pick stays YouTube-only unless TMDB lists the site.
 
 ### Changed, not committed (needs your check on screen)
 - **Entry page:** the poster above the facts, the two-column layout and the buttons beside the title are replaced by step 26 (the hero and tabs, plan.md Feature 18; on branch claude/entry-hero-tabs-17d23d until merged).

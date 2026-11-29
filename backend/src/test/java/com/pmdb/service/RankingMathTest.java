@@ -116,7 +116,7 @@ class RankingMathTest {
 	}
 
 	/**
-	 * Step 30: a stored round may have 2 to 5 entries (a permanent delete shortens one); its places are competition
+	 * Step 32: a stored round may have 2 to 5 entries (a permanent delete shortens one); its places are competition
 	 * numbering over its own size, ties kept. One entry and more than 5 are no round.
 	 */
 	@Test
@@ -137,7 +137,7 @@ class RankingMathTest {
 		assertThat(RankingMath.validPlaces(List.of())).isFalse();
 	}
 
-	/** Step 30: the export closes the gaps of a legacy round (sorted places in, competition numbering out, ties kept). */
+	/** Step 32: the export closes the gaps of a legacy round (sorted places in, competition numbering out, ties kept). */
 	@Test
 	void competitionPlacesCloseGapsAndKeepTies() {
 		assertThat(RankingMath.competitionPlaces(List.of(1, 2, 4, 5))).containsExactly(1, 2, 3, 4);
@@ -150,7 +150,7 @@ class RankingMathTest {
 	}
 
 	/**
-	 * Step 30: the update of a shorter round is the same Glicko-1 rating period over its 1 to 4 opponents. Two new
+	 * Step 32: the update of a shorter round is the same Glicko-1 rating period over its 1 to 4 opponents. Two new
 	 * entries, A above B (by hand: g(500) = 0.53314, E = 0.5, 1/RD'^2 = 1/500^2 + q^2 g^2 / 4): A 1741.5 ± 396.7, B
 	 * the mirror image; tied, both stay at 1500.
 	 */

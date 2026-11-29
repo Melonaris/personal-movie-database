@@ -1,5 +1,4 @@
 <section class="watchthroughs">
-  <h3>Watching</h3>
   @if (running(); as w) {
     <div class="running" [attr.data-id]="w.id">
       <p class="progress">{{ progress(w) }}</p>

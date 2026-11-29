@@ -24,6 +24,7 @@ import com.pmdb.repository.CollectionRepository;
 import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.EntryShortRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.PersonRepository;
@@ -221,7 +222,7 @@ class ArchitectureTest {
 					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class,
 					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class,
 					RoundEntryRepository.class, CollectionRepository.class, CollectionChildRepository.class,
-					CollectionMemberRepository.class)
+					CollectionMemberRepository.class, EntryShortRepository.class)
 			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
@@ -290,7 +291,7 @@ class ArchitectureTest {
 	/**
 	 * Repositories that hold nothing hidden-relevant: login sessions, and the collections' reach table, whose repository
 	 * has no read method at all (only the maintenance write {@code rebuild}, see {@link #MAINTENANCE_CALLERS}); the
-	 * ranking's maintenance statements (step 30), unfiltered by design but only ever called by {@code RankingService},
+	 * ranking's maintenance statements (step 32), unfiltered by design but only ever called by {@code RankingService},
 	 * which returns nothing from them ({@link #RANKING_MAINTENANCE_ONLY_FROM_THE_RANKING}); plus those a build profile
 	 * adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}.
 	 */
@@ -389,7 +390,7 @@ class ArchitectureTest {
 			"call the maintenance writes only from the services that change what they derive from");
 
 	/**
-	 * Step 30: the ranking's maintenance statements (its lock and the rebuild after a permanent delete) work on every
+	 * Step 32: the ranking's maintenance statements (its lock and the rebuild after a permanent delete) work on every
 	 * round and entry unfiltered, so no class but {@code RankingService} may use {@link RankingMaintenanceRepository}
 	 * at all (any method, any dependency; plan.md → Feature 14 "Permanent delete and the rounds").
 	 */

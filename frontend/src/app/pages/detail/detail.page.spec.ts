@@ -2,13 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
 import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { CastRole } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
+import { EntryShort } from '../../models/short.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
@@ -60,7 +62,13 @@ describe('DetailPage', () => {
   async function render(
     fields: object[],
     entry: Entry | null,
-    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs; cast?: CastRole[]; collections?: Collection[] } = {},
+    watch: {
+      events?: WatchEvent[];
+      watchthroughs?: Watchthroughs;
+      cast?: CastRole[];
+      collections?: Collection[];
+      shorts?: EntryShort[];
+    } = {},
   ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
@@ -76,6 +84,7 @@ describe('DetailPage', () => {
       }
       http.expectOne(`/api/entries/${entry.id}/cast`).flush(watch.cast ?? []);
       http.expectOne(`/api/entries/${entry.id}/collections`).flush(watch.collections ?? []);
+      http.expectOne(`/api/entries/${entry.id}/shorts`).flush(watch.shorts ?? []);
     } else {
       req.flush(null, { status: 404, statusText: 'Not Found' });
     }
@@ -127,6 +136,18 @@ describe('DetailPage', () => {
     const open = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
     button.click();
     expect(open).toHaveBeenCalledWith('dQw4w9WgXcQ', 'Heat');
+  });
+
+  it('step 29.7: the Trailer button of a Dailymotion trailer hands its stored key to the trailer service (which opens the Dailymotion page)', async () => {
+    await render([...NORMAL_FIELDS, TRAILER], {
+      ...normalEntry('e1', 'Heat'),
+      trailer: 'dailymotion:x8abc12',
+      fieldStates: { ...normalEntry('e1', 'x').fieldStates, trailer: 'KNOWN' },
+    });
+    expect(el().querySelector('[data-field=trailer]')).toBeNull();
+    const open = vi.spyOn(TestBed.inject(TrailerService), 'open').mockReturnValue(null);
+    (el().querySelector('button.trailer') as HTMLButtonElement).click();
+    expect(open).toHaveBeenCalledWith('dailymotion:x8abc12', 'Heat');
   });
 
   it('step 20: a Director row shows the names joined by commas; without any it is a dash, never a task', async () => {
@@ -216,7 +237,11 @@ describe('DetailPage', () => {
 
   describe('edit sheet (step 26)', () => {
     const sheet = () => document.querySelector('.cdk-overlay-pane.edit-sheet') as HTMLElement | null;
-    const opened = () => vi.waitFor(() => expect(sheet()?.querySelector('app-entry-form') ?? null).not.toBeNull());
+    /** The sheet is open and rendered (its content's bindings follow its creation with the next change detection). */
+    const opened = async () => {
+      await vi.waitFor(() => expect(sheet()?.querySelector('app-entry-form') ?? null).not.toBeNull());
+      await fixture.whenStable();
+    };
     const closed = () => vi.waitFor(() => expect(sheet()).toBeNull());
     const editButton = () => el().querySelector('app-entry-hero button.edit') as HTMLButtonElement;
 
@@ -650,8 +675,11 @@ describe('DetailPage', () => {
       expect(el().querySelector('[data-role=r1] .character')?.textContent).toContain('as Mandrake');
       expect(el().querySelector('[data-role=r2] .voice-mark')).not.toBeNull();
       expect(el().querySelector('[data-role=r1] .voice-mark')).toBeNull();
-      expect(el().querySelector('[data-role=r1] button.stand-in')).toBeNull();
-      expect(el().querySelector('[data-role=r1] .stand-in')).not.toBeNull();
+      // The actor of two roles shows once (step 31): the picture sits in the actor's group, not on a role line.
+      expect(el().querySelectorAll('[data-section=cast] [data-person]').length).toBe(1);
+      expect(el().querySelector('[data-person=p1] .role-count')?.textContent).toContain('2 roles');
+      expect(el().querySelector('[data-person=p1] button.stand-in')).toBeNull();
+      expect(el().querySelector('[data-person=p1] .stand-in')).not.toBeNull();
     });
 
     it('says how to add actors when there are none', async () => {
@@ -671,7 +699,7 @@ describe('DetailPage', () => {
       (el().querySelector('[data-role=r1] button.save') as HTMLButtonElement).click();
       const patch = http.expectOne('/api/entries/e1/cast/r1');
       expect(patch.request.method).toBe('PATCH');
-      expect(patch.request.body).toEqual({ character: 'Lionel' });
+      expect(patch.request.body).toEqual({ character: 'Lionel', voice: false });
       patch.flush({ ...roles[0], character: 'Lionel' });
       http.expectOne('/api/entries/e1/cast').flush([{ ...roles[0], character: 'Lionel' }, roles[1]]);
       await fixture.whenStable();
@@ -693,6 +721,28 @@ describe('DetailPage', () => {
       http.expectOne('/api/entries/e1/cast').flush([roles[1]]);
       await fixture.whenStable();
       expect(el().querySelectorAll('[data-role]').length).toBe(1);
+    });
+
+    it("removes one of an actor's two roles: asks with the actor and that character, deletes that role only (step 31)", async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { cast: roles });
+      await showTab('cast');
+      const page = fixture.componentInstance;
+      const asked: string[] = [];
+      page.confirm = (message) => {
+        asked.push(message);
+        return true;
+      };
+      (el().querySelector('[data-role=r2] button.remove') as HTMLButtonElement).click();
+      expect(asked).toEqual(['Remove Peter Sellers as Dr. Strangelove from the cast?']);
+      const del = http.expectOne('/api/entries/e1/cast/r2');
+      expect(del.request.method).toBe('DELETE');
+      del.flush(null);
+      http.expectOne('/api/entries/e1/cast').flush([roles[0]]);
+      await fixture.whenStable();
+      // The actor stays with the other role, now as a plain row.
+      expect(el().querySelectorAll('[data-role]').length).toBe(1);
+      expect(el().querySelector('[data-person=p1]')?.getAttribute('data-role')).toBe('r1');
+      expect(el().querySelector('.role-count')).toBeNull();
     });
 
     it('adds an actor by hand and loads the cast again (D4)', async () => {
@@ -831,14 +881,14 @@ describe('DetailPage', () => {
     const selected = () => el().querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab');
     const panel = () => el().querySelector('[role=tabpanel]') as HTMLElement;
 
-    it('three tabs, Overview, Cast and Watching; one panel, the selected tab\'s, labelled by it', async () => {
+    it('four tabs in one row: Overview and Cast, then Watch log and Collections; one panel, the selected tab\'s, labelled by it', async () => {
       await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
       const tablist = el().querySelector('[role=tablist]') as HTMLElement;
       expect(tablist.getAttribute('aria-label')).toBe('Entry sections');
       expect([...el().querySelectorAll('[role=tab] .label')].map((t) => t.textContent)).toEqual([
         'Overview',
         'Cast',
-        'Watching',
+        'Watch log',
       ]);
       expect(el().querySelectorAll('[role=tabpanel]').length).toBe(1);
       const tab = el().querySelector('[data-tab=watching]') as HTMLElement;
@@ -920,17 +970,10 @@ describe('DetailPage', () => {
       expect(selected()).toBe('watching');
     });
 
-    it("the hero's primary action switches to Watching and focuses the form there", async () => {
-      await render(NORMAL_FIELDS, { ...series({ unranked: true, watchthroughStatus: 'FINISHED' }) });
-      expect(selected()).toBe('overview');
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const primary = el().querySelector('app-entry-hero button.primary') as HTMLButtonElement;
-      expect(primary.textContent).toContain('Start watching');
-      primary.click();
-      await fixture.whenStable();
-      expect(selected()).toBe('watching');
-      expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: 'watching' } }));
-      expect(document.activeElement).toBe(el().querySelector('[data-section=watching] .season'));
+    it('a series has no progress action on the head: its progress is set on the Watch log tab', async () => {
+      await render(NORMAL_FIELDS, { ...series({ unranked: true, watchthroughStatus: 'IN_PROGRESS' }) });
+      expect(el().querySelector('app-entry-hero button.primary')).toBeNull();
+      expect(el().querySelector('[data-section=watching] app-watchthrough-panel')).not.toBeNull();
     });
   });
 
@@ -1279,5 +1322,82 @@ describe('DetailPage', () => {
       expect(warning()).toBeNull();
       expect(Object.keys(fixture.componentInstance.errors()).length).toBeGreaterThan(0);
     });
+  });
+
+  it('step 30: loads the shorts and shows the hero Shorts button, + Short without any', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
+      shorts: [
+        { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
+        { id: 's2', video: 'auQMz7wBCM0' },
+      ],
+    });
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open Shorts');
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Add Short');
+  });
+
+  /** Opens the shorts dialog through the hero's button with `MatDialog.open` replaced; the stand-in's streams. */
+  async function openShortsDialog() {
+    const closed = new Subject<unknown>();
+    const changed = new Subject<EntryShort[]>();
+    const open = vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => closed,
+      componentInstance: { changed },
+    } as unknown as ReturnType<MatDialog['open']>);
+    (el().querySelector('app-entry-hero button.shorts') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    return { open, closed, changed };
+  }
+  const shortsButton = () => el().querySelector('app-entry-hero button.shorts') as HTMLButtonElement | null;
+
+  it('step 30: the shorts button opens the shorts dialog with the list and reads the list again when it closes', async () => {
+    const shorts: EntryShort[] = [{ id: 's1', video: 'xizCjjwdhIw' }];
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { shorts });
+    const { open, closed } = await openShortsDialog();
+    const config = open.mock.calls[0][1] as { data: { entryId: string; title: string; shorts: EntryShort[] }; panelClass: string };
+    expect(config.data).toEqual({ entryId: 'e1', title: 'Heat', shorts });
+    expect(config.panelClass).toBe('shorts-dialog');
+    closed.next(undefined);
+    closed.complete();
+    // the short was removed elsewhere: the list read again on close turns the button into + Short
+    expect(shortsButton()?.getAttribute('aria-label')).toBe('Open Shorts');
+    http.expectOne('/api/entries/e1/shorts').flush([]);
+    await fixture.whenStable();
+    expect(shortsButton()?.getAttribute('aria-label')).toBe('Add Short');
+  });
+
+  it("step 30.12: the button follows the dialog's changes at once, before the dialog closes (same button element)", async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    const button = shortsButton()!;
+    expect(button.getAttribute('aria-label')).toBe('Add Short');
+    const { changed } = await openShortsDialog();
+
+    // the first short added: + Short becomes Shorts while the dialog is still open
+    changed.next([{ id: 's1', video: 'xizCjjwdhIw' }]);
+    await fixture.whenStable();
+    expect(shortsButton()).toBe(button);
+    expect(button.getAttribute('aria-label')).toBe('Open Shorts');
+    expect(button.textContent?.trim()).toBe('Shorts');
+
+    // a second one and a move change nothing visible; the last one removed: back to + Short, still open
+    changed.next([{ id: 's1', video: 'xizCjjwdhIw' }, { id: 's2', video: 'auQMz7wBCM0' }]);
+    changed.next([]);
+    await fixture.whenStable();
+    expect(shortsButton()).toBe(button);
+    expect(button.getAttribute('aria-label')).toBe('Add Short');
+    http.expectNone('/api/entries/e1/shorts');
+  });
+
+  it("step 30.12: a change reported for one entry never lands on another entry's page", async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    const { changed, closed } = await openShortsDialog();
+    fixture.componentInstance.entry.set(normalEntry('e2', 'Ronin'));
+    fixture.componentInstance.shorts.set([]);
+    changed.next([{ id: 's1', video: 'xizCjjwdhIw' }]);
+    closed.next(undefined);
+    http.expectOne('/api/entries/e1/shorts').flush([{ id: 's1', video: 'xizCjjwdhIw' }]);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.shorts()).toEqual([]);
+    expect(shortsButton()?.getAttribute('aria-label')).toBe('Add Short');
   });
 });

@@ -1,20 +1,34 @@
 /**
- * The trailer rule (step 16, plan.md → Feature 7 "The field"): a YouTube link in one of the usual forms, or a bare
- * video key, becomes the key; anything else is rejected. Follows the backend's `TrailerLinks` step by step (plain
+ * The trailer rule (step 16, plan.md → Feature 7 "The field"; Dailymotion since step 29, Feature 21): a YouTube link
+ * in one of the usual forms, or a bare YouTube video key, becomes the stored key (the bare 11-character YouTube
+ * key); a Dailymotion link in one of its forms, or the stored form itself, becomes `dailymotion:<id>`; anything else
+ * is rejected. "Key" means the stored value of either site. Follows the backend's `TrailerLinks` step by step (plain
  * patterns, no URL parser, so both sides read a link the same way); the shared cases in `trailer-link.spec.ts` and
  * the backend's `TrailerLinksTest` keep them in step.
  */
 
+import { YOUTUBE_EMBED_ORIGIN } from './embed-origins';
+
 export const TRAILER_MAX_LENGTH = 2000;
 
 /** The form's message for text that is no accepted link. */
-export const TRAILER_LINK_ERROR = 'Not a YouTube video link';
+export const TRAILER_LINK_ERROR = 'Not a YouTube or Dailymotion video link';
 
-/** YouTube's no-cookie embed origin: the only origin the app frames (the backend's CSP `frame-src`). */
-export const TRAILER_EMBED_ORIGIN = 'https://www.youtube-nocookie.com';
+
+export type TrailerSite = 'YOUTUBE' | 'DAILYMOTION';
 
 const KEY = '[A-Za-z0-9_-]{11}';
 const BARE_KEY = new RegExp(`^${KEY}$`);
+/** A Dailymotion video id: public ones start with x, private ones with k; 4 to 20 characters. */
+const DM_ID = '[xk][A-Za-z0-9]{3,19}';
+const DM_PREFIX = 'dailymotion:';
+/** The stored Dailymotion form (prefix lowercase, exactly). */
+const STORED_DAILYMOTION = new RegExp(`^${DM_PREFIX}(${DM_ID})$`);
+/** `/video/<id>` with an optional old-style slug (`_<anything without />`), or `/embed/video/<id>`. */
+const DM_VIDEO_PATH = new RegExp(`^/(?:video/(${DM_ID})(?:_[^/]*)?|embed/video/(${DM_ID}))/?$`);
+const DM_SHORT_PATH = new RegExp(`^/(${DM_ID})/?$`);
+const DM_PLAYER_PATH = /^\/player(?:\/[A-Za-z0-9]+)?\.html$/;
+const DM_ID_ONLY = new RegExp(`^${DM_ID}$`);
 /** Optional http(s) scheme, the authority (exactly a host), path, query, fragment. */
 const LINK = /^(?:[hH][tT][tT][pP][sS]?:\/\/)?([^/?#]*)([^?#]*)(?:\?([^#]*))?(?:#.*)?$/;
 const WATCH_PATH = /^\/watch\/?$/;
@@ -23,6 +37,7 @@ const EMBED_PATH = new RegExp(`^/embed/(${KEY})/?$`);
 const SHORT_PATH = new RegExp(`^/(${KEY})/?$`);
 const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 const NOCOOKIE = new Set(['youtube-nocookie.com', 'www.youtube-nocookie.com']);
+const DAILYMOTION = new Set(['dailymotion.com', 'www.dailymotion.com', 'm.dailymotion.com']);
 
 /**
  * `raw` without leading and trailing characters up to U+0020, exactly like Java's `String.trim` in the backend's
@@ -32,7 +47,7 @@ export function trimLink(raw: string): string {
   return raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
 }
 
-/** The key of `raw` (see {@link trimLink}), or null when it is no accepted link or key. */
+/** The stored key of `raw` (see {@link trimLink}), or null when it is no accepted link or key. */
 export function trailerKey(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) {
     return null;
@@ -42,6 +57,10 @@ export function trailerKey(raw: string | null | undefined): string | null {
     return null;
   }
   if (BARE_KEY.test(s)) {
+    return s;
+  }
+  // before LINK, which would read "dailymotion:x..." as a host
+  if (STORED_DAILYMOTION.test(s)) {
     return s;
   }
   const link = LINK.exec(s);
@@ -56,6 +75,21 @@ export function trailerKey(raw: string | null | undefined): string | null {
   if (NOCOOKIE.has(host)) {
     return group(EMBED_PATH, path);
   }
+  if (DAILYMOTION.has(host)) {
+    const m = DM_VIDEO_PATH.exec(path);
+    return m ? DM_PREFIX + (m[1] ?? m[2]) : null;
+  }
+  if (host === 'dai.ly') {
+    const id = group(DM_SHORT_PATH, path);
+    return id === null ? null : DM_PREFIX + id;
+  }
+  if (host === 'geo.dailymotion.com') {
+    if (!DM_PLAYER_PATH.test(path)) {
+      return null;
+    }
+    const id = videoParam(link[3]);
+    return id === null ? null : DM_PREFIX + id;
+  }
   if (!YOUTUBE.has(host)) {
     return null;
   }
@@ -65,25 +99,42 @@ export function trailerKey(raw: string | null | undefined): string | null {
   return group(VIDEO_PATH, path);
 }
 
-/** Whether `s` is exactly a YouTube video key (no trimming). */
+/** Whether `s` is exactly a stored trailer key of either site (no trimming). */
 export function isTrailerKey(s: unknown): s is string {
-  return typeof s === 'string' && BARE_KEY.test(s);
+  return typeof s === 'string' && (BARE_KEY.test(s) || STORED_DAILYMOTION.test(s));
 }
 
-/** The link the form shows for a stored key. */
+/** The site of a stored key, or null when `key` is no stored form. */
+export function trailerSite(key: unknown): TrailerSite | null {
+  if (typeof key !== 'string') {
+    return null;
+  }
+  if (BARE_KEY.test(key)) {
+    return 'YOUTUBE';
+  }
+  return STORED_DAILYMOTION.test(key) ? 'DAILYMOTION' : null;
+}
+
+/** The link the form shows for a stored key; it reads back to the same key. */
 export function watchUrl(key: string): string {
+  const dailymotion = STORED_DAILYMOTION.exec(key);
+  if (dailymotion) {
+    return `https://www.dailymotion.com/video/${dailymotion[1]}`;
+  }
   return `https://www.youtube.com/watch?v=${key}`;
 }
 
 /**
- * The overlay's player URL for a key; throws for anything that isn't one, so nothing but a key ever reaches the
- * iframe (the one place that bypasses Angular's resource-URL sanitizing, `components/trailer-dialog`).
+ * The overlay's player URL for a YouTube key; throws for anything else (a Dailymotion key included: those open
+ * `watchUrl` in a new tab, see `TrailerService`), so nothing but a YouTube key ever reaches the iframe (the one place
+ * that bypasses Angular's resource-URL sanitizing, `components/trailer-dialog`). Always under
+ * `YOUTUBE_EMBED_ORIGIN` (`utils/embed-origins`, the CSP's frame sources).
  */
 export function embedUrl(key: string): string {
-  if (!isTrailerKey(key)) {
-    throw new Error('not a YouTube video key');
+  if (trailerSite(key) !== 'YOUTUBE') {
+    throw new Error('not a YouTube trailer key (Dailymotion trailers are not embedded)');
   }
-  return `${TRAILER_EMBED_ORIGIN}/embed/${key}?autoplay=1&rel=0`;
+  return `${YOUTUBE_EMBED_ORIGIN}/embed/${key}?autoplay=1&rel=0`;
 }
 
 /** The first `v` parameter of a watch link's query, if it is a key. */
@@ -95,6 +146,20 @@ function watchKey(query: string | undefined): string | null {
     if (param.startsWith('v=')) {
       const v = param.substring(2);
       return BARE_KEY.test(v) ? v : null;
+    }
+  }
+  return null;
+}
+
+/** The first `video` parameter of a Dailymotion player link's query, if it is an id. */
+function videoParam(query: string | undefined): string | null {
+  if (query === undefined) {
+    return null;
+  }
+  for (const param of query.split('&')) {
+    if (param.startsWith('video=')) {
+      const v = param.substring(6);
+      return DM_ID_ONLY.test(v) ? v : null;
     }
   }
   return null;

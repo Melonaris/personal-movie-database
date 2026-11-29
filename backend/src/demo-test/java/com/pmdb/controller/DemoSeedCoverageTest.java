@@ -548,6 +548,14 @@ class DemoSeedCoverageTest {
 				+ " where " + VISIBLE_LIVE + " group by r.entry_id, r.person_id having count(*) >= 2) x"))
 			.as("one actor, two characters on one entry")
 			.isGreaterThanOrEqualTo(1);
+		// step 31: the entry page's Cast tab shows such an actor once, on a movie and on a series (both visible actors)
+		for (String type : List.of("MOVIE", "SERIES")) {
+			assertThat(count("select count(*) from (select r.entry_id, r.person_id from entry_cast r join entry e on e.id = r.entry_id"
+					+ " join person p on p.id = r.person_id where " + VISIBLE_LIVE + " and not p.hidden and e.type = '" + type
+					+ "' group by r.entry_id, r.person_id having count(*) >= 2) x"))
+				.as("a visible actor with two roles on a visible " + type)
+				.isGreaterThanOrEqualTo(1);
+		}
 		assertThat(count("select count(*) from (select r.entry_id from entry_cast r join entry e on e.id = r.entry_id where "
 				+ VISIBLE_LIVE + " group by r.entry_id having count(*) > 20) x")).as("an entry with more than 20 roles")
 			.isGreaterThanOrEqualTo(1);
@@ -563,6 +571,54 @@ class DemoSeedCoverageTest {
 		assertThat(posters).as("most entries have a poster").isGreaterThan(all / 2).isLessThan(all);
 		int trailers = count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.trailer_key is not null");
 		assertThat(trailers).as("trailers on about half").isBetween(all * 3 / 10, all * 7 / 10);
+	}
+
+	/** Step 29 (plan.md → Feature 21 "Export, import, hidden mode, demo"): both players show up in the demo. */
+	@Test
+	void dailymotionTrailersInTheDemo() {
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.trailer_key like 'dailymotion:%'"))
+			.as("a visible live entry with a Dailymotion trailer")
+			.isPositive();
+		assertThat(count("select count(*) from entry e where " + HIDDEN_LIVE + " and e.trailer_key like 'dailymotion:%'"))
+			.as("a hidden live entry with a Dailymotion trailer")
+			.isPositive();
+		assertThat(count("select count(*) from entry e where " + VISIBLE_LIVE + " and e.trailer_key ~ '^[A-Za-z0-9_-]{11}$'"))
+			.as("visible YouTube trailers remain")
+			.isPositive();
+	}
+
+	/**
+	 * Step 30 (plan.md → Feature 22, build-steps.md → 30.8; YouTube only since 30.10): a visible entry with the user's
+	 * two test Shorts (so one advances to the next), a hidden one and trashed ones with some; normal mode gets the
+	 * visible entry's in order and the hidden entry's as the plain 404. No Instagram Reel anywhere.
+	 */
+	@Test
+	void shortsInTheDemo() throws Exception {
+		UUID visible = jdbc.queryForObject("select e.id from entry e where " + VISIBLE_LIVE
+				+ " and (select count(*) from entry_short s where s.entry_id = e.id) >= 2 limit 1", UUID.class);
+		assertThat(visible).as("a visible live entry with several shorts").isNotNull();
+		List<String> keys = jdbc.queryForList(
+				"select video_key from entry_short where entry_id = ? order by position, id", String.class, visible);
+		assertThat(keys).as("the user's test Shorts").contains("xizCjjwdhIw", "auQMz7wBCM0");
+		assertThat(count("select count(*) from entry_short where video_key !~ '^[A-Za-z0-9_-]{11}$'"))
+			.as("YouTube keys only")
+			.isZero();
+		assertThat(count("select count(*) from entry_short s join entry e on e.id = s.entry_id where " + HIDDEN_LIVE))
+			.as("shorts on a hidden live entry")
+			.isPositive();
+		assertThat(count("select count(*) from entry_short s join entry e on e.id = s.entry_id"
+				+ " where e.deleted_at is not null and not e.hidden")).as("shorts on a visible trashed entry").isPositive();
+		assertThat(count("select count(*) from entry_short s join entry e on e.id = s.entry_id"
+				+ " where e.deleted_at is not null and e.hidden")).as("shorts on a hidden trashed entry").isPositive();
+		assertThat(count("select count(*) from entry_short where title is not null")).as("YouTube titles").isPositive();
+
+		JsonNode list = EntryApi.ok(api.get(normal, "/api/entries/" + visible + "/shorts"));
+		assertThat(StreamSupport.stream(list.spliterator(), false).map(s -> s.get("video").asString()).toList())
+			.isEqualTo(keys);
+		UUID hidden = jdbc.queryForObject("select e.id from entry e where " + HIDDEN_LIVE
+				+ " and exists (select 1 from entry_short s where s.entry_id = e.id) limit 1", UUID.class);
+		assertThat(api.get(normal, "/api/entries/" + hidden + "/shorts").getStatus()).isEqualTo(404);
+		assertThat(EntryApi.ok(api.get(full, "/api/entries/" + hidden + "/shorts")).size()).isPositive();
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------

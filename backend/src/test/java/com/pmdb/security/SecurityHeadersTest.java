@@ -16,8 +16,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * The security headers ({@code SecurityConfig}, step 16, plan.md → Feature 7 "Security headers") on the built
- * frontend, an API answer, a 401 and a 400: only YouTube's no-cookie embed origin may be framed, nothing may frame the
- * app, and the referrer is the origin only.
+ * frontend, an API answer, a 401 and a 400: only YouTube's no-cookie embed origin may be framed (Instagram's was
+ * allowed from step 30 to 30.10), nothing may frame the app, and the referrer is the origin only.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -41,7 +41,7 @@ class SecurityHeadersTest {
 	}
 
 	@Test
-	void theOnlyFrameSourceIsTheYoutubeNocookieEmbedOrigin() throws Exception {
+	void theOnlyFrameSourceIsYouTubesNoCookieOrigin() throws Exception {
 		String csp = call(get("/")).getHeader("Content-Security-Policy");
 		assertThat(csp).isNotNull();
 		String frameSrc = null;
