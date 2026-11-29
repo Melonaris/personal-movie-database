@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { embedUrl } from '../../utils/trailer-link';
 
-/** What the overlay plays: a YouTube video key (never a URL), and the title it belongs to, if known. */
+/** What the overlay plays: a YouTube trailer key (never a URL, never a Dailymotion key), and the title it belongs to, if known. */
 export interface TrailerDialogData {
   key: string;
   title?: string;
@@ -19,13 +19,14 @@ export function trailerHeading(title: string | null | undefined): string {
 
 /**
  * The trailer overlay (step 16, plan.md → Feature 7 "Screens"): an Angular Material dialog with YouTube's no-cookie
- * player in an iframe and a close button (Escape and a click on the backdrop close it too). Closing destroys the
- * iframe, which stops playback. Opened only through `services/trailer.service.ts`; its one input is the dialog data
+ * embed in an iframe and a close button (Escape and a click on the backdrop close it too). Closing destroys the
+ * iframe, which stops playback. Only ever gets YouTube keys: a Dailymotion trailer opens Dailymotion's page in a new
+ * tab instead (step 29.7). Opened only through `services/trailer.service.ts`; its one input is the dialog data
  * (Material's way of handing a dialog its input).
  *
- * The one place that bypasses Angular's resource-URL sanitizing: the URL is `embedUrl(key)`, which only accepts an
- * 11-character YouTube key and always points at https://www.youtube-nocookie.com/embed/ (the only frame origin the
- * backend's CSP allows).
+ * One of the two places that bypass Angular's resource-URL sanitizing (the other is the shorts player, step 30): the
+ * URL is `embedUrl(key)`, which only accepts an 11-character YouTube key and always points under
+ * `YOUTUBE_EMBED_ORIGIN` (`utils/embed-origins`, the frame origins the backend's CSP allows).
  */
 @Component({
   selector: 'app-trailer-dialog',

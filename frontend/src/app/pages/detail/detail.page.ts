@@ -43,6 +43,8 @@ import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/wat
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
+import { EntryShort } from '../../models/short.model';
+import type { ShortsDialogData, ShortsPage } from '../../dialogs/shorts/shorts.page';
 import { Label } from '../../models/label.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
@@ -54,6 +56,7 @@ import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { RankingService } from '../../services/ranking.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { ShortService } from '../../services/short.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
@@ -140,6 +143,7 @@ export class DetailPage implements OnInit {
   private readonly collectionService = inject(CollectionService);
   private readonly entryCollections = inject(EntryCollectionsService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly shortService = inject(ShortService);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -156,6 +160,8 @@ export class DetailPage implements OnInit {
 
   readonly entry = signal<Entry | null>(null);
   readonly notFound = signal(false);
+  /** The entry's shorts (step 30); null until loaded (the hero shows no shorts button then). */
+  readonly shorts = signal<EntryShort[] | null>(null);
   /** The edit sheet's template (step 26) and, while it is open, its dialog. */
   private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
   /** The edit sheet's form while it is open (its template is this page's). */
@@ -254,17 +260,20 @@ export class DetailPage implements OnInit {
     return e ? { ...e } : null;
   });
 
-  /** The selected tab: decided once when the entry loads, then only by the user (and the hero's primary action). */
+  /** The selected tab: decided once when the entry loads, then only by the user. */
   readonly tab = signal<EntryTab>('overview');
   protected readonly TAB_IDS = 'entry';
-  /** Overview (with a dot while a fact needs input), Cast (with the count), Watching. */
+  /**
+   * Overview (with a dot while a fact needs input) and Cast (with the count) belong to the entry; the Watch log and
+   * Collections are the user's own data about it (`group`: a divider between the two groups, step 29).
+   */
   protected readonly tabs = computed<TabItem[]>(() => [
-    { id: 'overview', label: 'Overview', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
-    { id: 'cast', label: 'Cast', count: this.castLoaded() ? this.cast().length : null },
-    { id: 'watching', label: 'Watching' },
+    { id: 'overview', label: 'Overview', group: 'entry', icon: 'article', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
+    { id: 'cast', label: 'Cast', group: 'entry', icon: 'group', count: this.castLoaded() ? this.cast().length : null },
+    { id: 'watching', label: 'Watch log', group: 'own', icon: 'visibility' },
     // absent while the entry is in no collection the session sees (plan.md → Feature 20, the entry page)
     ...(this.collections().length > 0
-      ? [{ id: 'collections', label: 'Collections', count: this.collections().length }]
+      ? [{ id: 'collections', label: 'Collections', group: 'own' as const, icon: 'collections_bookmark', count: this.collections().length }]
       : []),
   ]);
 
@@ -352,9 +361,46 @@ export class DetailPage implements OnInit {
         this.loadWatchData(e);
         this.loadCast(e);
         this.loadCollections(e, true);
+        this.loadShorts(e);
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Shorts (step 30, plan.md → Feature 22)
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** Loads the entry's shorts; a failure leaves the button away (nothing to open). */
+  private loadShorts(e: Entry): void {
+    this.shortService.list(e.id).subscribe({
+      next: (list) => this.shorts.set(list),
+      error: () => undefined,
+    });
+  }
+
+  /** The shorts dialog is being loaded (its own chunk) or open. */
+  private shortsOpening = false;
+
+  /**
+   * The hero's shorts button: opens the shorts dialog (`dialogs/shorts`, loaded on demand) with the list as loaded;
+   * when it closes the list is read again (the button's count).
+   */
+  protected openShorts(): void {
+    const e = this.entry();
+    const list = this.shorts();
+    if (!e || !list || this.shortsOpening) return;
+    this.shortsOpening = true;
+    void import('../../dialogs/shorts/shorts.page').then(({ ShortsPage, shortsDialogConfig }) => {
+      const ref = this.dialog.open<ShortsPage, ShortsDialogData, EntryShort[]>(
+        ShortsPage,
+        shortsDialogConfig({ entryId: e.id, title: e.title, shorts: list }),
+      );
+      ref.afterClosed().subscribe(() => {
+        this.shortsOpening = false;
+        this.loadShorts(e);
+      });
+    }, () => (this.shortsOpening = false));
   }
 
   // -----------------------------------------------------------------------------------------------------------------
@@ -488,7 +534,7 @@ export class DetailPage implements OnInit {
                     run: () => this.undoCollectionChange(e, () => this.collectionService.addEntry(collection.id, e.id)),
                   },
             );
-            this.focusAddButton();
+            this.focusCollectionsPanel();
           },
           error: failed,
         });
@@ -497,8 +543,9 @@ export class DetailPage implements OnInit {
     });
   }
 
-  private focusAddButton(): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.add-collection')?.focus(), {
+  /** The Collections panel takes the focus after a removal (the tab's own add button is gone, step 28.9 later). */
+  private focusCollectionsPanel(): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[data-section=collections]')?.focus(), {
       injector: this.injector,
     });
   }
@@ -506,7 +553,7 @@ export class DetailPage implements OnInit {
   private focusCard(target: { id: string; source: CollectionMenuRequest['source'] }): void {
     const card = this.host.nativeElement.querySelector(`.collection[data-id="${CSS.escape(target.id)}"]`);
     const el = card?.querySelector<HTMLElement>(target.source === 'button' ? '.more' : '.collection-link');
-    (el ?? this.host.nativeElement.querySelector<HTMLElement>('.add-collection'))?.focus();
+    (el ?? this.host.nativeElement.querySelector<HTMLElement>('[data-section=collections]'))?.focus();
   }
 
   // -----------------------------------------------------------------------------------------------------------------
@@ -664,18 +711,6 @@ export class DetailPage implements OnInit {
 
   removeWatchthrough(wid: string): void {
     this.withEntry((id) => this.change(this.watchService.deleteWatchthrough(id, wid)));
-  }
-
-  /**
-   * The hero's primary action (step 26): switches to the Watching tab and opens its form there, i.e. focuses its first
-   * input (the movie's watch log, or the series' start or progress inputs).
-   */
-  openWatchForm(): void {
-    if (this.tab() !== 'watching') this.selectTab('watching');
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[data-section=watching] input')?.focus(),
-      { injector: this.injector },
-    );
   }
 
   private withEntry(run: (id: string) => void): void {

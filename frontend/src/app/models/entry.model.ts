@@ -28,7 +28,7 @@ export interface Entry {
   seriesStatus?: SeriesStatus;
   /** The composer's name (step 15), absent when the entry has none. */
   composer?: string;
-  /** The trailer's YouTube video key (step 16), absent when the entry has none. */
+  /** The trailer key (step 16, YouTube or Dailymotion since step 29), absent when the entry has none. */
   trailer?: string;
   /** A movie's directors' names in order (step 20), absent when it has none. */
   directors?: string[];

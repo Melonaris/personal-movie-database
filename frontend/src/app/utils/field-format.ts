@@ -41,7 +41,7 @@ function formatKnown(field: FieldDef, v: unknown): string {
       // step 20: directors and creators, names joined by commas in their order
       return Array.isArray(v) ? v.join(', ') : String(v);
     case 'TRAILER':
-      // step 16: a stored key is shown as its YouTube link
+      // step 16: a stored key is shown as its watch link (YouTube or, since step 29, Dailymotion)
       return isTrailerKey(v) ? watchUrl(v) : String(v);
     default:
       return String(v);

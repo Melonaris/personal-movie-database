@@ -18,7 +18,7 @@
           }
         </li>
       } @else {
-        <!-- Several roles of one actor (step 30): the picture and the name once, one line per role -->
+        <!-- Several roles of one actor (step 31): the picture and the name once, one line per role -->
         <li class="role group" [attr.data-person]="g.person.id">
           <app-person-picture class="group-picture" [person]="g.person" [editable]="false" />
           <div class="group-body">
@@ -63,6 +63,7 @@
           (input)="draftCharacter.set($any($event.target).value)"
         />
       </mat-form-field>
+      <mat-checkbox class="voice" [checked]="draftVoice()" (change)="draftVoice.set($event.checked)">Voice</mat-checkbox>
       <button mat-flat-button type="submit" class="save" [disabled]="busy()">Save</button>
       <button mat-button type="button" class="cancel" (click)="cancel()">Cancel</button>
     </form>

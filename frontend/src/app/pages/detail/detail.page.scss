@@ -134,10 +134,7 @@ app-entry-form {
   color: var(--pmdb-note-strong-text);
 }
 
-// step 28.9: the Collections tab: the add button, then the entry's collections as cards in a grid
-.add-collection {
-  margin-bottom: 16px;
-}
+// step 28.9: the Collections tab: the entry's collections as cards in a grid (the add is in the hero's more menu)
 
 .entry-collections {
   display: grid;

@@ -1,0 +1,120 @@
+// The shorts dialog (step 30, plan.md → Feature 22 "The dialog"): about 390 × 574 px, full screen on a phone. The
+// head on top, the 9:16 player centred below it (equal room left and right), the side buttons in the right margin
+// under the close button, the list's bar at the bottom (step 30.7).
+:host {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pmdb-dialog);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  height: 56px;
+  padding: 0 64px 0 20px; // the close button's room (global `.dialog-close`)
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 0;
+  padding: 16px 0 0;
+  font-size: 18px;
+  line-height: 24px;
+
+  // Material's dialog title adds its own padding and a pseudo element for its baseline
+  &::before {
+    display: none;
+  }
+}
+
+.position {
+  color: var(--pmdb-text-secondary);
+  font-size: 13px;
+}
+
+// The player's place: under the head, above the list's bar. The player keeps 9:16 (253 × 450 plus its progress bar),
+// shrinks with the height and never goes under 200 × 200 (the frame's own black bars then)
+.stage {
+  position: absolute;
+  top: 56px;
+  right: 0;
+  bottom: 60px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.player {
+  height: min(100%, 459px);
+  min-height: 209px;
+  aspect-ratio: 253 / 459;
+  min-width: 200px;
+  width: auto;
+}
+
+// above the list, which is open without shorts
+.empty {
+  margin: 96px 0 0;
+  color: var(--pmdb-text-secondary);
+}
+
+// Round 40 px buttons in the right margin, centred under the close button (40 px wide, 12 px from the right),
+// 10 px apart, starting 128 px from the top; 32 px more before up and down. They move up when the height is short.
+.side {
+  position: absolute;
+  top: max(56px, min(128px, calc(100% - 330px)));
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.side-tip {
+  display: block;
+  line-height: 0;
+}
+
+.up {
+  margin-top: 22px; // 10 + 22 = 32 px below repeat
+}
+
+.side-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--pmdb-border);
+  border-radius: 50%;
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+  cursor: pointer;
+  transition:
+    border-color var(--pmdb-motion-fast) linear,
+    color var(--pmdb-motion-fast) linear;
+
+  &:hover:not(:disabled) {
+    border-color: var(--pmdb-amber);
+    color: var(--pmdb-amber);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--pmdb-amber);
+    color: var(--pmdb-amber);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+}

@@ -5,13 +5,12 @@ import { Entry, EntryRequest } from '../../models/entry.model';
 import { FieldDef } from '../../models/field.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
-import { HeroActionId } from '../../utils/quick-actions';
 import { ClippedTextComponent } from '../clipped-text/clipped-text.component';
 import { EntryHeroComponent } from './entry-hero.component';
 
 describe('EntryHeroComponent', () => {
   let fixture: ComponentFixture<EntryHeroComponent>;
-  let emitted: { trailer: string[]; primary: HeroActionId[]; edit: number; trash: number; options: EntryRequest[] };
+  let emitted: { trailer: string[]; edit: number; trash: number; options: EntryRequest[] };
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -21,10 +20,9 @@ describe('EntryHeroComponent', () => {
     fixture = TestBed.createComponent(EntryHeroComponent);
     fixture.componentRef.setInput('entry', entry);
     fixture.componentRef.setInput('fields', fields);
-    emitted = { trailer: [], primary: [], edit: 0, trash: 0, options: [] };
+    emitted = { trailer: [], edit: 0, trash: 0, options: [] };
     const c = fixture.componentInstance;
     c.trailer.subscribe((k) => emitted.trailer.push(k));
-    c.primary.subscribe((a) => emitted.primary.push(a));
     c.edit.subscribe(() => emitted.edit++);
     c.trash.subscribe(() => emitted.trash++);
     c.optionChanged.subscribe((o) => emitted.options.push(o));
@@ -118,18 +116,74 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dQw4w9WgXcQ']);
   });
 
-  it('the primary action follows the state and emits it', async () => {
-    const primary = () => el().querySelector('button.primary') as HTMLButtonElement;
-    // a movie's viewings are logged on the Watching tab, so the head has no primary action for it
+  /** The button's icons and text in the order they are rendered. */
+  const buttonContent = (button: HTMLElement): string[] => {
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    while (walker.nextNode()) {
+      const value = walker.currentNode.textContent?.trim();
+      if (!value) continue;
+      const icon = walker.currentNode.parentElement?.closest('mat-icon');
+      parts.push(icon ? `icon:${value}` : value);
+    }
+    return parts;
+  };
+
+  it('step 29.7: a Dailymotion Trailer emits its stored key, has only a trailing open-in-new icon and a hint; YouTube only the play icon', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dQw4w9WgXcQ' });
+    let button = el().querySelector('button.trailer') as HTMLButtonElement;
+    expect(buttonContent(button)).toEqual(['icon:play_arrow', 'Trailer']);
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(button.hasAttribute('aria-description')).toBe(false);
+
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dailymotion:x8abc12' });
+    button = el().querySelector('button.trailer') as HTMLButtonElement;
+    expect(buttonContent(button)).toEqual(['Trailer', 'icon:open_in_new']);
+    expect(button.getAttribute('title')).toBe('Opens on Dailymotion in a new tab');
+    expect(button.getAttribute('aria-description')).toBe('Opens on Dailymotion in a new tab');
+    button.click();
+    expect(emitted.trailer).toEqual(['dailymotion:x8abc12']);
+  });
+
+  it('step 30: no shorts button until the count is known; Add short without shorts, Shorts N with some; both emit', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dQw4w9WgXcQ' });
+    expect(el().querySelector('button.shorts')).toBeNull();
+    let opened = 0;
+    fixture.componentInstance.shorts.subscribe(() => opened++);
+
+    fixture.componentRef.setInput('shortCount', 0);
+    await fixture.whenStable();
+    let button = el().querySelector('button.shorts') as HTMLButtonElement;
+    expect(buttonContent(button)).toEqual(['icon:add', 'Add short']);
+    expect(button.hasAttribute('aria-label')).toBe(false);
+    button.click();
+
+    fixture.componentRef.setInput('shortCount', 3);
+    await fixture.whenStable();
+    button = el().querySelector('button.shorts') as HTMLButtonElement;
+    expect(buttonContent(button)).toEqual(['icon:smartphone', 'Shorts 3']);
+    expect(button.getAttribute('aria-label')).toBe('Open shorts (3)');
+    button.click();
+    expect(opened).toBe(2);
+    // beside Trailer, in one group under the poster
+    expect([...el().querySelectorAll('.side-actions button')].map((b) => b.className.match(/trailer|shorts/)?.[0])).toEqual([
+      'trailer',
+      'shorts',
+    ]);
+  });
+
+  it('step 30: the shorts button stands alone without a trailer', async () => {
     await render(normalEntry('e1', 'Heat'));
-    expect(primary()).toBeNull();
-    await render(series({ status: 'WANT_TO_WATCH' }));
-    expect(primary().textContent).toContain('Start watching');
-    primary().click();
+    fixture.componentRef.setInput('shortCount', 1);
+    await fixture.whenStable();
+    expect(el().querySelectorAll('.side-actions button').length).toBe(1);
+    expect(text('button.shorts')).toBe('smartphone Shorts 1');
+  });
+
+  it('has no progress action for a series: it is updated on the Watch log tab only', async () => {
     await render(series({ watchthroughStatus: 'IN_PROGRESS' }));
-    expect(primary().textContent).toContain('Update progress');
-    primary().click();
-    expect(emitted.primary).toEqual(['update-progress']);
+    expect(el().querySelector('button.primary')).toBeNull();
+    expect(el().querySelector('.actions')).toBeNull();
   });
 
   it('Edit emits; the more menu has Refresh from TMDB (with a TMDB id) and Move to trash last', async () => {

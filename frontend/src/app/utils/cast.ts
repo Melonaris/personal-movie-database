@@ -90,7 +90,7 @@ export function episodesText(count: number): string {
   return count === 1 ? '1 episode' : `${count} episodes`;
 }
 
-/** One actor of the entry's cast with all their roles on it (step 30). */
+/** One actor of the entry's cast with all their roles on it (step 31). */
 export interface CastActorGroup {
   person: Person;
   /** The actor's roles, in the server's order. */
@@ -98,7 +98,7 @@ export interface CastActorGroup {
 }
 
 /**
- * Groups the entry's roles by actor (`person.id` only; plan.md Feature 22 D2). A group sits where its actor's first
+ * Groups the entry's roles by actor (`person.id` only; plan.md Feature 23 D2). A group sits where its actor's first
  * role sits in `roles` (the server's billing order) and keeps its roles in that order. The person of a group is the
  * first role's.
  */

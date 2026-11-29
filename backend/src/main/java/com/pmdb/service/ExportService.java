@@ -11,6 +11,7 @@ import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.CollectionChild;
 import com.pmdb.model.entity.CollectionMember;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EntryShort;
 import com.pmdb.model.entity.RoundEntry;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.WatchEvent;
@@ -23,6 +24,7 @@ import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.EntryShortRepository;
 import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.RoundEntryRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
@@ -45,7 +47,8 @@ import org.springframework.transaction.annotation.Transactional;
  * watchthroughs, seasons, tags, genres and unknown markers. Normal mode gets no hidden entry, no hidden tag or genre
  * and nothing that was read through a hidden entry; full mode gets everything. Trashed entries are not exported.
  * Step 23.6 (file version 7): the ranking rounds, whole, of exported entries only. Step 28 (file version 9): the
- * collections that exist for the session, with their parents and live members.
+ * collections that exist for the session, with their parents and live members. Step 30 (file version 10): the shorts
+ * of the exported entries.
  */
 @Service
 @Transactional(readOnly = true)
@@ -77,11 +80,15 @@ public class ExportService {
 
 	private final CollectionMemberRepository collectionMembers;
 
+	private final EntryShortRepository shorts;
+
 	public ExportService(EntryRepository entries, LabelService labels, SeriesSeasonRepository seasons,
 			WatchEventRepository watchEvents, WatchthroughRepository watchthroughs, PersonRepository people,
 			CastRoleRepository roles, ComposerRepository composers, FilmmakerRepository filmmakers,
 			RoundEntryRepository roundEntries, CollectionRepository collections,
-			CollectionChildRepository collectionLinks, CollectionMemberRepository collectionMembers) {
+			CollectionChildRepository collectionLinks, CollectionMemberRepository collectionMembers,
+			EntryShortRepository shorts) {
+		this.shorts = shorts;
 		this.collections = collections;
 		this.collectionLinks = collectionLinks;
 		this.collectionMembers = collectionMembers;
@@ -109,13 +116,15 @@ public class ExportService {
 		Map<UUID, List<Watchthrough>> throughsByEntry = byEntry(watchthroughs.findAllVisible(ctx),
 				w -> w.getEntry().getId());
 		Map<UUID, List<CastRole>> castByEntry = byEntry(roles.findAllVisible(ctx), r -> r.getEntry().getId());
+		// step 30: in their order per entry (the list is ordered, grouping keeps it)
+		Map<UUID, List<EntryShort>> shortsByEntry = byEntry(shorts.findAllVisible(ctx), s -> s.getEntry().getId());
 		List<ExportedEntry> exported = live.stream()
 			.map(e -> new ExportedEntry(e, e.getUnknownFields(), labels.visibleTags(ctx, e), labels.visibleGenres(ctx, e),
 					labels.visibleStudios(ctx, e), labels.visibleNetworks(ctx, e),
 					seasonInfos(seasonsByEntry.getOrDefault(e.getId(), List.of())),
 					eventsByEntry.getOrDefault(e.getId(), List.of()), throughsByEntry.getOrDefault(e.getId(), List.of()),
 					castByEntry.getOrDefault(e.getId(), List.of()), e.getComposer() == null ? null : e.getComposer().getId(),
-					ids(e.getDirectors()), ids(e.getCreators())))
+					ids(e.getDirectors()), ids(e.getCreators()), shortsByEntry.getOrDefault(e.getId(), List.of())))
 			.toList();
 		// step 15: normal mode exactly the composers of the exported entries, full mode every composer (also unused);
 		// step 20: the same for the directors and creators

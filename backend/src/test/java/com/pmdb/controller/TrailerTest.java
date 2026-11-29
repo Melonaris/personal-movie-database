@@ -123,6 +123,62 @@ class TrailerTest {
 	}
 
 	@Test
+	void aDailymotionLinkIsStoredAsItsTaggedIdAndSwitchesWithYouTube() throws Exception {
+		MockHttpServletResponse r = api.create(normal,
+				movie("Heat").known("trailer", " https://www.dailymotion.com/video/x7tgad0_some-title_news?start=5 "));
+		assertThat(r.getStatus()).isEqualTo(201);
+		JsonNode heat = read(r);
+		assertThat(heat.get("trailer").asString()).isEqualTo("dailymotion:x7tgad0");
+		assertThat(heat.get("fieldStates").get("trailer").asString()).isEqualTo("KNOWN");
+		UUID id = UUID.fromString(heat.get("id").asString());
+		assertThat(stored(id)).isEqualTo("dailymotion:x7tgad0");
+
+		// Dailymotion -> YouTube -> Dailymotion (the stored form itself) -> Dailymotion (short link) -> cleared
+		assertThat(read(api.update(normal, id, body().known("trailer", "https://youtu.be/dQw4w9WgXcQ"))).get("trailer")
+			.asString()).isEqualTo("dQw4w9WgXcQ");
+		assertThat(read(api.update(normal, id, body().known("trailer", "dailymotion:k8abc12"))).get("trailer")
+			.asString()).isEqualTo("dailymotion:k8abc12");
+		assertThat(read(api.update(full, id, body().known("trailer", "https://dai.ly/x8abc12"))).get("trailer")
+			.asString()).isEqualTo("dailymotion:x8abc12");
+		assertThat(stored(id)).isEqualTo("dailymotion:x8abc12");
+		JsonNode cleared = read(api.update(normal, id, body().known("trailer", "")));
+		assertThat(cleared.has("trailer")).isFalse();
+		assertThat(stored(id)).isNull();
+	}
+
+	@Test
+	void aRejectedDailymotionLinkIsA400AndChangesNothing() throws Exception {
+		JsonNode heat = read(api.create(normal, movie("Heat").known("trailer", "dailymotion:x8abc12")));
+		UUID id = UUID.fromString(heat.get("id").asString());
+		for (String bad : new String[] { "https://www.dailymotion.com/playlist/x6hynp",
+				"https://www.dailymotion.com/video/a8abc12", "https://geo.dailymotion.com/player.html",
+				"https://dailymotion.com.example.org/video/x8abc12", "x8abc12", "Dailymotion:x8abc12" }) {
+			MockHttpServletResponse r = api.update(normal, id, body().known("trailer", bad).known("title", "Changed"));
+			assertThat(r.getStatus()).as(bad).isEqualTo(400);
+			assertThat(read(r).get("errors").get("trailer").asString())
+				.isEqualTo("Trailer must be a YouTube or Dailymotion video link");
+		}
+		assertThat(stored(id)).isEqualTo("dailymotion:x8abc12");
+		assertThat(jdbc.queryForObject("select title from entry where id = ?", String.class, id)).isEqualTo("Heat");
+	}
+
+	@Test
+	void theDatabaseCheckKnowsBothStoredForms() throws Exception {
+		JsonNode heat = read(api.create(normal, movie("Heat")));
+		UUID id = UUID.fromString(heat.get("id").asString());
+		jdbc.update("update entry set trailer_key = ? where id = ?", "dailymotion:x8abc12", id);
+		assertThat(stored(id)).isEqualTo("dailymotion:x8abc12");
+		jdbc.update("update entry set trailer_key = ? where id = ?", "dailymotion:k1AbC9xyz", id);
+		for (String bad : new String[] { "dailymotion:a8abc12", "Dailymotion:x8abc12", "vimeo:123456", "dailymotion:",
+				"dailymotion:x8a", "dailymotion:x8abc12/", "x8abc12" }) {
+			assertThatThrownBy(() -> jdbc.update("update entry set trailer_key = ? where id = ?", bad, id)).as(bad)
+				.isInstanceOf(DataIntegrityViolationException.class)
+				.hasMessageContaining("entry_trailer_key_check");
+		}
+		assertThat(stored(id)).isEqualTo("dailymotion:k1AbC9xyz");
+	}
+
+	@Test
 	void otherLinksAreA400AndChangeNothing() throws Exception {
 		JsonNode heat = read(api.create(normal, movie("Heat").known("trailer", "dQw4w9WgXcQ")));
 		UUID id = UUID.fromString(heat.get("id").asString());
@@ -131,7 +187,7 @@ class TrailerTest {
 				"https://www.youtube.com/playlist?list=PL1" }) {
 			MockHttpServletResponse r = api.update(normal, id, body().known("trailer", bad).known("title", "Changed"));
 			assertThat(r.getStatus()).as(bad).isEqualTo(400);
-			assertThat(read(r).get("errors").get("trailer").asString()).isEqualTo("Trailer must be a YouTube video link");
+			assertThat(read(r).get("errors").get("trailer").asString()).isEqualTo("Trailer must be a YouTube or Dailymotion video link");
 		}
 		assertThat(stored(id)).isEqualTo("dQw4w9WgXcQ");
 		assertThat(jdbc.queryForObject("select title from entry where id = ?", String.class, id)).isEqualTo("Heat");
@@ -149,7 +205,7 @@ class TrailerTest {
 		// too long: Bean Validation answers before the service
 		r = api.update(normal, id, body().known("trailer", "https://youtu.be/dQw4w9WgXcQ?x=" + "a".repeat(2000)));
 		assertThat(r.getStatus()).isEqualTo(400);
-		assertThat(read(r).get("errors").get("trailer").asString()).endsWith("must be a YouTube video link");
+		assertThat(read(r).get("errors").get("trailer").asString()).endsWith("must be a YouTube or Dailymotion video link");
 	}
 
 	@Test

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -19,8 +20,8 @@ export interface RoleEdit {
 /**
  * The Cast section of the entry page (step 13): per actor the picture (or the stand-in, read-only here), the name
  * (linking to the person page, decision D1), "as <character>", a voice mark and, for series, the episode count. An actor
- * with several roles on the entry shows once, with "· N roles" and one line per role (step 30, plan.md Feature 22); an
- * actor with one role keeps the plain row. Each role has its own pen-on-paper icon (edits the character name only) and
+ * with several roles on the entry shows once, with "· N roles" and one line per role (step 31, plan.md Feature 23); an
+ * actor with one role keeps the plain row. Each role has its own pen-on-paper icon (edits the character name and the voice flag) and
  * trash icon (removes that role). Pictures and the actor's hidden state are changed on the actor's page. Emits every
  * change; the page saves it. Inputs and outputs only.
  */
@@ -28,6 +29,7 @@ export interface RoleEdit {
   selector: 'app-cast-list',
   imports: [
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -49,11 +51,12 @@ export class CastListComponent {
   readonly edited = output<RoleEdit>();
   readonly removed = output<CastRole>();
 
-  /** The roles grouped by actor, so an actor with several roles shows once (step 30). */
+  /** The roles grouped by actor, so an actor with several roles shows once (step 31). */
   protected readonly groups = computed(() => groupRolesByActor(this.roles()));
 
   protected readonly editingId = signal<string | null>(null);
   protected readonly draftCharacter = signal('');
+  protected readonly draftVoice = signal(false);
 
   /**
    * How the role's buttons name it: "<actor> as <character>"; without a character just "<actor>", or, in an actor's
@@ -73,6 +76,7 @@ export class CastListComponent {
   edit(role: CastRole): void {
     this.editingId.set(role.id);
     this.draftCharacter.set(role.character ?? '');
+    this.draftVoice.set(role.voice);
   }
 
   cancel(): void {
@@ -81,7 +85,7 @@ export class CastListComponent {
 
   save(role: CastRole): void {
     const character = this.draftCharacter().trim();
-    this.edited.emit({ role, change: { character: character || null } });
+    this.edited.emit({ role, change: { character: character || null, voice: this.draftVoice() } });
     this.editingId.set(null);
   }
 }

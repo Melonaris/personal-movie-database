@@ -6,8 +6,9 @@
   <app-entry-hero
     [entry]="e"
     [fields]="fields()"
+    [shortCount]="shorts()?.length ?? null"
     (trailer)="playTrailer($event)"
-    (primary)="openWatchForm()"
+    (shorts)="openShorts()"
     (edit)="openEdit()"
     (trash)="moveToTrash()"
     (optionChanged)="saveOptions($event)"
@@ -122,10 +123,6 @@
         [id]="panelId('collections')"
         [attr.aria-labelledby]="tabIdOf('collections')"
       >
-        <button mat-stroked-button type="button" class="add-collection" (click)="addToCollection()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">collections_bookmark</mat-icon>
-          Add to collection…
-        </button>
         <ul class="entry-collections">
           @for (c of collections(); track c.id) {
             <li>
