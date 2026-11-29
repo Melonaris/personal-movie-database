@@ -26,6 +26,7 @@ import { CollectionFormComponent } from '../../components/collection-form/collec
 import { ConfirmDialogData, askConfirm } from '../../components/confirm-dialog/confirm-dialog.component';
 import { EntryFormComponent, LabelSearch } from '../../components/entry-form/entry-form.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
+import { ShortsPreviewComponent, shortsPreviewConfig } from '../../components/shorts-preview/shorts-preview.component';
 import { SimilarEntriesComponent } from '../../components/similar-entries/similar-entries.component';
 import { CheckResult, TmdbCheckComponent } from '../../components/tmdb-check/tmdb-check.component';
 import { EntryCard } from '../../components/entry-card/entry-card.component';
@@ -34,6 +35,7 @@ import { Collection, CollectionCreateRequest, CollectionDetail } from '../../mod
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { EntryType, FieldValue } from '../../models/field.model';
+import { ShortPreviewRequest, ShortTitle } from '../../models/short.model';
 import { SimilarEntry, TmdbSearchResult, TmdbValues } from '../../models/tmdb.model';
 import { CollectionService } from '../../services/collection.service';
 import { EntryService } from '../../services/entry.service';
@@ -244,6 +246,8 @@ export class AddPage implements OnInit {
   private readonly watch = inject(WatchService);
   private readonly shortService = inject(ShortService);
   private readonly snackBar = inject(MatSnackBar);
+  /** The titles looked up for the Shorts rows, by key; kept while the dialog is open. */
+  readonly shortTitles = signal<Readonly<Record<string, ShortTitle>>>({});
   /** The titles of the entries created here whose shorts could not be added. */
   private readonly shortsFailed: string[] = [];
   private readonly ranking = inject(RankingService);
@@ -833,6 +837,23 @@ export class AddPage implements OnInit {
         return of(null);
       }),
     );
+  }
+
+  /** Looks a short's title up once; again only when the last try found none. */
+  lookupShort(video: string): void {
+    const known = this.shortTitles()[video];
+    if (known && known.state !== 'missing') return;
+    const set = (title: ShortTitle) => this.shortTitles.update((all) => ({ ...all, [video]: title }));
+    set({ state: 'loading' });
+    this.shortService.lookup(video).subscribe({
+      next: (found) => set(found.title ? { state: 'found', title: found.title } : { state: 'missing' }),
+      error: () => set({ state: 'missing' }),
+    });
+  }
+
+  /** Plays a short of the Shorts row over the dialog, to check that it works; nothing is saved. */
+  previewShort(short: ShortPreviewRequest): void {
+    this.dialog.open(ShortsPreviewComponent, shortsPreviewConfig(short));
   }
 
   searchLabels(search: LabelSearch): void {

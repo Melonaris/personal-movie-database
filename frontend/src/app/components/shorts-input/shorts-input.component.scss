@@ -1,0 +1,104 @@
+// The new entry's shorts: the pills above the field for the next link.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px solid var(--pmdb-border-input);
+  border-radius: 999px;
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+  transition: background-color var(--pmdb-motion-fast) linear;
+
+  &:hover {
+    background: var(--pmdb-menu-hover);
+  }
+
+  &.bad {
+    border-color: var(--mat-sys-error);
+    color: var(--mat-sys-error);
+  }
+
+  &.bad:hover {
+    background: var(--pmdb-note-error-bg);
+  }
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.play {
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  font: var(--mat-sys-body-medium);
+}
+
+.text {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove {
+  justify-content: center;
+  flex: none;
+  width: 28px;
+}
+
+// one line, like the shorts dialog's add field: pasted line breaks still separate links
+.field {
+  height: 30px;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.hint {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-body-small);
+}

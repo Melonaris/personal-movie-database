@@ -110,16 +110,15 @@
     <div class="row tall" data-row="shorts">
       <label class="row-label" for="new-entry-shorts">Shorts</label>
       <div class="row-value">
-        <textarea
-          id="new-entry-shorts"
-          class="pmdb-input shorts-links"
-          rows="2"
-          wrap="off"
-          placeholder="Paste Shorts links (optional)"
-          [value]="shortsText()"
-          [attr.aria-invalid]="shortsError() ? 'true' : null"
-          (input)="setShorts($any($event.target).value)"
-        ></textarea>
+        <app-shorts-input
+          fieldId="new-entry-shorts"
+          [(links)]="shortLinks"
+          [titles]="shortTitles()"
+          [invalid]="shortsError() !== null"
+          (lookup)="shortLookup.emit($event)"
+          (preview)="shortPreview.emit($event)"
+          (problem)="setShortsProblem($event)"
+        />
       </div>
       @if (shortsError(); as message) {
         <div class="form-error" role="alert" data-error-for="shorts">{{ message }}</div>

@@ -75,7 +75,9 @@ class HiddenModeLeakTest {
 			"/api/studios/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET),
 			"/api/networks/browse", List.of("", "sort=entries", "q=" + SECRET, "sort=entries&q=" + SECRET),
 			// step 28: a collection's entry list, with its type filter and paging (no required parameters)
-			"/api/collections/{id}/entries", List.of("", "type=MOVIE", "type=SERIES", "page=1&size=1"));
+			"/api/collections/{id}/entries", List.of("", "type=MOVIE", "type=SERIES", "page=1&size=1"),
+			// a link looked up while an entry is created: reads nothing of the library
+			"/api/shorts/title", List.of("link=xizCjjwdhIw"));
 
 	@Autowired
 	MockMvc mvc;

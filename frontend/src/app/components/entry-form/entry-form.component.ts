@@ -27,7 +27,8 @@ import {
 } from '../../utils/entry-collections';
 import { validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
-import { optionalShortLinks } from '../../utils/short-link';
+import { ShortPreviewRequest, ShortTitle } from '../../models/short.model';
+import { ShortsInputComponent } from '../shorts-input/shorts-input.component';
 import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { CheckStatus, LAST_WATCHED_DEFAULT, lastWatchedProblem, statusOptionsFor } from '../../utils/add-status';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
@@ -83,7 +84,7 @@ export interface LabelSearch {
  */
 @Component({
   selector: 'app-entry-form',
-  imports: [ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, EntryCollectionsComponent, SegmentedControlComponent, StartProgressComponent, LastWatchedComponent, MatButtonModule],
+  imports: [ShortsInputComponent, ValueOrUnknownComponent, LabelChipsComponent, ReferenceInputComponent, TrailerInputComponent, EntryOptionsComponent, EntryCollectionsComponent, SegmentedControlComponent, StartProgressComponent, LastWatchedComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entry-form.component.html',
   styleUrl: './entry-form.component.scss',
@@ -130,6 +131,12 @@ export class EntryFormComponent {
   readonly created = output<CreatedEntry>();
   readonly cancelled = output<void>();
   readonly labelSearch = output<LabelSearch>();
+  /** What the add dialog knows about the shorts' titles, by key. */
+  readonly shortTitles = input<Readonly<Record<string, ShortTitle>>>({});
+  /** A short's title is wanted. */
+  readonly shortLookup = output<string>();
+  /** A short to play; the page opens it. */
+  readonly shortPreview = output<ShortPreviewRequest>();
   /** The key of the trailer link as typed (step 16), to play without saving; the page opens the overlay. */
   readonly trailerPreview = output<string>();
 
@@ -161,13 +168,13 @@ export class EntryFormComponent {
   private readonly options = viewChild(EntryOptionsComponent);
   /** The collections row's chosen ids (step 28.11). */
   readonly collectionIds = signal<string[]>([]);
-  /** Create: the Shorts row's links as typed. */
-  protected readonly shortsText = signal('');
+  /** The Shorts row's pills. */
+  protected readonly shortLinks = signal<string[]>([]);
   protected readonly shortsError = computed(() => this.localErrors()['shorts'] ?? null);
+  private readonly shortsInput = viewChild(ShortsInputComponent);
 
-  protected setShorts(text: string): void {
-    this.shortsText.set(text);
-    this.clearError('shorts');
+  protected setShortsProblem(problem: string | null): void {
+    this.localErrors.update(({ shorts: _removed, ...rest }) => ({ ...rest, ...(problem ? { shorts: problem } : {}) }));
   }
   /** The collections row shows: creating, with the collections given. */
   protected readonly collectionsRow = computed(() => (this.creating() ? this.collections() : null));
@@ -312,7 +319,7 @@ export class EntryFormComponent {
     if (misfits) {
       errors[COLLECTIONS_KEY] = misfits;
     }
-    const shorts = optionalShortLinks(this.creating() ? this.shortsText() : '');
+    const shorts = this.shortsInput()?.commit() ?? { links: [] };
     if ('error' in shorts) {
       errors['shorts'] = shorts.error;
     }

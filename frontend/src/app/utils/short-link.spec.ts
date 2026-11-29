@@ -1,5 +1,5 @@
 import { EMBED_ORIGINS } from './embed-origins';
-import { optionalShortLinks,
+import {
   MAX_SHORTS,
   newShortLinks,
   isShortKey,
@@ -113,14 +113,5 @@ describe('short links', () => {
     expect(newShortLinks(' https://youtu.be/xizCjjwdhIw\nauQMz7wBCM0 ', nineteen.slice(1))).toEqual({
       links: ['https://youtu.be/xizCjjwdhIw', 'auQMz7wBCM0'],
     });
-  });
-});
-
-describe('optionalShortLinks', () => {
-  it('takes an empty field, else checks like the add field of an entry without shorts', () => {
-    expect(optionalShortLinks(' \n ')).toEqual({ links: [] });
-    expect(optionalShortLinks('xizCjjwdhIw auQMz7wBCM0')).toEqual({ links: ['xizCjjwdhIw', 'auQMz7wBCM0'] });
-    expect(optionalShortLinks('xizCjjwdhIw xizCjjwdhIw')).toEqual({ error: 'That short is already added' });
-    expect(optionalShortLinks('nope')).toEqual({ error: 'Not a YouTube Short link' });
   });
 });

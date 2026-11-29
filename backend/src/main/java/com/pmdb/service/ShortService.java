@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.exception.FieldValidationException;
 import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.ShortPreview;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.EntryShort;
 import com.pmdb.repository.EntryShortRepository;
@@ -60,6 +61,18 @@ public class ShortService {
 		this.write = new TransactionTemplate(transactions);
 		this.read = new TransactionTemplate(transactions);
 		this.read.setReadOnly(true);
+	}
+
+	/**
+	 * The key and YouTube's title of a link that is on no entry yet (the add dialog shows it before the entry exists).
+	 * Nothing of the library is read. 400 {@code link} for a link that is no accepted one.
+	 */
+	public ShortPreview preview(String link) {
+		String key = ShortLinks.key(link);
+		if (key == null) {
+			throw new FieldValidationException("link", ShortLinks.MESSAGE);
+		}
+		return new ShortPreview(key, titles.of(List.of(key)).get(key));
 	}
 
 	/** The shorts of a live entry the session may see, in order (404 otherwise). */

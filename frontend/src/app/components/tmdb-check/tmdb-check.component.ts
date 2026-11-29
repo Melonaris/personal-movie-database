@@ -38,7 +38,8 @@ import {
 import { fullDate } from '../../utils/dates';
 import { formatFieldValue, inputText, validateFieldValue } from '../../utils/field-format';
 import { focusFirstError } from '../../utils/first-error-focus';
-import { optionalShortLinks } from '../../utils/short-link';
+import { ShortPreviewRequest, ShortTitle } from '../../models/short.model';
+import { ShortsInputComponent } from '../shorts-input/shorts-input.component';
 import { MISSING, appliesTo, known, toEntryRequest } from '../../utils/field-values';
 import { posterUrl, seasonsSummary, tmdbValueOf, withTmdbGenreIds } from '../../utils/tmdb-values';
 import { candidatesOf, checkedOf, firstTwo, isFilmmakerKey, isTicked, sendTicked, tickedOf, toggled } from '../../utils/filmmaker-ticks';
@@ -129,7 +130,7 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  */
 @Component({
   selector: 'app-tmdb-check',
-  imports: [
+  imports: [ShortsInputComponent, 
     MatButtonModule,
     ValueOrUnknownComponent,
     LabelChipsComponent,
@@ -171,6 +172,12 @@ export class TmdbCheckComponent {
   readonly checked = output<CheckResult>();
   readonly cancelled = output<void>();
   readonly labelSearch = output<LabelSearch>();
+  /** What the add dialog knows about the shorts' titles, by key. */
+  readonly shortTitles = input<Readonly<Record<string, ShortTitle>>>({});
+  /** A short's title is wanted. */
+  readonly shortLookup = output<string>();
+  /** A short to play; the page opens it. */
+  readonly shortPreview = output<ShortPreviewRequest>();
   /** A trailer key to play (step 16): TMDB's, or the overwrite link as typed; the page opens the overlay. */
   readonly trailerPreview = output<string>();
 
@@ -202,13 +209,13 @@ export class TmdbCheckComponent {
   private readonly options = viewChild(EntryOptionsComponent);
   /** The collections row's chosen ids (step 28.11). */
   readonly collectionIds = signal<string[]>([]);
-  /** The Shorts row's links as typed. */
-  protected readonly shortsText = signal('');
+  /** The Shorts row's pills. */
+  protected readonly shortLinks = signal<string[]>([]);
   protected readonly shortsError = computed(() => this.localErrors()['shorts'] ?? null);
+  private readonly shortsInput = viewChild(ShortsInputComponent);
 
-  protected setShorts(text: string): void {
-    this.shortsText.set(text);
-    this.localErrors.update(({ shorts: _removed, ...rest }) => rest);
+  protected setShortsProblem(problem: string | null): void {
+    this.localErrors.update(({ shorts: _removed, ...rest }) => ({ ...rest, ...(problem ? { shorts: problem } : {}) }));
   }
   /** The entry being made as far as the collections row cares: the entry options' part of the request. */
   protected readonly optionsPart = computed(() => {
@@ -344,7 +351,7 @@ export class TmdbCheckComponent {
         this.companyTicks.set({ studio: firstOnly(tmdb.studios), network: firstOnly(tmdb.networks) });
         this.genreQuery.set('');
         this.collectionIds.set([]);
-        this.shortsText.set('');
+        this.shortLinks.set([]);
         this.localErrors.set({});
       });
     });
@@ -526,7 +533,7 @@ export class TmdbCheckComponent {
     if (misfits) {
       errors[COLLECTIONS_KEY] = misfits;
     }
-    const shorts = optionalShortLinks(this.shortsText());
+    const shorts = this.shortsInput()?.commit() ?? { links: [] };
     if ('error' in shorts) {
       errors['shorts'] = shorts.error;
     }

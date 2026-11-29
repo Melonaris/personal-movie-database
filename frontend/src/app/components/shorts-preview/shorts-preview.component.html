@@ -1,0 +1,9 @@
+<div class="head">
+  <h2 class="title" mat-dialog-title>{{ data.title ?? 'Short' }}</h2>
+  <button mat-icon-button type="button" class="close" aria-label="Close the short" (click)="close()">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+</div>
+<div class="stage">
+  <app-shorts-player [video]="data.video" [label]="data.title ?? ''" />
+</div>

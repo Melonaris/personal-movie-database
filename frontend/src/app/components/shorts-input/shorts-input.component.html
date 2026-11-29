@@ -1,0 +1,39 @@
+@if (pills().length) {
+  <ul class="pills" aria-label="Shorts to add" aria-live="polite">
+    @for (p of pills(); track p.link) {
+      <li class="pill" [class.bad]="p.bad">
+        <button
+          type="button"
+          class="play"
+          [disabled]="!p.key"
+          [title]="p.hint"
+          [attr.aria-label]="(p.key ? 'Play ' : '') + p.text + (p.bad ? ': ' + p.hint : '')"
+          (click)="play(p)"
+        >
+          @if (!p.key) {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          }
+          <span class="text">{{ p.text }}</span>
+        </button>
+        <button type="button" class="remove" [attr.aria-label]="'Remove ' + p.text" (click)="remove(p.link)">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+        </button>
+      </li>
+    }
+  </ul>
+}
+<textarea
+  #field
+  [id]="fieldId()"
+  class="pmdb-input field"
+  rows="1"
+  wrap="off"
+  placeholder="Paste a Shorts link and press Enter (optional)"
+  [value]="text()"
+  [attr.aria-invalid]="invalid() ? 'true' : null"
+  (input)="typed(field.value)"
+  (keydown)="key($event)"
+></textarea>
+@if (untitled()) {
+  <p class="hint">Red: no title was found. Click it to check that it plays.</p>
+}
