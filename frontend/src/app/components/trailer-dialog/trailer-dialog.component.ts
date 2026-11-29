@@ -24,9 +24,9 @@ export function trailerHeading(title: string | null | undefined): string {
  * tab instead (step 29.7). Opened only through `services/trailer.service.ts`; its one input is the dialog data
  * (Material's way of handing a dialog its input).
  *
- * The one place that bypasses Angular's resource-URL sanitizing: the URL is `embedUrl(key)`, which only accepts an
- * 11-character YouTube key and always points under `TRAILER_EMBED_ORIGINS` (the only frame origin the backend's CSP
- * allows).
+ * One of the two places that bypass Angular's resource-URL sanitizing (the other is the shorts player, step 30): the
+ * URL is `embedUrl(key)`, which only accepts an 11-character YouTube key and always points under
+ * `YOUTUBE_EMBED_ORIGIN` (`utils/embed-origins`, the frame origins the backend's CSP allows).
  */
 @Component({
   selector: 'app-trailer-dialog',

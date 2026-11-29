@@ -43,6 +43,7 @@ import { ProgressUpdate, WatchthroughPanelComponent } from '../../components/wat
 import { CastRole, NewRoleRequest } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
+import { EntryShort } from '../../models/short.model';
 import { Label } from '../../models/label.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
@@ -54,6 +55,7 @@ import { RankingOverlayService } from '../../services/ranking-overlay.service';
 import { RankingService } from '../../services/ranking.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
+import { ShortService } from '../../services/short.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
@@ -140,6 +142,7 @@ export class DetailPage implements OnInit {
   private readonly collectionService = inject(CollectionService);
   private readonly entryCollections = inject(EntryCollectionsService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly shortService = inject(ShortService);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -156,6 +159,8 @@ export class DetailPage implements OnInit {
 
   readonly entry = signal<Entry | null>(null);
   readonly notFound = signal(false);
+  /** The entry's shorts (step 30); null until loaded (the hero shows no shorts button then). */
+  readonly shorts = signal<EntryShort[] | null>(null);
   /** The edit sheet's template (step 26) and, while it is open, its dialog. */
   private readonly editSheet = viewChild.required<TemplateRef<unknown>>('editSheet');
   /** The edit sheet's form while it is open (its template is this page's). */
@@ -355,9 +360,27 @@ export class DetailPage implements OnInit {
         this.loadWatchData(e);
         this.loadCast(e);
         this.loadCollections(e, true);
+        this.loadShorts(e);
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Shorts (step 30, plan.md → Feature 22)
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** Loads the entry's shorts; a failure leaves the button away (nothing to open). */
+  private loadShorts(e: Entry): void {
+    this.shortService.list(e.id).subscribe({
+      next: (list) => this.shorts.set(list),
+      error: () => undefined,
+    });
+  }
+
+  /** The hero's shorts button: opens the shorts dialog (step 30.6). */
+  protected openShorts(): void {
+    // the dialog follows in 30.6
   }
 
   // -----------------------------------------------------------------------------------------------------------------

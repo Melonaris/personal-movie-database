@@ -11,13 +11,37 @@
   }
 }
 
-// The poster with the Trailer button centred under it
+// The poster with the Trailer and shorts buttons centred under it
 .side {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
   flex: none;
+}
+
+// Trailer and the shorts button (step 30) side by side; the column may grow a little past the poster (about
+// 180 px); on a phone, where they don't fit beside the smaller poster, they stack
+.side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 184px;
+
+  &:empty {
+    display: none;
+  }
+
+  @media (max-width: 599px) {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 110px;
+  }
+}
+
+.side-actions .mat-mdc-button-base {
+  padding-inline: 10px;
 }
 
 .body {

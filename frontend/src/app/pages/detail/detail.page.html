@@ -6,7 +6,9 @@
   <app-entry-hero
     [entry]="e"
     [fields]="fields()"
+    [shortCount]="shorts()?.length ?? null"
     (trailer)="playTrailer($event)"
+    (shorts)="openShorts()"
     (edit)="openEdit()"
     (trash)="moveToTrash()"
     (optionChanged)="saveOptions($event)"

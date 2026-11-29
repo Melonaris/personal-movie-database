@@ -9,6 +9,7 @@ import { CastAddComponent } from '../../components/cast-add/cast-add.component';
 import { CastRole } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
+import { EntryShort } from '../../models/short.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
@@ -60,7 +61,13 @@ describe('DetailPage', () => {
   async function render(
     fields: object[],
     entry: Entry | null,
-    watch: { events?: WatchEvent[]; watchthroughs?: Watchthroughs; cast?: CastRole[]; collections?: Collection[] } = {},
+    watch: {
+      events?: WatchEvent[];
+      watchthroughs?: Watchthroughs;
+      cast?: CastRole[];
+      collections?: Collection[];
+      shorts?: EntryShort[];
+    } = {},
   ) {
     fixture = TestBed.createComponent(DetailPage);
     fixture.detectChanges();
@@ -76,6 +83,7 @@ describe('DetailPage', () => {
       }
       http.expectOne(`/api/entries/${entry.id}/cast`).flush(watch.cast ?? []);
       http.expectOne(`/api/entries/${entry.id}/collections`).flush(watch.collections ?? []);
+      http.expectOne(`/api/entries/${entry.id}/shorts`).flush(watch.shorts ?? []);
     } else {
       req.flush(null, { status: 404, statusText: 'Not Found' });
     }
@@ -1284,5 +1292,17 @@ describe('DetailPage', () => {
       expect(warning()).toBeNull();
       expect(Object.keys(fixture.componentInstance.errors()).length).toBeGreaterThan(0);
     });
+  });
+
+  it('step 30: loads the shorts and shows the hero button with their count, Add short without any', async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
+      shorts: [
+        { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
+        { id: 's2', video: 'instagram:DHYnmSYppVC' },
+      ],
+    });
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    expect(el().querySelector('app-entry-hero button.shorts')?.textContent).toContain('Add short');
   });
 });

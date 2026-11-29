@@ -145,6 +145,41 @@ describe('EntryHeroComponent', () => {
     expect(emitted.trailer).toEqual(['dailymotion:x8abc12']);
   });
 
+  it('step 30: no shorts button until the count is known; Add short without shorts, Shorts N with some; both emit', async () => {
+    await render({ ...normalEntry('e1', 'Heat'), trailer: 'dQw4w9WgXcQ' });
+    expect(el().querySelector('button.shorts')).toBeNull();
+    let opened = 0;
+    fixture.componentInstance.shorts.subscribe(() => opened++);
+
+    fixture.componentRef.setInput('shortCount', 0);
+    await fixture.whenStable();
+    let button = el().querySelector('button.shorts') as HTMLButtonElement;
+    expect(buttonContent(button)).toEqual(['icon:add', 'Add short']);
+    expect(button.hasAttribute('aria-label')).toBe(false);
+    button.click();
+
+    fixture.componentRef.setInput('shortCount', 3);
+    await fixture.whenStable();
+    button = el().querySelector('button.shorts') as HTMLButtonElement;
+    expect(buttonContent(button)).toEqual(['icon:smartphone', 'Shorts 3']);
+    expect(button.getAttribute('aria-label')).toBe('Open shorts (3)');
+    button.click();
+    expect(opened).toBe(2);
+    // beside Trailer, in one group under the poster
+    expect([...el().querySelectorAll('.side-actions button')].map((b) => b.className.match(/trailer|shorts/)?.[0])).toEqual([
+      'trailer',
+      'shorts',
+    ]);
+  });
+
+  it('step 30: the shorts button stands alone without a trailer', async () => {
+    await render(normalEntry('e1', 'Heat'));
+    fixture.componentRef.setInput('shortCount', 1);
+    await fixture.whenStable();
+    expect(el().querySelectorAll('.side-actions button').length).toBe(1);
+    expect(text('button.shorts')).toBe('smartphone Shorts 1');
+  });
+
   it('has no progress action for a series: it is updated on the Watch log tab only', async () => {
     await render(series({ watchthroughStatus: 'IN_PROGRESS' }));
     expect(el().querySelector('button.primary')).toBeNull();
