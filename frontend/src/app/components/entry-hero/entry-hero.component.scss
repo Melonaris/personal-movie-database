@@ -40,8 +40,61 @@
   }
 }
 
+// Both buttons alike (step 30.12, the user's request): the icon close to the text and the same room from the border to
+// the icon's drawn shape as from the text to the other border. An icon's glyph doesn't fill its 18 px box, so each icon
+// says how much empty room its box has on the left and right (`--ink-left` / `--ink-right`, from its shape on the
+// 24-unit grid × 0.75), and the margins take that room back: the button's padding then reaches the drawn icon, and the
+// gap between icon and text is the drawn gap.
 .side-actions .mat-mdc-button-base {
-  padding-inline: 10px;
+  --hero-button-edge: 12px;
+  --hero-button-gap: 6px;
+
+  padding-inline: var(--hero-button-edge);
+
+  > .mat-icon {
+    margin-left: calc(-1 * var(--ink-left));
+    margin-right: calc(var(--hero-button-gap) - var(--ink-right));
+  }
+
+  > .mat-icon[iconPositionEnd] {
+    margin-left: calc(var(--hero-button-gap) - var(--ink-left));
+    margin-right: calc(-1 * var(--ink-right));
+  }
+}
+
+// One width for both states of the shorts button, so it doesn't grow or shrink when its icon and text change: a little
+// over the wider one ("Shorts", about 86 px); the narrower one is centred in it
+.side-actions .shorts {
+  min-width: 88px;
+}
+
+// play_arrow is drawn from 8 to 19 of 24, add from 5 to 19, open_in_new from 3 to 21, the Shorts symbol from 4 to 20
+// (measured in the browser, step 30.12)
+.icon-play {
+  --ink-left: 6px;
+  --ink-right: 3.75px;
+}
+
+.icon-add {
+  --ink-left: 3.75px;
+  --ink-right: 3.75px;
+}
+
+.icon-open {
+  --ink-left: 2.25px;
+  --ink-right: 2.25px;
+}
+
+// YouTube's Shorts symbol (inline, the button's text colour), the same 18 px box as the font icons
+.icon-shorts {
+  --ink-left: 3px;
+  --ink-right: 3px;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
 }
 
 .body {

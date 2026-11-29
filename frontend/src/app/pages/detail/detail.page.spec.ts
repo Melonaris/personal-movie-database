@@ -1324,34 +1324,80 @@ describe('DetailPage', () => {
     });
   });
 
-  it('step 30: loads the shorts and shows the hero button with their count, Add short without any', async () => {
+  it('step 30: loads the shorts and shows the hero Shorts button, + Short without any', async () => {
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), {
       shorts: [
         { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
-        { id: 's2', video: 'instagram:DHYnmSYppVC' },
+        { id: 's2', video: 'auQMz7wBCM0' },
       ],
     });
-    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open Shorts');
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
-    expect(el().querySelector('app-entry-hero button.shorts')?.textContent).toContain('Add short');
+    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Add Short');
   });
+
+  /** Opens the shorts dialog through the hero's button with `MatDialog.open` replaced; the stand-in's streams. */
+  async function openShortsDialog() {
+    const closed = new Subject<unknown>();
+    const changed = new Subject<EntryShort[]>();
+    const open = vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => closed,
+      componentInstance: { changed },
+    } as unknown as ReturnType<MatDialog['open']>);
+    (el().querySelector('app-entry-hero button.shorts') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    return { open, closed, changed };
+  }
+  const shortsButton = () => el().querySelector('app-entry-hero button.shorts') as HTMLButtonElement | null;
 
   it('step 30: the shorts button opens the shorts dialog with the list and reads the list again when it closes', async () => {
     const shorts: EntryShort[] = [{ id: 's1', video: 'xizCjjwdhIw' }];
     await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'), { shorts });
-    const closed = new Subject<unknown>();
-    const open = vi
-      .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
-      .mockReturnValue({ afterClosed: () => closed } as unknown as ReturnType<MatDialog['open']>);
-    (el().querySelector('app-entry-hero button.shorts') as HTMLButtonElement).click();
-    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    const { open, closed } = await openShortsDialog();
     const config = open.mock.calls[0][1] as { data: { entryId: string; title: string; shorts: EntryShort[] }; panelClass: string };
     expect(config.data).toEqual({ entryId: 'e1', title: 'Heat', shorts });
     expect(config.panelClass).toBe('shorts-dialog');
     closed.next(undefined);
     closed.complete();
-    http.expectOne('/api/entries/e1/shorts').flush([...shorts, { id: 's2', video: 'auQMz7wBCM0' }]);
+    // the short was removed elsewhere: the list read again on close turns the button into + Short
+    expect(shortsButton()?.getAttribute('aria-label')).toBe('Open Shorts');
+    http.expectOne('/api/entries/e1/shorts').flush([]);
     await fixture.whenStable();
-    expect(el().querySelector('app-entry-hero button.shorts')?.getAttribute('aria-label')).toBe('Open shorts (2)');
+    expect(shortsButton()?.getAttribute('aria-label')).toBe('Add Short');
+  });
+
+  it("step 30.12: the button follows the dialog's changes at once, before the dialog closes (same button element)", async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    const button = shortsButton()!;
+    expect(button.getAttribute('aria-label')).toBe('Add Short');
+    const { changed } = await openShortsDialog();
+
+    // the first short added: + Short becomes Shorts while the dialog is still open
+    changed.next([{ id: 's1', video: 'xizCjjwdhIw' }]);
+    await fixture.whenStable();
+    expect(shortsButton()).toBe(button);
+    expect(button.getAttribute('aria-label')).toBe('Open Shorts');
+    expect(button.textContent?.trim()).toBe('Shorts');
+
+    // a second one and a move change nothing visible; the last one removed: back to + Short, still open
+    changed.next([{ id: 's1', video: 'xizCjjwdhIw' }, { id: 's2', video: 'auQMz7wBCM0' }]);
+    changed.next([]);
+    await fixture.whenStable();
+    expect(shortsButton()).toBe(button);
+    expect(button.getAttribute('aria-label')).toBe('Add Short');
+    http.expectNone('/api/entries/e1/shorts');
+  });
+
+  it("step 30.12: a change reported for one entry never lands on another entry's page", async () => {
+    await render(NORMAL_FIELDS, normalEntry('e1', 'Heat'));
+    const { changed, closed } = await openShortsDialog();
+    fixture.componentInstance.entry.set(normalEntry('e2', 'Ronin'));
+    fixture.componentInstance.shorts.set([]);
+    changed.next([{ id: 's1', video: 'xizCjjwdhIw' }]);
+    closed.next(undefined);
+    http.expectOne('/api/entries/e1/shorts').flush([{ id: 's1', video: 'xizCjjwdhIw' }]);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.shorts()).toEqual([]);
+    expect(shortsButton()?.getAttribute('aria-label')).toBe('Add Short');
   });
 });

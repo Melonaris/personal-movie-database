@@ -374,17 +374,23 @@ export class DetailPage implements OnInit {
   /** Loads the entry's shorts; a failure leaves the button away (nothing to open). */
   private loadShorts(e: Entry): void {
     this.shortService.list(e.id).subscribe({
-      next: (list) => this.shorts.set(list),
+      next: (list) => this.setShorts(e, list),
       error: () => undefined,
     });
+  }
+
+  /** Takes `list` as `e`'s shorts, only while the page still shows `e` (a list never lands on another entry's page). */
+  private setShorts(e: Entry, list: EntryShort[]): void {
+    if (this.entry()?.id === e.id) this.shorts.set(list);
   }
 
   /** The shorts dialog is being loaded (its own chunk) or open. */
   private shortsOpening = false;
 
   /**
-   * The hero's shorts button: opens the shorts dialog (`dialogs/shorts`, loaded on demand) with the list as loaded;
-   * when it closes the list is read again (the button's count).
+   * The hero's shorts button: opens the shorts dialog (`dialogs/shorts`, loaded on demand) with the list as loaded.
+   * Each list the dialog reports while open (`changed`, step 30.12) is taken at once, so the button turns from + Short
+   * to Shorts with the first short added and back with the last one removed; when it closes the list is read again.
    */
   protected openShorts(): void {
     const e = this.entry();
@@ -396,6 +402,7 @@ export class DetailPage implements OnInit {
         ShortsPage,
         shortsDialogConfig({ entryId: e.id, title: e.title, shorts: list }),
       );
+      ref.componentInstance.changed.subscribe((changed) => this.setShorts(e, changed));
       ref.afterClosed().subscribe(() => {
         this.shortsOpening = false;
         this.loadShorts(e);

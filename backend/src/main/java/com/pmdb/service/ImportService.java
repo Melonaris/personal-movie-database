@@ -489,16 +489,22 @@ public class ImportService {
 
 	/**
 	 * The entry's shorts (step 30, file version 10): each {@code video} by the shorts rule ({@link ShortLinks}), no
-	 * repeat within the entry, at most {@link ShortService#MAX_PER_ENTRY}. Titles are taken as the file has them.
+	 * repeat within the entry, at most {@link ShortService#MAX_PER_ENTRY}. Titles are taken as the file has them. An
+	 * Instagram Reel of a file written before step 30.10 ({@link ShortLinks#isRemovedInstagramKey}) is left out: no
+	 * error, and it doesn't count toward the limit.
 	 */
 	private static void validateShorts(ImportedEntry e, Map<String, String> errors) {
-		if (e.shorts().size() > ShortService.MAX_PER_ENTRY) {
+		if (keptShorts(e).size() > ShortService.MAX_PER_ENTRY) {
 			errors.put("shorts", "must have at most " + ShortService.MAX_PER_ENTRY + " shorts");
 			return;
 		}
 		Set<String> keys = new HashSet<>();
 		for (int k = 0; k < e.shorts().size(); k++) {
-			String key = ShortLinks.key(e.shorts().get(k).video());
+			String video = e.shorts().get(k).video();
+			if (ShortLinks.isRemovedInstagramKey(video)) {
+				continue;
+			}
+			String key = ShortLinks.key(video);
 			if (key == null) {
 				errors.put("shorts[" + k + "]", ShortLinks.MESSAGE);
 			}
@@ -506,6 +512,11 @@ public class ImportService {
 				errors.put("shorts[" + k + "]", "repeats a short of this entry");
 			}
 		}
+	}
+
+	/** The entry's shorts without the Instagram Reels the app no longer has (step 30.10), in the file's order. */
+	private static List<ImportedEntry.Short> keptShorts(ImportedEntry e) {
+		return e.shorts().stream().filter(s -> !ShortLinks.isRemovedInstagramKey(s.video())).toList();
 	}
 
 	/** The file's actors (step 13); returns their ids. */
@@ -755,9 +766,10 @@ public class ImportService {
 				roles.save(new CastRole(entry, person, clean(r.character()), r.voice(), r.order(), r.episodeCount()));
 			}
 		}
-		// step 30: the shorts in the file's order; YouTube is never asked for a title here
+		// step 30: the shorts in the file's order (without the removed Instagram Reels, step 30.10); YouTube is never
+		// asked for a title here
 		int position = 0;
-		for (ImportedEntry.Short s : e.shorts()) {
+		for (ImportedEntry.Short s : keptShorts(e)) {
 			shorts.save(new EntryShort(entry, ShortLinks.key(s.video()),
 					s.title() == null ? null : ShortTitles.clean(s.title()), position++));
 		}

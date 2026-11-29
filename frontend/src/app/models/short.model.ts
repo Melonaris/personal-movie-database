@@ -1,7 +1,7 @@
 /** One short of an entry (step 30, `GET /api/entries/{id}/shorts`): `video` is the stored key, `title` YouTube's. */
 export interface EntryShort {
   id: string;
-  /** The bare YouTube key or `instagram:<code>` (`utils/short-link`). */
+  /** The bare YouTube key (`utils/short-link`). */
   video: string;
   title?: string;
 }

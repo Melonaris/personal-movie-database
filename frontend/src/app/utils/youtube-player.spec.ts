@@ -49,7 +49,7 @@ describe('YouTube player messages', () => {
     const origin = 'https://www.youtube-nocookie.com';
     expect(fromPlayer({ origin, source: frame }, frame, origin)).toBe(true);
     expect(fromPlayer({ origin: 'https://www.youtube.com', source: frame }, frame, origin)).toBe(false);
-    expect(fromPlayer({ origin: 'https://www.instagram.com', source: frame }, frame, origin)).toBe(false);
+    expect(fromPlayer({ origin: 'https://evil.example', source: frame }, frame, origin)).toBe(false);
     expect(fromPlayer({ origin, source: other }, frame, origin)).toBe(false);
     expect(fromPlayer({ origin, source: null }, frame, origin)).toBe(false);
     expect(fromPlayer({ origin, source: frame }, null, origin)).toBe(false);

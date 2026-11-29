@@ -184,10 +184,11 @@ class HiddenModeLeakTest {
 				hiddenSeries);
 		jdbc.update("insert into watch_event (id, entry_id, watched_on) values (?, ?, current_date)", UUID.randomUUID(),
 				hiddenMovie);
-		// step 30: shorts of hidden entries (one in the trash), titles with the marker
+		// step 30: shorts of hidden entries (one in the trash), keys ("zzsecretsht", 11 characters) and titles with the
+		// marker
 		for (UUID owner : List.of(hiddenMovie, hiddenSeries, hiddenTrashed)) {
 			jdbc.update("insert into entry_short (id, entry_id, video_key, title, position) values (?, ?, ?, ?, 0)",
-					UUID.randomUUID(), owner, "instagram:" + SECRET + "reel", SECRET + " short");
+					UUID.randomUUID(), owner, SECRET + "sht", SECRET + " short");
 		}
 
 		// a visible entry in the trash, so the trash isn't trivially empty

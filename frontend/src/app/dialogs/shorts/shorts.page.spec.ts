@@ -8,7 +8,7 @@ import { Subject, of } from 'rxjs';
 import { ShortsListComponent } from '../../components/shorts-list/shorts-list.component';
 import { ShortsPlayerComponent } from '../../components/shorts-player/shorts-player.component';
 import { EntryShort } from '../../models/short.model';
-import { INSTAGRAM_CONTROLS_HINT, ShortsDialogData, ShortsPage, shortsDialogConfig } from './shorts.page';
+import { ShortsDialogData, ShortsPage, shortsDialogConfig } from './shorts.page';
 
 describe('ShortsPage (the shorts dialog)', () => {
   let fixture: ComponentFixture<ShortsPage>;
@@ -19,7 +19,7 @@ describe('ShortsPage (the shorts dialog)', () => {
 
   const SHORTS: EntryShort[] = [
     { id: 's1', video: 'xizCjjwdhIw', title: 'Puppies' },
-    { id: 's2', video: 'instagram:DHYnmSYppVC' },
+    { id: 's2', video: 'dQw4w9WgXcQ' },
     { id: 's3', video: 'auQMz7wBCM0' },
   ];
 
@@ -113,7 +113,7 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(page().index()).toBe(2);
   });
 
-  it('play, mute and repeat follow the player; a YouTube end plays the next, repeat plays it again, the last stops', async () => {
+  it('play, mute and repeat follow the player; an end plays the next, repeat plays it again, the last stops', async () => {
     await render();
     const p = player()!;
     p.info.emit({ ready: true, state: 1, muted: false });
@@ -134,10 +134,11 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(p.muted()).toBe(true);
     expect(button('mute').getAttribute('aria-pressed')).toBe('true');
 
-    // ended with repeat off: the next (an Instagram reel, which nothing advances)
+    // ended with repeat off: the next
     p.ended.emit();
     await settle();
     expect(page().index()).toBe(1);
+    expect(player()!.video()).toBe('dQw4w9WgXcQ');
 
     page().play(2);
     await settle();
@@ -156,21 +157,21 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(page().index()).toBe(2); // the last: stops
   });
 
-  it("Instagram's play, mute and repeat are disabled with a hint; up and down work", async () => {
+  it('every side button works on every short: none is disabled, no tooltip explains a limit', async () => {
     await render();
-    button('down').click();
-    await settle();
-    for (const cls of ['play', 'mute', 'repeat']) {
-      expect(button(cls).disabled).toBe(true);
+    for (const at of [0, 1, 2]) {
+      page().play(at);
+      await settle();
+      for (const cls of ['play', 'mute', 'repeat', 'up', 'down']) {
+        expect(button(cls).disabled).toBe(false);
+      }
     }
-    const tips = fixture.debugElement.queryAll(By.directive(MatTooltip)).map((d) => d.injector.get(MatTooltip).message);
-    expect(tips).toEqual([INSTAGRAM_CONTROLS_HINT, INSTAGRAM_CONTROLS_HINT, INSTAGRAM_CONTROLS_HINT]);
-    expect(button('up').disabled).toBe(false);
+    expect(fixture.debugElement.queryAll(By.directive(MatTooltip))).toEqual([]);
     key('m');
     key(' ');
     await settle();
-    expect(page().muted()).toBe(false);
-    expect(player()!.command()).toBeNull();
+    expect(page().muted()).toBe(true);
+    expect(player()!.command()?.kind).toBe('play');
   });
 
   it('Space plays and pauses and M mutes, but not while typing, in the list or with Space on a button', async () => {
@@ -302,7 +303,7 @@ describe('ShortsPage (the shorts dialog)', () => {
     await settle();
     expect(page().shorts().map((s) => s.id)).toEqual(['s2', 's3']);
     expect(page().index()).toBe(0);
-    expect(player()?.video()).toBe('instagram:DHYnmSYppVC');
+    expect(player()?.video()).toBe('dQw4w9WgXcQ');
   });
 
   it('adding appends the server list; a refusal shows its message; the first short ever starts playing', async () => {
@@ -318,7 +319,7 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(player()?.video()).toBe('xizCjjwdhIw');
     expect(el().querySelector('.position')?.textContent?.trim()).toBe('1 of 1');
 
-    list().add.emit(['instagram:DHYnmSYppVC']);
+    list().add.emit(['auQMz7wBCM0']);
     http.expectOne('/api/entries/e1/shorts').flush(
       { errors: { 'links[0]': '20 shorts at most. Remove one to add another.' } },
       { status: 400, statusText: 'Bad Request' },
@@ -326,5 +327,38 @@ describe('ShortsPage (the shorts dialog)', () => {
     await settle();
     expect(page().addError()).toBe('20 shorts at most. Remove one to add another.');
     expect(page().shorts().length).toBe(1);
+  });
+
+  it('step 30.12: tells every list the server answered while open (add, move, remove, the reload after a failure), none for a refusal', async () => {
+    await render([]);
+    const told: string[][] = [];
+    page().changed.subscribe((list) => told.push(list.map((s) => s.id)));
+
+    list().add.emit(['xizCjjwdhIw']);
+    http.expectOne('/api/entries/e1/shorts').flush([SHORTS[0], SHORTS[1]]);
+    expect(told).toEqual([['s1', 's2']]); // the first short added: told at once, the dialog still open
+    expect(closed).toEqual([]);
+
+    list().add.emit(['xizCjjwdhIw']);
+    http.expectOne('/api/entries/e1/shorts').flush(
+      { errors: { 'links[0]': 'That short is already added' } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    expect(told.length).toBe(1); // nothing changed
+
+    list().move.emit({ from: 0, to: 1 });
+    http.expectOne('/api/entries/e1/shorts/order').flush([SHORTS[1], SHORTS[0]]);
+    expect(told.at(-1)).toEqual(['s2', 's1']);
+
+    list().move.emit({ from: 0, to: 1 });
+    http.expectOne('/api/entries/e1/shorts/order').flush('', { status: 500, statusText: 'Server Error' });
+    http.expectOne('/api/entries/e1/shorts').flush([SHORTS[0]]);
+    expect(told.at(-1)).toEqual(['s1']); // the reload after the failure
+
+    page().confirmRemove = () => of(true);
+    list().remove.emit(0);
+    http.expectOne('/api/entries/e1/shorts/s1').flush(null);
+    expect(told.at(-1)).toEqual([]); // the last one removed: told at once
+    expect(closed).toEqual([]);
   });
 });

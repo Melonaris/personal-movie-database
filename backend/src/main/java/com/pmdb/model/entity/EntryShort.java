@@ -12,11 +12,10 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 
 /**
- * A short video on an entry (step 30, plan.md → Feature 22), a row of {@code entry_short}: a YouTube Short or an
- * Instagram Reel, stored as its key ({@code ShortLinks}: the bare YouTube key or {@code instagram:<code>}), with
- * YouTube's title when one was read while adding. Entry data like the roles, reached only through its entry; not a
- * field. The order is {@code position}, then {@code id}. Deleting the entry deletes its shorts ({@code ON DELETE
- * CASCADE}).
+ * A short video on an entry (step 30, plan.md → Feature 22), a row of {@code entry_short}: a YouTube Short, stored as
+ * its bare key ({@code ShortLinks}), with YouTube's title when one was read while adding. Entry data like the roles,
+ * reached only through its entry; not a field. The order is {@code position}, then {@code id}. Deleting the entry
+ * deletes its shorts ({@code ON DELETE CASCADE}).
  */
 @Entity
 @Table(name = "entry_short")

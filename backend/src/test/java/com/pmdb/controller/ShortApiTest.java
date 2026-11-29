@@ -136,25 +136,24 @@ class ShortApiTest {
 		Instant updated = Instant.parse(read(api.entry(normal, heat)).get("updatedAt").asString());
 
 		MockHttpServletResponse r = add(normal, heat, "https://www.youtube.com/shorts/xizCjjwdhIw",
-				" https://www.instagram.com/reel/DHYnmSYppVC/?igsh=abc ");
+				" https://youtube.com/shorts/dQw4w9WgXcQ?si=abc ");
 		assertThat(r.getStatus()).isEqualTo(200);
 		JsonNode answer = read(r);
-		assertThat(videos(answer)).containsExactly("xizCjjwdhIw", "instagram:DHYnmSYppVC");
+		assertThat(videos(answer)).containsExactly("xizCjjwdhIw", "dQw4w9WgXcQ");
 		assertThat(answer.get(0).get("title").asString()).isEqualTo("Beaux + Oatmeal");
-		assertThat(answer.get(1).has("title")).isFalse(); // a Reel has no title
+		assertThat(answer.get(1).has("title")).isFalse(); // a title that can't be read stays empty
 		assertThat(answer.get(0).get("id").asString()).isNotBlank();
 
-		// appended after the ones the entry has; a YouTube title that can't be read stays empty
-		JsonNode more = read(add(normal, heat, "https://youtu.be/auQMz7wBCM0", "instagram:DAZrdwpMEiv"));
-		assertThat(videos(more)).containsExactly("xizCjjwdhIw", "instagram:DHYnmSYppVC", "auQMz7wBCM0",
-				"instagram:DAZrdwpMEiv");
+		// appended after the ones the entry has
+		JsonNode more = read(add(normal, heat, "https://youtu.be/auQMz7wBCM0", "aaaaaaaaaaa"));
+		assertThat(videos(more)).containsExactly("xizCjjwdhIw", "dQw4w9WgXcQ", "auQMz7wBCM0", "aaaaaaaaaaa");
 		assertThat(more.get(2).has("title")).isFalse();
 		assertThat(list(normal, heat)).isEqualTo(more);
 		assertThat(list(full, heat)).isEqualTo(more);
 		// the entry's updatedAt is left alone, like the entry page's role changes; no property on the entry
 		JsonNode entry = read(api.entry(normal, heat));
 		assertThat(Instant.parse(entry.get("updatedAt").asString())).isEqualTo(updated);
-		assertThat(entry.toString()).doesNotContain("shorts").doesNotContain("DHYnmSYppVC");
+		assertThat(entry.toString()).doesNotContain("shorts").doesNotContain("dQw4w9WgXcQ");
 	}
 
 	@Test
@@ -162,16 +161,18 @@ class ShortApiTest {
 		UUID heat = api.createId(normal, movie("Heat"));
 		add(normal, heat, "xizCjjwdhIw");
 
-		MockHttpServletResponse r = add(normal, heat, "https://www.instagram.com/reel/DHYnmSYppVC",
+		MockHttpServletResponse r = add(normal, heat, "https://youtu.be/dQw4w9WgXcQ",
 				"https://www.dailymotion.com/video/x8abc12", "https://youtube.com/shorts/xizCjjwdhIw",
-				"instagram:DHYnmSYppVC", "https://www.instagram.com/share/reel/BAbcdEfgh");
+				"dQw4w9WgXcQ", "https://www.instagram.com/reel/DHYnmSYppVC", "instagram:DHYnmSYppVC");
 		assertThat(r.getStatus()).isEqualTo(400);
 		JsonNode errors = read(r).get("errors");
-		assertThat(errors.size()).isEqualTo(4);
-		assertThat(errors.get("links[1]").asString()).isEqualTo("Not a YouTube Short or Instagram Reel link");
+		assertThat(errors.size()).isEqualTo(5);
+		assertThat(errors.get("links[1]").asString()).isEqualTo("Not a YouTube Short link");
 		assertThat(errors.get("links[2]").asString()).isEqualTo("That short is already added");
 		assertThat(errors.get("links[3]").asString()).isEqualTo("That short is already added");
-		assertThat(errors.get("links[4]").asString()).isEqualTo("Not a YouTube Short or Instagram Reel link");
+		// Instagram links and the old stored form are ordinary invalid links since step 30.10
+		assertThat(errors.get("links[4]").asString()).isEqualTo("Not a YouTube Short link");
+		assertThat(errors.get("links[5]").asString()).isEqualTo("Not a YouTube Short link");
 		assertThat(videos(list(normal, heat))).containsExactly("xizCjjwdhIw"); // nothing of it was added
 
 		for (String body : new String[] { "{\"links\":[]}", "{}", "" }) {
@@ -184,23 +185,23 @@ class ShortApiTest {
 	@Test
 	void anEntryHoldsTwentyShortsAtMost() throws Exception {
 		UUID heat = api.createId(normal, movie("Heat"));
-		String[] eighteen = IntStream.range(0, 18).mapToObj(i -> String.format("instagram:reel%02dxyz", i))
+		String[] eighteen = IntStream.range(0, 18).mapToObj(i -> String.format("eighteen-%02d", i))
 			.toArray(String[]::new);
 		assertThat(add(normal, heat, eighteen).getStatus()).isEqualTo(200);
 
-		MockHttpServletResponse over = add(normal, heat, "instagram:moreAAA", "instagram:moreBBB", "instagram:moreCCC");
+		MockHttpServletResponse over = add(normal, heat, "moreAAAAAAA", "moreBBBBBBB", "moreCCCCCCC");
 		assertThat(over.getStatus()).isEqualTo(400);
 		assertThat(read(over).get("errors").toString()).isEqualTo(
 				"{\"links[2]\":\"20 shorts at most. Remove one to add another.\"}");
 		assertThat(list(normal, heat).size()).isEqualTo(18);
 
-		assertThat(add(normal, heat, "instagram:moreAAA", "instagram:moreBBB").getStatus()).isEqualTo(200);
-		assertThat(read(add(normal, heat, "instagram:moreCCC")).at("/errors/links[0]").asString())
+		assertThat(add(normal, heat, "moreAAAAAAA", "moreBBBBBBB").getStatus()).isEqualTo(200);
+		assertThat(read(add(normal, heat, "moreCCCCCCC")).at("/errors/links[0]").asString())
 			.isEqualTo("20 shorts at most. Remove one to add another.");
 
 		// a request longer than 20 is refused as a whole, on another entry too
 		UUID other = api.createId(normal, movie("Ronin"));
-		String[] many = IntStream.range(0, 25).mapToObj(i -> String.format("instagram:many%02dxyz", i))
+		String[] many = IntStream.range(0, 25).mapToObj(i -> String.format("many-shrt%02d", i))
 			.toArray(String[]::new);
 		MockHttpServletResponse tooLong = add(normal, other, many);
 		assertThat(tooLong.getStatus()).isEqualTo(400);
@@ -268,7 +269,7 @@ class ShortApiTest {
 	@Test
 	void aHiddenEntrysShortsAreA404InNormalModeLikeANonexistentOne() throws Exception {
 		UUID hidden = api.createId(full, movie(SECRET + " movie").with("hidden", true));
-		String shortId = ids(read(add(full, hidden, "xizCjjwdhIw", "instagram:DHYnmSYppVC"))).get(0);
+		String shortId = ids(read(add(full, hidden, "xizCjjwdhIw", "dQw4w9WgXcQ"))).get(0);
 		UUID none = UUID.randomUUID();
 		String body = "{\"links\":[\"auQMz7wBCM0\"]}";
 		String orderBody = "{\"ids\":[\"" + shortId + "\"]}";
@@ -287,14 +288,14 @@ class ShortApiTest {
 				.doesNotContainIgnoringCase("hidden");
 		}
 		// nothing happened to the hidden entry's shorts; full mode sees them
-		assertThat(videos(list(full, hidden))).containsExactly("xizCjjwdhIw", "instagram:DHYnmSYppVC");
+		assertThat(videos(list(full, hidden))).containsExactly("xizCjjwdhIw", "dQw4w9WgXcQ");
 		assertThat(jdbc.queryForObject("select count(*) from entry_short", Integer.class)).isEqualTo(2);
 	}
 
 	@Test
 	void theTrashKeepsTheShortsAndAPermanentDeleteRemovesThem() throws Exception {
 		UUID heat = api.createId(normal, movie("Heat"));
-		add(normal, heat, "xizCjjwdhIw", "instagram:DHYnmSYppVC");
+		add(normal, heat, "xizCjjwdhIw", "dQw4w9WgXcQ");
 		assertThat(api.delete(normal, "/api/entries/" + heat).getStatus()).isEqualTo(204);
 
 		// a trashed entry is the same 404 on every call
@@ -303,7 +304,7 @@ class ShortApiTest {
 		assertThat(jdbc.queryForObject("select count(*) from entry_short", Integer.class)).isEqualTo(2);
 
 		assertThat(api.post(normal, "/api/trash/" + heat + "/restore").getStatus() / 100).isEqualTo(2);
-		assertThat(videos(list(normal, heat))).containsExactly("xizCjjwdhIw", "instagram:DHYnmSYppVC");
+		assertThat(videos(list(normal, heat))).containsExactly("xizCjjwdhIw", "dQw4w9WgXcQ");
 
 		api.delete(normal, "/api/entries/" + heat);
 		assertThat(api.delete(normal, "/api/trash/" + heat).getStatus()).isEqualTo(204);
@@ -315,7 +316,7 @@ class ShortApiTest {
 		UUID id = UUID.randomUUID();
 		jdbc.update("insert into entry (id, type, title) values (?, 'MOVIE', 'x')", id);
 		for (String bad : List.of("https://youtu.be/xizCjjwdhIw", "dailymotion:x8abc12", "instagram:abc",
-				"Instagram:DHYnmSYppVC", "xizCjjwdhI")) {
+				"instagram:DHYnmSYppVC", "xizCjjwdhI", "xizCjjwdhIw1")) {
 			org.assertj.core.api.Assertions
 				.assertThatThrownBy(() -> jdbc.update(
 						"insert into entry_short (id, entry_id, video_key, position) values (?, ?, ?, 0)",
@@ -323,7 +324,7 @@ class ShortApiTest {
 				.as(bad)
 				.isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
 		}
-		jdbc.update("insert into entry_short (id, entry_id, video_key, position) values (?, ?, 'instagram:DHYnmSYppVC', 0)",
+		jdbc.update("insert into entry_short (id, entry_id, video_key, position) values (?, ?, 'xizCjjwdhIw', 0)",
 				UUID.randomUUID(), id);
 	}
 
