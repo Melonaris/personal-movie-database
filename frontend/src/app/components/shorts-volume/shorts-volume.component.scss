@@ -32,18 +32,18 @@
   justify-content: center;
   box-sizing: border-box;
   width: 40px;
-  padding: 12px 0;
+  padding: 4px 0;
   border: 1px solid var(--pmdb-border);
   border-radius: 20px;
   background: var(--pmdb-control);
   box-shadow: var(--pmdb-card-hover-shadow);
 }
 
-// an upright range input, loud at the top
+// an upright range input, loud at the top; it fills the well (a few px of padding only), so the whole well reaches both ends
 .slider {
   display: block;
   width: 16px;
-  height: 108px;
+  height: 124px;
   margin: 0;
   accent-color: var(--pmdb-amber);
   writing-mode: vertical-lr;

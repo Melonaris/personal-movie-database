@@ -110,9 +110,9 @@ export function shortLinkText(link: string): string {
  * channel only (`rel=0`), inline on phones (`playsinline=1`). Captions are left to the viewer's settings. Throws for a
  * non-key.
  */
-export function shortEmbedUrl(key: string, appOrigin: string): string {
+export function shortEmbedUrl(key: string, appOrigin: string, autoplay = true): string {
   return (
-    `${YOUTUBE_EMBED_ORIGIN}/embed/${checked(key)}?autoplay=1&controls=0&enablejsapi=1&fs=0&iv_load_policy=3` +
+    `${YOUTUBE_EMBED_ORIGIN}/embed/${checked(key)}?autoplay=${autoplay ? 1 : 0}&controls=0&enablejsapi=1&fs=0&iv_load_policy=3` +
     `&playsinline=1&rel=0&origin=${encodeURIComponent(appOrigin)}`
   );
 }

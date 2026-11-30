@@ -19,7 +19,7 @@ export function shortsPreviewConfig(data: ShortPreviewRequest): MatDialogConfig<
 
 /**
  * Plays one short that is on no entry yet (plan.md → Feature 22 "While creating"), to check that it works: dialog
- * content with the shorts player (it starts by itself; YouTube's own message shows when it can't be played) and a close
+ * content with the shorts player (it waits for play; YouTube's own message shows when it can't be played) and a close
  * button. Closing destroys the frame, which stops playback.
  */
 @Component({
