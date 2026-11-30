@@ -203,6 +203,16 @@
       </div>
     </div>
   }
+  @if (keywords().length) {
+    <div class="row tall" data-row="keywords">
+      <span class="row-label">Keywords</span>
+      <div class="row-value">
+        <app-keyword-chips [keywords]="keywords()" [ticked]="keywordTicks()" (toggled)="setKeywordTicked($event)" />
+        <p class="keywords-hint">Ticked keywords are added as tags.</p>
+      </div>
+      <div class="row-switch"></div>
+    </div>
+  }
   @if (tmdb().cast?.length) {
     <section class="cast-section" data-row="cast" aria-labelledby="check-cast-label">
       <h4 class="cast-label" id="check-cast-label">Cast</h4>

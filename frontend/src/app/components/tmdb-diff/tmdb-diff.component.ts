@@ -19,6 +19,8 @@ import {
 } from '../../utils/company-ticks';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
+import { KeywordChipsComponent, KeywordToggle } from '../keyword-chips/keyword-chips.component';
+import { firstTicked, keywordToggled, sendKeywords, tickedNames } from '../../utils/keyword-ticks';
 
 /** One differing field (or the seasons) of the comparison screen. */
 interface DiffRow {
@@ -43,11 +45,14 @@ const NO_CAST_CHANGE: CastChoice = { addCast: [], removeCast: [] };
  * creator row (step 20) shows TMDB's candidates as checkboxes, the ones the entry already has ticked (by TMDB person
  * id, else by name ignoring case), else the first two; taking it over replaces the list with the ticked ones
  * (`tmdbDirectorIds` / `tmdbCreatorIds`). The studio and (series) network rows (step 21) work the same way, the ones
- * the entry already has ticked, else only the first (`tmdbStudioIds` / `tmdbNetworkIds`). Inputs and outputs only.
+ * the entry already has ticked, else only the first (`tmdbStudioIds` / `tmdbNetworkIds`). A Keywords section (step 34,
+ * also when no field differs) offers TMDB's keywords the entry doesn't carry as a tag yet as `app-keyword-chips`: the
+ * first 15 ticked, the rest behind "Show more" unticked; the ticked names go into the same update as `addTags`, so they
+ * count as chosen. Inputs and outputs only.
  */
 @Component({
   selector: 'app-tmdb-diff',
-  imports: [MatButtonModule, CastPickerComponent, ToggleSwitchComponent],
+  imports: [MatButtonModule, CastPickerComponent, ToggleSwitchComponent, KeywordChipsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-diff.component.html',
   styleUrl: './tmdb-diff.component.scss',
@@ -74,8 +79,15 @@ export class TmdbDiffComponent {
   /** The ticked TMDB ids of the studio / network row (step 21), by field key. */
   protected readonly companyTicks = signal<Record<string, number[]>>({});
   protected readonly cast = computed(() => this.diff().cast ?? []);
+  /** TMDB's keywords the entry doesn't carry yet (step 34) and the ticked ones' ids. */
+  protected readonly keywords = computed(() => this.diff().keywords ?? []);
+  protected readonly keywordTicks = signal<number[]>([]);
   protected readonly nothingChosen = computed(
-    () => this.selected().size === 0 && !this.castChoice().addCast.length && !this.castChoice().removeCast.length,
+    () =>
+      this.selected().size === 0 &&
+      !this.castChoice().addCast.length &&
+      !this.castChoice().removeCast.length &&
+      !tickedNames(this.keywords(), this.keywordTicks()).length,
   );
 
   readonly rows = computed<DiffRow[]>(() => {
@@ -125,6 +137,8 @@ export class TmdbDiffComponent {
       untracked(() => {
         this.selected.set(new Set());
         this.castChoice.set(NO_CAST_CHANGE);
+        // step 34: TMDB's first keywords start ticked; the user clicks away the ones they don't want
+        this.keywordTicks.set(firstTicked(this.diff().keywords));
         this.composerChoice.set(0);
         this.ticked.set({
           director: alreadyNamed(this.diff().tmdb.directors, this.diff().current.directors),
@@ -178,6 +192,11 @@ export class TmdbDiffComponent {
 
   setCompanyTicked(key: string, candidate: TmdbCompany, checked: boolean): void {
     this.companyTicks.update((t) => ({ ...t, [key]: companyToggled(t[key] ?? [], candidate, checked) }));
+  }
+
+  /** A keyword chip was clicked (step 34). */
+  setKeywordTicked(toggle: KeywordToggle): void {
+    this.keywordTicks.update((t) => keywordToggled(t, toggle.keyword, toggle.ticked));
   }
 
   protected chooseComposer(event: Event): void {
@@ -239,6 +258,8 @@ export class TmdbDiffComponent {
     if (removeCast.length) {
       request.removeCast = removeCast;
     }
+    // step 34: the ticked keywords, added as tags by name
+    sendKeywords(request, tickedNames(this.keywords(), this.keywordTicks()));
     if (Object.keys(request).length === 0) {
       return false;
     }

@@ -5,7 +5,7 @@ import { TmdbValues } from '../../models/tmdb.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { HIDDEN_FIELD } from '../../testing/test-entries';
 import { COMPOSER, COPIES, CREATOR, DIRECTOR, NETWORK, STUDIO, TRAILER } from '../../testing/test-fields';
-import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TMDB_FIELDS } from '../../testing/test-tmdb';
+import { BREAKING_BAD_PREVIEW, HEAT_PREVIEW, TEST_CAST, TEST_KEYWORDS, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { known, UNKNOWN } from '../../utils/field-values';
 import { CheckResult, TmdbCheckComponent } from './tmdb-check.component';
 
@@ -393,6 +393,56 @@ describe('TmdbCheckComponent', () => {
     it('has no cast section without a cast', async () => {
       await t.render(HEAT_PREVIEW);
       expect(rowEl('cast')).toBeNull();
+    });
+  });
+
+  describe('the keywords (step 34)', () => {
+    const keyword = (id: number) => rowEl('keywords').querySelector<HTMLButtonElement>(`[data-keyword="${id}"]`)!;
+    const names15 = TEST_KEYWORDS.slice(0, 15).map((k) => k.name);
+
+    it('offers the first 15 ticked and sends them as addTags with the create', async () => {
+      await t.render({ ...HEAT_PREVIEW, keywords: TEST_KEYWORDS });
+      const line = rowEl('keywords');
+      expect(line.querySelector('.row-label')?.textContent?.trim()).toBe('Keywords');
+      expect(line.querySelectorAll('.keyword[aria-pressed="true"]').length).toBe(15);
+      expect(line.querySelector('.keywords-hint')?.textContent).toContain('added as tags');
+      expect(cmp().submit()).toBe(true);
+      expect(t.ctx.emitted[0].addTags).toEqual(names15);
+      expect(t.ctx.emitted[0].tags).toBeUndefined();
+    });
+
+    it('leaves out the ones clicked away and adds the ones ticked after Show more, in TMDB order', async () => {
+      await t.render({ ...HEAT_PREVIEW, keywords: TEST_KEYWORDS });
+      keyword(101).click(); // heist away
+      (rowEl('keywords').querySelector('.show-more') as HTMLButtonElement).click();
+      await stable();
+      expect(keyword(118).getAttribute('aria-pressed')).toBe('false');
+      keyword(118).click();
+      keyword(116).click();
+      await stable();
+      expect(cmp().submit()).toBe(true);
+      expect(t.ctx.emitted[0].addTags).toEqual([...names15.slice(1), 'k16', 'k18']);
+    });
+
+    it('sends no addTags when every keyword is clicked away, and starts over for a new title', async () => {
+      const few = TEST_KEYWORDS.slice(0, 2);
+      await t.render({ ...HEAT_PREVIEW, keywords: few });
+      keyword(101).click();
+      keyword(102).click();
+      await stable();
+      expect(cmp().submit()).toBe(true);
+      expect(t.ctx.emitted[0].addTags).toBeUndefined();
+      t.ctx.fixture.componentRef.setInput('tmdb', { ...HEAT_PREVIEW, keywords: few });
+      await stable();
+      expect(cmp().submit()).toBe(true);
+      expect(t.ctx.emitted[1].addTags).toEqual(['heist', 'police']);
+    });
+
+    it('has no keywords row without keywords', async () => {
+      await t.render(HEAT_PREVIEW);
+      expect(rowEl('keywords')).toBeNull();
+      expect(cmp().submit()).toBe(true);
+      expect(t.ctx.emitted[0].addTags).toBeUndefined();
     });
   });
 });

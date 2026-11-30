@@ -82,6 +82,13 @@
       </tbody>
     </table>
   }
+  @if (keywords().length) {
+    <section class="keywords" data-section="keywords">
+      <h3>Keywords</h3>
+      <p class="hint">Ticked keywords are added as tags; click one away to leave it out.</p>
+      <app-keyword-chips [keywords]="keywords()" [ticked]="keywordTicks()" (toggled)="setKeywordTicked($event)" />
+    </section>
+  }
   @if (cast().length) {
     <section class="cast" data-section="cast">
       <h3>Cast</h3>
@@ -90,7 +97,7 @@
     </section>
   }
   <div class="actions">
-    @if (rows().length || cast().length) {
+    @if (rows().length || cast().length || keywords().length) {
       <button mat-flat-button type="submit" class="take-over" [disabled]="busy() || nothingChosen()">
         Take over selected
       </button>

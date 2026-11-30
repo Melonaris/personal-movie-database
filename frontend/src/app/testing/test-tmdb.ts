@@ -1,6 +1,6 @@
 import { TmdbCastMember } from '../models/cast.model';
 import { FieldDef } from '../models/field.model';
-import { TmdbSearchResult, TmdbValues } from '../models/tmdb.model';
+import { TmdbKeyword, TmdbSearchResult, TmdbValues } from '../models/tmdb.model';
 import { ALL_FIELDS, TAGS } from './test-fields';
 
 /** Test fixtures shaped like the TMDB endpoints of the backend return them. */
@@ -86,6 +86,15 @@ export const TEST_CAST_ATTACHED: TmdbCastMember[] = [
   { ...TEST_CAST[1], roles: [{ ...TEST_CAST[1].roles[0], attachedRoleIds: ['r2', 'r3'] }] },
   TEST_CAST[2],
 ];
+
+/**
+ * TMDB keywords like the backend's (step 34): 18, so 15 show ticked and 3 wait behind "Show more". Ids 101 to 118,
+ * names `heist`, `police`, `k3` … `k18`.
+ */
+export const TEST_KEYWORDS: TmdbKeyword[] = Array.from({ length: 18 }, (_, i) => ({
+  tmdbId: 101 + i,
+  name: i === 0 ? 'heist' : i === 1 ? 'police' : `k${i + 1}`,
+}));
 
 export const BREAKING_BAD_PREVIEW: TmdbValues = {
   type: 'SERIES',

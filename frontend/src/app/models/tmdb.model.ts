@@ -46,6 +46,15 @@ export interface TmdbCompany {
   name: string;
 }
 
+/**
+ * A TMDB keyword (step 34, plan.md → Feature 25): offered as a tag. The names of the ticked ones go into
+ * `EntryRequest.addTags`; the id only identifies the chip.
+ */
+export interface TmdbKeyword {
+  tmdbId: number;
+  name: string;
+}
+
 /** One result of GET /api/tmdb/search. `posterPath` is a path on TMDB's image CDN. */
 export interface TmdbSearchResult {
   tmdbId: number;
@@ -105,13 +114,15 @@ export interface TmdbValues {
   totalEpisodes?: number;
   /** The preview's cast (step 13): the first 20 actors to pick roles from, nothing ticked. Absent on diff sides. */
   cast?: TmdbCastMember[];
+  /** The preview's keywords (step 34): all of TMDB's, in TMDB's order, offered as tags. Absent on diff sides. */
+  keywords?: TmdbKeyword[];
 }
 
 /**
  * GET /api/entries/{id}/tmdb-diff: only the fields where TMDB has a value that differs from the entry's. `differing`
  * holds field keys (`genre` for genres) plus `seasons`; `current` and `tmdb` carry exactly those values. `cast` (step
  * 13): TMDB's cast, each role the entry already has with its `attachedRoleIds` (review R60); never part of
- * `differing`.
+ * `differing`. `keywords` (step 34): TMDB's keywords the entry doesn't carry as a tag yet, offered as tags.
  */
 export interface TmdbDiff {
   entryId: string;
@@ -120,6 +131,7 @@ export interface TmdbDiff {
   current: TmdbValues;
   tmdb: TmdbValues;
   cast?: TmdbCastMember[];
+  keywords?: TmdbKeyword[];
 }
 
 /**

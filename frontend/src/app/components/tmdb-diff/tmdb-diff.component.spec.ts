@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Entry, EntryRequest } from '../../models/entry.model';
 import { TmdbDiff } from '../../models/tmdb.model';
 import { normalEntry } from '../../testing/test-entries';
-import { TEST_CAST_ATTACHED, TMDB_FIELDS } from '../../testing/test-tmdb';
+import { TEST_CAST_ATTACHED, TEST_KEYWORDS, TMDB_FIELDS } from '../../testing/test-tmdb';
 import { TmdbDiffComponent } from './tmdb-diff.component';
 import { COMPOSER, DIRECTOR, NETWORK, STUDIO, TRAILER } from '../../testing/test-fields';
 
@@ -120,6 +120,54 @@ describe('TmdbDiffComponent', () => {
     picker.choiceChange.emit({ addCast: [], removeCast: ['r2', 'r3'] });
     expect(cmp().submit()).toBe(true);
     expect(emitted[1]).toEqual({ removeCast: ['r2', 'r3'] });
+  });
+
+  describe('the keywords (step 34)', () => {
+    const same = { ...diff, differing: [], current: { type: 'MOVIE' as const, tmdbId: 949 }, tmdb: { type: 'MOVIE' as const, tmdbId: 949 } };
+    const names15 = TEST_KEYWORDS.slice(0, 15).map((k) => k.name);
+    const keyword = (id: number) => el().querySelector<HTMLButtonElement>(`[data-section=keywords] [data-keyword="${id}"]`)!;
+    const takeOver = () => el().querySelector<HTMLButtonElement>('button.take-over');
+
+    it('shows them also when nothing differs, the first 15 ticked, and saves them as addTags', async () => {
+      await render({ ...same, keywords: TEST_KEYWORDS });
+      expect(el().textContent).toContain('matches your entry');
+      const section = el().querySelector('[data-section=keywords]')!;
+      expect(section.querySelector('h3')?.textContent).toBe('Keywords');
+      expect(section.querySelectorAll('.keyword[aria-pressed="true"]').length).toBe(15);
+      expect(takeOver()?.disabled).toBe(false);
+      expect(cmp().submit()).toBe(true);
+      expect(emitted).toEqual([{ addTags: names15 }]);
+    });
+
+    it('sends only what is left ticked, together with the ticked fields', async () => {
+      await render({ ...diff, keywords: TEST_KEYWORDS });
+      keyword(102).click(); // police away
+      (el().querySelector('[data-section=keywords] .show-more') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      keyword(117).click();
+      cmp().toggle('title', true);
+      fixture.detectChanges();
+      expect(cmp().submit()).toBe(true);
+      expect(emitted[0].title).toBe('Heat');
+      expect(emitted[0].addTags).toEqual([...names15.filter((n) => n !== 'police'), 'k17']);
+    });
+
+    it('with every keyword clicked away nothing is chosen', async () => {
+      const two = TEST_KEYWORDS.slice(0, 2);
+      await render({ ...same, keywords: two });
+      keyword(101).click();
+      keyword(102).click();
+      fixture.detectChanges();
+      expect(takeOver()?.disabled).toBe(true);
+      expect(cmp().submit()).toBe(false);
+      expect(emitted).toEqual([]);
+    });
+
+    it('has no section without keywords', async () => {
+      await render(same);
+      expect(el().querySelector('[data-section=keywords]')).toBeNull();
+      expect(takeOver()).toBeNull();
+    });
   });
 });
 
