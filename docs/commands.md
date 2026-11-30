@@ -4,14 +4,14 @@ The everyday commands and the safety rules are in [CLAUDE.md](../CLAUDE.md) → 
 and the rarely used ones. Update it when a command changes.
 
 ## Run everything (Docker Compose)
-`docker compose up -d --build`: the `app` service is the backend plus the built Angular app, one origin on
+The real stack (`db` + `app`) is no longer in `docker-compose.yml` (it only starts the demo); take it from git history into a release compose file. The `app` service was the backend plus the built Angular app, one origin on
 `127.0.0.1:8080`, config from `backend/.env` (see the Dockerfile).
 
 **Never start `app` against the real DB (`pmdb-db` / `pmdb-pgdata`) in an agent session**: it runs pending Flyway
 migrations on the user's data. Test it with a separate project name (`-p`), a scratch override with its own volume and
 other ports, and a throwaway env file.
 
-Only the database (development): `docker compose up -d db`. Data lives in the named volume `pmdb-pgdata`; never run
+For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real data lives in the named volume `pmdb-pgdata`; never run
 `docker compose down -v` without asking.
 
 ## Backend
@@ -52,17 +52,17 @@ same run uses the real TMDB (token from `TMDB_API_KEY` or `backend/.env`).
 ## Demo mode (step 19)
 A separate copy of the app with made-up data to click through, next to the real one. Its own image (`pmdb-app-demo`),
 its own database in `tmpfs` (nothing of `pmdb-db` / `pmdb-pgdata`), its own config (`docker/demo.env`, never
-`backend/.env`). Plain `docker compose up -d` never starts it. Details: plan.md → "Feature 10", architecture.md →
+`backend/.env`). It is all `docker compose up` starts. Details: plan.md → "Feature 10", architecture.md →
 "Demo build".
-- **Start:** `docker compose --profile demo up -d --build db-demo app-demo`, then http://127.0.0.1:8081 (`DEMO_PORT` in
+- **Start (the default of compose):** `docker compose up -d --build` (or `docker compose up -d --build db-demo app-demo`), then http://127.0.0.1:8080 (`DEMO_PORT` in
   the shell or the root `.env` changes the port).
-- **Stop:** `docker compose --profile demo stop app-demo db-demo`, or remove the containers with
-  `docker compose --profile demo rm -sf app-demo db-demo`. Always name the demo services: a plain
+- **Stop:** `docker compose stop app-demo db-demo`, or remove the containers with
+  `docker compose rm -sf app-demo db-demo`. Always name the demo services: a plain
   `docker compose down` on the default project would stop the real `app` and `db` too, and never run
   `docker compose down -v` without asking.
 - **Fresh data:** the library is seeded at startup into the empty database. **Demo → Reset data** (toolbar menu, after
   login) wipes and seeds again without a restart and keeps the session; a restart of the two services
-  (`docker compose --profile demo restart db-demo app-demo`) gives a new database, since the `tmpfs` goes with the
+  (`docker compose restart db-demo app-demo`) gives a new database, since the `tmpfs` goes with the
   container. The seed has 130 live entries in normal mode (154 in full mode), plus 9 / 12 in the trash.
 - **Logins:** the buttons on the login page (Normal, Full (hidden), Unauthenticated) or type the passwords: normal
   `demo-normal`, full `demo-full`, the wrong one `wrong-password`. The login page also lists them and the demo
