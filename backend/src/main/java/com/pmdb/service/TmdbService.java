@@ -14,6 +14,8 @@ import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.FilmmakerRef;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.TmdbValues.GenreRef;
+import com.pmdb.model.TmdbValues.KeywordRef;
+import com.pmdb.model.entity.Tag;
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryType;
@@ -48,6 +50,9 @@ import org.springframework.transaction.annotation.Transactional;
  * session, so the preview and the diff never show it. The same for the cast (step 13): an actor whose local actor
  * (matched by {@code tmdb_person_id}) is hidden is left out before the first 20 are taken. And for studios and
  * networks (step 21): one whose local label (matched by its TMDB id) is hidden is left out, like a genre.
+ * <p>
+ * Keywords (step 34) are not filtered by hidden tags: they are linked by name, and normal mode never links a hidden
+ * tag by name, so leaving one out would be the only thing that told a normal session about it.
  */
 @Service
 public class TmdbService {
@@ -137,7 +142,7 @@ public class TmdbService {
 				e.getComposer() == null ? List.of()
 						: List.of(new ComposerRef(e.getComposer().getTmdbPersonId(), e.getComposer().getName())),
 				e.getTrailer(), series ? null : refs(e.getDirectors()), series ? refs(e.getCreators()) : null,
-				companyRefs(loaded.studios()), series ? companyRefs(loaded.networks()) : null);
+				companyRefs(loaded.studios()), series ? companyRefs(loaded.networks()) : null, List.of());
 		// the entry exists; an id TMDB doesn't know (or an adult one in normal mode) is the entry's TMDB id's fault
 		TmdbValues tmdb = forSession(ctx, titles.fetchForEntry(ctx, e.getType(), e.getTmdbId()));
 
@@ -147,7 +152,17 @@ public class TmdbService {
 			.toList();
 		Set<String> keys = Set.copyOf(differing);
 		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys),
-				cast.withAttached(ctx, entryId, tmdb.cast()));
+				cast.withAttached(ctx, entryId, tmdb.cast()), notCarried(tmdb.keywords(), loaded.tags()));
+	}
+
+	/**
+	 * Step 34: TMDB's keywords without those the entry already carries as a tag the session sees (by name, ignoring
+	 * case), so the comparison screen only offers what a save adds. {@code tags} are already the session's (in normal
+	 * mode never a hidden one), so a keyword that only matches a hidden tag stays offered: nothing reveals the hidden tag.
+	 */
+	private static List<KeywordRef> notCarried(List<KeywordRef> keywords, List<Tag> tags) {
+		Set<String> carried = tags.stream().map(t -> t.getName().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+		return keywords.stream().filter(k -> !carried.contains(k.name().toLowerCase(Locale.ROOT))).toList();
 	}
 
 	/**

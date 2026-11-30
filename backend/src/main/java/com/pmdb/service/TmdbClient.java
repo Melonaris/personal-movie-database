@@ -114,8 +114,9 @@ public class TmdbClient {
 	}
 
 	/**
-	 * {@code GET /movie/{id}} with its cast and videos ({@code append_to_response=credits,videos}, steps 13 and 16: one
-	 * request for the details, the cast and the trailer, so the preview, the diff, the genre linking and {@code addCast} share it); {@code fullAccess} picks
+	 * {@code GET /movie/{id}} with its cast, videos and keywords ({@code append_to_response=credits,videos,keywords},
+	 * steps 13, 16 and 34: one request for the details, the cast, the trailer and the keywords, so the preview, the diff,
+	 * the genre linking and {@code addCast} share it); {@code fullAccess} picks
 	 * the mode's cache. In normal mode a movie TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}),
 	 * and neither does its cast.
 	 */
@@ -130,7 +131,8 @@ public class TmdbClient {
 
 	/**
 	 * {@code GET /tv/{id}}, including its seasons and airing status and the cast of all seasons
-	 * and its videos ({@code append_to_response=aggregate_credits,videos}, steps 13 and 16); {@code fullAccess} picks the mode's cache. In normal mode
+	 * and its videos and keywords ({@code append_to_response=aggregate_credits,videos,keywords}, steps 13, 16 and 34);
+	 * {@code fullAccess} picks the mode's cache. In normal mode
 	 * a tv show TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}), and neither does its cast.
 	 */
 	@Caching(cacheable = {
@@ -143,11 +145,13 @@ public class TmdbClient {
 	}
 
 	/**
-	 * Appends the cast and the videos (step 16) to a details request. TMDB filters appended videos by {@code language};
-	 * {@code include_video_language} widens that to English plus videos without a language (plan.md → Feature 7).
+	 * Appends the cast, the videos (step 16) and the keywords (step 34) to a details request. TMDB filters appended videos
+	 * by {@code language}; {@code include_video_language} widens that to English plus videos without a language
+	 * (plan.md → Feature 7).
 	 */
 	private static UriBuilder withVideos(UriBuilder u, String credits) {
-		return u.queryParam("append_to_response", credits + ",videos").queryParam("include_video_language", VIDEO_LANGUAGES);
+		return u.queryParam("append_to_response", credits + ",videos,keywords")
+			.queryParam("include_video_language", VIDEO_LANGUAGES);
 	}
 
 	/**

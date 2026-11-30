@@ -10,7 +10,8 @@ import java.util.List;
  * content flags (absent = not flagged). {@code aggregateCredits} is the cast of all seasons (step 13), appended to the
  * same request; absent = no cast. {@code videos} (step 16) likewise; absent = no videos. {@code createdBy} (step 20) is
  * part of the base response: the creators in TMDB's order; absent = none. {@code productionCompanies} and
- * {@code networks} (step 21) too: the studios and the networks in TMDB's order; absent = none.
+ * {@code networks} (step 21) too: the studios and the networks in TMDB's order; absent = none. {@code keywords}
+ * (step 34) are appended like the cast (a series' list is {@code keywords.results}); absent = none.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TmdbSeries(Integer id, String name, @JsonProperty("original_name") String originalName,
@@ -19,7 +20,8 @@ public record TmdbSeries(Integer id, String name, @JsonProperty("original_name")
 		List<TmdbSeason> seasons, Boolean adult, Boolean softcore,
 		@JsonProperty("aggregate_credits") TmdbAggregateCredits aggregateCredits, TmdbVideos videos,
 		@JsonProperty("created_by") List<Creator> createdBy,
-		@JsonProperty("production_companies") List<TmdbCompany> productionCompanies, List<TmdbCompany> networks) {
+		@JsonProperty("production_companies") List<TmdbCompany> productionCompanies, List<TmdbCompany> networks,
+		TmdbKeywords keywords) {
 
 	/** One of the series' creators (step 20): TMDB's person id and name. */
 	@JsonIgnoreProperties(ignoreUnknown = true)

@@ -8,6 +8,7 @@ import com.pmdb.model.TmdbValues.ComposerRef;
 import com.pmdb.model.TmdbValues.FilmmakerRef;
 import com.pmdb.model.TmdbValues.CompanyRef;
 import com.pmdb.model.TmdbValues.GenreRef;
+import com.pmdb.model.TmdbValues.KeywordRef;
 import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.tmdb.TmdbCompany;
 import com.pmdb.model.TmdbValues.Role;
@@ -16,6 +17,7 @@ import com.pmdb.model.enums.SeriesStatus;
 import com.pmdb.model.tmdb.TmdbAggregateCredits;
 import com.pmdb.model.tmdb.TmdbCredits;
 import com.pmdb.model.tmdb.TmdbGenre;
+import com.pmdb.model.tmdb.TmdbKeywords;
 import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSearchPage;
 import com.pmdb.model.tmdb.TmdbSeason;
@@ -43,6 +45,7 @@ import org.springframework.stereotype.Component;
  * <li>series: seasons with their episode counts and the airing status</li>
  * <li>the cast (step 13): actors with their roles, from the credits appended to the details request</li>
  * <li>the studios (step 21, both types) and the networks (series)</li>
+ * <li>the keywords (step 34), appended to the details request like the cast</li>
  * </ul>
  * TMDB sends {@code ""} or {@code 0} for things it doesn't know; those become null ("TMDB doesn't provide it").
  * Seasons leave out season 0 ("Specials") and announced seasons without episodes, so the computed season count is the
@@ -55,7 +58,7 @@ public class TmdbMapper {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
 				text(m.overview()), text(m.posterPath()), positive(m.runtime()), null, genres(m.genres()), null,
 				flagged(m.adult(), m.softcore()), movieCast(m.credits()), movieComposers(m.credits()), trailer(m.videos()),
-				directors(m.credits()), null, companies(m.productionCompanies()), null);
+				directors(m.credits()), null, companies(m.productionCompanies()), null, keywords(m.keywords()));
 	}
 
 	public TmdbValues series(TmdbSeries s) {
@@ -63,7 +66,30 @@ public class TmdbMapper {
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
 				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
 				seriesComposers(s.aggregateCredits()), trailer(s.videos()), null, creators(s.createdBy()),
-				companies(s.productionCompanies()), companies(s.networks()));
+				companies(s.productionCompanies()), companies(s.networks()), keywords(s.keywords()));
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Keywords (step 34, plan.md → Feature 25 "Source: TMDB keywords")
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * TMDB's keywords (a movie's {@code keywords}, a series' {@code results}): TMDB's order, items without an id or a
+	 * name dropped, names stripped, one per id and one per name ignoring case (tags link by name ignoring case, so the
+	 * list never offers the same tag twice; the first stays).
+	 */
+	static List<KeywordRef> keywords(TmdbKeywords raw) {
+		if (raw == null) {
+			return List.of();
+		}
+		Set<Integer> ids = new HashSet<>();
+		Set<String> names = new HashSet<>();
+		return raw.all()
+			.stream()
+			.filter(k -> k != null && k.id() != null && k.id() >= 1 && text(k.name()) != null)
+			.filter(k -> ids.add(k.id()) && names.add(k.name().strip().toLowerCase(java.util.Locale.ROOT)))
+			.map(k -> new KeywordRef(k.id(), k.name().strip()))
+			.toList();
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,31 @@
+{
+  "name": "edge-movie-990400-keywords",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/movie/990400",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "append_to_response": {
+        "equalTo": "credits,videos,keywords"
+      },
+      "include_video_language": {
+        "equalTo": "en,null"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/movie-990400.json"
+  }
+}

@@ -22,7 +22,9 @@ import java.util.List;
  * {@code {tmdbId, name}}, without those whose label the session must not see; the client sends the ticked ones' ids as
  * {@code EntryRequest.tmdbStudioIds} / {@code tmdbNetworkIds} (on the current side: the entry's labels). {@code cast} (step 13, the preview only; absent on the comparison screen's
  * sides) is the first 20 actors to pick roles from, none ticked (actors the session must not see are left out
- * before the 20 are taken). The full-mode preview is {@link FullTmdbPreviewResponse}.
+ * before the 20 are taken). {@code keywords} (step 34, the preview only; absent on the comparison screen's sides) are
+ * TMDB's keywords in TMDB's order, offered as tags; the client sends the ticked names as {@code EntryRequest.addTags}.
+ * The full-mode preview is {@link FullTmdbPreviewResponse}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record TmdbValuesResponse(EntryType type, Integer tmdbId, String title, String originalTitle,
@@ -30,5 +32,5 @@ public record TmdbValuesResponse(EntryType type, Integer tmdbId, String title, S
 		List<TmdbGenreDto> genres, List<TmdbComposerDto> composers, String trailer,
 		List<TmdbFilmmakerDto> directors, List<TmdbFilmmakerDto> creators, List<TmdbCompanyDto> studios,
 		List<TmdbCompanyDto> networks, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes,
-		List<TmdbCastMemberDto> cast) implements TmdbPreviewView {
+		List<TmdbCastMemberDto> cast, List<TmdbKeywordDto> keywords) implements TmdbPreviewView {
 }

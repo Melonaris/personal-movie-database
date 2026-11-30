@@ -1,6 +1,7 @@
 package com.pmdb.model;
 
 import com.pmdb.model.TmdbValues.CastMember;
+import com.pmdb.model.TmdbValues.KeywordRef;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,12 +13,16 @@ import java.util.UUID;
  * Step 13: {@code cast} is TMDB's cast for the session (the first 20 actors, hidden ones left out in normal mode), each
  * role with the ids of the entry's roles the session may see that are that TMDB role ({@code Role.attachedRoleIds},
  * review R60); the cast is never part of {@code differing}.
+ * <p>
+ * Step 34: {@code keywords} are TMDB's keywords without those the entry already carries as a tag the session sees
+ * (plan.md → Feature 25); never part of {@code differing}.
  */
 public record TmdbDiff(UUID entryId, int tmdbId, List<String> differing, TmdbValues current, TmdbValues tmdb,
-		List<CastMember> cast) {
+		List<CastMember> cast, List<KeywordRef> keywords) {
 
 	public TmdbDiff {
 		cast = List.copyOf(cast);
+		keywords = List.copyOf(keywords);
 	}
 
 }

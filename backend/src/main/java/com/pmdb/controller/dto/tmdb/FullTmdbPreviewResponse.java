@@ -18,5 +18,5 @@ public record FullTmdbPreviewResponse(EntryType type, Integer tmdbId, String tit
 		List<TmdbGenreDto> genres, List<TmdbComposerDto> composers, String trailer,
 		List<TmdbFilmmakerDto> directors, List<TmdbFilmmakerDto> creators, List<TmdbCompanyDto> studios,
 		List<TmdbCompanyDto> networks, List<SeasonDto> seasons, Integer seasonCount, Integer totalEpisodes,
-		List<TmdbCastMemberDto> cast, boolean hidden) implements TmdbPreviewView {
+		List<TmdbCastMemberDto> cast, List<TmdbKeywordDto> keywords, boolean hidden) implements TmdbPreviewView {
 }
