@@ -28,6 +28,8 @@ final class Inputs {
 
 	private final List<java.util.UUID> removeCast = new ArrayList<>();
 
+	private final List<String> addTags = new ArrayList<>();
+
 	static Inputs input() {
 		return new Inputs();
 	}
@@ -84,7 +86,7 @@ final class Inputs {
 				(List<String>) values.get("tag"), (List<String>) values.get("genre"),
 				(List<Integer>) values.get("tmdbGenreIds"), (List<String>) values.get("studio"),
 				(List<Integer>) values.get("tmdbStudioIds"), (List<String>) values.get("network"),
-				(List<Integer>) values.get("tmdbNetworkIds"), null, addCast, removeCast, unknown, hidden,
+				(List<Integer>) values.get("tmdbNetworkIds"), null, addCast, removeCast, addTags, unknown, hidden,
 				present);
 	}
 
@@ -97,6 +99,12 @@ final class Inputs {
 	/** Roles to remove ({@code removeCast}, review R60): no field key, not in {@code present}. */
 	Inputs removeCast(java.util.UUID... roleIds) {
 		removeCast.addAll(List.of(roleIds));
+		return this;
+	}
+
+	/** Tag names to add ({@code addTags}, step 34): no field key, not in {@code present}. */
+	Inputs addTags(String... names) {
+		addTags.addAll(List.of(names));
 		return this;
 	}
 

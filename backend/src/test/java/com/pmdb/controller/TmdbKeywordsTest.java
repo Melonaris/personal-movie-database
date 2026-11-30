@@ -2,6 +2,7 @@ package com.pmdb.controller;
 
 import static com.pmdb.controller.EntryApi.movie;
 import static com.pmdb.controller.EntryApi.ok;
+import static com.pmdb.controller.EntryApi.read;
 import static com.pmdb.controller.EntryApi.series;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,6 +10,7 @@ import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.TmdbWireMockConfiguration;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 
@@ -140,6 +143,124 @@ class TmdbKeywordsTest {
 		assertThat(names(diff(full, id).get("keywords"))).as("full mode sees the hidden tag")
 			.doesNotContain("heist")
 			.hasSize(MOVIE_KEYWORDS.size() - 1);
+	}
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Saving: addTags
+	// -----------------------------------------------------------------------------------------------------------------
+
+	private JsonNode created(Cookie session, EntryApi.Body body) throws Exception {
+		MockHttpServletResponse r = api.create(session, body);
+		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+		return read(r);
+	}
+
+	private JsonNode updated(Cookie session, UUID id, EntryApi.Body body) throws Exception {
+		MockHttpServletResponse r = api.update(session, id, body);
+		assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+		return read(r);
+	}
+
+	private Instant updatedAt(UUID entry) {
+		return jdbc.queryForObject("select updated_at from entry where id = ?", java.sql.Timestamp.class, entry)
+			.toInstant();
+	}
+
+	private int tagRows(String name) {
+		return jdbc.queryForObject("select count(*) from tag where lower(name) = lower(?)", Integer.class, name);
+	}
+
+	/**
+	 * A create links the chosen keywords as tags by name, together with the tags typed in: an existing visible tag keeps
+	 * its spelling, names repeated ignoring case and spaces around a name count once.
+	 */
+	@Test
+	void aCreateLinksTheChosenKeywordsAsTags() throws Exception {
+		api.createId(normal, movie("Other").known("tag", List.of("Detective")));
+		JsonNode heat = created(normal, movie("Heat (keywords)").known("tmdbId", 990400)
+			.known("tag", List.of("own"))
+			.with("addTags", List.of("heist", "detective", "HEIST", "  police ")));
+		assertThat(names(heat.get("tags"))).containsExactly("Detective", "heist", "own", "police");
+		assertThat(heat.get("fieldStates").get("tag").asString()).isEqualTo("KNOWN");
+		assertThat(tagRows("detective")).as("the existing tag is linked, not a second one").isEqualTo(1);
+		assertThat(tagRows("heist")).isEqualTo(1);
+		// without tags: addTags alone
+		JsonNode bb = created(normal,
+				series("Breaking Bad (keywords)").known("tmdbId", 990003).with("addTags", List.of("cancer")));
+		assertThat(names(bb.get("tags"))).containsExactly("cancer");
+	}
+
+	/** An update only adds: the entry's tags stay, one it has (any case) is kept as it is, and updatedAt moves. */
+	@Test
+	void anUpdateOnlyAddsAndTouchesTheEntry() throws Exception {
+		UUID id = api.createId(normal, movie("Heat (keywords)").known("tmdbId", 990400).known("tag", List.of("Own")));
+		Instant before = updatedAt(id);
+		JsonNode after = updated(normal, id, EntryApi.body().with("addTags", List.of("heist", "OWN")));
+		assertThat(names(after.get("tags"))).containsExactly("heist", "Own");
+		assertThat(tagRows("own")).isEqualTo(1);
+		assertThat(updatedAt(id)).isAfter(before);
+		// with tags in the same request: tags replace, then addTags adds
+		JsonNode both = updated(normal, id,
+				EntryApi.body().known("tag", List.of("mine")).with("addTags", List.of("police")));
+		assertThat(names(both.get("tags"))).containsExactly("mine", "police");
+		// an empty list changes nothing and doesn't touch the entry
+		Instant unchanged = updatedAt(id);
+		JsonNode none = updated(normal, id, EntryApi.body().with("addTags", List.of()));
+		assertThat(names(none.get("tags"))).containsExactly("mine", "police");
+		assertThat(updatedAt(id)).isEqualTo(unchanged);
+	}
+
+	/**
+	 * Hidden mode: in normal mode a keyword is never linked to a hidden tag. Adding names a hidden tag has (one on the
+	 * entry, one elsewhere) creates visible twins with the plain 200, leaves the hidden tags and their links as they
+	 * were, and the response shows no hidden tag and no hidden property.
+	 */
+	@Test
+	void inNormalModeAddTagsNeverLinksTouchesOrRevealsAHiddenTag() throws Exception {
+		UUID id = api.createId(normal, movie("Heat (keywords)").known("tmdbId", 990400));
+		UUID onEntry = tag("Detective", true, id);
+		UUID elsewhere = tag("Heist", true);
+		JsonNode after = updated(normal, id, EntryApi.body().with("addTags", List.of("detective", "heist")));
+		assertThat(names(after.get("tags"))).containsExactly("detective", "heist");
+		assertThat(after.toString()).doesNotContain("\"hidden\"").doesNotContain("Detective").doesNotContain("Heist");
+		assertThat(jdbc.queryForObject("select count(*) from entry_tag where entry_id = ? and tag_id = ?", Integer.class,
+				id, onEntry)).as("the hidden link stays").isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from entry_tag where tag_id = ?", Integer.class, elsewhere))
+			.as("the other hidden tag isn't linked").isZero();
+		assertThat(jdbc.queryForObject("select count(*) from tag where hidden and id in (?, ?)", Integer.class, onEntry,
+				elsewhere)).as("both stay hidden").isEqualTo(2);
+		// the same on create
+		JsonNode created = created(normal,
+				movie("Heat again").known("tmdbId", 990400).with("addTags", List.of("HEIST")));
+		assertThat(created.toString()).doesNotContain("\"hidden\"").doesNotContain("Heist");
+		assertThat(jdbc.queryForObject("select count(*) from entry_tag where tag_id = ?", Integer.class, elsewhere))
+			.isZero();
+	}
+
+	/** Full mode sees every tag: a hidden tag the entry has is kept, and a hidden one elsewhere is linked by name. */
+	@Test
+	void inFullModeAddTagsKeepsAndLinksHiddenTagsByName() throws Exception {
+		UUID id = api.createId(full, movie("Heat (keywords)").known("tmdbId", 990400));
+		UUID onEntry = tag("Detective", true, id);
+		UUID elsewhere = tag("Heist", true);
+		JsonNode after = updated(full, id, EntryApi.body().with("addTags", List.of("detective", "heist")));
+		assertThat(after.get("tags").findValuesAsString("id")).containsExactlyInAnyOrder(onEntry.toString(),
+				elsewhere.toString());
+		assertThat(tagRows("detective") + tagRows("heist")).as("no visible twin").isEqualTo(2);
+	}
+
+	@Test
+	void addTagsMustBeNames() throws Exception {
+		UUID id = api.createId(normal, movie("Heat (keywords)").known("tmdbId", 990400).known("tag", List.of("own")));
+		for (List<String> bad : List.of(List.of(" "), java.util.Arrays.asList("ok", null))) {
+			MockHttpServletResponse r = api.update(normal, id, EntryApi.body().with("addTags", bad));
+			assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(400);
+			assertThat(r.getContentAsString()).contains("addTags");
+		}
+		List<String> tooMany = java.util.stream.IntStream.range(0, 501).mapToObj(i -> "k" + i).toList();
+		MockHttpServletResponse r = api.update(normal, id, EntryApi.body().with("addTags", tooMany));
+		assertThat(r.getStatus()).isEqualTo(400);
+		assertThat(names(ok(api.entry(normal, id)).get("tags"))).as("nothing written").containsExactly("own");
 	}
 
 	@Test

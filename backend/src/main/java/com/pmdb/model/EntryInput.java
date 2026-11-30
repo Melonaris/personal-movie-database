@@ -31,7 +31,9 @@ import java.util.UUID;
  * empty when absent; no field key, not in {@code present}) are roles picked from the TMDB cast of the entry's TMDB
  * title, never one the entry already has (same actor, same character). {@code removeCast} (review R60; empty when
  * absent; update only) are ids of the entry's roles to remove, the comparison screen's unticked attached roles; an id
- * that is no role of the entry the session may see changes nothing. {@code hidden} is null unless a full session set it; the services ignore it for normal
+ * that is no role of the entry the session may see changes nothing. {@code addTags} (step 34; empty when absent; no
+ * field key, not in {@code present}) are tag names to add (the chosen TMDB keywords), linked by name like {@code tags}
+ * after it, never replacing or removing a tag. {@code hidden} is null unless a full session set it; the services ignore it for normal
  * sessions anyway.
  */
 public record EntryInput(EntryType type, EntryStatus status, String title, String originalTitle, LocalDate releaseDate,
@@ -41,7 +43,8 @@ public record EntryInput(EntryType type, EntryStatus status, String title, Strin
 		List<String> genres, List<Integer> tmdbGenreIds, List<String> studios, List<Integer> tmdbStudioIds,
 		List<String> networks, List<Integer> tmdbNetworkIds,
 		List<SeasonInfo> seasons,
-		List<CastPick> addCast, List<UUID> removeCast, Set<String> unknownFields, Boolean hidden, Set<String> present) {
+		List<CastPick> addCast, List<UUID> removeCast, List<String> addTags, Set<String> unknownFields, Boolean hidden,
+		Set<String> present) {
 
 	/** The key {@code present} carries when the request contained {@code seasons} (no field key). */
 	public static final String SEASONS = "seasons";
@@ -58,6 +61,7 @@ public record EntryInput(EntryType type, EntryStatus status, String title, Strin
 		tmdbCreatorIds = NullableLists.copy(tmdbCreatorIds);
 		addCast = addCast == null ? List.of() : List.copyOf(addCast);
 		removeCast = removeCast == null ? List.of() : List.copyOf(removeCast);
+		addTags = addTags == null ? List.of() : List.copyOf(addTags);
 	}
 
 	/** Whether the request mentioned this field key (as a property or in {@code unknownFields}). */

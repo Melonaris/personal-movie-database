@@ -49,6 +49,9 @@ import java.util.UUID;
  * <li>{@code removeCast} (review R60): ids of the entry's roles to remove (the comparison screen's unticked attached
  * roles; at most 200; update only). An id that is no role of the entry the session may see changes nothing; not a
  * field.</li>
+ * <li>{@code addTags} (step 34): tag names to add (the chosen TMDB keywords; at most 500, none blank), linked like
+ * {@code tags} by name but only ever added, never replacing or removing a tag; with {@code tags} in the same request
+ * they are added after it. Not a field.</li>
  * <li>{@code lastWatchedOn}: create only, with the status {@code WATCHED}: when the title was last watched; the new
  * entry gets one watch event (movie) or one FINISHED watchthrough ending that day (series). Not a field; ignored on
  * update.</li>
@@ -144,6 +147,9 @@ public class EntryRequest {
 
 	@Size(max = 200, message = "must have at most 200 items")
 	private List<@NotNull(message = "must only contain role ids") UUID> removeCast;
+
+	@Size(max = 500, message = "must have at most 500 items")
+	private List<@NotBlank(message = "must be a name") String> addTags;
 
 	private LocalDate lastWatchedOn;
 
@@ -413,6 +419,15 @@ public class EntryRequest {
 	/** Not a field (no field key in {@link #getPresentFields()}): ids of roles to remove, null or empty = none. */
 	public void setRemoveCast(List<UUID> removeCast) {
 		this.removeCast = removeCast;
+	}
+
+	public List<String> getAddTags() {
+		return addTags;
+	}
+
+	/** Step 34, not a field (no field key in {@link #getPresentFields()}): tag names to add, null or empty = none. */
+	public void setAddTags(List<String> addTags) {
+		this.addTags = addTags;
 	}
 
 	public LocalDate getLastWatchedOn() {
