@@ -33,6 +33,19 @@ function answerConfirmations(answer: string) {
     .mockImplementation((() => ({ afterClosed: () => of(answer) })) as never);
 }
 
+/**
+ * After each test: no request left open. Spies and the test module go even when that check fails: a throwing
+ * `afterEach` skips the later ones (Angular's own reset among them), so one failure would break every test after it.
+ */
+function cleanUp(http: HttpTestingController) {
+  vi.restoreAllMocks();
+  try {
+    http.verify();
+  } finally {
+    TestBed.resetTestingModule();
+  }
+}
+
 describe('AddPage', () => {
   let fixture: ComponentFixture<AddPage>;
   let http: HttpTestingController;
@@ -45,7 +58,7 @@ describe('AddPage', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => cleanUp(http));
 
   /** The ranking status a create as Watched or Watching reads first (step 23.8): build-up. */
   const BUILD_UP = { needsRounds: true, canRank: true, unranked: 2 };
@@ -242,22 +255,48 @@ describe('AddPage', () => {
 
   describe('shorts added with the new entry', () => {
     const LINKS = ['https://www.youtube.com/shorts/xizCjjwdhIw', 'https://youtu.be/auQMz7wBCM0'];
+    /** Types (or pastes) into the Shorts row's field, without Enter. */
     const type = async (selector: string, value: string) => {
       const field = el().querySelector(selector) as HTMLTextAreaElement;
       field.value = value;
       field.dispatchEvent(new Event('input'));
       await stable();
     };
+    /** Types into the Shorts row's field and presses Enter: the links become pills. */
+    const enter = async (selector: string, value: string) => {
+      await type(selector, value);
+      el().querySelector(selector)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      await stable();
+    };
+    /** Answers the title lookup of a new pill (`GET /api/shorts/title`). */
+    const lookUp = async (video: string, title?: string) => {
+      http
+        .expectOne((r) => r.url === '/api/shorts/title' && r.params.get('link') === video)
+        .flush(title ? { video, title } : { video });
+      await stable();
+    };
+    const pills = () => [...el().querySelectorAll<HTMLElement>('app-shorts-input .pill')];
     const tick = () => new Promise((done) => setTimeout(done));
 
     it('Check: a wrong link holds Next back; good ones show in the Preview and are added after the create', async () => {
       await render();
       await toPreview();
-      await type('#check-shorts', 'https://vimeo.com/1');
+      await enter('#check-shorts', 'https://vimeo.com/1');
+      expect(pills().map((p) => p.classList.contains('bad'))).toEqual([true]);
       expect(component(TmdbCheckComponent).submit()).toBe(false);
       await stable();
+      expect(page().step()).toBe('check');
       expect(el().querySelector('[data-error-for=shorts]')?.textContent?.trim()).toBe('Not a YouTube Short link');
-      await type('#check-shorts', LINKS.join('\n'));
+      // the wrong pill stays until removed; then the error goes
+      (pills()[0].querySelector('button.remove') as HTMLButtonElement).click();
+      await stable();
+      expect(pills()).toEqual([]);
+      expect(el().querySelector('[data-error-for=shorts]')).toBeNull();
+      // two links pasted on two lines: two pills, each showing YouTube's title once looked up
+      await enter('#check-shorts', LINKS.join('\n'));
+      await lookUp('xizCjjwdhIw', 'Puppies');
+      await lookUp('auQMz7wBCM0', 'Kittens');
+      expect(pills().map((p) => p.querySelector('.text')?.textContent)).toEqual(['Puppies', 'Kittens']);
       expect(el().querySelector('[data-error-for=shorts]')).toBeNull();
       expect(component(TmdbCheckComponent).submit()).toBe(true);
       await stable();
@@ -292,8 +331,9 @@ describe('AddPage', () => {
       const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue(undefined as never);
       await render();
       await toPreview();
-      await type('#check-shorts', LINKS[0]);
-      component(TmdbCheckComponent).submit();
+      await enter('#check-shorts', LINKS[0]);
+      await lookUp('xizCjjwdhIw', 'Puppies');
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
       await stable();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       page().createChecked();
@@ -310,9 +350,11 @@ describe('AddPage', () => {
       page().chooseSeveral();
       await stable();
       await toPreview();
+      // a link typed without Enter is taken by Next (it becomes a pill and its title is looked up)
       await type('#check-shorts', LINKS[1]);
-      component(TmdbCheckComponent).submit();
+      expect(component(TmdbCheckComponent).submit()).toBe(true);
       await stable();
+      await lookUp('auQMz7wBCM0');
       page().createChecked();
       http.expectNone('/api/entries');
       const done = page().done();
@@ -1265,10 +1307,7 @@ describe('AddPage as a wizard (step 28.10)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    http.verify();
-  });
+  afterEach(() => cleanUp(http));
 
   const BUILD_UP = { needsRounds: true, canRank: true, unranked: 2 };
 
@@ -2069,10 +2108,7 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    http.verify();
-  });
+  afterEach(() => cleanUp(http));
 
   function col(id: string, name: string, parentIds: string[] = [], extra: Record<string, unknown> = {}): Collection {
     return { id, name, parentIds, topLevel: parentIds.length === 0, memberCount: 2, childCount: 0, entryCount: 2, ...extra };
@@ -2466,10 +2502,7 @@ describe('AddPage with a TMDB title picked outside the dialog (step 33)', () => 
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    http.verify();
-  });
+  afterEach(() => cleanUp(http));
 
   const el = () => fixture.nativeElement as HTMLElement;
   const page = () => fixture.componentInstance;
