@@ -40,6 +40,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 30 | Shorts on an entry (done) | opus | high |
 | 31 | Actors with several roles on one entry (done) | sonnet | high |
 | 32 | Rebuild the ranking after a permanent delete (built; branch not merged) | opus | high |
+| 33 | Similar media tab on the entry page | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -90,3 +91,12 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 32: Rebuild the ranking after a permanent delete (done: 32.1 to 32.4)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 32: Rebuild the ranking after a permanent delete"; the source is [plan.md](plan.md) → Feature 14 "Permanent delete and the rounds". Built as step 30 (commits `step 30.1` to `30.4`), renumbered at the merge of main's steps 30 and 31 into the branch (export file version 11). Open: merging branch `feature/ranking-delete-rebuild` into main.
+
+## Step 33: Similar media tab on the entry page
+**Model:** opus, high · **Source:** [plan.md](plan.md) → Feature 24 "Similar media" (and Feature 18 "Tabs") · **Branch:** `feature/similar-media`
+
+- 33.1 **Docs:** plan.md Feature 18 (the Similar tab, `?tab=similar`, no longer frontend only) and Feature 24; the build order; this step; progress.md; architecture.md (endpoint, caches, components). Done when the docs describe the design and the step's checklist exists.
+- 33.2 **Backend:** `TmdbClient.recommendations` with the caches `tmdb-recs-normal` / `tmdb-recs-full` (constants, `spring.cache.cache-names`), adult results dropped in normal mode; `EntrySpecs.hasTmdbIdIn`; `TmdbService.similarMedia` (own id out, at most 20 in TMDB's order, one session-filtered library lookup, TMDB's 404 = empty); `model/SimilarMedia`; `GET /api/entries/{id}/similar-media` with `SimilarMediaResponse` and its mapping; derived WireMock fixtures. Done when client, service and API tests (adult filter per mode, cap and order, caching per mode, matching, own id, no TMDB id, 404, 503) and `HiddenModeLeakTest` (a hidden entry matching a recommendation gives no `entryId` in normal mode; a hidden entry's own call is the bare 404) pass, `ArchitectureTest` and `FixtureSecretsTest` stay green.
+- 33.3 **Frontend tab, grid and overlay:** the model and `TmdbService.similarMedia`; the Similar tab (`similar` in `EntryTab`, only with a TMDB id, loaded once on first show, skeletons, error with Try again, empty note); `components/similar-media` (the card grid) and `components/similar-media-overlay` (the dialog with the preview's details, Open on TMDB, Open in library / Add to library); the `theaters` icon in `index.html`. Done when their specs pass in both builds and the architecture check stays green.
+- 33.4 **Add dialog prefilled:** `AddDialogData` `start: 'tmdb'` with `tmdb: {tmdbId, type}` goes through the pick path (`loadPreview`) to Check; the entry page opens it from the overlay and gives the card the new entry's id after a successful add. Done when the add page's and the detail page's specs for it pass.
+- 33.5 **Full suites and wrap-up:** `./mvnw test`, `./mvnw test -Pdemo`, `npm test -- --watch=false` (counts against the baseline in progress.md); an optional manual check only on the demo or a throwaway run (CLAUDE.md → Commands); this description moves to the archive with a pointer. Done when all suites are green and the docs say what was checked.
