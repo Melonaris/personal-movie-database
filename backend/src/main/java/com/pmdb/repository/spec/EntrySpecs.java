@@ -55,6 +55,20 @@ public final class EntrySpecs {
 				: (from, cb) -> cb.equal(from.get("tmdbId"), tmdbId);
 	}
 
+	/**
+	 * Entries whose TMDB id is one of {@code tmdbIds} (step 33: which of TMDB's recommendations are in the library, one
+	 * query for all of them); an empty collection matches nothing, null = no restriction.
+	 */
+	public static PredicateSpecification<Entry> hasTmdbIdIn(Collection<Integer> tmdbIds) {
+		if (tmdbIds == null) {
+			return PredicateSpecification.unrestricted();
+		}
+		if (tmdbIds.isEmpty()) {
+			return (from, cb) -> cb.disjunction();
+		}
+		return (from, cb) -> from.get("tmdbId").in(tmdbIds);
+	}
+
 	/** Only movies or only series; null = both. */
 	public static PredicateSpecification<Entry> ofType(EntryType type) {
 		return type == null ? PredicateSpecification.unrestricted() : (from, cb) -> cb.equal(from.get("type"), type);

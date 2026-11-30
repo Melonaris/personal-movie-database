@@ -49,6 +49,11 @@ public class TmdbClient {
 
 	public static final String TMDB_SERIES_FULL = "tmdb-series-full";
 
+	/** Step 33: TMDB's recommendations for a title (the entry page's Similar tab). */
+	public static final String TMDB_RECS_NORMAL = "tmdb-recs-normal";
+
+	public static final String TMDB_RECS_FULL = "tmdb-recs-full";
+
 	/** The video languages the details request asks for (step 16): English, then none. */
 	static final String VIDEO_LANGUAGES = "en,null";
 
@@ -89,6 +94,22 @@ public class TmdbClient {
 		String path = type == EntryType.MOVIE ? "/search/movie" : "/search/tv";
 		TmdbSearchPage page = get(TmdbSearchPage.class,
 				u -> u.path(path).queryParam("query", query).queryParam("include_adult", fullAccess));
+		return fullAccess ? page : page.withoutAdult();
+	}
+
+	/**
+	 * TMDB's recommendations for a movie ({@code GET /movie/{id}/recommendations}) or a tv show
+	 * ({@code GET /tv/{id}/recommendations}), first page only (step 33, plan.md → Feature 24). A recommendation has the
+	 * fields of a search result, so the search's record reads it. {@code fullAccess} picks the mode's cache (key
+	 * {@code type:id}); in normal mode a result TMDB flags {@code adult} is dropped, as in {@link #search}. An id TMDB
+	 * doesn't know is TMDB's 404 ({@link NotFoundException}), never cached.
+	 */
+	@Caching(cacheable = {
+			@Cacheable(cacheNames = TMDB_RECS_NORMAL, key = "#type.name() + ':' + #tmdbId", condition = "!#fullAccess"),
+			@Cacheable(cacheNames = TMDB_RECS_FULL, key = "#type.name() + ':' + #tmdbId", condition = "#fullAccess") })
+	public TmdbSearchPage recommendations(boolean fullAccess, EntryType type, int tmdbId) {
+		String path = (type == EntryType.MOVIE ? "/movie/" : "/tv/") + tmdbId + "/recommendations";
+		TmdbSearchPage page = get(TmdbSearchPage.class, u -> u.path(path));
 		return fullAccess ? page : page.withoutAdult();
 	}
 

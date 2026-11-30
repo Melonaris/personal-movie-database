@@ -9,11 +9,13 @@ import com.pmdb.controller.dto.tmdb.TmdbFilmmakerDto;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbGenreDto;
 import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
+import com.pmdb.controller.dto.tmdb.SimilarMediaResponse;
 import com.pmdb.controller.dto.tmdb.TmdbRoleDto;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
 import com.pmdb.controller.dto.tmdb.TmdbValuesResponse;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.SimilarMedia;
 import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
@@ -30,6 +32,12 @@ public interface TmdbDtoMapper {
 	TmdbSearchResultResponse toResult(TmdbSearchHit hit);
 
 	List<TmdbSearchResultResponse> toResults(List<TmdbSearchHit> hits);
+
+	/** Step 33: the Similar tab's titles. */
+	@Mapping(target = "year", source = "releaseDate")
+	SimilarMediaResponse toSimilar(SimilarMedia media);
+
+	List<SimilarMediaResponse> toSimilarMedia(List<SimilarMedia> media);
 
 	@Mapping(target = "genres", expression = "java(genres(values))")
 	@Mapping(target = "composers", expression = "java(composers(values))")

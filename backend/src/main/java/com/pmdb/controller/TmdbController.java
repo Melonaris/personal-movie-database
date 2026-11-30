@@ -1,5 +1,6 @@
 package com.pmdb.controller;
 
+import com.pmdb.controller.dto.tmdb.SimilarMediaResponse;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbSearchResultResponse;
 import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
@@ -22,6 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code hidden}, pre-ticked for a title TMDB flags adult or softcore)</li>
  * <li>{@code GET /api/entries/{id}/tmdb-diff}: the comparison screen of an entry with a TMDB id (only differing
  * fields); a hidden entry in normal mode is a bare 404 like any other id the session can't see</li>
+ * <li>{@code GET /api/entries/{id}/similar-media}: the titles TMDB recommends for the entry's TMDB title (step 33), each
+ * with the session's library entry of that TMDB id, if any; an entry without a TMDB id has none; a hidden entry in
+ * normal mode is a bare 404</li>
  * </ul>
  * Without a configured key (or when TMDB is down) these answer 503 {@code {"errors": {"tmdb": message}}}; an id TMDB
  * doesn't know is a bare 404.
@@ -53,6 +57,11 @@ public class TmdbController {
 	@GetMapping("/api/entries/{id}/tmdb-diff")
 	public TmdbDiffResponse diff(SessionContext ctx, @PathVariable UUID id) {
 		return mapper.toDiff(tmdb.diff(ctx, id));
+	}
+
+	@GetMapping("/api/entries/{id}/similar-media")
+	public List<SimilarMediaResponse> similarMedia(SessionContext ctx, @PathVariable UUID id) {
+		return mapper.toSimilarMedia(tmdb.similarMedia(ctx, id));
 	}
 
 }

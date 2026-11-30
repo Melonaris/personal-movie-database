@@ -396,7 +396,7 @@ class HiddenModeLeakTest {
 				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse", "/api/tags/browse",
 				"/api/studios/browse", "/api/networks/browse", "/api/people/picture-tasks", "/api/collections",
 				"/api/collections/{id}", "/api/collections/{id}/entries", "/api/entries/{id}/collections",
-				"/api/entries/{id}/shorts");
+				"/api/entries/{id}/shorts", "/api/entries/{id}/similar-media");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();
@@ -419,6 +419,37 @@ class HiddenModeLeakTest {
 	 * visible counts and no {@code hidden} property; full mode lists every live carried genre with its flag. Non-GET
 	 * methods on the browse path answer like an unknown path.
 	 */
+	/**
+	 * Step 33 (plan.md → Feature 24): TMDB recommends 4242 for the visible movie (Heat, 949; the derived fixture), the
+	 * hidden movie's TMDB id. Normal mode gets the recommendation as a title it doesn't have (no {@code entryId}, so
+	 * adding it works as for any other title), full mode with the hidden movie. A hidden entry's own list is the bare
+	 * 404 (the generic GET test).
+	 */
+	@Test
+	void theSimilarTabNeverNamesAHiddenEntryInNormalMode() throws Exception {
+		String url = "/api/entries/" + visibleMovie + "/similar-media";
+		MockHttpServletResponse r = api.get(normal, url);
+		assertNoTrace("GET " + url, r);
+		assertThat(r.getContentAsString()).doesNotContain(hiddenMovie.toString());
+		JsonNode match = recommendation(read(r), 4242);
+		assertThat(match.get("title").asString()).isEqualTo("Fake Recommendation Test Movie");
+		assertThat(match.has("entryId")).isFalse();
+		assertThat(recommendation(read(api.get(full, url)), 4242).get("entryId").asString())
+			.isEqualTo(hiddenMovie.toString());
+		MockHttpServletResponse own = api.get(normal, "/api/entries/" + hiddenMovie + "/similar-media");
+		assertThat(own.getStatus()).isEqualTo(404);
+		assertThat(own.getContentAsString()).isEmpty();
+	}
+
+	private static JsonNode recommendation(JsonNode list, int tmdbId) {
+		for (JsonNode item : list) {
+			if (item.get("tmdbId").asInt() == tmdbId) {
+				return item;
+			}
+		}
+		throw new AssertionError("no recommendation " + tmdbId + " in " + list);
+	}
+
 	@Test
 	void theGenresPageListsAndCountsOnlyWhatNormalModeCanSee() throws Exception {
 		MockHttpServletResponse normalPage = api.get(normal, "/api/genres/browse?sort=entries");

@@ -1,10 +1,13 @@
 package com.pmdb.service;
 
 import com.pmdb.exception.FieldValidationException;
+import com.pmdb.exception.NotFoundException;
 import com.pmdb.model.EntryWithStates;
 import com.pmdb.model.SessionContext;
+import com.pmdb.model.SimilarMedia;
 import com.pmdb.model.TmdbDiff;
 import com.pmdb.model.TmdbSearchHit;
+import com.pmdb.model.tmdb.TmdbSearchPage;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CompanyRef;
 import com.pmdb.model.TmdbValues.ComposerRef;
@@ -15,18 +18,25 @@ import com.pmdb.model.entity.CompanyLabel;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.field.AppliesTo;
+import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.StudioRepository;
+import com.pmdb.repository.spec.EntrySorts;
+import com.pmdb.repository.spec.EntrySpecs;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +51,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class TmdbService {
+
+	/** The Similar tab shows at most this many of TMDB's recommendations (step 33). */
+	public static final int SIMILAR_MEDIA_LIMIT = 20;
 
 	private final TmdbClient client;
 
@@ -58,8 +71,11 @@ public class TmdbService {
 
 	private final CastService cast;
 
+	private final EntryRepository entryRepository;
+
 	public TmdbService(TmdbClient client, TmdbMapper mapper, TmdbTitles titles, GenreRepository genres,
-			StudioRepository studios, NetworkRepository networks, EntryService entries, CastService cast) {
+			StudioRepository studios, NetworkRepository networks, EntryService entries, CastService cast,
+			EntryRepository entryRepository) {
 		this.client = client;
 		this.mapper = mapper;
 		this.titles = titles;
@@ -68,6 +84,7 @@ public class TmdbService {
 		this.networks = networks;
 		this.entries = entries;
 		this.cast = cast;
+		this.entryRepository = entryRepository;
 	}
 
 	/**
@@ -131,6 +148,50 @@ public class TmdbService {
 		Set<String> keys = Set.copyOf(differing);
 		return new TmdbDiff(entryId, e.getTmdbId(), differing, current.only(keys), tmdb.only(keys),
 				cast.withAttached(ctx, entryId, tmdb.cast()));
+	}
+
+	/**
+	 * The entry page's Similar tab (step 33, plan.md → Feature 24): the titles TMDB recommends for the TMDB title of an
+	 * entry the session may see (else the bare 404, like any unknown id), in TMDB's order, without the entry's own TMDB
+	 * id, at most {@link #SIMILAR_MEDIA_LIMIT}. Each carries the library entry with its TMDB id and type, found in one
+	 * session-filtered query (in normal mode never a hidden entry, so its recommendation has none); of several, the
+	 * first by title. No TMDB id, or an id TMDB doesn't know: none. No key or a TMDB outage: the 503 of every TMDB call.
+	 */
+	@Transactional(readOnly = true)
+	public List<SimilarMedia> similarMedia(SessionContext ctx, UUID entryId) {
+		Entry e = entryRepository.findLive(ctx, entryId).orElseThrow(NotFoundException::new);
+		Integer own = e.getTmdbId();
+		if (own == null) {
+			return List.of();
+		}
+		TmdbSearchPage page;
+		try {
+			page = client.recommendations(ctx.fullAccess(), e.getType(), own);
+		}
+		catch (NotFoundException unknown) {
+			// the entry's TMDB id is unknown to TMDB (or an adult title's, which normal mode never reads): nothing to show
+			return List.of();
+		}
+		// TMDB's order; a title TMDB lists twice once (the frontend tracks the cards by TMDB id)
+		Set<Integer> seen = new HashSet<>();
+		List<TmdbSearchHit> hits = mapper.searchHits(e.getType(), page)
+			.stream()
+			.filter(h -> h.tmdbId() != own && seen.add(h.tmdbId()))
+			.limit(SIMILAR_MEDIA_LIMIT)
+			.toList();
+		if (hits.isEmpty()) {
+			return List.of();
+		}
+		Map<Integer, UUID> inLibrary = new HashMap<>();
+		Specification<Entry> sameIds = Specification.where(EntrySpecs.ofType(e.getType()))
+			.and(EntrySpecs.hasTmdbIdIn(hits.stream().map(TmdbSearchHit::tmdbId).toList()));
+		for (Entry match : entryRepository.findAllLive(ctx, sameIds, EntrySorts.BY_TITLE)) {
+			inLibrary.putIfAbsent(match.getTmdbId(), match.getId());
+		}
+		return hits.stream()
+			.map(h -> new SimilarMedia(h.tmdbId(), h.type(), h.title(), h.releaseDate(), h.posterPath(),
+					inLibrary.get(h.tmdbId())))
+			.toList();
 	}
 
 	/**

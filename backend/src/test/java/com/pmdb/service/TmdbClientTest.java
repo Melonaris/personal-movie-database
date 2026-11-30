@@ -196,4 +196,41 @@ class TmdbClientTest {
 		assertThat(output.getAll()).doesNotContain("secret-key-123").doesNotContain("localhost:1");
 	}
 
+	/**
+	 * Step 33: TMDB's recommendations, first page, in TMDB's order (the derived fixtures of movie 949 and tv 1396, see
+	 * TmdbWireMockConfiguration). Normal mode drops the titles TMDB flags {@code adult}, full mode keeps them; the
+	 * client neither drops the title's own id nor caps the page (the service does).
+	 */
+	@Test
+	void recommendationsDropAdultTitlesOnlyInNormalMode() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		tmdb.resetRequests();
+		TmdbSearchPage normal = client.recommendations(false, EntryType.MOVIE, 949);
+		assertThat(normal.results()).extracting("id").doesNotContain(990100).startsWith(136795, 4242, 949).hasSize(24);
+		TmdbSearchPage full = client.recommendations(true, EntryType.MOVIE, 949);
+		assertThat(full.results()).extracting("id").startsWith(990100, 136795, 4242, 949).hasSize(25);
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/movie/949/recommendations"))
+			.withQueryParam("language", equalTo("en-US")));
+
+		assertThat(client.recommendations(false, EntryType.SERIES, 1396).results()).extracting("id")
+			.containsExactly(100088, 1396, 337563, 232533, 326283, 302540, 62141);
+		assertThat(client.recommendations(true, EntryType.SERIES, 1396).results()).extracting("id")
+			.startsWith(100088, 990110);
+		assertThat(client.recommendations(false, EntryType.SERIES, 1396).results().getFirst().name())
+			.isEqualTo("The Last of Us");
+		tmdb.verify(3, getRequestedFor(urlPathEqualTo("/3/tv/1396/recommendations")));
+	}
+
+	@Test
+	void recommendationsOfAnUnknownIdAreNotFoundAndAnOutageIsUnavailable() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		assertThatThrownBy(() -> client.recommendations(false, EntryType.MOVIE, 1)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> client.recommendations(true, EntryType.SERIES, 1)).isInstanceOf(NotFoundException.class);
+		assertThatThrownBy(() -> client.recommendations(false, EntryType.MOVIE, 999500))
+			.isInstanceOf(TmdbUnavailableException.class)
+			.hasMessage("TMDB answered with an error (500)");
+		assertThatThrownBy(() -> client(null).recommendations(false, EntryType.MOVIE, 949))
+			.isInstanceOf(TmdbUnavailableException.class);
+	}
+
 }

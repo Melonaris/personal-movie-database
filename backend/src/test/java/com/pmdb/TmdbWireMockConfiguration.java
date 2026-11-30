@@ -42,6 +42,13 @@ import org.springframework.context.annotation.Primary;
  * {@code __files/edge/}, add a mapping for the id, and update the search mapping keyed on {@code include_adult}
  * ({@code mappings/edge-*}). The opt-in {@code TmdbLiveTest.tmdbStillSendsTheAdultAndSoftcoreFlags} tells when TMDB
  * stops sending the flags these copies rely on.
+ * <p>
+ * Recommendations (step 33) are <b>derived</b> too, never recorded: {@code edge/recommendations-movie-949.json} is a
+ * page made of recorded search results (Heat's and three of The Lord of the Rings'), the adult 990100 first, Heat (949)
+ * itself fourth and a made-up "Fake Recommendation Test Movie" with id 4242 (no poster) third, 25 results so the
+ * service's cap of 20 shows; {@code edge/recommendations-tv-1396.json} is The Last of Us, the adult tv 990110,
+ * Breaking Bad itself and the rest of the two tv searches. {@code /3/movie/999500/recommendations} answers 500; any
+ * other recommendations path is TMDB's 404.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class TmdbWireMockConfiguration {

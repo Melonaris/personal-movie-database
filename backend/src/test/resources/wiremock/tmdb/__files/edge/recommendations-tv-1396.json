@@ -1,0 +1,179 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": "/lY2DhbA7Hy44fAKddr06UrXWWaQ.jpg",
+      "genre_ids": [
+        18
+      ],
+      "id": 100088,
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The Last of Us",
+      "overview": "Twenty years after modern civilization has been destroyed, Joel, a hardened survivor, is hired to smuggle Ellie, a 14-year-old girl, out of an oppressive quarantine zone. What starts as a small job soon becomes a brutal, heartbreaking journey, as they both must traverse the United States and depend on each other for survival.",
+      "popularity": 47.5195,
+      "poster_path": "/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg",
+      "first_air_date": "2023-01-15",
+      "softcore": false,
+      "name": "The Last of Us",
+      "vote_average": 8.4,
+      "vote_count": 7535
+    },
+    {
+      "adult": true,
+      "backdrop_path": null,
+      "genre_ids": [
+        18,
+        80
+      ],
+      "id": 990110,
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Fake Adult Test Series",
+      "overview": "A made-up title for the tests, derived from a recorded TMDB response; not a real TMDB title.",
+      "popularity": 134.8135,
+      "poster_path": null,
+      "first_air_date": "2008-01-20",
+      "softcore": false,
+      "name": "Fake Adult Test Series",
+      "vote_average": 8.959,
+      "vote_count": 19139
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
+      "genre_ids": [
+        18,
+        80
+      ],
+      "id": 1396,
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Breaking Bad",
+      "overview": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+      "popularity": 127.3355,
+      "poster_path": "/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+      "first_air_date": "2008-01-20",
+      "softcore": false,
+      "name": "Breaking Bad",
+      "vote_average": 9,
+      "vote_count": 19167
+    },
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [
+        35,
+        80,
+        18
+      ],
+      "id": 337563,
+      "origin_country": [
+        "IT"
+      ],
+      "original_language": "it",
+      "original_name": "Breaking Bad: Original Minisodes",
+      "overview": "",
+      "popularity": 1.1587,
+      "poster_path": "/dMXwKX2u98yuAXrslSRmteztMoE.jpg",
+      "first_air_date": "2009-02-17",
+      "softcore": false,
+      "name": "Breaking Bad: Original Minisodes",
+      "vote_average": 6,
+      "vote_count": 1
+    },
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [
+        18,
+        9648
+      ],
+      "id": 232533,
+      "origin_country": [
+        "CN"
+      ],
+      "original_language": "zh",
+      "original_name": "绝命卦师",
+      "overview": "During the Ming Dynasty, the emperor sets out for Xinjiang to advocate peace. Shortly after his absence, mysterious occurrences plague the palace and Daoist Tian Mu Tong is called to cast out demons. Together with eunuch Xiao Mo Gu and Jin Yi Wei leader Yun Xiang Rong, Mu Tong uncovers deep dark secrets and conspiracies hidden within conspiracies.",
+      "popularity": 3.404,
+      "poster_path": "/n8dKkbPkdEPFCFmjNvrUl1gUAYr.jpg",
+      "first_air_date": "2016-04-11",
+      "softcore": false,
+      "name": "Breaking Bad Fortune Teller",
+      "vote_average": 7.5,
+      "vote_count": 1
+    },
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [],
+      "id": 326283,
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "Breaking the Deal with My Hockey Bad Boy",
+      "overview": "Jane has a crush on stepbrother Nate. Her enemy Zach Gates discovers this secret. When Nate's girlfriend Melissa threatens to expose Jane's story, Zach suggests they fake date to protect her. Their pretense leads to unexpected feelings.",
+      "popularity": 0.1571,
+      "poster_path": "/cjvq9nh9oVMC2ike0s6L9f72pZF.jpg",
+      "first_air_date": "2025-06-08",
+      "softcore": false,
+      "name": "Breaking the Deal with My Hockey Bad Boy",
+      "vote_average": 0,
+      "vote_count": 0
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/pXdkJvhBcPf8oEj831ASMkLPXKT.jpg",
+      "genre_ids": [
+        16,
+        80,
+        35,
+        10751
+      ],
+      "id": 302540,
+      "origin_country": [
+        "US"
+      ],
+      "original_language": "en",
+      "original_name": "The Bad Guys: The Series",
+      "overview": "How did the Bad Guys break into the bad guy business in the first place? Find out in this hilarious prequel series set before the hit films.",
+      "popularity": 11.7678,
+      "poster_path": "/1F19BFivPc2N3sXJ4461cWsrK33.jpg",
+      "first_air_date": "2025-11-06",
+      "softcore": false,
+      "name": "The Bad Guys: The Series",
+      "vote_average": 7,
+      "vote_count": 41
+    },
+    {
+      "adult": false,
+      "backdrop_path": null,
+      "genre_ids": [
+        99
+      ],
+      "id": 62141,
+      "origin_country": [],
+      "original_language": "en",
+      "original_name": "The Last of Us Development Series",
+      "overview": "Through short documentary episodes, key features of The Last of Us  are shown.",
+      "popularity": 0.2616,
+      "poster_path": null,
+      "first_air_date": "2013-02-28",
+      "softcore": false,
+      "name": "The Last of Us Development Series",
+      "vote_average": 9.5,
+      "vote_count": 1
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 8
+}
