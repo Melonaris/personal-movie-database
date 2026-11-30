@@ -1,0 +1,24 @@
+@if (loading()) {
+  <ul class="cards" aria-hidden="true">
+    @for (i of skeletons; track i) {
+      <li class="card skeleton">
+        <span class="cover"></span>
+        <span class="body"><span class="line"></span><span class="line short"></span></span>
+      </li>
+    }
+  </ul>
+} @else {
+  <ul class="cards">
+    @for (item of items(); track item.tmdbId) {
+      <li>
+        <button type="button" class="card" [attr.data-tmdb-id]="item.tmdbId" [attr.aria-label]="label(item)" (click)="picked.emit(item)">
+          <app-poster size="card" [path]="item.posterPath" [title]="item.title" />
+          <span class="body">
+            <app-clipped-text class="title" [text]="item.title" />
+            <span class="meta">{{ meta(item) }}</span>
+          </span>
+        </button>
+      </li>
+    }
+  </ul>
+}

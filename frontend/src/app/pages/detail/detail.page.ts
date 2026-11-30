@@ -20,6 +20,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ViewportScroller } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, concatMap, map, of, tap } from 'rxjs';
 import { BreadcrumbComponent } from '../../components/breadcrumb/breadcrumb.component';
@@ -36,6 +37,13 @@ import {
   entryConflictWarningConfig,
 } from '../../components/entry-conflict-warning/entry-conflict-warning.component';
 import { ItemBadgeComponent } from '../../components/item-badge/item-badge.component';
+import { SimilarMediaComponent } from '../../components/similar-media/similar-media.component';
+import {
+  SimilarMediaOverlayComponent,
+  SimilarMediaOverlayData,
+  SimilarMediaOverlayResult,
+  similarMediaOverlayConfig,
+} from '../../components/similar-media-overlay/similar-media-overlay.component';
 import { TabItem, TabStripComponent, tabId, tabPanelId } from '../../components/tab-strip/tab-strip.component';
 import { TagAdderComponent } from '../../components/tag-adder/tag-adder.component';
 import { WatchLogComponent } from '../../components/watch-log/watch-log.component';
@@ -57,10 +65,11 @@ import { RankingService } from '../../services/ranking.service';
 import { FieldService } from '../../services/field.service';
 import { LabelService } from '../../services/label.service';
 import { ShortService } from '../../services/short.service';
+import { TmdbService } from '../../services/tmdb.service';
 import { TrailerService } from '../../services/trailer.service';
 import { WatchService } from '../../services/watch.service';
 import { StartWatchthroughRequest, WatchEvent, WatchEventRequest, Watchthrough } from '../../models/watch.model';
-import { Season } from '../../models/tmdb.model';
+import { Season, SimilarMedia } from '../../models/tmdb.model';
 import { readableErrors } from '../../utils/api-error';
 import { emptiedByRemoval, lastMemberQuestion } from '../../utils/collection-graph';
 import { closeGuard } from '../../utils/dialog-close';
@@ -72,11 +81,12 @@ import { errorsOf, fieldValueOf, fieldValuesOf } from '../../utils/field-values'
 import { labelSuggestions, latestSuggestions } from '../../utils/label-suggestions';
 import { DEFAULT_STATE, toLibraryParams } from '../../utils/library-query';
 import { isRankable } from '../../utils/score-format';
+import { TMDB_ATTRIBUTION, tmdbErrorOf } from '../../utils/tmdb-values';
 import { START_NOTE_STATE } from '../../utils/watch-format';
 
 /** The entry page's tabs (step 26, plan.md → Feature 18 "Tabs"), also the values of `?tab=`. */
-export type EntryTab = 'overview' | 'cast' | 'watching' | 'collections';
-const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'watching', 'collections'];
+export type EntryTab = 'overview' | 'cast' | 'similar' | 'watching' | 'collections';
+const ENTRY_TABS: readonly EntryTab[] = ['overview', 'cast', 'similar', 'watching', 'collections'];
 /** How long the message after adding to or removing from a collection stays: 15 s, like the other pages. */
 const MESSAGE_MS = 15000;
 /** The edit sheet's heading, which names its dialog. */
@@ -116,6 +126,7 @@ const ALL_TAGS_LIMIT = 500;
     EntryFormComponent,
     EntryHeroComponent,
     ItemBadgeComponent,
+    SimilarMediaComponent,
     TabStripComponent,
     TagAdderComponent,
     WatchLogComponent,
@@ -144,6 +155,8 @@ export class DetailPage implements OnInit {
   private readonly entryCollections = inject(EntryCollectionsService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly shortService = inject(ShortService);
+  private readonly tmdb = inject(TmdbService);
+  private readonly scroller = inject(ViewportScroller);
 
   /** Asks before a role is removed (replaceable in specs). */
   confirm: (message: string) => boolean = (message) => window.confirm(message);
@@ -270,6 +283,8 @@ export class DetailPage implements OnInit {
   protected readonly tabs = computed<TabItem[]>(() => [
     { id: 'overview', label: 'Overview', group: 'entry', icon: 'article', marker: this.rows().some((r) => r.needsInput) ? 'needs input' : null },
     { id: 'cast', label: 'Cast', group: 'entry', icon: 'group', count: this.castLoaded() ? this.cast().length : null },
+    // step 33: TMDB's recommendations, only for an entry with a TMDB id (plan.md → Feature 24)
+    ...(this.entry()?.tmdbId ? [{ id: 'similar', label: 'Similar', group: 'entry' as const, icon: 'theaters' }] : []),
     { id: 'watching', label: 'Watch log', group: 'own', icon: 'visibility' },
     // absent while the entry is in no collection the session sees (plan.md → Feature 20, the entry page)
     ...(this.collections().length > 0
@@ -289,8 +304,10 @@ export class DetailPage implements OnInit {
   selectTab(id: string): void {
     const tab = ENTRY_TABS.find((t) => t === id);
     if (!tab || (tab === 'collections' && this.collections().length === 0)) return;
+    if (tab === 'similar' && !this.entry()?.tmdbId) return;
     this.tabPicked = true;
     this.tab.set(tab);
+    if (tab === 'similar') this.showSimilar();
     // no `relativeTo`: empty commands keep the current path and only change the query
     void this.router.navigate([], { queryParams: { tab }, queryParamsHandling: 'merge', replaceUrl: true });
   }
@@ -298,8 +315,9 @@ export class DetailPage implements OnInit {
   /** The first tab: `?tab=` when it names one, else the entry's default. */
   private initialTab(e: Entry): EntryTab {
     const asked = this.route.snapshot.queryParamMap.get('tab');
-    // the Collections tab can only be asked for once the collections are known (applyCollections)
-    return ENTRY_TABS.find((t) => t === asked && t !== 'collections') ?? defaultTab(e);
+    // the Collections tab can only be asked for once the collections are known (applyCollections); Similar only with
+    // a TMDB id
+    return ENTRY_TABS.find((t) => t === asked && t !== 'collections' && (t !== 'similar' || !!e.tmdbId)) ?? defaultTab(e);
   }
 
   /** Plays a trailer key in the overlay (step 16): the entry's, or a link typed in the edit form. */
@@ -358,6 +376,7 @@ export class DetailPage implements OnInit {
       next: (e) => {
         this.entry.set(e);
         this.tab.set(this.initialTab(e));
+        if (this.tab() === 'similar') this.showSimilar();
         this.loadWatchData(e);
         this.loadCast(e);
         this.loadCollections(e, true);
@@ -365,6 +384,71 @@ export class DetailPage implements OnInit {
       },
       error: () => this.notFound.set(true),
     });
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------
+  // Similar (step 33, plan.md → Feature 24)
+  // -----------------------------------------------------------------------------------------------------------------
+
+  /** TMDB's recommendations for the entry; null until loaded (the tab loads them the first time it shows). */
+  readonly similar = signal<SimilarMedia[] | null>(null);
+  readonly similarLoading = signal(false);
+  /** TMDB's message when the list could not be loaded (the tab offers Try again). */
+  readonly similarError = signal<string | null>(null);
+  protected readonly tmdbAttribution = TMDB_ATTRIBUTION;
+  /** The overlay is open (a second click while it opens does nothing). */
+  private similarOpen = false;
+
+  /** The Similar tab shows: its list is loaded the first time, then kept while the page shows the entry. */
+  private showSimilar(): void {
+    if (this.similar() === null && !this.similarLoading() && this.similarError() === null) this.loadSimilar();
+  }
+
+  /** Loads the Similar tab's list (also its Try again). */
+  loadSimilar(): void {
+    const e = this.entry();
+    if (!e?.tmdbId) return;
+    this.similarLoading.set(true);
+    this.similarError.set(null);
+    this.tmdb.similarMedia(e.id).subscribe({
+      next: (list) => {
+        this.similar.set(list);
+        this.similarLoading.set(false);
+      },
+      error: (err: unknown) => {
+        this.similarLoading.set(false);
+        this.similarError.set(tmdbErrorOf(err));
+      },
+    });
+  }
+
+  /**
+   * A card was picked: the overlay opens with what the card has and fills in TMDB's details itself (the preview, asked
+   * for here: components call no service). Open in library goes to the entry's page; Add to library opens the add
+   * dialog for the title ({@link addSimilar}). The overlay gives the focus back to the card when it closes.
+   */
+  openSimilar(item: SimilarMedia): void {
+    if (this.similarOpen) return;
+    this.similarOpen = true;
+    const ref = this.dialog.open<SimilarMediaOverlayComponent, SimilarMediaOverlayData, SimilarMediaOverlayResult>(
+      SimilarMediaOverlayComponent,
+      similarMediaOverlayConfig({ item, details: this.tmdb.preview(item.tmdbId, item.type) }),
+    );
+    ref.afterClosed().subscribe((result) => {
+      this.similarOpen = false;
+      if (result === 'open' && item.entryId) {
+        void this.router.navigate(['/entries', item.entryId]).then((done) => {
+          if (done) this.scroller.scrollToPosition([0, 0]);
+        });
+      } else if (result === 'add') {
+        this.addSimilar(item);
+      }
+    });
+  }
+
+  /** Add to library: the add dialog for this TMDB title (step 33.4). */
+  private addSimilar(item: SimilarMedia): void {
+    void item;
   }
 
   // -----------------------------------------------------------------------------------------------------------------

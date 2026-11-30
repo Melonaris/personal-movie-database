@@ -145,6 +145,34 @@ app-entry-form {
   list-style: none;
 }
 
+// step 33: the Similar tab: the card grid (`similar-media`), its error note with Try again, the empty note and TMDB's
+// attribution
+.similar-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--pmdb-note-error-border);
+  border-radius: var(--pmdb-radius-control);
+  background: var(--pmdb-note-error-bg);
+  color: var(--pmdb-note-error-text);
+
+  p {
+    margin: 0;
+  }
+}
+.similar-empty {
+  margin: 0;
+  color: var(--pmdb-text-secondary);
+}
+.similar .attribution {
+  margin: 16px 0 0;
+  color: var(--pmdb-text-muted);
+  font-size: 12px;
+}
+
 .menu-anchor {
   position: fixed;
   width: 0;

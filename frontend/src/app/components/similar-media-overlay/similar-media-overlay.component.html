@@ -1,0 +1,43 @@
+<div class="overlay-head">
+  <h2 mat-dialog-title [id]="titleId">{{ item.title }}</h2>
+  <button mat-icon-button [mat-dialog-close]="undefined" type="button" class="dialog-close" aria-label="Close">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+</div>
+<mat-dialog-content class="overlay-content">
+  <div class="about">
+    <app-poster class="poster" size="preview" [path]="item.posterPath" [title]="item.title" />
+    <div class="facts">
+      <p class="meta">{{ metaLine() }}</p>
+      @if (genres().length) {
+        <ul class="genres" aria-label="Genres">
+          @for (g of genres(); track g) {
+            <li class="genre">{{ g }}</li>
+          }
+        </ul>
+      }
+      @if (overview(); as text) {
+        <p class="overview">{{ text }}</p>
+      }
+      <div class="status" role="status">
+        @if (loading()) {
+          <p class="loading">Loading details…</p>
+        }
+      </div>
+      @if (error(); as message) {
+        <p class="error" role="alert">The details could not be loaded. {{ message }}</p>
+      }
+    </div>
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions class="overlay-actions">
+  <a mat-stroked-button class="tmdb-link" [href]="tmdbUrl" target="_blank" rel="noopener noreferrer">
+    <mat-icon fontSet="material-symbols-outlined">open_in_new</mat-icon>
+    Open on TMDB<span class="sr-only"> (opens in a new tab)</span>
+  </a>
+  @if (inLibrary) {
+    <button mat-flat-button type="button" class="library-action" (click)="close('open')">Open in library</button>
+  } @else {
+    <button mat-flat-button type="button" class="library-action" (click)="close('add')">Add to library</button>
+  }
+</mat-dialog-actions>

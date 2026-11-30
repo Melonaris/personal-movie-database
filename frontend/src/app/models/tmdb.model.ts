@@ -59,6 +59,21 @@ export interface TmdbSearchResult {
 }
 
 /**
+ * One title TMDB recommends for an entry (GET /api/entries/{id}/similar-media, step 33, plan.md → Feature 24), in
+ * TMDB's order. `entryId` is the library entry with that TMDB id and type, absent when the library has none the session
+ * may see.
+ */
+export interface SimilarMedia {
+  tmdbId: number;
+  type: EntryType;
+  title: string;
+  releaseDate?: string;
+  year?: number;
+  posterPath?: string;
+  entryId?: string;
+}
+
+/**
  * TMDB's values with the entry's property names (GET /api/tmdb/preview, and both sides of the comparison screen). A
  * property is absent when TMDB doesn't provide it. TMDB never provides the watch status or tags.
  */

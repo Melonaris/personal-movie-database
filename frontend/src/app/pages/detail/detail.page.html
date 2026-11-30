@@ -113,6 +113,34 @@
         }
       </section>
     }
+    @case ('similar') {
+      <!-- step 33: TMDB's recommendations (plan.md → Feature 24), loaded the first time the tab shows -->
+      <section
+        class="panel similar"
+        role="tabpanel"
+        tabindex="0"
+        data-section="similar"
+        [id]="panelId('similar')"
+        [attr.aria-labelledby]="tabIdOf('similar')"
+        [attr.aria-busy]="similarLoading()"
+      >
+        @if (similarError(); as message) {
+          <div class="similar-error" role="alert">
+            <p>{{ message }}</p>
+            <button mat-stroked-button type="button" class="similar-retry" (click)="loadSimilar()">Try again</button>
+          </div>
+        } @else if (similarLoading()) {
+          <app-similar-media [loading]="true" />
+        } @else if (similar(); as list) {
+          @if (list.length === 0) {
+            <p class="similar-empty">TMDB has no recommendations for this title.</p>
+          } @else {
+            <app-similar-media [items]="list" (picked)="openSimilar($event)" />
+          }
+        }
+        <p class="attribution">{{ tmdbAttribution }}</p>
+      </section>
+    }
     @case ('collections') {
       <!-- step 28.9: the collections the entry is directly in (only while there are some), plan.md → Feature 20 -->
       <section

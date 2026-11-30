@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { REMOUNT_ON_PARAM_CHANGE } from './app.route-reuse';
 import { authGuard } from './guards/auth.guard';
 
 /** Pages are lazy-loaded; every page except login needs a session. */
@@ -15,6 +16,8 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/detail/detail.page').then((m) => m.DetailPage),
     title: 'Details',
     canActivate: [authGuard],
+    // step 33: another entry's page (the Similar tab's Open in library) is a new page, not the old one reused
+    data: { [REMOUNT_ON_PARAM_CHANGE]: true },
   },
   {
     path: 'entries/:id/refresh',

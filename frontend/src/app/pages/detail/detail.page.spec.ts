@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Subject, of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { EntryCollectionsService } from '../../services/entry-collections.service';
 import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -11,6 +11,7 @@ import { CastRole } from '../../models/cast.model';
 import { Collection } from '../../models/collection.model';
 import { Entry } from '../../models/entry.model';
 import { EntryShort } from '../../models/short.model';
+import { SimilarMedia } from '../../models/tmdb.model';
 import { WatchEvent, Watchthroughs } from '../../models/watch.model';
 import { FULL_BUILD } from '../../testing/build-variant';
 import { FULL_FIELDS, NORMAL_FIELDS, fullEntry, normalEntry } from '../../testing/test-entries';
@@ -1399,5 +1400,136 @@ describe('DetailPage', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.shorts()).toEqual([]);
     expect(shortsButton()?.getAttribute('aria-label')).toBe('Add Short');
+  });
+
+  describe('similar (step 33)', () => {
+    const heat = (): Entry => ({ ...normalEntry('e1', 'Heat'), tmdbId: 949 });
+    const theHeat: SimilarMedia = { tmdbId: 136795, type: 'MOVIE', title: 'The Heat', year: 2013, posterPath: '/h.jpg' };
+    const inLibrary: SimilarMedia = { tmdbId: 14412, type: 'MOVIE', title: 'Body Heat', year: 1981, entryId: 'e2' };
+    const selected = () => el().querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab');
+    const panel = () => el().querySelector('[role=tabpanel][data-section=similar]') as HTMLElement | null;
+    const cards = () => Array.from(el().querySelectorAll<HTMLButtonElement>('app-similar-media button.card'));
+
+    async function showSimilar(): Promise<void> {
+      (el().querySelector('[role=tab][data-tab=similar]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+    }
+
+    async function answer(list: SimilarMedia[]): Promise<void> {
+      http.expectOne('/api/entries/e1/similar-media').flush(list);
+      await fixture.whenStable();
+    }
+
+    function openOverlay() {
+      const closed = new Subject<unknown>();
+      const open = vi
+        .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => closed } as unknown as ReturnType<MatDialog['open']>);
+      return { open, closed };
+    }
+
+    it('the tab exists only for an entry with a TMDB id, after Cast and before the divider', async () => {
+      await render(NORMAL_FIELDS, normalEntry('e1', 'By hand'));
+      expect(el().querySelector('[data-tab=similar]')).toBeNull();
+      await render(NORMAL_FIELDS, heat());
+      expect([...el().querySelectorAll('[role=tab] .label')].map((t) => t.textContent)).toEqual([
+        'Overview',
+        'Cast',
+        'Similar',
+        'Watch log',
+      ]);
+      expect(el().querySelector('[data-tab=similar]')?.textContent).toContain('theaters');
+      // nothing is loaded before the tab shows
+      http.expectNone('/api/entries/e1/similar-media');
+    });
+
+    it('?tab=similar selects it and loads the list at once; without a TMDB id it is ignored', async () => {
+      query = { tab: 'similar' };
+      await render(NORMAL_FIELDS, normalEntry('e1', 'By hand'));
+      expect(selected()).toBe('watching');
+      http.expectNone('/api/entries/e1/similar-media');
+      await render(NORMAL_FIELDS, heat());
+      expect(selected()).toBe('similar');
+      await answer([theHeat]);
+      expect(cards().length).toBe(1);
+    });
+
+    it('loads the first time the tab shows (skeletons meanwhile), then keeps the list for the page', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      expect(panel()?.getAttribute('aria-busy')).toBe('true');
+      expect(el().querySelectorAll('app-similar-media .skeleton').length).toBeGreaterThan(0);
+      await answer([theHeat, inLibrary]);
+      expect(panel()?.getAttribute('aria-busy')).toBe('false');
+      expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual(['The Heat, 2013', 'Body Heat, 1981']);
+      expect(panel()?.textContent).toContain('This product uses the TMDB API');
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await showTab('cast');
+      await showSimilar();
+      http.expectNone('/api/entries/e1/similar-media');
+      expect(cards().length).toBe(2);
+    });
+
+    it("shows TMDB's message with Try again when the list fails, and loads it again", async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      http
+        .expectOne('/api/entries/e1/similar-media')
+        .flush({ errors: { tmdb: 'TMDB is not reachable right now' } }, { status: 503, statusText: 'Service Unavailable' });
+      await fixture.whenStable();
+      const note = panel()?.querySelector('[role=alert]') as HTMLElement;
+      expect(note.textContent).toContain('TMDB is not reachable right now');
+      (note.querySelector('button.similar-retry') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      await answer([theHeat]);
+      expect(panel()?.querySelector('[role=alert]')).toBeNull();
+      expect(cards().length).toBe(1);
+    });
+
+    it('says so when TMDB has no recommendations', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([]);
+      expect(panel()?.querySelector('.similar-empty')?.textContent).toBe('TMDB has no recommendations for this title.');
+      expect(cards().length).toBe(0);
+    });
+
+    it('a card opens the overlay with the card and the preview of its title', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([theHeat]);
+      const { open } = openOverlay();
+      cards()[0].click();
+      expect(open).toHaveBeenCalledTimes(1);
+      const config = open.mock.calls[0][1] as { data: { item: SimilarMedia; details: Observable<unknown> }; panelClass: string };
+      expect(config.data.item).toEqual(theHeat);
+      expect(config.panelClass).toBe('similar-overlay');
+      // the details are the existing preview, asked for when the overlay subscribes
+      config.data.details.subscribe();
+      http.expectOne((r) => r.url === '/api/tmdb/preview' && r.params.get('tmdbId') === '136795' && r.params.get('type') === 'MOVIE').flush({});
+    });
+
+    it("Open in library goes to the entry's page", async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([inLibrary]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const { closed } = openOverlay();
+      cards()[0].click();
+      closed.next('open');
+      expect(navigate).toHaveBeenCalledWith(['/entries', 'e2']);
+    });
+
+    it('closing the overlay any other way does nothing', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([inLibrary]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const { open, closed } = openOverlay();
+      cards()[0].click();
+      closed.next(undefined);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
   });
 });

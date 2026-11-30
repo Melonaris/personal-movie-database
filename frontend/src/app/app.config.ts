@@ -2,7 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { AnimationsConfig, MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { Router, provideRouter, withNavigationErrorHandler } from '@angular/router';
+import { RouteReuseStrategy, Router, provideRouter, withNavigationErrorHandler } from '@angular/router';
+import { AppRouteReuseStrategy } from './app.route-reuse';
 import { routes } from './app.routes';
 import { authInterceptor } from './interceptors/auth.interceptor';
 import { AuthService } from './services/auth.service';
@@ -31,6 +32,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withNavigationErrorHandler(onNavigationError)),
+    // step 33: a route can ask for a new page when its parameters change (the entry page)
+    { provide: RouteReuseStrategy, useClass: AppRouteReuseStrategy },
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     { provide: MATERIAL_ANIMATIONS, useFactory: materialAnimations },
   ]
