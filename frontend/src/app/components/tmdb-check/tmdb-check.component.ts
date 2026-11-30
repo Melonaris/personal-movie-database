@@ -53,11 +53,13 @@ import {
   tickedCompanies,
 } from '../../utils/company-ticks';
 import { START_TEXT, StartProgress, startProgressOf } from '../../utils/watch-format';
+import { firstTicked, keywordToggled, sendKeywords, tickedNames } from '../../utils/keyword-ticks';
 import { CastPickerComponent } from '../cast-picker/cast-picker.component';
 import { EntryCard } from '../entry-card/entry-card.component';
 import { EntryCollectionsComponent } from '../entry-collections/entry-collections.component';
 import { LabelSearch, NEEDS_VALUE_OR_UNKNOWN } from '../entry-form/entry-form.component';
 import { EntryOptionsComponent } from '../entry-options/entry-options.component';
+import { KeywordChipsComponent, KeywordToggle } from '../keyword-chips/keyword-chips.component';
 import { LabelChipsComponent } from '../label-chips/label-chips.component';
 import { LastWatchedComponent } from '../last-watched/last-watched.component';
 import { ReferenceInputComponent } from '../reference-input/reference-input.component';
@@ -118,7 +120,9 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
  * studios and networks, only the first ticked, sent by TMDB id (`tmdbStudioIds` / `tmdbNetworkIds`); switched off, or
  * without a candidate, they are chips of names like the genres. The Cast (step 13) offers TMDB's first 20 actors
  * in two columns with their photos on request (decision U9); the ticked roles go into the same create as `addCast`,
- * nothing is ticked by default. The entry options start from the preview and over again for each new title.
+ * nothing is ticked by default. The Keywords row (step 34) offers TMDB's keywords as tags (`app-keyword-chips`): the
+ * first 15 ticked, the rest behind "Show more" unticked; the ticked names go into the create as `addTags`. The entry
+ * options start from the preview and over again for each new title.
  *
  * Watching (decision U7) is present only for a series; with it, the Season and Episode inputs (S1E1 by default) show
  * below the control and are checked against TMDB's seasons while that row is taken. If Watching ever disappears while
@@ -143,6 +147,7 @@ const NO_PLACEHOLDER = new Set(['date', 'select', 'boolean']);
     LastWatchedComponent,
     ToggleSwitchComponent,
     EntryCollectionsComponent,
+    KeywordChipsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tmdb-check.component.html',
@@ -194,6 +199,9 @@ export class TmdbCheckComponent {
   protected readonly applySeasons = signal(true);
   /** The roles ticked in the Cast section (step 13), sent as `addCast`. */
   protected readonly picks = signal<CastPick[]>([]);
+  /** The ticked TMDB keyword ids of the Keywords row (step 34), sent by name as `addTags`. */
+  protected readonly keywordTicks = signal<number[]>([]);
+  protected readonly keywords = computed(() => this.tmdb().keywords ?? []);
   protected readonly localErrors = signal<FieldErrors>({});
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -341,6 +349,8 @@ export class TmdbCheckComponent {
         this.lastWatched.set(LAST_WATCHED_DEFAULT);
         this.applySeasons.set(true);
         this.picks.set([]);
+        // step 34: TMDB's first keywords are ticked; the user clicks away the ones they don't want
+        this.keywordTicks.set(firstTicked(tmdb.keywords));
         this.composerChoice.set(0);
         // step 20: at most the first two of TMDB's directors or creators are ticked (the user's choice, 2026-11-23)
         this.ticked.set({
@@ -495,6 +505,11 @@ export class TmdbCheckComponent {
     }
   }
 
+  /** A keyword chip was clicked (step 34). */
+  setKeywordTicked(toggle: KeywordToggle): void {
+    this.keywordTicks.update((t) => keywordToggled(t, toggle.keyword, toggle.ticked));
+  }
+
   protected chooseComposer(event: Event): void {
     this.composerChoice.set(Number((event.target as HTMLSelectElement).value));
   }
@@ -574,6 +589,8 @@ export class TmdbCheckComponent {
     if (this.picks().length) {
       request.addCast = this.picks();
     }
+    // step 34: the ticked keywords, linked as tags by name
+    sendKeywords(request, tickedNames(this.keywords(), this.keywordTicks()));
     // Watched: the day it was last watched, logged by the backend with the create
     if (this.watched()) {
       request.lastWatchedOn = this.lastWatched();

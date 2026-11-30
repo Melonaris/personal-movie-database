@@ -618,14 +618,16 @@ class HiddenModeLeakTest {
 					+ "residualRisk6LinkingAStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryGivesItsSpelling,"
 					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId,"
 					+ "com.pmdb.controller.TmdbStudioNetworkTest#residualRisk6ATmdbStudioOrNetworkOnlyHiddenOrTrashedEntriesCarryKeepsItsSpelling,"
-					+ ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404"),
+					+ ME + "everyWriteOnACollectionNormalModeCannotSeeIsA404,"
+					+ "com.pmdb.controller.TmdbKeywordsTest#inNormalModeAddTagsNeverLinksTouchesOrRevealsAHiddenTag"),
 			Map.entry("PATCH /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME
 					+ "normalModeCanNotHideAnEntryOrForceIt," + ME
 					+ "theComparisonScreensSaveNeverTouchesOrRevealsAHiddenActorsRole," + ME
 					+ "residualRisk6LinkingAComposerOnlyHiddenEntriesUseGivesItsSpelling," + ME
 					+ "residualRisk6LinkingADirectorOrCreatorOnlyHiddenEntriesNameGivesItsSpelling," + ME
 					+ "hiddenStudiosAndNetworksNeverAppearAndNormalModeEditsKeepTheirLinks,"
-					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId"),
+					+ "com.pmdb.controller.TmdbStudioNetworkTest#inNormalModeHiddenOnesAreLeftOutAndLinkedSilentlyByTheirId,"
+					+ "com.pmdb.controller.TmdbKeywordsTest#inNormalModeAddTagsNeverLinksTouchesOrRevealsAHiddenTag"),
 			Map.entry("DELETE /api/entries/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("POST /api/trash/{id}/restore", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne"),
 			Map.entry("DELETE /api/trash/{id}", ME + "everyOperationOnAHiddenEntryIsA404LikeANonexistentOne," + ME

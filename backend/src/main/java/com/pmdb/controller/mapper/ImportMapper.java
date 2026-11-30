@@ -165,7 +165,7 @@ public abstract class ImportMapper {
 		}
 		EntryInput input = new EntryInput(e.type(), e.status(), e.title(), e.originalTitle(), e.releaseDate(),
 				e.description(), e.posterPath(), e.tmdbId(), e.runtimeMinutes(), e.seriesStatus(), e.trailer(), null, null,
-				null, null, null, null, null, null, null, null, null, null, null, seasons, null, null, withoutRemovedFields(e.unknownFields()), full ? hiddenAt(position, e.hidden(), errors) : null, present);
+				null, null, null, null, null, null, null, null, null, null, null, seasons, null, null, null, withoutRemovedFields(e.unknownFields()), full ? hiddenAt(position, e.hidden(), errors) : null, present);
 		return new ImportedEntry(e.id(), input, e.createdAt(), labels(full, position + ".tags", e.tags(), errors),
 				labels(full, position + ".genres", e.genres(), errors),
 				companies(full, position + ".studios", e.studios(), errors),

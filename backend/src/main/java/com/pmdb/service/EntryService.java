@@ -216,6 +216,7 @@ public class EntryService {
 		}
 		Runnable columns = fieldStates.prepare(entry, input, full, true, errors);
 		validateSeasons(entry, input, errors);
+		LabelService.validateAddTags(input, errors);
 		// the picked roles, resolved against the TMDB title of the request (writes nothing)
 		List<ResolvedRole> roles = cast.resolve(ctx, input.type(), input.tmdbId(), input.addCast(), errors);
 		Optional<ComposerPick> composer = composers.resolve(ctx, input.type(), input.tmdbId(), input, errors);
@@ -281,6 +282,7 @@ public class EntryService {
 		Map<String, String> errors = new LinkedHashMap<>();
 		Runnable columns = fieldStates.prepare(entry, input, ctx.fullAccess(), false, errors);
 		validateSeasons(entry, input, errors);
+		LabelService.validateAddTags(input, errors);
 		// the picked roles, resolved against the entry's TMDB title as it will be after this update (writes nothing)
 		Integer tmdbId = input.mentions("tmdbId") ? input.tmdbId() : entry.getTmdbId();
 		List<ResolvedRole> roles = cast.resolve(ctx, entry.getType(), tmdbId, input.addCast(), errors);
@@ -305,7 +307,7 @@ public class EntryService {
 			entry.setHidden(input.hidden());
 		}
 		if (input.mentionsAnything() || !input.addCast().isEmpty() || !input.removeCast().isEmpty()
-				|| (ctx.fullAccess() && input.hidden() != null)) {
+				|| !input.addTags().isEmpty() || (ctx.fullAccess() && input.hidden() != null)) {
 			entry.touch(); // also when only a marker, a label link or a role changed
 		}
 		return withStates(ctx, entry);

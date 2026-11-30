@@ -98,6 +98,12 @@
 .row:not(.applied) .seasons-text {
   color: var(--pmdb-text-muted);
 }
+// step 34: the Keywords row's hint below the chips.
+.keywords-hint {
+  margin: 4px 0 0;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+}
 // The cast: its label above the list, which uses the full width.
 .cast-section {
   padding: 12px 0;

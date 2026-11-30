@@ -1,0 +1,55 @@
+// TMDB's keywords as toggle chips (step 34): ticked ones in amber with a check mark, unticked ones dimmed with a plus.
+.keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+}
+.keyword,
+.show-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--pmdb-border-input);
+  border-radius: var(--pmdb-radius-pill);
+  background: transparent;
+  color: var(--pmdb-text-muted);
+  font: var(--mat-sys-body-small);
+  cursor: pointer;
+  transition:
+    background-color var(--pmdb-motion-fast) ease,
+    border-color var(--pmdb-motion-fast) ease,
+    color var(--pmdb-motion-fast) ease;
+
+  &:hover {
+    border-color: var(--pmdb-amber);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--pmdb-focus-ring);
+  }
+}
+.keyword mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+}
+.keyword.ticked {
+  border-color: var(--pmdb-border-warm);
+  background: var(--pmdb-control);
+  color: var(--pmdb-text);
+
+  mat-icon {
+    color: var(--pmdb-amber);
+  }
+}
+.show-more {
+  padding: 0 10px;
+  border-style: dashed;
+  color: var(--pmdb-text-secondary);
+}

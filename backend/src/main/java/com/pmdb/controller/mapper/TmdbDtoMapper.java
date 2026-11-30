@@ -8,6 +8,7 @@ import com.pmdb.controller.dto.tmdb.TmdbComposerDto;
 import com.pmdb.controller.dto.tmdb.TmdbFilmmakerDto;
 import com.pmdb.controller.dto.tmdb.TmdbDiffResponse;
 import com.pmdb.controller.dto.tmdb.TmdbGenreDto;
+import com.pmdb.controller.dto.tmdb.TmdbKeywordDto;
 import com.pmdb.controller.dto.tmdb.TmdbPreviewView;
 import com.pmdb.controller.dto.tmdb.SimilarMediaResponse;
 import com.pmdb.controller.dto.tmdb.TmdbRoleDto;
@@ -92,13 +93,16 @@ public interface TmdbDtoMapper {
 				: values.genres().stream().map(g -> new TmdbGenreDto(g.tmdbGenreId(), g.name())).toList();
 	}
 
-	/** The comparison screen: the two sides without a cast (the cast is no field), the cast with its attached roles. */
+	/**
+	 * The comparison screen: the two sides without a cast and keywords (neither is a field), the cast with its attached
+	 * roles and the keywords not carried yet.
+	 */
 	default TmdbDiffResponse toDiff(TmdbDiff diff) {
 		return new TmdbDiffResponse(diff.entryId(), diff.tmdbId(), diff.differing(), side(diff.current()),
-				side(diff.tmdb()), toCast(diff.cast()));
+				side(diff.tmdb()), toCast(diff.cast()), toKeywords(diff.keywords()));
 	}
 
-	/** One side of the comparison screen: {@link #toValues} without {@code cast}. */
+	/** One side of the comparison screen: {@link #toValues} without {@code cast} and {@code keywords}. */
 	@Mapping(target = "genres", expression = "java(genres(values))")
 	@Mapping(target = "composers", expression = "java(composers(values))")
 	@Mapping(target = "directors", expression = "java(filmmakers(values.directorsIfCarried()))")
@@ -108,7 +112,13 @@ public interface TmdbDtoMapper {
 	@Mapping(target = "seasonCount", expression = "java(seasonCount(values.seasons()))")
 	@Mapping(target = "totalEpisodes", expression = "java(totalEpisodes(values.seasons()))")
 	@Mapping(target = "cast", ignore = true)
+	@Mapping(target = "keywords", ignore = true)
 	TmdbValuesResponse side(TmdbValues values);
+
+	/** Step 34: TMDB's keywords. */
+	List<TmdbKeywordDto> toKeywords(List<TmdbValues.KeywordRef> keywords);
+
+	TmdbKeywordDto toKeyword(TmdbValues.KeywordRef keyword);
 
 	List<TmdbCastMemberDto> toCast(List<TmdbValues.CastMember> cast);
 

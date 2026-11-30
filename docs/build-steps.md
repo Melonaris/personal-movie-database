@@ -41,6 +41,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 31 | Actors with several roles on one entry (done) | sonnet | high |
 | 32 | Rebuild the ranking after a permanent delete (built; branch not merged) | opus | high |
 | 33 | Similar media tab on the entry page (done; branch not merged) | opus | high |
+| 34 | TMDB keywords as suggested tags (done; branch `feature/tmdb-keywords`, not merged) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -48,7 +49,7 @@ From step 4 on, all code follows [architecture.md](architecture.md): package by 
 
 ---
 
-The descriptions of the finished steps 1 to 10, 3R and 12 to 27, of 28.1 to 28.13 and of steps 29 to 33 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
+The descriptions of the finished steps 1 to 10, 3R and 12 to 27, of 28.1 to 28.13 and of steps 29 to 34 are in [archive/build-steps-done.md](archive/build-steps-done.md). Steps R and 11 stay here because later review steps follow their procedure.
 
 ## Step R: Review fixes
 **Source:** [review-2026-11-18.md](archive/review-2026-11-18.md). The user approved waves 1–5, and after them wave 6 (R24–R26, 2026-11-18). One subagent per wave, in order. Each brief contains only that wave's findings with their fix text from the review file; the subagent does not re-review the codebase.
@@ -94,3 +95,6 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 33: Similar media tab on the entry page (done: 33.1 to 33.5)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 33: Similar media tab on the entry page"; the source is [plan.md](plan.md) → Feature 24 (and Feature 18 "Tabs"). Built on branch `feature/similar-media` (cut from main at 672bb13), merged into main (2026-11-30), never pushed.
+
+## Step 34: TMDB keywords as suggested tags (done: 34.1 to 34.5)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 34: TMDB keywords as suggested tags"; the source is [plan.md](plan.md) → Feature 25 (with "As built (step 34)"). Built on branch `feature/tmdb-keywords` (cut from main at fa15bb8), not merged, never pushed.

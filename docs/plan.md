@@ -199,6 +199,7 @@ private Integer budget;
   - the Studios & Networks page (Feature 17): `GET /api/studios/browse` and `GET /api/networks/browse` follow the Genres page's rules (not hidden, carried by a visible live entry, visible counts only, no `hidden` property, other methods answer the unknown path's 404; test `HiddenModeLeakTest.theStudiosAndNetworksPageListsAndCountsOnlyWhatNormalModeCanSee`)
   - the Genres page (Feature 16, step 25): `GET /api/genres/browse` lists only genres that are not hidden and that a visible live entry carries, and counts only visible live entries; its rows have no `hidden` property; any method but GET or HEAD on the path answers the bare 404 of an unknown path (test `HiddenModeLeakTest.theGenresPageListsAndCountsOnlyWhatNormalModeCanSee`)
   - the entry ranking (Feature 14, step 23): rounds, `needsRounds`, `canRank`, `unranked` and scores only ever use the session's eligible entries, so a hidden entry is never picked or sent (also not as `include`), one below 6 rounds never causes login rounds, and the `score`, `certainty`, `scoreRange` and `unranked` of every entry response only compare against the session's ranked eligible entries (a strong hidden entry lowers scores in full mode only); the search's `score` sort orders only the entries the session sees; the round token names no mode, user or `hidden`; a submit naming a hidden entry, a full session's token or an entry hidden since the pick is the same plain 400 as garbage; the normal-mode export has no round with a hidden entry and (step 32) no round shortened by a permanent delete; a normal-mode permanent delete rebuilds the whole ranking, hidden entries included, with the same plain 204 (tests `HiddenModeLeakTest.theRankingInNormalModeNeverPicksCountsOrAcceptsAHiddenEntry` / `theNormalModeExportHasNoRoundWithAHiddenEntry` / `aNormalModePermanentDeleteRebuildsTheHiddenEntriesRankingUnnoticed`, `RankingApiTest`, `EntryScoreApiTest`, `RankingExportImportTest`, `RankingRebuildTest`; the shared rating is residual risk 8)
+  - TMDB keywords (Feature 25, step 34): the preview offers every keyword whatever hidden tags exist, the comparison screen leaves out only keywords the entry carries as a tag the session sees, and adding a keyword (`addTags`) never links, touches or reveals a hidden tag (a visible one is linked or created, the plain 200 / 201; test `TmdbKeywordsTest`)
   - a role of a hidden actor, or of an entry the session can't see, answers 404 like a nonexistent role; normal-mode edits never list, change or remove a hidden actor's role (like hidden label links)
   - person DTOs have no `hidden` property (separate `PersonResponse` / `FullPersonResponse`); hiding an actor (`PATCH /api/people/{id}`) is full-only and answers exactly like an unknown path; its UI is only in the full build's `.full` files
   - attaching a TMDB role whose actor is hidden links it silently and never shows it (no error, no "already exists"; residual risk 4); a visible-flagged actor that only hidden or trashed entries use is linked with its existing name and picture (residual risk 7)
@@ -235,6 +236,7 @@ TMDB never writes to an entry directly. You always see what it would change and 
   - **composer** (step 15): the composer candidates from the crew of the same credits (Feature 6); a field like the others, offered on the preview and the comparison screen
   - **trailer** (step 16): one YouTube trailer key picked from the `videos` appended to the same details request (Feature 7); a field like the others
   - **directors** (movies) and **creators** (series) (step 20): from the crew of the same credits and from `created_by` (Feature 11); fields offered on the preview (at most two pre-ticked) and the comparison screen
+  - **keywords** (step 34): from the `keywords` appended to the same details request (Feature 25); never a field, only offered as tags to keep or click away
 
 **Add flow** (a dialog over the library with four steps, **1 Title · 2 TMDB · 3 Check · 4 Preview**, plus "Add by hand"; since step 18, the look and the controls in Feature 9 → "Add dialog"):
 1. **Title:** Movie or Series and the title. **Duplicate check by title:** `GET /api/entries/similar?title=&type=` uses `pg_trgm` similarity on `title` and `original_title`, above a threshold, sorted by score, and returns type, year, poster and status (step 18). If there are matches, a note lists them ("Open it" opens the existing entry) and the Next button reads "This is a new entry".
@@ -246,6 +248,7 @@ TMDB never writes to an entry directly. You always see what it would change and 
    - Fields TMDB doesn't provide (e.g. tags, or a missing runtime) must be filled in or ticked "Unknown", as with any create.
    - In full mode the hide toggle heads the form (also in Add by hand; the user's request, 2026-11-29) and starts ticked when TMDB flags the title `adult` or `softcore` (see "Adult titles" above). The entry page's edit form keeps it under the fields.
    - An optional **Shorts** row (also in Add by hand; Feature 22 → "While creating") sits above Collections.
+   - A **Keywords** row (step 34) offers TMDB's keywords as tags: the first 15 ticked, the rest behind "Show more" unticked; the ticked ones go into the create as `addTags` (Feature 25).
    - A **Cast** section (step 13) lists the first 20 actors with their roles to tick; nothing is ticked (Feature 5).
    - The **Composer** row (step 15) is a field row like the others (on by default); when TMDB lists several composers it has a choice of them (Feature 6).
 4. **Preview:** nothing to edit: a card of the finished entry and a summary of what will be saved. **Create** is here: a normal `POST /api/entries` with the values you chose (and the ticked roles as `addCast`); "Back" returns to Check with everything as it was.
@@ -260,6 +263,7 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 - Your own edits are never overwritten without asking, so the app doesn't need to store which values came from TMDB.
 - A **Cast** section (step 13) offers TMDB's first 20 actors again; roles the entry already has are shown ticked (unticking one removes it), the others can be ticked and are added, all with the same save (Feature 5).
 - The **composer** (step 15) is a field row like the others (not ticked by default); with several TMDB composers the row has a choice of them (Feature 6).
+- A **Keywords** section (step 34) offers TMDB's keywords the entry doesn't carry as a tag yet, ticked like on the Check step (the first 15; the rest behind "Show more" unticked), added as tags with the same save (`addTags`, Feature 25).
 
 ## Feature 5: Actors (cast)
 Step 13, from the user's spec (2026-11-21; it replaces future-features.md feature 1 where they differ). When you add or refresh a movie or series from TMDB, you can pick actors from its cast and attach them to the entry, each with the character they play. The entry page shows the chosen actors with a picture. Actors are stored once and shared by all entries. TMDB never writes on its own: nothing is ticked by default.
@@ -1463,6 +1467,38 @@ The user's design (2026-11-30): the entry page gets a **Similar** tab with the t
 ### Demo
 The demo serves no TMDB data of its own: `app-demo` gets TMDB's key only when `TMDB_API_KEY` is set where compose runs (optional), else every TMDB call answers 503 like the real app without a key. So without a key the Similar tab shows TMDB's error state with "Try again"; with one it shows TMDB's real recommendations of the seed's TMDB ids. No TMDB stub was built.
 
+## Feature 25: TMDB keywords as suggested tags (step 34)
+The user's request (2026-11-30): TMDB's keywords of a title are offered as tags on the add flow's Check step and on the comparison screen; the user clicks away the ones they don't want, and the rest become tags of the entry with the same save. TMDB never writes to an entry on its own: only the list the user leaves ticked is sent. Built in step 34 on branch `feature/tmdb-keywords` (architecture.md → "TMDB keywords (step 34)"). No migration, no export change (tags are already exported).
+
+### Decisions
+- **Ticked by default, unlike the cast** (the user's request): the chips start ticked; a click takes one away (and a second click brings it back).
+- **The first 15, then "show more"** (the coordinator's decision, the user was not asked): TMDB's keywords are very granular, so the first **15** in TMDB's order show as ticked chips; the rest wait behind a "Show N more" button and start **unticked** when shown. The 15 is one constant (`KEYWORDS_SHOWN` in `utils/keyword-ticks.ts`).
+- **Keywords are tags, linked by name** (no TMDB keyword id is stored, no new table): a chosen keyword goes through the tags' own name linking, so it behaves exactly like a tag typed in by hand.
+
+### Source: TMDB keywords (no extra request)
+- `keywords` is appended to the existing details request: `append_to_response=credits,videos,keywords` (movies) and `aggregate_credits,videos,keywords` (series), so it shares the per-mode caches, the 404 handling and the adult rule (in normal mode an adult title's keywords never exist).
+- TMDB's shape differs by type: a movie's `keywords.keywords`, a series' `keywords.results`, each `[{id, name}]`. `TmdbMapper.keywords` reads either: TMDB's order, items without an id or a name dropped, names stripped, one per id and one per name ignoring case (tags link ignoring case), so the list never offers the same tag twice.
+
+### Preview and comparison screen
+- **Preview** (`GET /api/tmdb/preview`): both shapes (`TmdbValuesResponse`, `FullTmdbPreviewResponse`) carry `keywords: [{tmdbId, name}]`, all of them, in TMDB's order (the frontend caps what it shows). Not filtered by tags at all: a keyword whose name a hidden tag has is still offered in normal mode, because choosing it never links the hidden tag (see "Hidden mode").
+- **Comparison screen** (`GET /api/entries/{id}/tmdb-diff`): `keywords` lists TMDB's keywords **without those the entry already carries** as a tag the session sees (by name, ignoring case), so the screen only offers what a save would add. Not part of `differing`; the screen shows its Keywords section also when no field differs. The two sides (`current`, `tmdb`) carry no keywords.
+- **Check step:** a **Keywords** row after the field rows (and the seasons), before the Cast: the chips, a hint "Ticked keywords are added as tags.", and "Show N more" when TMDB has more than 15. Nothing is required: unticking all of them is fine.
+- **Comparison screen:** a **Keywords** section before the Cast with the same chips and the hint "Ticked keywords are added as tags; click one away to leave it out." Its ticked keywords count as something chosen, so "Take over selected" is enabled from the start when there are keywords.
+
+### Saving: `addTags`
+- `EntryRequest.addTags` (names, at most 500, none blank; Bean Validation, 400 `addTags[i]`) is **no field** (like `addCast`): it only **adds** tags and never removes one, on `POST /api/entries` and `PATCH /api/entries/{id}` (also `.../fields`). The frontend sends the ticked keywords' names there; nothing is sent when none is ticked.
+- Each name is linked by the tags' rule (`LabelService`): a tag the entry already has with that name (ignoring case; normal mode only considers its visible tags) is kept as it is, else the visible tag of that name, in full mode then the hidden one, else a new visible tag. Names repeated in one request (ignoring case) count once. With `tags` in the same request, `tags` replaces first and `addTags` adds to the result. A non-empty `addTags` touches `updatedAt` like `addCast`.
+
+### Hidden mode
+- **No new leak:** in normal mode a keyword is never linked to a hidden tag (the tags' name rule), so choosing "heist" while a hidden tag "heist" exists creates or links a visible "heist" and leaves the hidden tag and its links alone, with the same plain 200 / 201 and no "already exists". The preview is not filtered by hidden tags (filtering would reveal them). The comparison screen leaves out only keywords the entry carries as a tag **the session sees**, so in normal mode a keyword matching only the entry's hidden tag is still offered (adding it makes a visible twin, as a typed tag would). A visible-flagged tag that only hidden or trashed entries use is linked with its existing spelling: residual risk 6, nothing new.
+- Tests: `TmdbMapperTest` (the keyword fixtures), `TmdbKeywordsTest` (preview, diff, `addTags` in both modes with hidden tags seeded). No new endpoint: the preview and the diff are existing GETs `HiddenModeLeakTest` already calls with hidden data; its `WRITE_ENDPOINT_TESTS` name `TmdbKeywordsTest.inNormalModeAddTagsNeverLinksTouchesOrRevealsAHiddenTag` for `POST /api/entries` and `PATCH /api/entries/{id}`.
+
+### As built (step 34): closest readings
+- **`addTags` instead of folding the keywords into `tags`:** on the comparison screen `tags` replaces the visible tags, so the screen would have had to send them all back; an add-only property needs no knowledge of the entry's tags and works the same on create.
+- **No TMDB keyword id is stored:** keywords are tags by name, so a keyword and a typed tag of the same name are one tag.
+- **The Preview step's summary has no Tags line** (it never listed tags; not asked): the chosen keywords show on the Check step only.
+- **Fixtures:** the recorded TMDB bodies were not re-recorded (no live key in an agent session) and carry no keywords; the edge fixtures 990400 (movie) and 990003 (series) carry made-up keywords with the edge cases, and `TmdbFixtureRecorder` derives them on the next re-record.
+
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
 
@@ -1498,6 +1534,7 @@ The demo serves no TMDB data of its own: `app-demo` gets TMDB's key only when `T
 31. **Actors with several roles:** Feature 23 (frontend only: the entry page's Cast tab shows an actor with several roles once, one line per role with its own edit and remove; `groupRolesByActor` in `utils/cast.ts`; a demo actor with several roles). Built (2026-11-28, layout B picked by the user).
 32. **Rebuild the ranking after a permanent delete:** Feature 14 → "Permanent delete and the rounds" (stored rounds of 2 to 5 entries; Delete permanently and Empty trash rebuild the whole ranking from the rounds left under the ranking's advisory lock, which submit and the import also take; no migration, legacy short rounds cleaned by code; export file version 11 (10 is step 30's shorts), normal mode only rounds of 5, full mode 2 to 5). Built on branch `feature/ranking-delete-rebuild`, not merged.
 33. **Similar media:** Feature 24 (the entry page's Similar tab with TMDB's recommendations; `GET /api/entries/{id}/similar-media` with the per-mode caches `tmdb-recs-*` and one session-filtered library lookup; the overlay with Open on TMDB and Open in library / Add to library; the add dialog's `start: 'tmdb'`). Built on branch `feature/similar-media`, not merged.
+34. **TMDB keywords as suggested tags:** Feature 25 (`keywords` appended to the details request; `keywords` on the preview and the comparison screen; the chips on the Check step and the comparison screen, the first 15 ticked, the rest behind "Show more" unticked; `EntryRequest.addTags` links the chosen ones as tags by name; no migration, no export change). Branch `feature/tmdb-keywords`.
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.

@@ -279,11 +279,15 @@ public class LabelService {
 
 	/**
 	 * Applies the {@code tag} / {@code genre} part of a validated write: a present list replaces the labels the
-	 * session may see (null or empty removes them); absent ones stay as they are.
+	 * session may see (null or empty removes them); absent ones stay as they are. {@code addTags} (step 34) are added
+	 * after {@code tags}.
 	 */
 	public void apply(SessionContext ctx, Entry entry, EntryInput input) {
 		if (input.present().contains("tag")) {
 			setTags(ctx, entry, names(input.tags()));
+		}
+		if (!input.addTags().isEmpty()) {
+			addTags(ctx, entry, names(input.addTags()));
 		}
 		if (input.present().contains("genre")) {
 			setGenres(ctx, entry, names(input.genres()), input.tmdbGenreIds());
@@ -389,14 +393,41 @@ public class LabelService {
 			current.stream().filter(Tag::isHidden).forEach(result::add); // hidden links stay untouched
 		}
 		for (String name : names) {
-			Tag tag = current(ctx, current, name)
-				.or(() -> tags.findNamed(ctx, name, false))
-				.or(() -> tags.findNamed(ctx, name, true))
-				.orElseGet(() -> tags.save(new Tag(name, false)));
-			result.add(tag);
+			result.add(tagFor(ctx, current, name));
 		}
 		current.retainAll(result);
 		current.addAll(result);
+	}
+
+	/**
+	 * Step 34 ({@code addTags}, the chosen TMDB keywords): only adds, by the same rule as {@link #setTags}, so a tag the
+	 * entry already has with that name (ignoring case; normal mode only considers its visible tags) stays as it is and
+	 * nothing is removed. In normal mode a name is never linked to a hidden tag, so a hidden tag of that name (on this
+	 * entry or anywhere) is neither touched nor revealed: a visible one is linked or created instead.
+	 */
+	private void addTags(SessionContext ctx, Entry entry, Set<String> names) {
+		Set<Tag> current = entry.getTags();
+		for (String name : names) {
+			current.add(tagFor(ctx, current, name));
+		}
+	}
+
+	/**
+	 * The tag a name links to: the entry's own of that name ({@link #current}), else the visible tag, in full mode then
+	 * the hidden one ({@code findNamed} in normal mode never finds a hidden tag), else a new visible tag.
+	 */
+	private Tag tagFor(SessionContext ctx, Set<Tag> current, String name) {
+		return current(ctx, current, name)
+			.or(() -> tags.findNamed(ctx, name, false))
+			.or(() -> tags.findNamed(ctx, name, true))
+			.orElseGet(() -> tags.save(new Tag(name, false)));
+	}
+
+	/** Step 34: {@code addTags} must be names (Bean Validation checks it for requests; this for every caller). */
+	public static void validateAddTags(EntryInput input, Map<String, String> errors) {
+		if (input.addTags().stream().anyMatch(n -> n == null || n.isBlank())) {
+			errors.put("addTags", "must be a list of names");
+		}
 	}
 
 	private void setGenres(SessionContext ctx, Entry entry, Set<String> names, List<Integer> tmdbGenreIds) {

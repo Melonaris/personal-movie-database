@@ -9,7 +9,7 @@
         "equalTo": "en-US"
       },
       "append_to_response": {
-        "equalTo": "aggregate_credits,videos"
+        "equalTo": "aggregate_credits,videos,keywords"
       },
       "include_video_language": {
         "equalTo": "en,null"

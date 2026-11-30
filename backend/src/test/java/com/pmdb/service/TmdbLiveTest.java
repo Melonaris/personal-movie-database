@@ -86,6 +86,9 @@ class TmdbLiveTest {
 		assertThat(client.movie(false, 949).videos().results()).isNotEmpty()
 			.allSatisfy(v -> assertThat(v.language()).isIn("en", null));
 		assertThat(heat.trailer()).matches("[A-Za-z0-9_-]{11}");
+		// step 34: the keywords come with the same request, a movie's as keywords.keywords
+		assertThat(client.movie(false, 949).keywords().keywords()).isNotEmpty();
+		assertThat(heat.keywords()).isNotEmpty().allSatisfy(k -> assertThat(k.name()).isNotBlank());
 	}
 
 	@Test
@@ -107,6 +110,9 @@ class TmdbLiveTest {
 		assertThat(bb.cast()).isNotEmpty().first().satisfies(m -> assertThat(m.roles()).allSatisfy(
 				r -> assertThat(r.episodeCount()).isPositive()));
 		assertThat(client.series(false, 1396).videos()).as("step 16: the videos of a series").isNotNull();
+		// step 34: a series' keywords are keywords.results
+		assertThat(client.series(false, 1396).keywords().results()).isNotEmpty();
+		assertThat(bb.keywords()).isNotEmpty();
 	}
 
 	/**

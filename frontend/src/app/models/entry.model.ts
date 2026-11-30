@@ -109,6 +109,8 @@ export interface EntryRequest {
   addCast?: CastPick[];
   /** Ids of the entry's roles to remove (review R60: the comparison screen's unticked attached roles); never a field. */
   removeCast?: string[];
+  /** Tag names to add (step 34: the ticked TMDB keywords); linked like `tags` by name, only ever added, never a field. */
+  addTags?: string[];
   /**
    * Create only, with the status Watched (the add flow): the day it was last watched; the backend logs it in the same
    * transaction, as one watch event (movie) or one finished watchthrough ending that day (series). Never a field.

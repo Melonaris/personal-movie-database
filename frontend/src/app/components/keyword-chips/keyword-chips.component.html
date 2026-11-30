@@ -1,0 +1,23 @@
+<ul class="keywords" [attr.aria-label]="label()">
+  @for (k of shown(); track k.tmdbId) {
+    @let on = isTicked(k);
+    <li>
+      <button
+        type="button"
+        class="keyword"
+        [class.ticked]="on"
+        [attr.aria-pressed]="on"
+        [attr.data-keyword]="k.tmdbId"
+        (click)="toggle(k)"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ on ? 'check' : 'add' }}</mat-icon>
+        <span class="name">{{ k.name }}</span>
+      </button>
+    </li>
+  }
+  @if (more() > 0) {
+    <li>
+      <button type="button" class="show-more" (click)="showMore()">Show {{ more() }} more</button>
+    </li>
+  }
+</ul>

@@ -37,7 +37,9 @@ import tools.jackson.databind.node.ObjectNode;
  * any JWT-shaped string before it is written ({@code FixtureSecretsTest} checks the folder again in every run).</li>
  * <li>{@code edge/}: edge cases derived from the recordings (a movie TMDB knows nothing about, a series without season
  * data, a series with an announced season without episodes, a movie with one actor in two credits; step 16: the
- * trailer pick with one video, only teasers, only Vimeo, several trailers, a trailer without a language). 5xx, faults and timeouts are WireMock settings in {@code mappings/}, not files.</li>
+ * trailer pick with one video, only teasers, only Vimeo, several trailers, a trailer without a language; step 34: a
+ * movie and a series with made-up keywords and their edge cases, 990400 and 990003). 5xx, faults and timeouts are
+ * WireMock settings in {@code mappings/}, not files.</li>
  * </ul>
  * The stub mappings in {@code mappings/} are hand-written and stay as they are; they match the {@code Authorization:
  * Bearer} header, never a literal token. After re-recording, the tests that check exact values may need updating
@@ -52,11 +54,11 @@ class TmdbFixtureRecorder {
 	/** An id TMDB has no movie for. */
 	static final int NONEXISTENT_ID = 999999999;
 
-	/** The cast and the videos appended to a movie's details (steps 13 and 16, {@code TmdbClient.movie}). */
-	static final String MOVIE_CAST = "append_to_response=credits,videos&include_video_language=en,null";
+	/** The cast and the videos appended to a movie's details and the keywords (steps 13, 16 and 34, {@code TmdbClient.movie}). */
+	static final String MOVIE_CAST = "append_to_response=credits,videos,keywords&include_video_language=en,null";
 
-	/** The cast of all seasons and the videos appended to a tv show's details (steps 13 and 16, {@code TmdbClient.series}). */
-	static final String SERIES_CAST = "append_to_response=aggregate_credits,videos&include_video_language=en,null";
+	/** The cast of all seasons and the videos appended to a tv show's details and the keywords (steps 13, 16 and 34, {@code TmdbClient.series}). */
+	static final String SERIES_CAST = "append_to_response=aggregate_credits,videos,keywords&include_video_language=en,null";
 
 	record Recording(String path, String query, int expectedStatus, String file) {
 	}
@@ -191,6 +193,50 @@ class TmdbFixtureRecorder {
 		next.put("season_number", announced.withArray("seasons").size());
 		next.put("vote_average", 0);
 		write(edge.resolve("tv-990002.json"), announced, token);
+
+		// step 34: the keywords' edge cases (plan.md → Feature 25), made-up keywords on Heat and Breaking Bad: more than
+		// the 15 the frontend shows, a name with spaces around it, a case duplicate, a repeated id, no id, no name
+		ObjectNode keywordsMovie = (ObjectNode) json.readTree(Files.readString(recorded.resolve("movie-949.json")));
+		keywordsMovie.put("id", 990400);
+		keywordsMovie.put("title", "Heat (keywords)");
+		keywordsMovie.put("original_title", "Heat (keywords)");
+		ArrayNode movieKeywords = keywordsMovie.putObject("keywords").putArray("keywords");
+		for (Object[] k : KEYWORDS_MOVIE) {
+			keyword(movieKeywords, (Integer) k[0], (String) k[1]);
+		}
+		write(edge.resolve("movie-990400.json"), keywordsMovie, token);
+
+		ObjectNode keywordsSeries = (ObjectNode) json.readTree(Files.readString(recorded.resolve("tv-1396.json")));
+		keywordsSeries.put("id", 990003);
+		keywordsSeries.put("name", "Breaking Bad (keywords)");
+		ArrayNode seriesKeywords = keywordsSeries.putObject("keywords").putArray("results");
+		for (Object[] k : KEYWORDS_SERIES) {
+			keyword(seriesKeywords, (Integer) k[0], (String) k[1]);
+		}
+		write(edge.resolve("tv-990003.json"), keywordsSeries, token);
+	}
+
+	/** Step 34: the made-up keywords of movie 990400 (TMDB id, name; null = absent). */
+	static final Object[][] KEYWORDS_MOVIE = { { 990401, "heist" }, { 990402, "los angeles, california" },
+			{ 990403, "detective" }, { 990404, "bank robbery" }, { 990405, "  shootout  " }, { 990406, "Heist" },
+			{ 990401, "heist again" }, { null, "no id" }, { 990409, "" }, { 990410, null }, { 990411, "obsession" },
+			{ 990412, "cat and mouse" }, { 990413, "career criminal" }, { 990414, "neo-noir" }, { 990415, "police" },
+			{ 990416, "betrayal" }, { 990417, "crime epic" }, { 990418, "showdown" }, { 990419, "airport" },
+			{ 990420, "loneliness" }, { 990421, "professional thief" }, { 990422, "partner" }, { 990423, "night" },
+			{ 990424, "remake" } };
+
+	/** Step 34: the made-up keywords of series 990003 (TMDB id, name). */
+	static final Object[][] KEYWORDS_SERIES = { { 990451, "drug dealer" }, { 990452, "chemistry teacher" },
+			{ 990453, "new mexico" }, { 990454, "DRUG DEALER" }, { 990455, "cancer" } };
+
+	private static void keyword(ArrayNode list, Integer id, String name) {
+		ObjectNode k = list.addObject();
+		if (id != null) {
+			k.put("id", id);
+		}
+		if (name != null) {
+			k.put("name", name);
+		}
 	}
 
 	/** A copy of {@code title} with another id and title and only these videos. */
