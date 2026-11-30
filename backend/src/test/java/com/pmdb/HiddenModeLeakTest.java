@@ -1966,6 +1966,22 @@ class HiddenModeLeakTest {
 	 * identifies the hidden entry; normal mode's scores are still computed against the entries it sees. Step 23.5: the
 	 * scores are read where a client reads them, from the normal session's search (sorted by score) and entry pages.
 	 */
+	/** The percentile a shown score comes from: the default score curve (median 6.5, spread 0.8) undone by bisection. */
+	private static double percentileOfScore(double score) {
+		double low = 0;
+		double high = 1;
+		for (int i = 0; i < 200; i++) {
+			double mid = (low + high) / 2;
+			if (com.pmdb.service.ScoreCurve.score(mid, 6.5, 0.8) < score) {
+				low = mid;
+			}
+			else {
+				high = mid;
+			}
+		}
+		return (low + high) / 2;
+	}
+
 	@Test
 	void residualRisk8AFullModeRoundMovesTheScoreOfAVisibleEntry() throws Exception {
 		List<UUID> visible = fiveVisibleEligible();
@@ -1989,9 +2005,13 @@ class HiddenModeLeakTest {
 		List<UUID> movedVisible = ids.stream().filter(visible::contains).toList();
 		assertThat(movedVisible).hasSizeGreaterThanOrEqualTo(3);
 		assertThat(movedVisible).anyMatch(id -> !after.get(id).equals(before.get(id)));
-		// the scores of the five still average 5.0: they are compared only with each other, never with the hidden movie
-		assertThat(after.values().stream().mapToDouble(s -> s.get("score").asDouble()).average().orElseThrow())
-			.isCloseTo(5.0, org.assertj.core.data.Offset.offset(1e-9));
+		// they are compared only with each other, never with the hidden movie: their percentiles (the scores taken back
+		// through the default score curve, plan.md → Feature 14 "Score") still average 0.5
+		assertThat(after.values()
+			.stream()
+			.mapToDouble(s -> percentileOfScore(s.get("score").asDouble()))
+			.average()
+			.orElseThrow()).isCloseTo(0.5, org.assertj.core.data.Offset.offset(1e-9));
 		for (UUID id : visible) {
 			MockHttpServletResponse page = api.entry(normal, id);
 			assertNoTrace("entry " + id, page);

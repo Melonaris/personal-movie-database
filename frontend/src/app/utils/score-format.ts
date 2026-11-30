@@ -11,9 +11,14 @@ export type ScoredEntry = Pick<Entry, 'score' | 'certainty' | 'scoreRange' | 'un
 /** The words for a certainty (ranking-spec 8.1): below 60 % provisional, 60 to 80 % fairly settled, above settled. */
 export type CertaintyLabel = 'provisional' | 'fairly settled' | 'settled';
 
-/** A score with one decimal ("7.4"). */
+/** The lowest and the highest score text: the score lies between 1 and 10 and never reaches either (Feature 14 "Score"). */
+const LOWEST_TEXT = 1.1;
+const HIGHEST_TEXT = 9.9;
+
+/** A score with one decimal ("7.4"), kept within "1.1" to "9.9", so one decimal never shows an end it can't reach. */
 export function scoreText(score: number): string {
-  return score.toFixed(1);
+  const shown = Number(score.toFixed(1));
+  return Math.min(HIGHEST_TEXT, Math.max(LOWEST_TEXT, shown)).toFixed(1);
 }
 
 export function certaintyLabel(certainty: number): CertaintyLabel {
