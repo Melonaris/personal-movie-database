@@ -53,6 +53,7 @@ import { Collection } from '../../models/collection.model';
 import { Entry, EntryRequest, FieldErrors } from '../../models/entry.model';
 import { EntryShort } from '../../models/short.model';
 import type { ShortsDialogData, ShortsPage } from '../../dialogs/shorts/shorts.page';
+import type { AddDialogData, AddPage, AddResult } from '../../dialogs/add/add.page';
 import { Label } from '../../models/label.model';
 import { RankingStatus } from '../../models/ranking.model';
 import { CastService } from '../../services/cast.service';
@@ -396,7 +397,7 @@ export class DetailPage implements OnInit {
   /** TMDB's message when the list could not be loaded (the tab offers Try again). */
   readonly similarError = signal<string | null>(null);
   protected readonly tmdbAttribution = TMDB_ATTRIBUTION;
-  /** The overlay is open (a second click while it opens does nothing). */
+  /** The overlay or the add dialog it leads to is open (a second click meanwhile does nothing). */
   private similarOpen = false;
 
   /** The Similar tab shows: its list is loaded the first time, then kept while the page shows the entry. */
@@ -446,9 +447,48 @@ export class DetailPage implements OnInit {
     });
   }
 
-  /** Add to library: the add dialog for this TMDB title (step 33.4). */
+  /**
+   * Add to library (step 33.4): the add dialog (loaded on demand, opened like the library's) for this TMDB title, which
+   * goes the way of a picked search result (`start: 'tmdb'`); nothing is saved before its Create. A new entry goes into
+   * the card (`entryId`), so the overlay offers Open in library from then on; the message offers to open it. Like the
+   * library: a series whose watchthrough could not start opens its page with the note, and a new entry that takes
+   * part in the ranking gets its rounds. The focus goes back to the card.
+   */
   private addSimilar(item: SimilarMedia): void {
-    void item;
+    if (this.similarOpen) return;
+    this.similarOpen = true;
+    void import('../../dialogs/add/add.page').then(
+      ({ AddPage }) => {
+        const ref = this.dialog.open<AddPage, AddDialogData, AddResult>(AddPage, {
+          panelClass: 'add-dialog',
+          width: '960px',
+          maxWidth: '95vw',
+          data: { start: 'tmdb', tmdb: { tmdbId: item.tmdbId, type: item.type, title: item.title } },
+          restoreFocus: true,
+        });
+        const wizard = ref.componentInstance;
+        ref.afterClosed().subscribe((closed) => {
+          this.similarOpen = false;
+          // closed any other way (Escape, a click beside it): what the wizard did is still handed over
+          const result = closed ?? wizard.outcome();
+          const entryId = result?.entryId;
+          if (!result || !entryId) return;
+          this.similar.update((list) =>
+            list?.map((m) => (m.tmdbId === item.tmdbId && m.type === item.type ? { ...m, entryId } : m)) ?? null,
+          );
+          if (result.note) {
+            void this.router.navigate(['/entries', entryId], { state: { [START_NOTE_STATE]: result.note } });
+            return;
+          }
+          if (result.ranking) void this.rankingOverlay.openForNewEntry(entryId, result.ranking.before);
+          this.notify(`Added "${item.title}" to your library.`, {
+            label: 'Open',
+            run: () => void this.router.navigate(['/entries', entryId]),
+          });
+        });
+      },
+      () => (this.similarOpen = false),
+    );
   }
 
   // -----------------------------------------------------------------------------------------------------------------

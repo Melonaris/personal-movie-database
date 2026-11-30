@@ -89,11 +89,17 @@ export type AddMode = 'one' | 'several' | 'collection';
 
 /**
  * Where the opener starts the wizard (step 28.10): the choice (`+ Add`), the New collection step (+ New collection;
- * New sub-collection… with `parent`, which presets and locks the flag), or Fill for an existing `collection` (the
- * collection page's Add entries).
+ * New sub-collection… with `parent`, which presets and locks the flag), Fill for an existing `collection` (the
+ * collection page's Add entries), or (step 33) One entry with the TMDB title `tmdb` already picked (the entry page's
+ * Similar overlay: Add to library).
  */
 export interface AddDialogData {
-  start?: 'choice' | 'collection' | 'fill';
+  start?: 'choice' | 'collection' | 'fill' | 'tmdb';
+  /**
+   * `start: 'tmdb'`: the TMDB title to add, as if it had been picked from the search results; `title` (optional)
+   * fills the Title step, so Back from Check searches TMDB for it.
+   */
+  tmdb?: { tmdbId: number; type: EntryType; title?: string } | null;
   parent?: Collection | null;
   collection?: Collection | null;
   /**
@@ -272,13 +278,19 @@ export class AddPage implements OnInit {
   protected readonly startedAtCollection = this.data.start === 'collection';
 
   readonly step = signal<AddStep>(
-    this.data.start === 'fill' && this.data.collection ? 'fill' : this.data.start === 'collection' ? 'collection' : 'choice',
+    this.data.start === 'fill' && this.data.collection
+      ? 'fill'
+      : this.data.start === 'collection'
+        ? 'collection'
+        : this.data.start === 'tmdb' && this.data.tmdb
+          ? 'search'
+          : 'choice',
   );
   readonly mode = signal<AddMode>(this.data.start === 'collection' || this.data.start === 'fill' ? 'collection' : 'one');
   /** Which way the last step change went: the new step slides in from the right (forward) or the left (back). */
   protected readonly direction = signal<'forward' | 'back'>('forward');
-  readonly type = signal<EntryType>('MOVIE');
-  readonly title = signal('');
+  readonly type = signal<EntryType>(this.data.start === 'tmdb' ? (this.data.tmdb?.type ?? 'MOVIE') : 'MOVIE');
+  readonly title = signal(this.data.start === 'tmdb' ? (this.data.tmdb?.title ?? '') : '');
   readonly loading = signal(false);
   /** Possible duplicates by title; null = not checked yet. */
   readonly similar = signal<SimilarEntry[] | null>(null);
@@ -530,6 +542,10 @@ export class AddPage implements OnInit {
     // the collections row of the entry steps (step 28.11) and the collection steps need them; Fill reads its own
     if (this.step() === 'fill') this.refreshTarget();
     else this.loadCollections();
+    // step 33: a TMDB title picked outside the dialog (the Similar overlay) goes the way of a picked search result:
+    // its data and the TMDB id check, then Check (a failure shows the TMDB step's error note with Try again)
+    const picked = this.data.start === 'tmdb' ? this.data.tmdb : null;
+    if (picked) this.loadPreview({ tmdbId: picked.tmdbId, type: picked.type, title: picked.title ?? '' });
   }
 
   // --- the choice ---------------------------------------------------------------------------------------------------

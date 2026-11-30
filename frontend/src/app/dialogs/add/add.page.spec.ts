@@ -2443,3 +2443,150 @@ describe('AddPage: the collections row in the entry steps (step 28.11)', () => {
     });
   });
 });
+
+describe('AddPage with a TMDB title picked outside the dialog (step 33)', () => {
+  let fixture: ComponentFixture<AddPage>;
+  let http: HttpTestingController;
+  let data: AddDialogData = {};
+  const ref = { close: vi.fn() };
+
+  beforeEach(() => {
+    data = {};
+    ref.close.mockClear();
+    TestBed.configureTestingModule({
+      imports: [AddPage],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MatDialogRef, useValue: ref },
+        { provide: MAT_DIALOG_DATA, useFactory: () => data },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    http.verify();
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const page = () => fixture.componentInstance;
+  const stable = async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  const HEAT: AddDialogData = { start: 'tmdb', tmdb: { tmdbId: 949, type: 'MOVIE', title: 'Heat' } };
+
+  /** Opens the dialog for Heat: the fields and collections are read, then the title's data and the TMDB id check. */
+  async function open(fields: FieldDef[] = TMDB_FIELDS, start: AddDialogData = HEAT) {
+    data = start;
+    fixture = TestBed.createComponent(AddPage);
+    fixture.detectChanges();
+    http.expectOne('/api/fields').flush(fields);
+    http.expectOne('/api/collections').flush([]);
+    await stable();
+  }
+
+  function answerPick(preview: TmdbValues = HEAT_PREVIEW, same: SimilarEntry[] = []) {
+    http
+      .expectOne((r) => r.url === '/api/entries/similar' && r.params.get('tmdbId') === '949' && r.params.get('type') === 'MOVIE')
+      .flush(same);
+    http
+      .expectOne((r) => r.url === '/api/tmdb/preview' && r.params.get('tmdbId') === '949' && r.params.get('type') === 'MOVIE')
+      .flush(preview);
+  }
+
+  it('goes straight to the Check step with the title, as a picked search result would: no title check, no search', async () => {
+    await open();
+    // while the data loads: the TMDB step with the loading bar (the pick's way)
+    expect(page().step()).toBe('search');
+    expect(el().querySelector('mat-progress-bar')).not.toBeNull();
+    answerPick();
+    await stable();
+    expect(page().step()).toBe('check');
+    expect(page().mode()).toBe('one');
+    expect(page().title()).toBe('Heat');
+    expect(page().type()).toBe('MOVIE');
+    expect(el().querySelector('.mode-line')).toBeNull();
+    expect(el().querySelector('[data-step=check][aria-current=step]')).not.toBeNull();
+    http.expectNone((r) => r.url === '/api/tmdb/search');
+    http.expectNone((r) => r.url === '/api/entries/similar' && r.params.has('title'));
+  });
+
+  it('shows the same-TMDB-id warning like for a picked result', async () => {
+    await open();
+    const same: SimilarEntry = { id: 'e9', type: 'MOVIE', title: 'Heat', year: 1995, status: 'WATCHED', watching: false, sameTmdbId: true };
+    answerPick(HEAT_PREVIEW, [same]);
+    await stable();
+    expect(el().querySelector('.warning-region')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'You already have this TMDB title: Heat (1995, Watched)',
+    );
+  });
+
+  it('saves nothing until Create: Next goes to Preview, Create posts the entry and closes with it', async () => {
+    await open();
+    answerPick();
+    await stable();
+    http.expectNone('/api/entries');
+    expect(fixture.debugElement.query((d) => d.componentInstance instanceof TmdbCheckComponent).componentInstance.submit()).toBe(true);
+    await stable();
+    expect(page().step()).toBe('preview');
+    http.expectNone('/api/entries');
+    page().createChecked();
+    http.match('/api/ranking/status').forEach((r) => r.flush({ needsRounds: true, canRank: true, unranked: 2 }));
+    const create = http.expectOne('/api/entries');
+    expect(create.request.method).toBe('POST');
+    expect(create.request.body).toMatchObject({ type: 'MOVIE', tmdbId: 949, title: 'Heat' });
+    create.flush(normalEntry('e5', 'Heat'));
+    await stable();
+    expect(ref.close).toHaveBeenCalledWith(expect.objectContaining({ entryId: 'e5' }));
+  });
+
+  it.runIf(FULL_BUILD)('full mode pre-ticks "hidden" from the preview, as for a picked result', async () => {
+    await open([...TMDB_FIELDS, HIDDEN_FIELD]);
+    answerPick({ ...HEAT_PREVIEW, hidden: true } as TmdbValues);
+    await stable();
+    expect(el().querySelector('.hide-toggle button')?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it("a failed load shows the TMDB step's error note; Try again loads the title again", async () => {
+    await open();
+    http.expectOne((r) => r.url === '/api/entries/similar').flush([]);
+    http
+      .expectOne((r) => r.url === '/api/tmdb/preview')
+      .flush({ errors: { tmdb: 'TMDB is not reachable right now' } }, { status: 503, statusText: 'Service Unavailable' });
+    await stable();
+    expect(page().step()).toBe('search');
+    expect(el().querySelector('.tmdb-error')?.textContent).toContain('TMDB is not reachable right now');
+    (el().querySelector('button.retry') as HTMLButtonElement).click();
+    answerPick();
+    await stable();
+    expect(page().step()).toBe('check');
+  });
+
+  it("Back from Check searches TMDB for the title (the pick's way back)", async () => {
+    await open();
+    answerPick();
+    await stable();
+    page().backToResults();
+    const search = http.expectOne((r) => r.url === '/api/tmdb/search');
+    expect(search.request.params.get('query')).toBe('Heat');
+    expect(search.request.params.get('type')).toBe('MOVIE');
+    search.flush([HEAT_RESULT]);
+    await stable();
+    expect(el().querySelector('[data-tmdb-id="949"]')).not.toBeNull();
+  });
+
+  it('a series is looked up as a series', async () => {
+    await open(TMDB_FIELDS, { start: 'tmdb', tmdb: { tmdbId: 1396, type: 'SERIES' } });
+    expect(page().type()).toBe('SERIES');
+    http.expectOne((r) => r.url === '/api/entries/similar' && r.params.get('type') === 'SERIES').flush([]);
+    http
+      .expectOne((r) => r.url === '/api/tmdb/preview' && r.params.get('tmdbId') === '1396' && r.params.get('type') === 'SERIES')
+      .flush(BREAKING_BAD_PREVIEW);
+    await stable();
+    expect(page().step()).toBe('check');
+  });
+});

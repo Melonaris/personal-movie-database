@@ -1520,6 +1520,81 @@ describe('DetailPage', () => {
       expect(navigate).toHaveBeenCalledWith(['/entries', 'e2']);
     });
 
+    /** The overlay closes with Add to library; the add dialog opens (its own chunk) and closes with `added`. */
+    async function addThroughOverlay(added: unknown, outcome: unknown = undefined) {
+      const overlayClosed = new Subject<unknown>();
+      const addClosed = new Subject<unknown>();
+      const open = vi
+        .spyOn(fixture.debugElement.injector.get(MatDialog), 'open')
+        .mockReturnValueOnce({ afterClosed: () => overlayClosed } as unknown as ReturnType<MatDialog['open']>)
+        .mockReturnValueOnce({
+          afterClosed: () => addClosed,
+          componentInstance: { outcome: () => outcome },
+        } as unknown as ReturnType<MatDialog['open']>);
+      cards()[0].click();
+      overlayClosed.next('add');
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+      addClosed.next(added);
+      await fixture.whenStable();
+      return open;
+    }
+
+    it('Add to library opens the add dialog for the title, the way of a picked TMDB result', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([theHeat]);
+      const open = await addThroughOverlay(undefined);
+      const config = open.mock.calls[1][1] as { data: unknown; panelClass: string; restoreFocus: boolean };
+      expect(config.data).toEqual({ start: 'tmdb', tmdb: { tmdbId: 136795, type: 'MOVIE', title: 'The Heat' } });
+      expect(config.panelClass).toBe('add-dialog');
+      expect(config.restoreFocus).toBe(true);
+      // closed without an add: the card stays as it was
+      expect(fixture.componentInstance.similar()).toEqual([theHeat]);
+    });
+
+    it('after an add the card has the new entry, so the overlay then offers Open in library', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([theHeat, inLibrary]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await addThroughOverlay({ entryId: 'e7' });
+      expect(fixture.componentInstance.similar()).toEqual([{ ...theHeat, entryId: 'e7' }, inLibrary]);
+      http.expectNone('/api/entries/e1/similar-media');
+      expect(document.querySelector('.mat-mdc-snack-bar-container')?.textContent).toContain('Added "The Heat" to your library.');
+      expect(navigate).not.toHaveBeenCalled();
+      // the card opens the overlay with the entry now
+      vi.restoreAllMocks();
+      const reopen = openOverlay().open;
+      cards()[0].click();
+      expect((reopen.mock.calls[0][1] as { data: { item: SimilarMedia } }).data.item.entryId).toBe('e7');
+    });
+
+    it("an add closed by Escape still counts (the wizard's outcome)", async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([theHeat]);
+      await addThroughOverlay(undefined, { entryId: 'e8' });
+      expect(fixture.componentInstance.similar()?.[0].entryId).toBe('e8');
+    });
+
+    it("a new series whose watchthrough could not start opens its page with the note, like the library's add", async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([theHeat]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await addThroughOverlay({ entryId: 'e7', note: 'Added to your watchlist, but ...' });
+      expect(navigate).toHaveBeenCalledWith(['/entries', 'e7'], { state: { [START_NOTE_STATE]: 'Added to your watchlist, but ...' } });
+    });
+
+    it('a new entry that takes part in the ranking gets its rounds', async () => {
+      await render(NORMAL_FIELDS, heat());
+      await showSimilar();
+      await answer([theHeat]);
+      const rounds = vi.spyOn(TestBed.inject(RankingOverlayService), 'openForNewEntry').mockResolvedValue(0);
+      await addThroughOverlay({ entryId: 'e7', ranking: { before: null } });
+      expect(rounds).toHaveBeenCalledWith('e7', null);
+    });
+
     it('closing the overlay any other way does nothing', async () => {
       await render(NORMAL_FIELDS, heat());
       await showSimilar();
