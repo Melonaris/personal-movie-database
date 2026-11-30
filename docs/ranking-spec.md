@@ -307,7 +307,7 @@ c     = −s × ln( (M − 1) / (10 − M) )
 shown = 1 + 9 / (1 + exp( −(z − c) / s ))
 ```
 
-with the median `M = 6.5` and the spread `s = 0.8` by default (`APP_RANKING_SCORE_MEDIAN`, `APP_RANKING_SCORE_SPREAD`). The middle of the list shows exactly `M`; 1 and 10 are never reached. So "a 7.3 means about 73 %" and the example's 9.07 / 7.20 / 5.00 / 2.80 / 0.93 no longer hold for what is shown: with the defaults the example shows **9.02 / 7.88 / 6.50 / 4.88 / 3.08**. The order still matches the rating order.
+with the median `M = 6.0` and the spread `s = 1.0` by default (`APP_RANKING_SCORE_MEDIAN`, `APP_RANKING_SCORE_SPREAD`). The middle of the list shows exactly `M`; 1 and 10 are never reached. So "a 7.3 means about 73 %" and the example's 9.07 / 7.20 / 5.00 / 2.80 / 0.93 no longer hold for what is shown: with the defaults the example shows **8.42 / 7.22 / 6.00 / 4.70 / 3.25**. The order still matches the rating order.
 
 ### 8.1 Certainty in percent
 

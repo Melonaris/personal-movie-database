@@ -17,9 +17,9 @@ import org.springframework.core.NestedExceptionUtils;
  */
 class ScoreCurveTest {
 
-	private static final double M = 6.5;
+	private static final double M = 6.0;
 
-	private static final double S = 0.8;
+	private static final double S = 1.0;
 
 	@Configuration(proxyBeanMethods = false)
 	@EnableConfigurationProperties(RankingProperties.class)
@@ -31,36 +31,36 @@ class ScoreCurveTest {
 			ScoreCurve.class);
 
 	/** The placeholders of application.yml, so an env value is resolved exactly as in the app. */
-	private static final String[] PLACEHOLDERS = { "app.ranking.score-median=${APP_RANKING_SCORE_MEDIAN:6.5}",
-			"app.ranking.score-spread=${APP_RANKING_SCORE_SPREAD:0.8}" };
+	private static final String[] PLACEHOLDERS = { "app.ranking.score-median=${APP_RANKING_SCORE_MEDIAN:6.0}",
+			"app.ranking.score-spread=${APP_RANKING_SCORE_SPREAD:1.0}" };
 
-	// The values (default median 6.5, spread 0.8; references from Python's statistics.NormalDist)
+	// The values (default median 6.0, spread 1.0; references from Python's statistics.NormalDist)
 
 	@Test
 	void theMiddleOfTheListScoresTheMedian() {
-		assertThat(ScoreCurve.score(0.5, M, S)).isCloseTo(6.5, within(1e-12));
+		assertThat(ScoreCurve.score(0.5, M, S)).isCloseTo(6.0, within(1e-12));
 		assertThat(ScoreCurve.score(0.5, 5.5, 1.2)).isCloseTo(5.5, within(1e-12));
 		assertThat(ScoreCurve.score(0.5, 7.0, 0.5)).isCloseTo(7.0, within(1e-12));
 	}
 
 	@Test
 	void theDefaultCurveMatchesTheReferenceValues() {
-		assertThat(ScoreCurve.score(0.10, M, S)).isCloseTo(3.1644768194156003, within(1e-9));
-		assertThat(ScoreCurve.score(0.25, M, S)).isCloseTo(4.631014112119626, within(1e-9));
-		assertThat(ScoreCurve.score(0.75, M, S)).isCloseTo(8.06507841112079, within(1e-9));
-		assertThat(ScoreCurve.score(0.90, M, S)).isCloseTo(8.977092179520891, within(1e-9));
-		assertThat(ScoreCurve.score(0.99, M, S)).isCloseTo(9.697853621274833, within(1e-9));
+		assertThat(ScoreCurve.score(0.10, M, S)).isCloseTo(3.31852422492854, within(1e-9));
+		assertThat(ScoreCurve.score(0.25, M, S)).isCloseTo(4.501366686263246, within(1e-9));
+		assertThat(ScoreCurve.score(0.75, M, S)).isCloseTo(7.394166123833731, within(1e-9));
+		assertThat(ScoreCurve.score(0.90, M, S)).isCloseTo(8.364463231284617, within(1e-9));
+		assertThat(ScoreCurve.score(0.99, M, S)).isCloseTo(9.347854066398359, within(1e-9));
 		// the worst and the best of 100
-		assertThat(ScoreCurve.score(0.005, M, S)).isCloseTo(1.5318021345110537, within(1e-9));
-		assertThat(ScoreCurve.score(0.995, M, S)).isCloseTo(9.77679408557988, within(1e-9));
-		// the values of the brief, rounded
-		assertThat(ScoreCurve.score(0.10, M, S)).isCloseTo(3.2, within(0.05));
-		assertThat(ScoreCurve.score(0.25, M, S)).isCloseTo(4.6, within(0.05));
-		assertThat(ScoreCurve.score(0.75, M, S)).isCloseTo(8.1, within(0.05));
-		assertThat(ScoreCurve.score(0.90, M, S)).isCloseTo(9.0, within(0.05));
-		assertThat(ScoreCurve.score(0.99, M, S)).isCloseTo(9.70, within(0.005));
-		assertThat(ScoreCurve.score(0.005, M, S)).isCloseTo(1.53, within(0.005));
-		assertThat(ScoreCurve.score(0.995, M, S)).isCloseTo(9.78, within(0.005));
+		assertThat(ScoreCurve.score(0.005, M, S)).isCloseTo(1.7816727805800188, within(1e-9));
+		assertThat(ScoreCurve.score(0.995, M, S)).isCloseTo(9.483582644830586, within(1e-9));
+		// the rough values given with the new defaults, rounded
+		assertThat(ScoreCurve.score(0.10, M, S)).isCloseTo(3.3, within(0.05));
+		assertThat(ScoreCurve.score(0.25, M, S)).isCloseTo(4.5, within(0.05));
+		assertThat(ScoreCurve.score(0.75, M, S)).isCloseTo(7.4, within(0.05));
+		assertThat(ScoreCurve.score(0.90, M, S)).isCloseTo(8.4, within(0.05));
+		assertThat(ScoreCurve.score(0.99, M, S)).isCloseTo(9.35, within(0.005));
+		assertThat(ScoreCurve.score(0.005, M, S)).isCloseTo(1.78, within(0.005));
+		assertThat(ScoreCurve.score(0.995, M, S)).isCloseTo(9.48, within(0.005));
 	}
 
 	@Test
@@ -78,8 +78,8 @@ class ScoreCurveTest {
 			double score = ScoreCurve.score(p, M, S);
 			assertThat(score).as("p = " + p).isGreaterThan(1.0).isLessThan(10.0);
 		}
-		assertThat(ScoreCurve.score(0, M, S)).isCloseTo(1.0021460345026247, within(1e-6));
-		assertThat(ScoreCurve.score(1, M, S)).isCloseTo(9.999130824731932, within(1e-6));
+		assertThat(ScoreCurve.score(0, M, S)).isCloseTo(1.0099000417296287, within(1e-6));
+		assertThat(ScoreCurve.score(1, M, S)).isCloseTo(9.993661482760873, within(1e-6));
 		assertThat(ScoreCurve.score(0, M, S)).isEqualTo(ScoreCurve.score(1e-13, M, S));
 		assertThat(ScoreCurve.score(1, M, S)).isEqualTo(ScoreCurve.score(1 - 1e-13, M, S));
 	}
@@ -101,9 +101,9 @@ class ScoreCurveTest {
 		runner.run(context -> {
 			assertThat(context).hasNotFailed();
 			ScoreCurve curve = context.getBean(ScoreCurve.class);
-			assertThat(curve.median()).isEqualTo(6.5);
-			assertThat(curve.spread()).isEqualTo(0.8);
-			assertThat(curve.score(0.9)).isCloseTo(8.977092179520891, within(1e-9));
+			assertThat(curve.median()).isEqualTo(6.0);
+			assertThat(curve.spread()).isEqualTo(1.0);
+			assertThat(curve.score(0.9)).isCloseTo(8.364463231284617, within(1e-9));
 		});
 	}
 
@@ -112,8 +112,8 @@ class ScoreCurveTest {
 		runner.withPropertyValues(PLACEHOLDERS).run(context -> {
 			assertThat(context).hasNotFailed();
 			ScoreCurve curve = context.getBean(ScoreCurve.class);
-			assertThat(curve.median()).isEqualTo(6.5);
-			assertThat(curve.spread()).isEqualTo(0.8);
+			assertThat(curve.median()).isEqualTo(6.0);
+			assertThat(curve.spread()).isEqualTo(1.0);
 		});
 	}
 
@@ -126,8 +126,8 @@ class ScoreCurveTest {
 			.run(context -> {
 				assertThat(context).hasNotFailed();
 				ScoreCurve curve = context.getBean(ScoreCurve.class);
-				assertThat(curve.median()).isEqualTo(6.5);
-				assertThat(curve.spread()).isEqualTo(0.8);
+				assertThat(curve.median()).isEqualTo(6.0);
+				assertThat(curve.spread()).isEqualTo(1.0);
 			});
 	}
 

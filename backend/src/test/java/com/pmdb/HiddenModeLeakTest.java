@@ -1966,13 +1966,13 @@ class HiddenModeLeakTest {
 	 * identifies the hidden entry; normal mode's scores are still computed against the entries it sees. Step 23.5: the
 	 * scores are read where a client reads them, from the normal session's search (sorted by score) and entry pages.
 	 */
-	/** The percentile a shown score comes from: the default score curve (median 6.5, spread 0.8) undone by bisection. */
+	/** The percentile a shown score comes from: the default score curve (median 6.0, spread 1.0) undone by bisection. */
 	private static double percentileOfScore(double score) {
 		double low = 0;
 		double high = 1;
 		for (int i = 0; i < 200; i++) {
 			double mid = (low + high) / 2;
-			if (com.pmdb.service.ScoreCurve.score(mid, 6.5, 0.8) < score) {
+			if (com.pmdb.service.ScoreCurve.score(mid, 6.0, 1.0) < score) {
 				low = mid;
 			}
 			else {

@@ -21,7 +21,7 @@ For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real da
 - Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, two BCrypt hashes, the ranking's
   `APP_RANKING_TOKEN_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`; step 23) and an optional TMDB
   key. Optional, the score curve (plan.md Feature 14 "Score"): `APP_RANKING_SCORE_MEDIAN` (strictly between 1 and 10,
-  default 6.5) and `APP_RANKING_SCORE_SPREAD` (above 0, default 0.8); empty or missing = the default, anything else
+  default 6.0) and `APP_RANKING_SCORE_SPREAD` (above 0, default 1.0); empty or missing = the default, anything else
   invalid stops the app at startup. Restart the backend after a change (scores are computed per request, nothing to
   migrate).
 - Tests: `./mvnw test` (needs Docker for Testcontainers); one class: `./mvnw -q test -Dtest=ClassName`. Test logs go to
@@ -57,7 +57,7 @@ A separate copy of the app with made-up data to click through, next to the real 
 its own database in `tmpfs` (nothing of `pmdb-db` / `pmdb-pgdata`), its own config (`docker/demo.env`, never
 `backend/.env`). It is all `docker compose up` starts. Details: plan.md → "Feature 10", architecture.md →
 "Demo build". The demo's score curve is set in `docker/demo.env` (`APP_RANKING_SCORE_MEDIAN`, `APP_RANKING_SCORE_SPREAD`,
-empty = 6.5 / 0.8); `docker compose up -d app-demo` again picks a change up.
+empty = 6.0 / 1.0); `docker compose up -d app-demo` again picks a change up.
 - **Start (the default of compose):** `docker compose up -d --build` (or `docker compose up -d --build db-demo app-demo`), then http://127.0.0.1:8080 (`DEMO_PORT` in
   the shell or the root `.env` changes the port).
 - **Stop:** `docker compose stop app-demo db-demo`, or remove the containers with

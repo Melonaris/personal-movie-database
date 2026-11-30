@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * never reached. The curve only rises, so the order stays the rating order.
  * <p>
  * The median and spread come from {@link RankingProperties} ({@code APP_RANKING_SCORE_MEDIAN},
- * {@code APP_RANKING_SCORE_SPREAD}; defaults 6.5 and 0.8). The constructor is the startup check, like
+ * {@code APP_RANKING_SCORE_SPREAD}; defaults 6.0 and 1.0). The constructor is the startup check, like
  * {@link RoundTokens}'s: a median outside (1, 10) or a spread not above 0 stops the app with a message naming the
  * setting.
  */
@@ -36,11 +36,11 @@ public class ScoreCurve {
 	public static void validate(double median, double spread) {
 		if (!(median > 1 && median < 10)) {
 			throw new IllegalStateException(
-					"APP_RANKING_SCORE_MEDIAN must lie strictly between 1 and 10 (empty for the default 6.5)");
+					"APP_RANKING_SCORE_MEDIAN must lie strictly between 1 and 10 (empty for the default 6.0)");
 		}
 		if (!(spread > 0 && Double.isFinite(spread))) {
 			throw new IllegalStateException(
-					"APP_RANKING_SCORE_SPREAD must be a number above 0 (empty for the default 0.8)");
+					"APP_RANKING_SCORE_SPREAD must be a number above 0 (empty for the default 1.0)");
 		}
 	}
 

@@ -18,9 +18,9 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
 @ConfigurationProperties(prefix = "app.ranking")
 public record RankingProperties(String tokenSecret, Double scoreMedian, Double scoreSpread) {
 
-	public static final double DEFAULT_SCORE_MEDIAN = 6.5;
+	public static final double DEFAULT_SCORE_MEDIAN = 6.0;
 
-	public static final double DEFAULT_SCORE_SPREAD = 0.8;
+	public static final double DEFAULT_SCORE_SPREAD = 1.0;
 
 	@ConstructorBinding
 	public RankingProperties {

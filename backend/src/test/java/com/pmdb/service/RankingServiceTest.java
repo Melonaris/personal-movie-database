@@ -154,9 +154,9 @@ class RankingServiceTest {
 		assertThat(normal.scoreOf(unranked)).isNull();
 		assertThat(normal.scoreOf(hiddenStrong)).isNull();
 		assertThat(normal.scoreOf(notEligible)).isNull();
-		// the spec's example (percentiles 0.907 / 0.720 / 0.5 / 0.280 / 0.093) on the default curve (median 6.5, spread
-		// 0.8; plan.md → Feature 14 "Score")
-		double[] expected = { 9.023059181907714, 7.883052359328939, 6.5, 4.884862469539156, 3.080590398050514 };
+		// the spec's example (percentiles 0.907 / 0.720 / 0.5 / 0.280 / 0.093) on the default curve (median 6.0, spread
+		// 1.0; plan.md → Feature 14 "Score")
+		double[] expected = { 8.419114594768608, 7.219050859762463, 6.0, 4.70182188273894, 3.248017333588017 };
 		for (int i = 0; i < visible.size(); i++) {
 			EntryScore score = normal.scoreOf(visible.get(i));
 			assertThat(score.score()).isCloseTo(expected[i], within(1e-9));
