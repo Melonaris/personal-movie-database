@@ -41,6 +41,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 31 | Actors with several roles on one entry (done) | sonnet | high |
 | 32 | Rebuild the ranking after a permanent delete (built; branch not merged) | opus | high |
 | 33 | Similar media tab on the entry page (done; branch not merged) | opus | high |
+| 34 | TMDB keywords as suggested tags (branch `feature/tmdb-keywords`) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -94,3 +95,14 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 33: Similar media tab on the entry page (done: 33.1 to 33.5)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 33: Similar media tab on the entry page"; the source is [plan.md](plan.md) → Feature 24 (and Feature 18 "Tabs"). Built on branch `feature/similar-media` (cut from main at 672bb13), merged into main (2026-11-30), never pushed.
+
+## Step 34: TMDB keywords as suggested tags
+**Model:** opus, high · **Source:** [plan.md](plan.md) → Feature 25 · **Branch:** `feature/tmdb-keywords` (worktree `.claude/worktrees/tmdb-keywords`, cut from main at fa15bb8) · No migration, no export change.
+
+- 34.1 **Docs:** plan.md Feature 25 (decisions, source, preview and comparison screen, `addTags`, hidden mode), the Feature 4 add flow and comparison screen bullets, the build order; this step; progress.md.
+- 34.2 **Backend: reading the keywords.** `TmdbClient` appends `keywords` to both details requests; `model/tmdb/TmdbKeywords` (a movie's `keywords`, a series' `results`) on `TmdbMovie` / `TmdbSeries`; `TmdbMapper.keywords` (TMDB's order, no id or name dropped, one per id and per name ignoring case); `TmdbValues.keywords` (no field; empty on the diff sides); `TmdbKeywordDto` on both preview shapes; `TmdbDiff.keywords` without the ones the entry carries as a tag the session sees. Fixtures: every details stub matches the new `append_to_response`, `TmdbFixtureRecorder` asks for it and derives the keyword edge cases; mapper, preview and diff tests (both modes, a hidden tag seeded).
+- 34.3 **Backend: saving.** `EntryRequest.addTags` (at most 500 names, none blank) → `EntryInput.addTags` (the two positional constructor calls) → `LabelService` links each name by the tags' rule after `tags`; `EntryService` touches `updatedAt` for it. Tests in both modes with hidden tags seeded (no hidden link touched, no error, the response shows no hidden tag); `HiddenModeLeakTest` and `ArchitectureTest` stay green.
+- 34.4 **Frontend.** `models` (`TmdbKeyword`, `TmdbValues.keywords`, `TmdbDiff.keywords`, `EntryRequest.addTags`); `utils/keyword-ticks.ts` (`KEYWORDS_SHOWN = 15`, the first ticked, toggling, names in TMDB's order, `sendKeywords`); `components/keyword-chips` (inputs and outputs only: the chips as toggle buttons, "Show N more"); the Check step's Keywords row and the comparison screen's Keywords section send the ticked ones as `addTags`. Specs: the util, the component (chips, show more), the Check step's and the comparison screen's payload.
+- 34.5 **Wrap-up:** architecture.md (TMDB keywords section, the `EntryRequest` list, the frontend lists), plan.md "As built" readings, full suites (`./mvnw test`, `-Pdemo`, `npm test -- --watch=false`), archive this description.
+
+**Done when:** the preview and the comparison screen carry the keywords, the Check step and the comparison screen offer them as chips (15 ticked, the rest behind Show more unticked), a save links exactly the ticked ones as tags in both modes without touching or revealing hidden tags, and all suites are green.
