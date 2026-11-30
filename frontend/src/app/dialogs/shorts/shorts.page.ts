@@ -64,7 +64,7 @@ export function shortsDialogConfig(data: ShortsDialogData): MatDialogConfig<Shor
  * The list (`components/shorts-list`, step 30.7) lies over the player at the bottom: Escape closes an open list first;
  * without shorts the dialog opens with the list open and the add field focused. Moves show at once and are saved (a
  * failed save loads the list again with a message); Remove asks first; added links append and the first short ever
- * added starts playing. The list's height is remembered in the browser (`utils/shorts-list-height`).
+ * added goes on the player, waiting for play. The list's height is remembered in the browser (`utils/shorts-list-height`).
  *
  * Every list the server answered while the dialog is open (an add, a move, a remove, the reload after a failed change)
  * is told through {@link changed} (step 30.12), so the entry page's button follows at once; the dialog's result on
@@ -124,9 +124,11 @@ export class ShortsPage {
   readonly playing = computed(() => isPlayingState(this.state()));
   readonly muted = signal(false);
   /** The volume to play at, 0 to 100; a mute keeps it for the unmute. */
-  readonly volume = signal(100);
+  readonly volume = signal(50);
   /** The level the slider was last let go at above 0: restored when it is slid down to 0. */
-  private settledVolume = 100;
+  private settledVolume = 50;
+  /** Nothing plays by itself when the dialog opens; once a short was picked or paged to, the next ones do. */
+  readonly autoplay = signal(false);
   readonly repeat = signal(false);
   protected readonly command = signal<ShortsCommand | null>(null);
   private seq = 0;
@@ -169,6 +171,7 @@ export class ShortsPage {
       this.send('restart');
       return;
     }
+    this.autoplay.set(true);
     this.state.set(null);
     this.index.set(index);
   }
@@ -283,7 +286,7 @@ export class ShortsPage {
     });
   }
 
-  /** Appends the links (all or none); the first short ever added starts playing. */
+  /** Appends the links (all or none); the first short ever added goes on the player, waiting for play. */
   protected addLinks(links: string[]): void {
     const wasEmpty = this.shorts().length === 0;
     this.addBusy.set(true);

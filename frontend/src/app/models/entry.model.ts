@@ -45,8 +45,8 @@ export interface Entry {
   totalEpisodes?: number;
   watchthroughStatus?: WatchthroughStatus;
   /**
-   * The ranking (step 23.5, plan.md → Feature 14 "Display"): the score from 0 to 10, unrounded (shown with one
-   * decimal), against the ranked eligible entries the session can see; absent for an unranked entry or one without
+   * The ranking (step 23.5, plan.md → Feature 14 "Display" and "Score"): the score between 1 and 10 (never either),
+   * unrounded (shown with one decimal), against the ranked eligible entries the session can see; absent for an unranked entry or one without
    * watch history.
    */
   score?: number;

@@ -64,11 +64,41 @@ export function newShortLinks(text: string, existing: readonly string[]): { link
 }
 
 /**
- * The optional shorts field of a new entry (the add dialog): empty is fine (no links), else the same check as the add
- * field of an entry without shorts.
+ * Links typed into a new entry's Shorts row, appended to the pills' links. A part that is no accepted link is kept (its
+ * pill says so); one already there is dropped; past {@link MAX_SHORTS} the rest stays in the field (`rest`). `refused`
+ * is why something was not appended.
  */
-export function optionalShortLinks(text: string): { links: string[] } | { error: string } {
-  return splitLinks(text).length === 0 ? { links: [] } : newShortLinks(text, []);
+export function addShortLinks(
+  links: readonly string[],
+  text: string,
+): { links: string[]; rest: string; refused: string | null } {
+  const next = [...links];
+  const taken = new Set(next.map((l) => shortKey(l) ?? l));
+  const rest: string[] = [];
+  let refused: string | null = null;
+  for (const part of splitLinks(text)) {
+    const same = shortKey(part) ?? part;
+    if (taken.has(same)) {
+      refused = SHORT_MESSAGES.duplicate;
+    } else if (next.length >= MAX_SHORTS) {
+      refused = SHORT_MESSAGES.tooMany;
+      rest.push(part);
+    } else {
+      taken.add(same);
+      next.push(part);
+    }
+  }
+  return { links: next, rest: rest.join(' '), refused };
+}
+
+/** Why the pills' links can't be saved: one is no accepted link. */
+export function shortLinksProblem(links: readonly string[]): string | null {
+  return links.some((l) => shortKey(l) === null) ? SHORT_MESSAGES.invalid : null;
+}
+
+/** The part of a link a pill shows: without the scheme and "www." (the pill cuts what does not fit). */
+export function shortLinkText(link: string): string {
+  return link.replace(/^https?:\/\//i, '').replace(/^(www|m)\./i, '');
 }
 
 /**
@@ -80,9 +110,9 @@ export function optionalShortLinks(text: string): { links: string[] } | { error:
  * channel only (`rel=0`), inline on phones (`playsinline=1`). Captions are left to the viewer's settings. Throws for a
  * non-key.
  */
-export function shortEmbedUrl(key: string, appOrigin: string): string {
+export function shortEmbedUrl(key: string, appOrigin: string, autoplay = true): string {
   return (
-    `${YOUTUBE_EMBED_ORIGIN}/embed/${checked(key)}?autoplay=1&controls=0&enablejsapi=1&fs=0&iv_load_policy=3` +
+    `${YOUTUBE_EMBED_ORIGIN}/embed/${checked(key)}?autoplay=${autoplay ? 1 : 0}&controls=0&enablejsapi=1&fs=0&iv_load_policy=3` +
     `&playsinline=1&rel=0&origin=${encodeURIComponent(appOrigin)}`
   );
 }

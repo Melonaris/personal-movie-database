@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.DoubleUnaryOperator;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -197,11 +198,21 @@ class RankingMathTest {
 
 	// Section 8: score, certainty, likely range
 
+	/** The default score curve (median 6.0, spread 1.0; plan.md → Feature 14 "Score"). */
+	private static final DoubleUnaryOperator CURVE = p -> ScoreCurve.score(p, 6.0, 1.0);
+
+	/** The spec's own section 8 value: the percentile times 10, without the curve. */
+	private static final DoubleUnaryOperator PERCENT = p -> 10 * p;
+
+	private static List<RankingState> specExample() {
+		return List.of(state(1900, 100, 3), state(1700, 100, 3), state(1500, 100, 3), state(1300, 100, 3),
+				state(1100, 100, 3));
+	}
+
 	@Test
-	void scoreExampleOfTheSpec() {
-		List<RankingState> pool = List.of(state(1900, 100, 3), state(1700, 100, 3), state(1500, 100, 3),
-				state(1300, 100, 3), state(1100, 100, 3));
-		Map<UUID, EntryScore> scores = RankingMath.scores(pool);
+	void thePercentileIsTheSpecsScore() {
+		List<RankingState> pool = specExample();
+		Map<UUID, EntryScore> scores = RankingMath.scores(pool, id -> true, PERCENT);
 		double[] expected = { 9.07, 7.20, 5.00, 2.80, 0.93 };
 		for (int i = 0; i < pool.size(); i++) {
 			assertThat(scores.get(pool.get(i).id()).score()).isCloseTo(expected[i], within(0.005));
@@ -209,26 +220,59 @@ class RankingMathTest {
 	}
 
 	@Test
+	void scoreExampleOfTheSpecThroughTheCurve() {
+		// the spec's example (percentiles 0.907 / 0.720 / 0.5 / 0.280 / 0.093) on the default curve; references and
+		// likely ranges (RD 100) from Python's statistics.NormalDist
+		List<RankingState> pool = specExample();
+		Map<UUID, EntryScore> scores = RankingMath.scores(pool, CURVE);
+		double[][] expected = { { 8.419114594768608, 8.041254913051866, 8.729001733492154 },
+				{ 7.219050859762463, 6.810055322932456, 7.598648073775204 }, { 6.0, 5.56693785494642, 6.423883744863387 },
+				{ 4.70182188273894, 4.262466714201711, 5.155750225897742 },
+				{ 3.248017333588017, 2.839786917488987, 3.7267287851472575 } };
+		for (int i = 0; i < pool.size(); i++) {
+			EntryScore score = scores.get(pool.get(i).id());
+			assertThat(score.score()).isCloseTo(expected[i][0], within(1e-9));
+			assertThat(score.low()).isCloseTo(expected[i][1], within(1e-9));
+			assertThat(score.high()).isCloseTo(expected[i][2], within(1e-9));
+			assertThat(score.certainty()).isEqualTo(80);
+		}
+		assertThat(scores.get(pool.get(0).id()).score()).isCloseTo(8.42, within(0.005));
+		assertThat(scores.get(pool.get(4).id()).score()).isCloseTo(3.25, within(0.005));
+	}
+
+	@Test
+	void theCurveKeepsTheRatingOrder() {
+		List<RankingState> pool = new ArrayList<>();
+		for (int i = 0; i < 40; i++) {
+			pool.add(state(800 + i * 37.5, 60 + i, 7));
+		}
+		Map<UUID, EntryScore> scores = RankingMath.scores(pool, CURVE);
+		for (int i = 1; i < pool.size(); i++) {
+			assertThat(scores.get(pool.get(i).id()).score()).isGreaterThan(scores.get(pool.get(i - 1).id()).score());
+		}
+		scores.values().forEach(score -> assertThat(score.score()).isGreaterThan(1.0).isLessThan(10.0));
+	}
+
+	@Test
 	void unrankedEntriesGetNoScoreAndDontCount() {
-		List<RankingState> ranked = List.of(state(1900, 100, 3), state(1700, 100, 3), state(1500, 100, 3),
-				state(1300, 100, 3), state(1100, 100, 3));
+		List<RankingState> ranked = specExample();
 		List<RankingState> pool = new ArrayList<>(ranked);
 		RankingState unranked = fresh();
 		RankingState strongUnranked = state(3000, 500, 0);
 		pool.add(unranked);
 		pool.add(strongUnranked);
-		Map<UUID, EntryScore> scores = RankingMath.scores(pool);
+		Map<UUID, EntryScore> scores = RankingMath.scores(pool, CURVE);
 		assertThat(scores).doesNotContainKeys(unranked.id(), strongUnranked.id());
-		assertThat(scores).isEqualTo(RankingMath.scores(ranked));
+		assertThat(scores).isEqualTo(RankingMath.scores(ranked, CURVE));
 	}
 
 	@Test
-	void aLoneRankedEntryScoresFive() {
+	void aLoneRankedEntryScoresTheMedian() {
 		RankingState only = state(1800, 273, 1);
-		EntryScore score = RankingMath.scores(List.of(only, fresh())).get(only.id());
-		assertThat(score.score()).isEqualTo(5.0);
-		assertThat(score.low()).isEqualTo(5.0);
-		assertThat(score.high()).isEqualTo(5.0);
+		EntryScore score = RankingMath.scores(List.of(only, fresh()), CURVE).get(only.id());
+		assertThat(score.score()).isCloseTo(6.0, within(1e-12));
+		assertThat(score.low()).isCloseTo(6.0, within(1e-12));
+		assertThat(score.high()).isCloseTo(6.0, within(1e-12));
 	}
 
 	@Test
@@ -238,10 +282,10 @@ class RankingMathTest {
 				state(1100, 100, 3));
 		List<RankingState> pool = new ArrayList<>(others);
 		pool.add(entry);
-		EntryScore score = RankingMath.scores(pool).get(entry.id());
-		assertThat(score.score()).isCloseTo(5.0, within(1e-9));
-		assertThat(score.low()).isEqualTo(RankingMath.scoreAt(1300, others));
-		assertThat(score.high()).isEqualTo(RankingMath.scoreAt(1700, others));
+		EntryScore score = RankingMath.scores(pool, CURVE).get(entry.id());
+		assertThat(score.score()).isCloseTo(6.0, within(1e-9));
+		assertThat(score.low()).isEqualTo(CURVE.applyAsDouble(RankingMath.scoreAt(1300, others) / 10));
+		assertThat(score.high()).isEqualTo(CURVE.applyAsDouble(RankingMath.scoreAt(1700, others) / 10));
 		assertThat(score.low()).isLessThan(score.score());
 		assertThat(score.high()).isGreaterThan(score.score());
 		assertThat(score.certainty()).isEqualTo(60);

@@ -1,0 +1,43 @@
+// One short on its own: the title and close button, then the 9:16 player, as high as the screen leaves room for.
+:host {
+  display: block;
+  background: var(--pmdb-dialog);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 20px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  // Material's dialog title adds a pseudo element for its baseline
+  &::before {
+    display: none;
+  }
+}
+
+// the player keeps 9:16 and never goes under 200 px
+.stage {
+  display: flex;
+  justify-content: center;
+  height: clamp(209px, calc(100dvh - 130px), 459px);
+  padding: 0 12px 16px;
+
+  app-shorts-player {
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 253 / 459;
+  }
+}

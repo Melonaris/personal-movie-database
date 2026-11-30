@@ -83,16 +83,19 @@ public class RankingService {
 
 	private final RoundTokens tokens;
 
+	private final ScoreCurve curve;
+
 	private final Clock clock;
 
 	private final Random random = new Random();
 
 	public RankingService(EntryRepository entries, RoundEntryRepository roundEntries,
-			RankingMaintenanceRepository maintenance, RoundTokens tokens, Clock clock) {
+			RankingMaintenanceRepository maintenance, RoundTokens tokens, ScoreCurve curve, Clock clock) {
 		this.entries = entries;
 		this.roundEntries = roundEntries;
 		this.maintenance = maintenance;
 		this.tokens = tokens;
+		this.curve = curve;
 		this.clock = clock;
 	}
 
@@ -194,7 +197,8 @@ public class RankingService {
 
 	/**
 	 * Score, certainty and likely range of the session's ranked eligible entries, each compared against the other
-	 * ranked eligible entries the session can see (spec 8, 15.2), plus the ids of its unranked eligible entries.
+	 * ranked eligible entries the session can see (spec 8, 15.2) and put through the score curve ({@link ScoreCurve}),
+	 * plus the ids of its unranked eligible entries.
 	 */
 	public RankingScores scores(SessionContext ctx) {
 		List<RankingState> pool = states(entries.findEligibleForRanking(ctx));
@@ -202,7 +206,7 @@ public class RankingService {
 			.filter(state -> !state.ranked())
 			.map(RankingState::id)
 			.collect(Collectors.toSet());
-		return new RankingScores(RankingMath.scores(pool), unranked);
+		return new RankingScores(RankingMath.scores(pool, curve::score), unranked);
 	}
 
 	/**
@@ -220,7 +224,7 @@ public class RankingService {
 			.filter(state -> !state.ranked() && wanted.contains(state.id()))
 			.map(RankingState::id)
 			.collect(Collectors.toSet());
-		return new RankingScores(RankingMath.scores(pool, wanted::contains), unranked);
+		return new RankingScores(RankingMath.scores(pool, wanted::contains, curve::score), unranked);
 	}
 
 	/**

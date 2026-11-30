@@ -4,14 +4,14 @@ The everyday commands and the safety rules are in [CLAUDE.md](../CLAUDE.md) → 
 and the rarely used ones. Update it when a command changes.
 
 ## Run everything (Docker Compose)
-`docker compose up -d --build`: the `app` service is the backend plus the built Angular app, one origin on
+The real stack (`db` + `app`) is no longer in `docker-compose.yml` (it only starts the demo); take it from git history into a release compose file. The `app` service was the backend plus the built Angular app, one origin on
 `127.0.0.1:8080`, config from `backend/.env` (see the Dockerfile).
 
 **Never start `app` against the real DB (`pmdb-db` / `pmdb-pgdata`) in an agent session**: it runs pending Flyway
 migrations on the user's data. Test it with a separate project name (`-p`), a scratch override with its own volume and
 other ports, and a throwaway env file.
 
-Only the database (development): `docker compose up -d db`. Data lives in the named volume `pmdb-pgdata`; never run
+For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real data lives in the named volume `pmdb-pgdata`; never run
 `docker compose down -v` without asking.
 
 ## Backend
@@ -20,7 +20,10 @@ Only the database (development): `docker compose up -d db`. Data lives in the na
   `export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.9-hotspot"; export PATH="$JAVA_HOME/bin:$PATH"`
 - Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, two BCrypt hashes, the ranking's
   `APP_RANKING_TOKEN_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`; step 23) and an optional TMDB
-  key.
+  key. Optional, the score curve (plan.md Feature 14 "Score"): `APP_RANKING_SCORE_MEDIAN` (strictly between 1 and 10,
+  default 6.0) and `APP_RANKING_SCORE_SPREAD` (above 0, default 1.0); empty or missing = the default, anything else
+  invalid stops the app at startup. Restart the backend after a change (scores are computed per request, nothing to
+  migrate).
 - Tests: `./mvnw test` (needs Docker for Testcontainers); one class: `./mvnw -q test -Dtest=ClassName`. Test logs go to
   `target/surefire-reports/<class>-output.txt`; the console shows only the summary and the failures. Read a log file
   only when a test fails.
@@ -52,17 +55,18 @@ same run uses the real TMDB (token from `TMDB_API_KEY` or `backend/.env`).
 ## Demo mode (step 19)
 A separate copy of the app with made-up data to click through, next to the real one. Its own image (`pmdb-app-demo`),
 its own database in `tmpfs` (nothing of `pmdb-db` / `pmdb-pgdata`), its own config (`docker/demo.env`, never
-`backend/.env`). Plain `docker compose up -d` never starts it. Details: plan.md → "Feature 10", architecture.md →
-"Demo build".
-- **Start:** `docker compose --profile demo up -d --build db-demo app-demo`, then http://127.0.0.1:8081 (`DEMO_PORT` in
+`backend/.env`). It is all `docker compose up` starts. Details: plan.md → "Feature 10", architecture.md →
+"Demo build". The demo's score curve is set in `docker/demo.env` (`APP_RANKING_SCORE_MEDIAN`, `APP_RANKING_SCORE_SPREAD`,
+empty = 6.0 / 1.0); `docker compose up -d app-demo` again picks a change up.
+- **Start (the default of compose):** `docker compose up -d --build` (or `docker compose up -d --build db-demo app-demo`), then http://127.0.0.1:8080 (`DEMO_PORT` in
   the shell or the root `.env` changes the port).
-- **Stop:** `docker compose --profile demo stop app-demo db-demo`, or remove the containers with
-  `docker compose --profile demo rm -sf app-demo db-demo`. Always name the demo services: a plain
+- **Stop:** `docker compose stop app-demo db-demo`, or remove the containers with
+  `docker compose rm -sf app-demo db-demo`. Always name the demo services: a plain
   `docker compose down` on the default project would stop the real `app` and `db` too, and never run
   `docker compose down -v` without asking.
 - **Fresh data:** the library is seeded at startup into the empty database. **Demo → Reset data** (toolbar menu, after
   login) wipes and seeds again without a restart and keeps the session; a restart of the two services
-  (`docker compose --profile demo restart db-demo app-demo`) gives a new database, since the `tmpfs` goes with the
+  (`docker compose restart db-demo app-demo`) gives a new database, since the `tmpfs` goes with the
   container. The seed has 130 live entries in normal mode (154 in full mode), plus 9 / 12 in the trash.
 - **Logins:** the buttons on the login page (Normal, Full (hidden), Unauthenticated) or type the passwords: normal
   `demo-normal`, full `demo-full`, the wrong one `wrong-password`. The login page also lists them and the demo

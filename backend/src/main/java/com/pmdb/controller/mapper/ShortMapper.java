@@ -1,6 +1,8 @@
 package com.pmdb.controller.mapper;
 
 import com.pmdb.controller.dto.shorts.ShortResponse;
+import com.pmdb.controller.dto.shorts.ShortTitleResponse;
+import com.pmdb.model.ShortPreview;
 import com.pmdb.model.entity.EntryShort;
 import java.util.List;
 import org.mapstruct.Mapper;
@@ -14,5 +16,7 @@ public interface ShortMapper {
 	ShortResponse toResponse(EntryShort entryShort);
 
 	List<ShortResponse> toResponses(List<EntryShort> shorts);
+
+	ShortTitleResponse toResponse(ShortPreview preview);
 
 }

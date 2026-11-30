@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AddShortsRequest, EntryShort, OrderShortsRequest } from '../models/short.model';
+import { AddShortsRequest, EntryShort, OrderShortsRequest, ShortLookup } from '../models/short.model';
 
 /**
  * The shorts of an entry (step 30, plan.md → Feature 22 "API"). Every call answers the whole ordered list, except
@@ -10,6 +10,11 @@ import { AddShortsRequest, EntryShort, OrderShortsRequest } from '../models/shor
 @Injectable({ providedIn: 'root' })
 export class ShortService {
   private readonly http = inject(HttpClient);
+
+  /** The key and YouTube's title of a link that is on no entry yet. */
+  lookup(link: string): Observable<ShortLookup> {
+    return this.http.get<ShortLookup>('/api/shorts/title', { params: { link } });
+  }
 
   list(entryId: string): Observable<EntryShort[]> {
     return this.http.get<EntryShort[]>(shorts(entryId));

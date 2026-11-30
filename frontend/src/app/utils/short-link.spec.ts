@@ -1,5 +1,5 @@
 import { EMBED_ORIGINS } from './embed-origins';
-import { optionalShortLinks,
+import {
   MAX_SHORTS,
   newShortLinks,
   isShortKey,
@@ -71,6 +71,7 @@ describe('short links', () => {
   });
 
   it('builds the player URL under the framed origin only', () => {
+    expect(shortEmbedUrl('xizCjjwdhIw', 'http://x', false)).toContain('?autoplay=0&controls=0');
     expect(shortEmbedUrl('xizCjjwdhIw', 'http://127.0.0.1:8080')).toBe(
       'https://www.youtube-nocookie.com/embed/xizCjjwdhIw?autoplay=1&controls=0&enablejsapi=1&fs=0&iv_load_policy=3' +
         '&playsinline=1&rel=0&origin=http%3A%2F%2F127.0.0.1%3A8080',
@@ -113,14 +114,5 @@ describe('short links', () => {
     expect(newShortLinks(' https://youtu.be/xizCjjwdhIw\nauQMz7wBCM0 ', nineteen.slice(1))).toEqual({
       links: ['https://youtu.be/xizCjjwdhIw', 'auQMz7wBCM0'],
     });
-  });
-});
-
-describe('optionalShortLinks', () => {
-  it('takes an empty field, else checks like the add field of an entry without shorts', () => {
-    expect(optionalShortLinks(' \n ')).toEqual({ links: [] });
-    expect(optionalShortLinks('xizCjjwdhIw auQMz7wBCM0')).toEqual({ links: ['xizCjjwdhIw', 'auQMz7wBCM0'] });
-    expect(optionalShortLinks('xizCjjwdhIw xizCjjwdhIw')).toEqual({ error: 'That short is already added' });
-    expect(optionalShortLinks('nope')).toEqual({ error: 'Not a YouTube Short link' });
   });
 });

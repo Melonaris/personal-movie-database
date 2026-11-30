@@ -12,13 +12,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 
 /**
  * The ranking's math, ported from the reference implementation of ranking-spec.md (section 13) with the parameters of
  * section 4: picking a round (section 5), the Glicko-1 update with ties (section 6), the build-up check (section 14.1)
- * and the score, certainty and likely range (sections 8 and 8.1). Pure functions on {@link RankingState} values;
+ * and the score's percentile, certainty and likely range (sections 8 and 8.1). Pure functions on {@link RankingState} values;
  * {@link RankingService} loads the session's pool and writes the results to the entries.
  */
 final class RankingMath {
@@ -266,7 +267,7 @@ final class RankingMath {
 
 	/**
 	 * The score of a rating against a comparison set (section 8): 10 times the average win chance; 5.0 against an empty
-	 * set.
+	 * set. Since 2026-11-30 not shown as it is: divided by 10 it is the percentile the score curve maps onto 1 to 10.
 	 */
 	static double scoreAt(double rating, List<RankingState> others) {
 		if (others.isEmpty()) {
@@ -287,17 +288,18 @@ final class RankingMath {
 
 	/**
 	 * Score, certainty and likely range of every ranked entry of the pool (sections 8 and 8.1), each compared against
-	 * the other ranked entries of the pool. Unranked entries get nothing and count for nothing.
+	 * the other ranked entries of the pool. Unranked entries get nothing and count for nothing. The score and the likely
+	 * range's ends are the percentile ({@link #scoreAt} / 10) put through {@code curve} (the app's {@link ScoreCurve}).
 	 */
-	static Map<UUID, EntryScore> scores(List<RankingState> pool) {
-		return scores(pool, id -> true);
+	static Map<UUID, EntryScore> scores(List<RankingState> pool, DoubleUnaryOperator curve) {
+		return scores(pool, id -> true, curve);
 	}
 
 	/**
-	 * {@link #scores(List)} of only the ranked entries {@code wanted} accepts (a page of the list needs a few, each still
-	 * compared against every other ranked entry of the pool).
+	 * {@link #scores(List, DoubleUnaryOperator)} of only the ranked entries {@code wanted} accepts (a page of the list
+	 * needs a few, each still compared against every other ranked entry of the pool).
 	 */
-	static Map<UUID, EntryScore> scores(List<RankingState> pool, Predicate<UUID> wanted) {
+	static Map<UUID, EntryScore> scores(List<RankingState> pool, Predicate<UUID> wanted, DoubleUnaryOperator curve) {
 		List<RankingState> ranked = pool.stream().filter(RankingState::ranked).toList();
 		Map<UUID, EntryScore> scores = new LinkedHashMap<>();
 		for (RankingState entry : ranked) {
@@ -306,9 +308,9 @@ final class RankingMath {
 			}
 			List<RankingState> others = ranked.stream().filter(other -> !other.id().equals(entry.id())).toList();
 			scores.put(entry.id(),
-					new EntryScore(scoreAt(entry.rating(), others), certainty(entry.rd()),
-							scoreAt(entry.rating() - entry.rd(), others),
-							scoreAt(entry.rating() + entry.rd(), others)));
+					new EntryScore(curve.applyAsDouble(scoreAt(entry.rating(), others) / 10), certainty(entry.rd()),
+							curve.applyAsDouble(scoreAt(entry.rating() - entry.rd(), others) / 10),
+							curve.applyAsDouble(scoreAt(entry.rating() + entry.rd(), others) / 10)));
 		}
 		return scores;
 	}

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.security.AuthTestSupport;
+import com.pmdb.service.ScoreCurve;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -129,13 +130,16 @@ class EntryScoreApiTest {
 				id);
 	}
 
-	/** Spec section 8: 10 times the average win chance against the others. */
+	/**
+	 * Spec section 8's percentile (the average win chance against the others) on the default score curve (median 6.0,
+	 * spread 1.0; plan.md → Feature 14 "Score").
+	 */
 	private static double score(double rating, double... others) {
 		double sum = 0;
 		for (double other : others) {
 			sum += 1 / (1 + Math.pow(10, -(rating - other) / 400));
 		}
-		return 10 * sum / others.length;
+		return ScoreCurve.score(sum / others.length, 6.0, 1.0);
 	}
 
 	/** The ratings of the ranked visible entries other than number {@code i}, plus {@code extra}. */
@@ -197,16 +201,19 @@ class EntryScoreApiTest {
 	@Test
 	void theDetailCarriesTheScoreAgainstWhatTheSessionSees() throws Exception {
 		JsonNode best = ok(api.entry(normal, ranked.get(0)));
-		// the spec's example: 1900 against 1700 / 1500 / 1300 / 1100 → 9.07; RD 100 → certainty 80
+		// the spec's example: 1900 against 1700 / 1500 / 1300 / 1100 → percentile 0.907 → 8.42 on the curve; RD 100 →
+		// certainty 80 (references from Python's statistics.NormalDist)
 		assertScore(best, score(1900, othersThan(0)), 80, score(1800, othersThan(0)), score(2000, othersThan(0)));
-		assertThat(best.get("score").asDouble()).isCloseTo(9.07, within(0.005));
+		assertThat(best.get("score").asDouble()).isCloseTo(8.419114594768608, within(1e-9));
+		assertThat(best.get("scoreRange").get("low").asDouble()).isCloseTo(8.041254913051866, within(1e-9));
+		assertThat(best.get("scoreRange").get("high").asDouble()).isCloseTo(8.729001733492154, within(1e-9));
 		// full mode compares against the hidden entry too: a lower score for the same entry
 		JsonNode bestFull = ok(api.entry(full, ranked.get(0)));
 		assertScore(bestFull, score(1900, othersThan(0, 2300)), 80, score(1800, othersThan(0, 2300)),
 				score(2000, othersThan(0, 2300)));
 		assertThat(bestFull.get("score").asDouble()).isLessThan(best.get("score").asDouble());
-		// the series (ranked through a watchthrough) is in the middle: 5.0 in normal mode
-		assertThat(ok(api.entry(normal, ranked.get(2))).get("score").asDouble()).isCloseTo(5.0, within(1e-9));
+		// the series (ranked through a watchthrough) is in the middle: the median, 6.0, in normal mode
+		assertThat(ok(api.entry(normal, ranked.get(2))).get("score").asDouble()).isCloseTo(6.0, within(1e-9));
 
 		JsonNode hiddenFull = ok(api.entry(full, hidden));
 		assertScore(hiddenFull, score(2300, RATINGS), 80, score(2200, RATINGS), score(2400, RATINGS));

@@ -130,6 +130,28 @@ class ShortApiTest {
 	}
 
 	@Test
+	void aLinkIsLookedUpBeforeItIsAddedWithItsTitleWhenYouTubeHasOne() throws Exception {
+		MockHttpServletResponse found = api.get(normal, "/api/shorts/title?link=https://youtu.be/xizCjjwdhIw");
+		assertThat(found.getStatus()).isEqualTo(200);
+		assertThat(read(found).get("video").asString()).isEqualTo("xizCjjwdhIw");
+		assertThat(read(found).get("title").asString()).isEqualTo("Beaux + Oatmeal");
+
+		// YouTube answers 404 for it: no title, no error
+		JsonNode missing = read(api.get(full, "/api/shorts/title?link=auQMz7wBCM0"));
+		assertThat(missing.get("video").asString()).isEqualTo("auQMz7wBCM0");
+		assertThat(missing.has("title")).isFalse();
+
+		for (String refused : List.of("/api/shorts/title", "/api/shorts/title?link=https://vimeo.com/1")) {
+			MockHttpServletResponse r = api.get(normal, refused);
+			assertThat(r.getStatus()).as(refused).isEqualTo(400);
+			assertThat(r.getContentAsString()).contains("\"link\"");
+		}
+		// send, not get: only send leaves the cookie out for a null session
+		assertThat(api.send(null, HttpMethod.GET, "/api/shorts/title?link=xizCjjwdhIw", null).getStatus()).isEqualTo(401);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM entry_short", Integer.class)).isZero();
+	}
+
+	@Test
 	void linksAreAddedInOrderWithYouTubeTitlesAndTheListIsTheAnswer() throws Exception {
 		UUID heat = api.createId(normal, movie("Heat"));
 		assertThat(list(normal, heat)).isEmpty();

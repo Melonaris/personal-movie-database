@@ -79,6 +79,7 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(el().querySelector('.title')?.textContent?.trim()).toBe('Shorts');
     expect(el().querySelector('.position')?.textContent?.trim()).toBe('1 of 3');
     expect(player()?.video()).toBe('xizCjjwdhIw');
+    expect(el().querySelector('iframe')!.getAttribute('src')).toContain('autoplay=0');
     expect([...el().querySelectorAll('.side-button')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'Play',
       'Mute',
@@ -234,6 +235,18 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(player()!.volume()).toBe(30);
   });
 
+  it('opens without playing by itself and at 50% volume; picking or paging a short starts the next ones', async () => {
+    await render();
+    expect(player()!.autoplay()).toBe(false);
+    expect(el().querySelector('iframe')!.getAttribute('src')).toContain('autoplay=0');
+    expect(player()!.volume()).toBe(50);
+    expect((el().querySelector('app-shorts-volume .slider') as HTMLInputElement).value).toBe('50');
+    page().page(1);
+    await settle();
+    expect(player()!.autoplay()).toBe(true);
+    expect(el().querySelector('iframe')!.getAttribute('src')).toContain('autoplay=1');
+  });
+
   // --- the list (step 30.7) ------------------------------------------------------------------------------------
 
   const list = () => fixture.debugElement.query(By.directive(ShortsListComponent)).componentInstance as ShortsListComponent;
@@ -333,7 +346,7 @@ describe('ShortsPage (the shorts dialog)', () => {
     expect(player()?.video()).toBe('dQw4w9WgXcQ');
   });
 
-  it('adding appends the server list; a refusal shows its message; the first short ever starts playing', async () => {
+  it('adding appends the server list; a refusal shows its message; the first short ever waits for play', async () => {
     await render([]);
     list().add.emit(['https://www.youtube.com/shorts/xizCjjwdhIw']);
     const add = http.expectOne('/api/entries/e1/shorts');
@@ -344,6 +357,7 @@ describe('ShortsPage (the shorts dialog)', () => {
     await settle();
     expect(page().addBusy()).toBe(false);
     expect(player()?.video()).toBe('xizCjjwdhIw');
+    expect(el().querySelector('iframe')!.getAttribute('src')).toContain('autoplay=0');
     expect(el().querySelector('.position')?.textContent?.trim()).toBe('1 of 1');
 
     list().add.emit(['auQMz7wBCM0']);

@@ -36,6 +36,11 @@ app:
     # HMAC secret of the round tokens (step 23.4), e.g. `openssl rand -base64 32`. Empty default so the startup check
     # (RoundTokens) can report a clear error.
     token-secret: ${APP_RANKING_TOKEN_SECRET:}
+    # The score curve (plan.md Feature 14 "Score"): the middle of the list scores the median (strictly between 1 and
+    # 10), a larger spread (above 0) flattens the curve. Optional; an empty env value means the default
+    # (RankingProperties), anything invalid stops the start (ScoreCurve).
+    score-median: ${APP_RANKING_SCORE_MEDIAN:6.0}
+    score-spread: ${APP_RANKING_SCORE_SPREAD:1.0}
   tmdb:
     # optional: without a key TMDB search and preview answer "TMDB is not configured" and entries are added by hand
     api-key: ${TMDB_API_KEY:}

@@ -76,6 +76,8 @@ export class ShortsPlayerComponent {
   readonly volume = input(100);
   /** Play, pause or restart. */
   readonly command = input<ShortsCommand | null>(null);
+  /** Start the video by itself; read when its frame is built (a later change doesn't rebuild the frame). */
+  readonly autoplay = input(true);
 
   /** What the player reported. */
   readonly info = output<PlayerInfo>();
@@ -90,7 +92,7 @@ export class ShortsPlayerComponent {
       return [];
     }
     const origin = this.document.location?.origin ?? '';
-    return [{ key, url: this.sanitizer.bypassSecurityTrustResourceUrl(shortEmbedUrl(key, origin)) }];
+    return [{ key, url: this.sanitizer.bypassSecurityTrustResourceUrl(shortEmbedUrl(key, origin, untracked(this.autoplay))) }];
   });
   protected readonly frameTitle = computed(() => this.label() || 'Short');
 

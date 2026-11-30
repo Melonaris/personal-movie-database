@@ -22,9 +22,10 @@ JDK 21+, Node 20+ with npm, Docker.
    settings, not the short "API Key"). The backend sends it as `Authorization: Bearer` and never logs it. Without it
    the app runs, and entries are added by hand.
 
-## Run (everything in Docker Compose)
+## Run the real app (release; no longer in docker-compose.yml)
+The compose file now starts only the demo. The real stack (`db` + `app`, volume `pmdb-pgdata`, `backend/.env`) was removed from it; take it from git history (`git log -p -- docker-compose.yml`, the commit before "compose starts only the demo") into a separate compose file for a release. The text below describes that stack.
 ```
-docker compose up -d --build              # Postgres + the app; open http://localhost:8080
+docker compose -f <release-compose-file> up -d --build   # Postgres + the real app; open http://localhost:8080
 ```
 The `app` service is the Spring Boot backend with the built Angular app inside the same image (`Dockerfile`: Node build,
 Maven build, slim JRE 21 runtime, non-root user). Backend and frontend share one origin, so there is no CORS and the
@@ -35,7 +36,7 @@ session cookie is the same for both. Both ports are bound to `127.0.0.1` (this P
 - Time zone: the container runs in UTC unless root `.env` sets `TZ` (e.g. `TZ=Europe/Berlin`). The app sends the
   browser's local date for viewings and watchthroughs itself; `TZ` only sets the server's "today" for API requests
   without a date.
-- Update after a code change: `docker compose up -d --build`. Logs: `docker compose logs -f app`.
+- Update after a code change: `docker compose -f <release-compose-file> up -d --build`. Logs: `docker compose logs -f app`.
 - The session cookie is `Secure`; browsers accept it on `http://localhost` and `http://127.0.0.1` (secure contexts), so
   plain HTTP works there. Do not put the app on a plain-HTTP LAN address: the login would not stick.
 - **The first start against an existing database runs the Flyway migrations (V2, V3, V4) on it: back up first with
@@ -43,20 +44,20 @@ session cookie is the same for both. Both ports are bound to `127.0.0.1` (this P
 
 ## Run the demo (made-up data)
 A separate copy of the app with made-up data to click through, next to the real one. It has its own database in memory
-(`tmpfs`), so it never touches the real data. A plain `docker compose up -d` never starts it.
+(`tmpfs`), so it never touches the real data. It is the **only** thing `docker compose up -d --build` starts: the local development and test environment.
 ```
-docker compose --profile demo up -d --build db-demo app-demo   # open http://127.0.0.1:8081
-docker compose --profile demo stop app-demo db-demo             # stop
-docker compose --profile demo rm -sf app-demo db-demo           # or remove the containers
+docker compose up -d --build                      # open http://127.0.0.1:8080
+docker compose stop app-demo db-demo                    # stop
+docker compose rm -sf app-demo db-demo                  # or remove the containers
 ```
-Always name the demo services: a plain `docker compose down` would also stop the real `app` and `db`. `DEMO_PORT` in
+Prefer naming the demo services (a `docker compose down` removes every started service). The demo database is also on `127.0.0.1:5433` (`DEMO_DB_PORT`; database, user, password `pmdb_demo`) for a backend started from source. `DEMO_PORT` in
 `.env` changes the port. The demo data is seeded at startup; **Demo → Reset data** in the toolbar menu reloads it. The
 demo uses manual entries only unless `TMDB_API_KEY` is set (then it reads TMDB, read only). Its config is
 `docker/demo.env`, not `backend/.env`. Details: `docs/commands.md` → "Demo mode".
 
 ## Run (development)
 ```
-docker compose up -d db                   # only Postgres (named volume pmdb-pgdata)
+docker compose up -d db-demo               # only the demo Postgres (127.0.0.1:5433, tmpfs, made-up data)
 cd backend && ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run; http://localhost:8080 (API only)
 cd frontend && npm install && npm start   # http://localhost:4200, /api proxied to the backend
 ```

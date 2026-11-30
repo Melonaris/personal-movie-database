@@ -298,6 +298,17 @@ Example with ratings 1900 / 1700 / 1500 / 1300 / 1100 → scores **9.07 / 7.20 /
 
 Uncertainty is not mixed into the score. It is shown separately as a certainty (section 8.1).
 
+**This app, 2026-11-30 (plan.md Feature 14 "Score"):** the value above is used as a percentile, not shown. Users see it put through a bell curve onto 1 to 10:
+
+```
+p     = clamp( score(i) / 10, 1e-12, 1 − 1e-12 )      (0.5 against an empty comparison set)
+z     = Φ⁻¹(p)                                         (inverse standard normal CDF)
+c     = −s × ln( (M − 1) / (10 − M) )
+shown = 1 + 9 / (1 + exp( −(z − c) / s ))
+```
+
+with the median `M = 6.0` and the spread `s = 1.0` by default (`APP_RANKING_SCORE_MEDIAN`, `APP_RANKING_SCORE_SPREAD`). The middle of the list shows exactly `M`; 1 and 10 are never reached. So "a 7.3 means about 73 %" and the example's 9.07 / 7.20 / 5.00 / 2.80 / 0.93 no longer hold for what is shown: with the defaults the example shows **8.42 / 7.22 / 6.00 / 4.70 / 3.25**. The order still matches the rating order.
+
 ### 8.1 Certainty in percent
 
 The uncertainty value RD starts at 500 and shrinks with every round. Shown as a percentage:
@@ -308,7 +319,7 @@ certainty = round( 100 × (1 − RD / 500) ),  capped at 99 %
 
 * 0 % means "nothing known yet", higher means the score has settled. It is never 100 %, because a score is never completely certain.
 * It is a readable progress measure relative to the start, not a statistical probability.
-* Optionally also show a **likely range**: the score computed at `rating − RD` and at `rating + RD` against the same comparison set, e.g. "likely 6.9–7.8".
+* Optionally also show a **likely range**: the score computed at `rating − RD` and at `rating + RD` against the same comparison set, e.g. "likely 6.9–7.8". (This app, 2026-11-30: both ends go through the same curve as the score, section 8; the certainty is unchanged.)
 
 Typical values, measured in simulation:
 
@@ -754,7 +765,7 @@ The interface shows as little of the machinery as possible: a score, a certainty
 
 ### 16.1 Entry list
 
-* Each ranked entry shows its **score with one decimal**, e.g. "7.4". No rank numbers.
+* Each ranked entry shows its **score with one decimal**, e.g. "7.4". No rank numbers. (This app, 2026-11-30: the score of section 8's curve, between 1 and 10; shown no lower than "1.1" and no higher than "9.9", since neither end is ever reached.)
 * The list is sorted by score, highest first (or by whatever the page normally sorts by, with score as an option).
 * **Unranked entries** (watched, 0 rounds) show "Unranked" instead of a score and are grouped at the end or in a "New" section. They get no certainty.
 * **Watchlist entries** (no watch log) show neither a score nor "Unranked". Sorting by score leaves them out or puts them after the unranked ones.
@@ -799,7 +810,7 @@ The interface shows as little of the machinery as possible: a score, a certainty
 - [ ] `pick_round` makes a spread round whenever an entry has 0 rounds, otherwise a settle round.
 - [ ] The Glicko update uses pre-round values for all 5 entries, then writes them together.
 - [ ] Test vectors 1 and 2 in section 6 match to one decimal.
-- [ ] Scores are computed with the formula in section 8 and shown with one decimal.
+- [ ] Scores are computed with the formula in section 8 and shown with one decimal. (This app, 2026-11-30: then put through section 8's bell curve onto 1 to 10, median and spread configurable.)
 - [ ] The displayed order of the 5 entries in a round is shuffled.
 - [ ] A stopping or "good enough" rule is chosen (suggested: every entry has at least 6 rounds).
 - [ ] Login shows up to 3 rounds only while some entry in the current mode has fewer than 6 rounds, checked before every round; in maintenance it shows nothing (section 14.1).
