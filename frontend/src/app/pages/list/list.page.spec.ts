@@ -123,13 +123,15 @@ describe('ListPage', () => {
     expect(rows[1].querySelector('.hidden-icon')).not.toBeNull();
 
     (el().querySelector('button.hidden-filter') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
     let req = http.expectOne(SEARCH);
     expect(req.request.body.filter).toEqual({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
     expect(req.request.body.page).toBe(0);
     req.flush(page([fullEntry('2', 'Secret', true)]));
     await harness.fixture.whenStable();
-    // the filter stays on through other changes, and off again leaves the condition out
-    await harness.navigateByUrl('/?filter=watched');
+    expect(url()).toBe('/?hidden=1');
+    // the filter stays on through other changes (it is in the URL), and off again leaves the condition out
+    await harness.navigateByUrl('/?filter=watched&hidden=1');
     req = http.expectOne(SEARCH);
     expect(req.request.body.filter.children).toEqual([
       { field: 'status', cmp: 'EQ', value: 'WATCHED' },
@@ -138,9 +140,54 @@ describe('ListPage', () => {
     req.flush(page([]));
     await harness.fixture.whenStable();
     (el().querySelector('button.hidden-filter') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
     req = http.expectOne(SEARCH);
     expect(req.request.body.filter).toEqual({ op: 'AND', children: [{ field: 'status', cmp: 'EQ', value: 'WATCHED' }] });
     req.flush(page([]));
+  });
+
+  it.runIf(FULL_BUILD)('full mode: Only hidden is in the URL; a URL with it turns it on; back restores it', async () => {
+    await render(FULL_FIELDS, page([fullEntry('1', 'Heat', false)]));
+    const chip = () => el().querySelector('button.hidden-filter') as HTMLButtonElement;
+    chip().click();
+    await harness.fixture.whenStable();
+    let req = http.expectOne(SEARCH);
+    req.flush(page([fullEntry('2', 'Secret', true)]));
+    await harness.fixture.whenStable();
+    expect(url()).toBe('/?hidden=1');
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    // a new filter pushes an entry; back returns to the state with the toggle on
+    await harness.navigateByUrl('/?hidden=1&filter=watched');
+    http.expectOne(SEARCH).flush(page([]));
+    await harness.fixture.whenStable();
+    const location = history();
+    location.back();
+    await popped();
+    req = http.expectOne(SEARCH);
+    req.flush(page([fullEntry('2', 'Secret', true)]));
+    await harness.fixture.whenStable();
+    expect(url()).toBe('/?hidden=1');
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(req.request.body.filter).toEqual({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
+    // toggling off removes the parameter
+    chip().click();
+    await harness.fixture.whenStable();
+    http.expectOne(SEARCH).flush(page([]));
+    await harness.fixture.whenStable();
+    expect(url()).toBe('/');
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it.runIf(FULL_BUILD)('full mode: loading a URL with hidden=1 starts with Only hidden on', async () => {
+    const req = await render(FULL_FIELDS, page([fullEntry('2', 'Secret', true)]), '/?hidden=1');
+    expect(req.request.body.filter).toEqual({ op: 'AND', children: [{ field: 'hidden', cmp: 'EQ', value: true }] });
+    expect((el().querySelector('button.hidden-filter') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.runIf(!FULL_BUILD)('normal build: a hidden=1 in the URL is ignored (no condition, no chip)', async () => {
+    const req = await render(NORMAL_FIELDS, page([normalEntry('1', 'Heat')]), '/?hidden=1');
+    expect(req.request.body.filter).toBeUndefined();
+    expect(el().querySelector('.hidden-filter')).toBeNull();
   });
 
   it.runIf(!FULL_BUILD)('the normal build has no hidden filter and no icon, even for full-mode data', async () => {

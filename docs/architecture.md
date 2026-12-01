@@ -295,6 +295,8 @@ plan.md → Feature 25. TMDB's keywords of a title are offered as tags on the Ch
 
 ## Frontend
 
+**App version and footer:** the shell's footer bar shows the version (left) and `© <year>` (right, `CURRENT_YEAR` token, a spec pins it). The version has one source, `frontend/package.json` "version", read by `utils/app-info.ts` with a *named* JSON import (`import { version }`, which esbuild tree-shakes; a default import would bundle the whole file and trip the build check's demo markers). A release must bump it there.
+
 By type, under `frontend/src/app/`:
 
 ```
@@ -534,7 +536,7 @@ Step 12 (plan.md → Context item 3). Hidden data never reaches a normal session
 
 - `components/item-badge`: stand-in renders nothing; full: the eye-off icon with its "Hidden" tooltip on an entry, tag or genre with `hidden: true` (lists, detail, chips, suggestions, similar entries, import duplicates, trash, tasks, the library).
 - `components/entry-options`: stand-in renders nothing; full: the hide toggle of the entry form (create and edit, not the quick fill), the add flow's Check step (starting ticked when the full-mode preview says `hidden`: TMDB flags the title adult or softcore). The form asks it to add its part to the request (`addTo(request)`). On the entry page (step 26) it draws one item of the hero's more menu (input `menuItem`: its box and text) inside the `mat-menu-item` the hero renders per `entryMenuOptions`; the page saves the item's change.
-- `components/list-options`: stand-in renders nothing; full: the "Only hidden" list filter, emitted as the search condition `hidden EQ true` (`changed` outputs `FilterCondition[]`, which the library adds to its one search request; step 17). Since 2026-11-27 a `.pmdb-chip` toggle button (`aria-pressed`, the eye-off icon), like the Actors and Genres pages' Only hidden, no longer an `app-toggle-switch`.
+- `components/list-options` (with `listOptionParams(url)` and `listOptionConditions(params)` in the same file, replaced together): stand-in renders nothing, no parameters (an `hidden` in a normal-build URL is ignored), no conditions; full: the "Only hidden" `.pmdb-chip` toggle (`aria-pressed`, the eye-off icon) takes the URL parameters as `params` and emits the change `{hidden: '1' | null}` (`changed`). The library page keeps them in its URL (`hidden=1`, a new history entry like the other filters, so back, reload and shared links restore it, and the other filters keep it) and adds `listOptionConditions` (`hidden EQ true`) to its one search request (step 17). Shared code never names the parameter.
 - `components/genre-mark`, `components/genre-list-options`, `utils/genre-options.ts`, `utils/genre-list-options.ts` (step 25): the Genres page's slots, see "Genres page (step 25)". The Studios & Networks page has the same four as `company-*` (see "Studios & Networks page").
 - `utils/entry-options.ts`: `isEntryOption(field)`, false in the stand-in; full: the `hidden` field, which the forms and the detail rows leave to `entry-options`. `entryMenuOptions(fields, entry)` (step 26): the extra items of the entry page's more menu, none in the stand-in; full: `Hidden` (checked from the entry's `hidden`, saving the other value) when the fields have `hidden`.
 - `components/person-options` (step 13): stand-in renders nothing; full: the "Hidden" toggle of an actor (entry page cast, person page), emitting `changed`.

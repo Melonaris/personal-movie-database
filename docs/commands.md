@@ -3,6 +3,18 @@
 The everyday commands and the safety rules are in [CLAUDE.md](../CLAUDE.md) → "Commands". This file has the details
 and the rarely used ones. Update it when a command changes.
 
+## Git flow
+Branches: `main` (released versions only), `develop` (integration), `feature/*` (from `develop`), `release/x.y.z` (from
+`develop`), `hotfix/*` (from `main`). `main` and `develop` only take merges (`--no-ff`, `merge.ff=false`), no commits; tags
+only on `main`, named `vX.Y.Z`. The image tag is the version without the `v` (git tag `v1.2.0` is `pmdb-app:1.2.0`).
+- **Once per clone:** `sh scripts/setup-git-flow.sh` sets the git flow config (`gitflow.*`, incl. `feature.finish.no-ff` so a one-commit feature still gets a merge commit), `core.hooksPath=.githooks` and `merge.ff=false`, and creates `develop` if missing. The hooks (versioned in `.githooks/`, LF only) are `pre-commit` (no commit on `main` / `develop`, except finishing a conflicted merge) and `pre-push` (a tag is pushed only if its commit is on `main`). A local hook can be skipped with `--no-verify`; the GitHub branch and tag rules are the real protection.
+- **Feature:** `git flow feature start <name>`, commit, `git flow feature finish <name>` (merges into `develop`). In a worktree: `git worktree add .claude/worktrees/<name> -b feature/<name> develop`, and merge it into `develop` with `--no-ff` from a checkout of `develop`.
+- **Release, all in one:** from a clean `develop` (tests run, progress note already merged): `sh scripts/release.sh all 1.3.0` = start, finish, build the image, push `main`, `develop` and `v1.3.0` to GitHub, push the image to ghcr.io. Needs once: `gh auth refresh -h github.com -s write:packages` (the `gh` token must have the `write:packages` scope; the script logs Docker in to ghcr.io with it).
+- **Release, step by step:** `sh scripts/release.sh start 1.3.0` (a `release/1.3.0` from `develop`), put the last fixes and the progress note there, `sh scripts/release.sh finish 1.3.0` (merge into `main`, annotated tag `v1.3.0`, merge back into `develop`, delete the branch, build the image), then `sh scripts/release.sh publish 1.3.0` (the pushes). `finish` pushes nothing.
+- **Image:** `sh scripts/release.sh image 1.3.0` rebuilds the image of an existing tag. It is built from the tag's files (`git archive`), target `runtime`, tags `pmdb-app:1.3.0` and `pmdb-app:1.3` and the same two under `ghcr.io/melonaris/pmdb-app` (override with `REGISTRY_IMAGE`), labels `org.opencontainers.image.version` / `.revision`. Git has no hook for "tag created", so the script is the trigger. The tests are not run by the script. A package pushed to ghcr.io is private at first; set it public (or link it to the repo) under the package's settings on GitHub if wanted.
+- **Hotfix:** `git flow hotfix start 1.3.1`, fix, `git flow hotfix finish -m "Release 1.3.1" 1.3.1`, then `sh scripts/release.sh image 1.3.1`.
+- Tags `v1.1.0` (`fa15bb8`) and `v1.2.0` (`564d0bb`) were added afterwards, on the commits the images `1.1.0` / `1.2.0` were built from (their revision labels). `1.0.0` and `1.0.1` have no revision label and no tag.
+
 ## Run everything (Docker Compose)
 The real stack (`db` + `app`) is no longer in `docker-compose.yml` (it only starts the demo); take it from git history into a release compose file. The `app` service was the backend plus the built Angular app, one origin on
 `127.0.0.1:8080`, config from `backend/.env` (see the Dockerfile).
