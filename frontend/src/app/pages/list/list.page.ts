@@ -29,7 +29,7 @@ import { catchError, EMPTY, map, Observable, of, Subject, switchMap } from 'rxjs
 import { AdvancedPanelComponent } from '../../components/advanced-panel/advanced-panel.component';
 import { LibraryItemComponent, LibraryMenuRequest } from '../../components/library-item/library-item.component';
 import { LibrarySortComponent } from '../../components/library-sort/library-sort.component';
-import { ListOptionsComponent } from '../../components/list-options/list-options.component';
+import { ListOptionsComponent, listOptionConditions, listOptionParams } from '../../components/list-options/list-options.component';
 import { ProgressDialogComponent, ProgressDialogData } from '../../components/progress-dialog/progress-dialog.component';
 import { SegmentedControlComponent, SegmentedOption } from '../../components/segmented-control/segmented-control.component';
 import { LabelSearch } from '../../components/query-group/query-group.component';
@@ -165,8 +165,10 @@ export class ListPage implements OnInit {
   readonly text = signal('');
   /** The Advanced panel's query: ahead of the URL while the user edits it (incomplete conditions live only here). */
   readonly query = signal<QueryGroup>(newGroup('AND'));
-  /** The list options' extra conditions (not part of the URL). */
-  readonly options = signal<FilterCondition[]>([]);
+  /** The list options' own URL parameters in effect (none in the normal build). */
+  readonly optionParams = signal<Readonly<Record<string, string>>>({});
+  /** The list options' extra conditions, from their URL parameters. */
+  readonly options = computed<FilterCondition[]>(() => listOptionConditions(this.optionParams()));
   readonly entries = signal<Entry[]>([]);
   /** Entry id → the running watchthrough of a series being watched (from GET /api/continue-watching). */
   readonly progress = signal<ReadonlyMap<string, Watchthrough>>(new Map());
@@ -352,9 +354,16 @@ export class ListPage implements OnInit {
     const remembered = first && viewParam(params) === null ? this.rememberedView : null;
     if (remembered !== null && remembered !== next.view) {
       next = { ...next, view: remembered };
-      void this.router.navigate([], { relativeTo: this.route, queryParams: toLibraryParams(next), replaceUrl: true });
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { ...listOptionParams(params), ...toLibraryParams(next) },
+        replaceUrl: true,
+      });
     }
     const previous = this.state();
+    const previousOptions = this.optionParams();
+    const nextOptions = listOptionParams(params);
+    this.optionParams.set(nextOptions);
     this.state.set(next);
     this.remember(next.view);
     if (next.q !== this.committedQ) {
@@ -370,7 +379,7 @@ export class ListPage implements OnInit {
       this.savedLoaded = true;
       this.refreshSaved();
     }
-    if (first || !sameRequest(previous, next)) this.reload();
+    if (first || !sameRequest(previous, next) || !sameOptions(previousOptions, nextOptions)) this.reload();
   }
 
   private remember(view: LibraryView): void {
@@ -388,9 +397,10 @@ export class ListPage implements OnInit {
   }
 
   /** Navigates to the current state with changes; the URL is what the page then loads. */
-  private go(patch: Partial<LibraryState>, replace = false): void {
+  private go(patch: Partial<LibraryState>, replace = false, options = this.optionParams()): void {
     const next = { ...this.state(), ...patch };
-    void this.router.navigate([], { relativeTo: this.route, queryParams: toLibraryParams(next), replaceUrl: replace });
+    const queryParams = { ...options, ...toLibraryParams(next) };
+    void this.router.navigate([], { relativeTo: this.route, queryParams, replaceUrl: replace });
   }
 
   // --- title text ------------------------------------------------------------------------------------------------
@@ -444,13 +454,14 @@ export class ListPage implements OnInit {
     this.go({ sort, page: 0 });
   }
 
-  setOptions(conditions: FilterCondition[]): void {
-    this.options.set(conditions);
-    if (this.state().page > 0) {
-      this.go({ page: 0 });
-    } else {
-      this.reload();
+  /** A list option changed: its URL parameters are set (null removes one), a new URL entry like the other filters. */
+  setOptions(change: Record<string, string | null>): void {
+    const params: Record<string, string> = { ...this.optionParams() };
+    for (const [key, value] of Object.entries(change)) {
+      if (value === null) delete params[key];
+      else params[key] = value;
     }
+    this.go({ page: 0 }, false, params);
   }
 
   onPage(event: PageEvent): void {
@@ -825,4 +836,8 @@ export class ListPage implements OnInit {
     this.conditionErrors.set(byCondition);
     this.errors.set(readableErrors(rest));
   }
+}
+
+function sameOptions(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
