@@ -102,7 +102,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <app-list-options animate.enter="filter-enter" [fields]="fields()" (changed)="setOptions($event)" />
+      <app-list-options animate.enter="filter-enter" [fields]="fields()" [params]="optionParams()" (changed)="setOptions($event)" />
     }
   </div>
   <div class="view">
