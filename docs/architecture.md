@@ -295,6 +295,8 @@ plan.md → Feature 25. TMDB's keywords of a title are offered as tags on the Ch
 
 ## Frontend
 
+**App version and footer:** the shell's footer bar shows the version (left) and `© <year>` (right, `CURRENT_YEAR` token, a spec pins it). The version has one source, `frontend/package.json` "version", read by `utils/app-info.ts` with a *named* JSON import (`import { version }`, which esbuild tree-shakes; a default import would bundle the whole file and trip the build check's demo markers). A release must bump it there.
+
 By type, under `frontend/src/app/`:
 
 ```
