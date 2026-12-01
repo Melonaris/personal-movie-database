@@ -8,7 +8,26 @@
   display: none;
 }
 .spacer { flex: 1 1 auto; }
-main { padding: 16px; }
+main { padding: 16px; flex: 1 0 auto; }
+
+// Sticky footer: the shell fills the viewport, main takes the free space, so the footer sits at the bottom of a short
+// page and below the content of a long one.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  background: var(--pmdb-raised);
+  color: var(--pmdb-text-secondary);
+  font: var(--mat-sys-label-small);
+}
 
 // Phone layout (375 px): Library, Actors, Genres, Tags, Tasks, More and Logout (what does not fit wraps) (step 22: the link padding tightens); the
 // brand shrinks to "PMDB".
@@ -39,6 +58,9 @@ main { padding: 16px; }
   }
   main {
     padding: 12px;
+  }
+  .app-footer {
+    padding: 8px;
   }
 }
 @media (max-width: 399px) {

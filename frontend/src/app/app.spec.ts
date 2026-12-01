@@ -9,6 +9,7 @@ import { ShellExtrasComponent } from './components/shell-extras/shell-extras.com
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
+import { APP_VERSION, CURRENT_YEAR } from './utils/app-info';
 import { markLogin } from './utils/login-mark';
 import { ShellExtrasService } from './services/shell-extras.service';
 
@@ -39,6 +40,7 @@ describe('App', () => {
         provideHttpClientTesting(),
         { provide: PageLoadService, useValue: { load: vi.fn(), reload: vi.fn() } },
         { provide: SESSION_CHANNEL, useValue: null },
+        { provide: CURRENT_YEAR, useValue: 2031 },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -82,6 +84,16 @@ describe('App', () => {
   it('should create the app', () => {
     fixture = TestBed.createComponent(App);
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('shows a footer with the version and the year from the clock, also on the login page', async () => {
+    fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const footer = el().querySelector('footer.app-footer') as HTMLElement;
+    expect(footer).not.toBeNull();
+    expect(footer.querySelector('.footer-version')?.textContent).toContain(APP_VERSION);
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+    expect(footer.querySelector('.footer-copyright')?.textContent?.trim()).toBe('© 2031');
   });
 
   it('shows only the login link while logged out', async () => {

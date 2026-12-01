@@ -13,6 +13,7 @@ import { PersonService } from './services/person.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
 import { ShellExtrasService } from './services/shell-extras.service';
 import { TaskService } from './services/task.service';
+import { APP_VERSION, CURRENT_YEAR } from './utils/app-info';
 import { takeLoginMark } from './utils/login-mark';
 
 /** The routes the More menu holds; the button is highlighted on them. */
@@ -51,6 +52,8 @@ export class App {
   /** This page load follows a login in this tab: the login rounds are still to be asked for. */
   private loginRounds = takeLoginMark();
 
+  protected readonly version = APP_VERSION;
+  protected readonly year = inject(CURRENT_YEAR);
   protected readonly loggedIn = this.auth.loggedIn;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page). */
   readonly taskCount = signal(0);
