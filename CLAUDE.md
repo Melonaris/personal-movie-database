@@ -58,6 +58,11 @@ If the user picks a different model for a step, use it and record it in progress
 2. Read "Current position" and the newest Notes entry in progress.md.
 3. Continue the coordinator loop; a `[~]` sub-task is resumed by the same step's model.
 
+## Branches and releases (git flow)
+- **`main` and `develop` take merges only, never commits** (the hook `.githooks/pre-commit` refuses them). Work goes on `feature/*` branches cut **from `develop`** (`git flow feature start <name>`, or a worktree on a new branch from `develop`), then `git flow feature finish <name>` merges it into `develop` with a merge commit. Subagents commit on their feature branch as before.
+- **Versions are made only on `main`** by `sh scripts/release.sh start|finish <x.y.z>` (a `release/x.y.z` branch from `develop`, merged into `main`, tagged `vX.Y.Z` there, merged back; then the image `pmdb-app:x.y.z` is built from the tag). Never tag by hand, never on another branch. A progress note about the image goes on the release branch before `finish`.
+- Once per clone: `sh scripts/setup-git-flow.sh` (git flow config, `core.hooksPath`). Details and the GitHub rules: [docs/commands.md](docs/commands.md) → "Git flow". Still never push.
+
 ## Commands
 Details and the rare ones (TMDB fixtures and live tests, password hashes, backup and restore, throwaway run): [docs/commands.md](docs/commands.md).
 - **Never start `app` against the real DB (`pmdb-db` / `pmdb-pgdata`) in an agent session** (it runs pending Flyway migrations on the user's data); test with a separate project (`-p`), its own volume, other ports and a throwaway env file. Never `docker compose down -v` without asking. Manual checks only on a throwaway run (`./mvnw spring-boot:test-run`) or on the demo (`docker compose up -d --build db-demo app-demo` on `127.0.0.1:8080`, details in commands.md): it has its own tmpfs database and never touches `pmdb-db` / `pmdb-pgdata`; start only the demo services by name, stop and remove them afterwards (`rm -sf app-demo db-demo`), and check that `docker compose ps` shows the real services unchanged. Never on the dev DB.
