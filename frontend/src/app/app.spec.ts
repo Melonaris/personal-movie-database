@@ -9,7 +9,7 @@ import { ShellExtrasComponent } from './components/shell-extras/shell-extras.com
 import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
-import { APP_VERSION, CURRENT_YEAR } from './utils/app-info';
+import { CURRENT_YEAR } from './utils/app-info';
 import { markLogin } from './utils/login-mark';
 import { ShellExtrasService } from './services/shell-extras.service';
 
@@ -88,11 +88,11 @@ describe('App', () => {
 
   it('shows a footer with the version and the year from the clock, also on the login page', async () => {
     fixture = TestBed.createComponent(App);
+    http.expectOne('/version.json').flush({ version: '2.3.4' });
     await fixture.whenStable();
     const footer = el().querySelector('footer.app-footer') as HTMLElement;
     expect(footer).not.toBeNull();
-    expect(footer.querySelector('.footer-version')?.textContent).toContain(APP_VERSION);
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+    expect(footer.querySelector('.footer-version')?.textContent?.trim()).toBe('v2.3.4');
     expect(footer.querySelector('.footer-copyright')?.textContent?.trim()).toBe('© 2031');
   });
 

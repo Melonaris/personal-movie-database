@@ -28,6 +28,8 @@ spring:
       spec: maximumSize=500,expireAfterWrite=1h
 
 app:
+  # the footer's version (/version.json); production sets APP_VERSION next to the image tag, empty = development-SNAPSHOT
+  version: ${APP_VERSION:}
   auth:
     # BCrypt hashes only, see `hash-password`. Empty default so the startup check can report a clear error.
     password-hash-normal: ${APP_PASSWORD_HASH_NORMAL:}

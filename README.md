@@ -22,31 +22,31 @@ JDK 21+, Node 20+ with npm, Docker.
    settings, not the short "API Key"). The backend sends it as `Authorization: Bearer` and never logs it. Without it
    the app runs, and entries are added by hand.
 
-## Run the real app (release; no longer in docker-compose.yml)
-The compose file now starts only the demo. The real stack (`db` + `app`, volume `pmdb-pgdata`, `backend/.env`) was removed from it; take it from git history (`git log -p -- docker-compose.yml`, the commit before "compose starts only the demo") into a separate compose file for a release. The text below describes that stack.
+## Release and production
+Production is not run from this folder. `generic-reverse-proxy` (`apps/pmdb/`) pulls the released image
+`ghcr.io/melonaris/pmdb-app` and runs it with the database (volume `pmdb-pgdata`) behind HTTPS.
+
+One command releases, from a clean `develop` (Git Bash):
 ```
-docker compose -f <release-compose-file> up -d --build   # Postgres + the real app; open http://localhost:8080
+sh scripts/release.sh all 1.4.0
 ```
-The `app` service is the Spring Boot backend with the built Angular app inside the same image (`Dockerfile`: Node build,
-Maven build, slim JRE 21 runtime, non-root user). Backend and frontend share one origin, so there is no CORS and the
-session cookie is the same for both. Both ports are bound to `127.0.0.1` (this PC only, not the LAN): the app on 8080
-(`APP_PORT` in `.env` changes it), Postgres on 5432 (`POSTGRES_PORT`).
-- Configuration: the app reads `backend/.env` through `env_file` (no secrets in the image or in `docker-compose.yml`) and
-  gets its database URL from compose (`db:5432`). Root `.env` supplies the `POSTGRES_*` values to the `db` service.
-- Time zone: the container runs in UTC unless root `.env` sets `TZ` (e.g. `TZ=Europe/Berlin`). The app sends the
-  browser's local date for viewings and watchthroughs itself; `TZ` only sets the server's "today" for API requests
-  without a date.
-- Update after a code change: `docker compose -f <release-compose-file> up -d --build`. Logs: `docker compose logs -f app`.
-- The session cookie is `Secure`; browsers accept it on `http://localhost` and `http://127.0.0.1` (secure contexts), so
-  plain HTTP works there. Do not put the app on a plain-HTTP LAN address: the login would not stick.
-- **The first start against an existing database runs the Flyway migrations (V2, V3, V4) on it: back up first with
-  `scripts/backup.sh`.**
+It does the git flow release (`develop` into `main`, tag `v1.4.0` on `main`, merge back into `develop`), builds the
+image from the tag's files and pushes `main`, `develop`, the tag and the image. It refuses uncommitted changes and a
+version that already exists. The single steps and what it needs once: [docs/commands.md](docs/commands.md) →
+"Git flow". No file is edited for the version.
+
+To run a version, set `APP_VERSION=1.4.0` in `generic-reverse-proxy/apps/pmdb/.env` and run `docker compose up -d`
+there. That value selects the image and is what the footer shows (`/version.json`). Without it (development, demo)
+the footer shows `development-SNAPSHOT`.
+
+The image is one Spring Boot backend that serves the built Angular app (`Dockerfile`: Node build, Maven build, JRE 21
+runtime, non-root user). **A new version may run Flyway migrations on start: back up first.**
 
 ## Run the demo (made-up data)
 A separate copy of the app with made-up data to click through, next to the real one. It has its own database in memory
-(`tmpfs`), so it never touches the real data. It is the **only** thing `docker compose up -d --build` starts: the local development and test environment.
+(`tmpfs`), so it never touches the real data. It is the **only** thing `docker compose up` starts, and every `up` rebuilds it from the current files (no `--build` needed): the local development and test environment.
 ```
-docker compose up -d --build                      # open http://127.0.0.1:8080
+docker compose up -d                              # open http://127.0.0.1:8080
 docker compose stop app-demo db-demo                    # stop
 docker compose rm -sf app-demo db-demo                  # or remove the containers
 ```
@@ -64,7 +64,7 @@ cd frontend && npm install && npm start   # http://localhost:4200, /api proxied 
 The frontend has two builds of one codebase (docs/architecture.md → "Normal and full build"): `npm start` serves the
 normal one, `npm run start:full` the full one (the only one with full-mode UI). The Docker image contains both, and
 the backend serves the full build only to a full session.
-Do not run both ways at once (both use port 8080): stop the `app` container with `docker compose stop app` first.
+Do not run both ways at once (both use port 8080): stop the demo app with `docker compose stop app-demo` first.
 To try the Compose setup without touching the real data, use another project name and a scratch override that gives the
 database a throwaway volume and other ports (`docker compose -p pmdb-test -f docker-compose.yml -f <override> up -d`),
 and remove it with `docker compose -p pmdb-test down -v`.
@@ -101,9 +101,9 @@ Never run `docker compose down -v`: it deletes the database volume.
 ```
 scripts/backup.sh                          # dump of container pmdb-db into backups/pmdb-<timestamp>.dump
 scripts/backup.sh --container NAME --out-dir DIR
-docker compose stop app                    # restore.sh refuses while the app container runs
+docker stop pmdb-app                       # restore.sh refuses while the app container runs
 scripts/restore.sh backups/pmdb-<timestamp>.dump   # asks for confirmation; --yes skips it; --container NAME, --app-container NAME
-docker compose up -d app                   # migrates the restored data to the current version, if needed
+docker start pmdb-app                      # migrates the restored data to the current version, if needed
 ```
 The scripts need Docker and run from Git Bash, WSL, Linux or macOS. `backup.sh` runs `pg_dump -Fc` inside the container and
 copies the file out (no shell redirect, so the binary dump stays intact); credentials come from the container's own
@@ -111,8 +111,7 @@ environment and are never printed. `restore.sh` **replaces** the whole database:
 recreates the schema `public` and then runs the dump, so a backup made before a migration (e.g. the one before the first
 start migrated the database) restores cleanly over a migrated database; if anything fails, the transaction is rolled
 back and the old data stays. It refuses while the app container (`pmdb-app`, or `--app-container NAME` /
-`PMDB_APP_CONTAINER`) is running; a backend started by hand (`./mvnw spring-boot:run`) must be stopped too. To restore
-into a fresh volume: `docker compose up -d db`, then `restore.sh`, then `docker compose up -d app` (not `docker compose
-up -d` before the restore: that starts the app, which migrates the empty database). `*.dump` files and `backups/` are
+`PMDB_APP_CONTAINER`) is running; a backend started by hand (`./mvnw spring-boot:run`) must be stopped too. To restore into a fresh volume, start only `pmdb-db` in `generic-reverse-proxy`
+(`docker compose up -d pmdb-db`), restore, then `docker compose up -d` there. `*.dump` files and `backups/` are
 git-ignored. The in-app JSON export / import (plan.md →
 Backup & export) is separate and not a substitute for a database backup.

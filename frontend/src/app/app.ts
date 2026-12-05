@@ -1,10 +1,10 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, filter, map, switchMap } from 'rxjs';
 import { MoreMenuComponent } from './components/more-menu/more-menu.component';
 import type { MoreStart } from './components/more-menu/more-menu.component';
 import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
@@ -13,7 +13,8 @@ import { PersonService } from './services/person.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
 import { ShellExtrasService } from './services/shell-extras.service';
 import { TaskService } from './services/task.service';
-import { APP_VERSION, CURRENT_YEAR } from './utils/app-info';
+import { VersionService } from './services/version.service';
+import { CURRENT_YEAR, versionLabel } from './utils/app-info';
 import { takeLoginMark } from './utils/login-mark';
 
 /** The routes the More menu holds; the button is highlighted on them. */
@@ -52,7 +53,8 @@ export class App {
   /** This page load follows a login in this tab: the login rounds are still to be asked for. */
   private loginRounds = takeLoginMark();
 
-  protected readonly version = APP_VERSION;
+  /** The running app's version for the footer; empty until the server has answered. */
+  protected readonly version = toSignal(inject(VersionService).current().pipe(map(versionLabel)), { initialValue: '' });
   protected readonly year = inject(CURRENT_YEAR);
   protected readonly loggedIn = this.auth.loggedIn;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page). */
