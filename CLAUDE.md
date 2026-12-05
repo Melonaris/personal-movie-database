@@ -63,6 +63,13 @@ If the user picks a different model for a step, use it and record it in progress
 - **Versions are made only on `main`** by `sh scripts/release.sh start|finish <x.y.z>` (a `release/x.y.z` branch from `develop`, merged into `main`, tagged `vX.Y.Z` there, merged back; then the image `pmdb-app:x.y.z` is built from the tag). Never tag by hand, never on another branch. A progress note about the image goes on the release branch before `finish`.
 - Once per clone: `sh scripts/setup-git-flow.sh` (git flow config, `core.hooksPath`). Details and the GitHub rules: [docs/commands.md](docs/commands.md) → "Git flow". Still never push.
 
+## Changelog
+- Every feature or fix that the app's user can notice adds its lines to [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`, on its own branch, before it is merged into `develop`.
+- One line per change (`- ...`) under `### Added`, `### Changed` or `### Fixed` (add the heading if it is missing). Write what the user sees or can do, not how the code does it.
+- Leave out internal work (refactoring, tests, build and release tooling, docs).
+- Don't add version headings by hand and don't edit released sections (except on a hotfix branch, which has no release script step to do it). The entries become the GitHub release page.
+- This applies to subagents too: the line goes into the commit of the sub-task that makes the change visible.
+
 ## Commands
 Details and the rare ones (TMDB fixtures and live tests, password hashes, backup and restore, throwaway run): [docs/commands.md](docs/commands.md).
 - **Never start `app` against the real DB (`pmdb-db` / `pmdb-pgdata`) in an agent session** (it runs pending Flyway migrations on the user's data); test with a separate project (`-p`), its own volume, other ports and a throwaway env file. Never `docker compose down -v` without asking. Manual checks only on a throwaway run (`./mvnw spring-boot:test-run`) or on the demo (`docker compose up -d` on `127.0.0.1:8080`, details in commands.md): it has its own tmpfs database and never touches `pmdb-db` / `pmdb-pgdata`; start only the demo services by name, stop and remove them afterwards (`rm -sf app-demo db-demo`), and check that `docker compose ps` shows the real services unchanged. Never on the dev DB.
