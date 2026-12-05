@@ -63,6 +63,8 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 
 # 3. Runtime: JRE only, not root. No secrets in the image: the configuration comes from the environment (compose env_file).
 FROM eclipse-temurin:21.0.9_10-jre AS runtime
+# links the ghcr.io package to its repository
+LABEL org.opencontainers.image.source="https://github.com/Melonaris/personal-movie-database"
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin pmdb
 USER pmdb
 WORKDIR /app
