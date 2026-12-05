@@ -30,6 +30,9 @@ One command releases, from a clean `develop` (Git Bash):
 ```
 sh scripts/release.sh all 1.4.0
 ```
+The release logic and the git hooks are shared with my other projects: they need `release-tools` (in my `tools` repository) at
+`$HOME/dev/git/tools/release-tools` (or `RELEASE_TOOLS`). This project's settings are in `release.conf`.
+
 It does the git flow release (`develop` into `main`, tag `v1.4.0` on `main`, merge back into `develop`), builds the
 image from the tag's files, pushes `main`, `develop`, the tag and the image and creates the GitHub release page from
 the version's entries in [CHANGELOG.md](CHANGELOG.md). It refuses uncommitted changes, an empty `Unreleased` section
