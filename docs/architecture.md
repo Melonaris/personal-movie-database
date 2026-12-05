@@ -295,13 +295,13 @@ plan.md → Feature 25. TMDB's keywords of a title are offered as tags on the Ch
 
 ## Frontend
 
-**App version and footer:** the shell's footer bar shows the version (left) and `© <year>` (right, `CURRENT_YEAR` token, a spec pins it). The version has one source, `frontend/package.json` "version", read by `utils/app-info.ts` with a *named* JSON import (`import { version }`, which esbuild tree-shakes; a default import would bundle the whole file and trip the build check's demo markers). A release must bump it there.
+**App version and footer:** the shell's footer bar shows the version (left) and `© <year>` (right, `CURRENT_YEAR` token, a spec pins it). The version is the running container's `APP_VERSION`: `controller/VersionController` answers `GET /version.json` (outside `/api`, no session, `model/properties/VersionProperties`), `services/version.service` reads it, and `utils/app-info` holds the fallback `development-SNAPSHOT` and puts a "v" before a number only. A release edits no file for it; `package.json`'s "version" is not shown.
 
 By type, under `frontend/src/app/`:
 
 ```
 models/        interfaces and types only, matching the backend DTOs (entry, field, label, tmdb, watch, search (incl. saved searches), task, backup, cast, ranking); no logic
-services/      the only place that uses HttpClient: auth, entry (get, create, update, delete, duplicate check), field, label, trash, tmdb, watch, search, saved-search, task, backup, cast, person;
+services/      the only place that uses HttpClient: auth, entry (get, create, update, delete, duplicate check), field, label, trash, tmdb, watch, search, saved-search, task, backup, cast, person, version;
                plus page-load (loads a URL as a new page, or the current one again, after the session changed; no HttpClient);
                trailer (step 16: opens the trailer overlay, a Material dialog, for YouTube; a Dailymotion trailer opens its page in a new tab, 29.7; no HttpClient);
                short (step 30: the shorts endpoints of an entry);

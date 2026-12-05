@@ -1,5 +1,6 @@
-# Local development / manual-test environment: only the DEMO (made-up data), `docker compose up -d --build`,
-# http://localhost:8080. Independent of .env / backend/.env: its own database in tmpfs (no volume, gone when the
+# Local development / manual-test environment: only the DEMO (made-up data), `docker compose up`, which rebuilds
+# from the current files every time (pull_policy: build), http://localhost:8080. The footer shows
+# development-SNAPSHOT (no APP_VERSION here). Production runs the released image from generic-reverse-proxy. Independent of .env / backend/.env: its own database in tmpfs (no volume, gone when the
 # container stops) and the throwaway values of docker/demo.env. The release stack (real db / app, volume
 # pmdb-pgdata) is no longer part of this file; it is in git history (before "compose starts only the demo").
 services:
@@ -28,6 +29,7 @@ services:
       context: .
       target: runtime-demo
     image: pmdb-app-demo
+    pull_policy: build   # `docker compose up` always builds from the current files
     container_name: pmdb-demo-app
     restart: "no"
     depends_on:
