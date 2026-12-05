@@ -59,7 +59,7 @@ If the user picks a different model for a step, use it and record it in progress
 3. Continue the coordinator loop; a `[~]` sub-task is resumed by the same step's model.
 
 ## Branches and releases (git flow)
-- **`main` and `develop` take merges only, never commits** (the hook `.githooks/pre-commit` refuses them). Work goes on `feature/*` branches cut **from `develop`** (`git flow feature start <name>`, or a worktree on a new branch from `develop`), then `git flow feature finish <name>` merges it into `develop` with a merge commit. Subagents commit on their feature branch as before.
+- **`main` and `develop` take merges only, never commits** (the hooks in `.githooks/` refuse commits there, and merges into `main` from anything but `release/*` / `hotfix/*`). Work goes on `feature/*` branches cut **from `develop`** (`git flow feature start <name>`, or a worktree on a new branch from `develop`), then `git flow feature finish <name>` merges it into `develop` with a merge commit. Subagents commit on their feature branch as before.
 - **Versions are made only on `main`** by `sh scripts/release.sh start|finish <x.y.z>` (a `release/x.y.z` branch from `develop`, merged into `main`, tagged `vX.Y.Z` there, merged back; then the image `pmdb-app:x.y.z` is built from the tag). Never tag by hand, never on another branch. A progress note about the image goes on the release branch before `finish`.
 - Once per clone: `sh scripts/setup-git-flow.sh` (git flow config, `core.hooksPath`). Details and the GitHub rules: [docs/commands.md](docs/commands.md) → "Git flow". Still never push.
 
