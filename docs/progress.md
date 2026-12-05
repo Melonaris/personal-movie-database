@@ -5,6 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
+- **Shared release tools (ad hoc, 2026-12-05, branch `feature/release-tools`, from develop):** the release script, git flow setup and hooks moved out to `release-tools`, a folder of my `tools` repository (`$HOME/dev/git/tools/release-tools`); here are `release.conf` and two calling scripts, `.githooks/` is gone. No app code changed.
 - **Changelog and release pages (ad hoc, 2026-12-05, branch `feature/changelog-releases`, from develop):** `CHANGELOG.md` (rule in CLAUDE.md → Changelog); `release.sh` dates its `Unreleased` entries on the release branch, creates the GitHub release page from them after publishing and has `notes <x.y.z>` to retry that step. No app code changed.
 - **Release and deployment (ad hoc, 2026-12-05, branch `feature/release-deployment`, from develop):** the footer shows the container's `APP_VERSION` (`/version.json`) instead of the `package.json` version, so a release bumps no file; the demo rebuilds on every `docker compose up`; `release.sh` refuses existing versions; production is `generic-reverse-proxy/apps/pmdb`. This replaces the footer note below about `package.json`.
 - **Footer bar (ad hoc, branch `feature/footer-bar`, from develop):** version (from `frontend/package.json`, now 1.2.0; the release process must bump it) and `© <year>` in the shell footer; see architecture.md → Frontend.
