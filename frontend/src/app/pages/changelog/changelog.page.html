@@ -1,0 +1,27 @@
+<h2>Changelog</h2>
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+} @else if (versions(); as list) {
+  @for (v of list; track v.version) {
+    <section class="version" [attr.aria-labelledby]="'version-' + $index">
+      <h3 [id]="'version-' + $index">
+        {{ versionLabel(v.version) }}
+        @if (v.date) {
+          <span class="date">{{ v.date }}</span>
+        }
+      </h3>
+      @for (s of v.sections; track s.title) {
+        <h4>{{ s.title }}</h4>
+        <ul>
+          @for (item of s.items; track $index) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      }
+    </section>
+  } @empty {
+    <p class="empty">No changes listed yet.</p>
+  }
+} @else {
+  <p class="loading">Loading…</p>
+}

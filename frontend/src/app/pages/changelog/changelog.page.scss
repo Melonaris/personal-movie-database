@@ -1,0 +1,30 @@
+:host {
+  display: block;
+  max-width: 760px;
+}
+.error {
+  color: var(--mat-sys-error);
+}
+.version {
+  margin-bottom: 24px;
+}
+h3 {
+  margin-bottom: 4px;
+}
+h4 {
+  margin: 12px 0 4px;
+  font: var(--mat-sys-title-small);
+}
+ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.date,
+.empty,
+.loading {
+  color: var(--pmdb-text-secondary);
+}
+.date {
+  margin-left: 8px;
+  font: var(--mat-sys-body-small);
+}

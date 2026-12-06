@@ -91,6 +91,12 @@ export const routes: Routes = [
     title: 'Import',
     canActivate: [authGuard],
   },
+  {
+    path: 'changelog',
+    loadComponent: () => import('./pages/changelog/changelog.page').then((m) => m.ChangelogPage),
+    title: 'Changelog',
+    canActivate: [authGuard],
+  },
   { path: 'login', loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage), title: 'Login' },
   { path: '**', redirectTo: '' },
 ];

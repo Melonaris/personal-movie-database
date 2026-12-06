@@ -68,6 +68,7 @@ The release script and the git hooks are shared and live outside this repository
 - Every feature or fix that the app's user can notice adds its lines to [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`, on its own branch, before it is merged into `develop`.
 - One line per change (`- ...`) under `### Added`, `### Changed` or `### Fixed` (add the heading if it is missing). Write what the user sees or can do, not how the code does it.
 - Leave out internal work (refactoring, tests, build and release tooling, docs).
+- **A feature only full mode has goes into [CHANGELOG.full.md](CHANGELOG.full.md), never into CHANGELOG.md** (the repo is public and CHANGELOG.md is the GitHub release page). Same format, under its `## [Unreleased]`; the changelog page of a full session merges it in (architecture.md → "Changelog page"). The release script stamps only CHANGELOG.md: give its entries the version heading by hand on the release branch (docs/commands.md → "Git flow").
 - Don't add version headings by hand and don't edit released sections (except on a hotfix branch, which has no release script step to do it). The entries become the GitHub release page.
 - This applies to subagents too: the line goes into the commit of the sub-task that makes the change visible.
 

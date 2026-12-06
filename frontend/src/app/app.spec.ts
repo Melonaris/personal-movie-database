@@ -94,6 +94,18 @@ describe('App', () => {
     expect(footer).not.toBeNull();
     expect(footer.querySelector('.footer-version')?.textContent?.trim()).toBe('v2.3.4');
     expect(footer.querySelector('.footer-copyright')?.textContent?.trim()).toBe('© 2031');
+    // logged out the changelog can't load, so the version is no link
+    expect(footer.querySelector('a.footer-version')).toBeNull();
+  });
+
+  it('makes the footer version a link to the changelog once logged in', async () => {
+    await loggedIn();
+    http.match('/version.json').forEach((r) => r.flush({ version: '2.3.4' }));
+    await fixture.whenStable();
+    const link = el().querySelector('footer.app-footer a.footer-version') as HTMLAnchorElement;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('/changelog');
+    expect(link.textContent?.trim()).toBe('v2.3.4');
   });
 
   it('shows only the login link while logged out', async () => {
