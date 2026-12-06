@@ -17,7 +17,7 @@ entries under "Unreleased", give them the same version heading by hand on the re
 ### Changed
 - Library: the "Only hidden" option is kept in the page address, so it survives a reload.
 
-## [1.1.0] - 2026-11-30
+## [1.1.0] - 2026-12-01
 
 ### Added
 - Full mode: a second password opens full mode, which also shows hidden entries, tags, genres, studios, networks, actors and collections; hidden items carry an eye-off mark.
@@ -26,7 +26,6 @@ entries under "Unreleased", give them the same version heading by hand on the re
 - Only hidden: an option on the library and on the Actors, Genres, Tags, Studios & Networks and Collections pages that lists only hidden items.
 - Library: a Hidden sort that lists hidden entries first.
 - Actors page: a mark on actors that are hidden or appear in hidden entries.
-- Tags page: delete a tag from its menu, after a confirmation that names how many entries carry it.
 - Collections: hidden collections, chosen when one is created and kept apart from the others; hiding an entry that is in normal collections asks first.
 - TMDB: the search also finds adult titles.
 - Export and import: a full-mode export carries the hidden flags, and a full-mode import keeps them.

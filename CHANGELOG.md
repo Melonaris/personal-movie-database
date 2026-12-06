@@ -6,6 +6,9 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+### Changed
+- Changelog: the list now goes back to version 1.1.0.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added
@@ -24,12 +27,12 @@ New entries go under "Unreleased"; the release script gives them the version and
 ### Changed
 - Browser tabs: the title names the page, as `<page> · PMDB`.
 
-## [1.2.0] - 2026-11-30
+## [1.2.0] - 2026-12-01
 
 ### Added
 - Adding titles: TMDB keywords appear as suggested tags when you add a title or compare it with TMDB; the first 15 are ticked, the rest are behind "Show more", and the ticked ones are saved as tags.
 
-## [1.1.0] - 2026-11-30
+## [1.1.0] - 2026-12-01
 
 ### Added
 - Library: one page for all movies and series with title search, quick filters (All, Watchlist, Watching, Watched), a type filter, sorting, paging, and a list or poster view.
