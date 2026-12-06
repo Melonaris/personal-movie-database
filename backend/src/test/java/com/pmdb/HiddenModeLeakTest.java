@@ -398,7 +398,9 @@ class HiddenModeLeakTest {
 				"/api/ranking/round", "/api/ranking/status", "/api/genres/browse", "/api/tags/browse",
 				"/api/studios/browse", "/api/networks/browse", "/api/people/picture-tasks", "/api/collections",
 				"/api/collections/{id}", "/api/collections/{id}/entries", "/api/entries/{id}/collections",
-				"/api/entries/{id}/shorts", "/api/entries/{id}/similar-media");
+				"/api/entries/{id}/shorts", "/api/entries/{id}/similar-media",
+				// the changelog page: the test CHANGELOG.full.md's entries all carry SECRET
+				"/api/changelog");
 		// actor suggestions (D2) never offer an actor normal mode can't see
 		assertNoTrace("people q", api.get(normal, "/api/people?q=" + SECRET));
 		assertThat(read(api.get(normal, "/api/people?q=" + SECRET))).isEmpty();

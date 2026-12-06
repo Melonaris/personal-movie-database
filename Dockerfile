@@ -20,11 +20,16 @@ RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 COPY backend/src src
 COPY --from=frontend /frontend/dist/frontend/browser/ src/main/resources/frontend/normal/
 COPY --from=frontend /frontend/dist/frontend-full/browser/ src/main/resources/frontend/full/
+# the changelog page's data (ChangelogService): CHANGELOG.md, plus CHANGELOG.full.md for full sessions only
+COPY CHANGELOG.md CHANGELOG.full.md src/main/resources/changelog/
 RUN ./mvnw -B -q -DskipTests package && cp target/backend-0.0.1-SNAPSHOT.jar /app.jar
 # No demo in the real jar (docs/architecture.md → "Demo build"): the build fails on any entry whose path contains "demo",
 # ignoring case, and lists them. The first check proves the listing is the real jar's (an empty listing passes nothing).
+# The changelog files must be in it too (the changelog page).
 RUN jar tf /app.jar > /tmp/jar-entries \
 	&& grep -qx 'BOOT-INF/classes/com/pmdb/BackendApplication.class' /tmp/jar-entries \
+	&& grep -qx 'BOOT-INF/classes/changelog/CHANGELOG.md' /tmp/jar-entries \
+	&& grep -qx 'BOOT-INF/classes/changelog/CHANGELOG.full.md' /tmp/jar-entries \
 	&& if grep -i demo /tmp/jar-entries; then echo "The real jar has demo entries (listed above)." >&2; exit 1; fi
 
 # Demo stages (docs/architecture.md → "Demo build"): built only for the target runtime-demo (BuildKit builds only the
@@ -50,6 +55,7 @@ RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -q -Pdemo dependency:go-
 COPY backend/src src
 COPY --from=frontend-demo /frontend/dist/frontend-demo/browser/ src/main/resources/frontend/normal/
 COPY --from=frontend-demo /frontend/dist/frontend-full-demo/browser/ src/main/resources/frontend/full/
+COPY CHANGELOG.md CHANGELOG.full.md src/main/resources/changelog/
 RUN ./mvnw -B -q -Pdemo -DskipTests package && cp target/backend-0.0.1-SNAPSHOT.jar /app.jar
 
 # D3. The demo runtime, like runtime below (its configuration comes from compose's env_file as well)
@@ -63,6 +69,8 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 
 # 3. Runtime: JRE only, not root. No secrets in the image: the configuration comes from the environment (compose env_file).
 FROM eclipse-temurin:21.0.9_10-jre AS runtime
+# links the ghcr.io package to its repository
+LABEL org.opencontainers.image.source="https://github.com/Melonaris/personal-movie-database"
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin pmdb
 USER pmdb
 WORKDIR /app

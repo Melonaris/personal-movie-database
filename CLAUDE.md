@@ -59,9 +59,18 @@ If the user picks a different model for a step, use it and record it in progress
 3. Continue the coordinator loop; a `[~]` sub-task is resumed by the same step's model.
 
 ## Branches and releases (git flow)
-- **`main` and `develop` take merges only, never commits** (the hook `.githooks/pre-commit` refuses them). Work goes on `feature/*` branches cut **from `develop`** (`git flow feature start <name>`, or a worktree on a new branch from `develop`), then `git flow feature finish <name>` merges it into `develop` with a merge commit. Subagents commit on their feature branch as before.
+The release script and the git hooks are shared and live outside this repository, in `$HOME/dev/git/tools/release-tools` (its README.md); here are only `release.conf` and two short scripts that call it. Change release behaviour there, not here.
+- **`main` and `develop` take merges only, never commits** (the release-tools hooks refuse commits there, and merges into `main` from anything but `release/*` / `hotfix/*`). Work goes on `feature/*` branches cut **from `develop`** (`git flow feature start <name>`, or a worktree on a new branch from `develop`), then `git flow feature finish <name>` merges it into `develop` with a merge commit. Subagents commit on their feature branch as before.
 - **Versions are made only on `main`** by `sh scripts/release.sh start|finish <x.y.z>` (a `release/x.y.z` branch from `develop`, merged into `main`, tagged `vX.Y.Z` there, merged back; then the image `pmdb-app:x.y.z` is built from the tag). Never tag by hand, never on another branch. A progress note about the image goes on the release branch before `finish`.
 - Once per clone: `sh scripts/setup-git-flow.sh` (git flow config, `core.hooksPath`). Details and the GitHub rules: [docs/commands.md](docs/commands.md) → "Git flow". Still never push.
+
+## Changelog
+- Every feature or fix that the app's user can notice adds its lines to [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`, on its own branch, before it is merged into `develop`.
+- One line per change (`- ...`) under `### Added`, `### Changed` or `### Fixed` (add the heading if it is missing). Write what the user sees or can do, not how the code does it.
+- Leave out internal work (refactoring, tests, build and release tooling, docs).
+- **A feature only full mode has goes into [CHANGELOG.full.md](CHANGELOG.full.md), never into CHANGELOG.md** (the repo is public and CHANGELOG.md is the GitHub release page). Same format, under its `## [Unreleased]`; the changelog page of a full session merges it in (architecture.md → "Changelog page"). The release script stamps only CHANGELOG.md: give its entries the version heading by hand on the release branch (docs/commands.md → "Git flow").
+- Don't add version headings by hand and don't edit released sections (except on a hotfix branch, which has no release script step to do it). The entries become the GitHub release page.
+- This applies to subagents too: the line goes into the commit of the sub-task that makes the change visible.
 
 ## Commands
 Details and the rare ones (TMDB fixtures and live tests, password hashes, backup and restore, throwaway run): [docs/commands.md](docs/commands.md).

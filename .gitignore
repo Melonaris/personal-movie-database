@@ -16,6 +16,8 @@ node_modules/
 frontend/dist/
 # the frontend builds the Dockerfile copies into the backend's classpath
 backend/src/main/resources/frontend/
+# the changelog files the Dockerfile copies into the backend's classpath
+backend/src/main/resources/changelog/
 frontend/.angular/
 npm-debug.log*
 
