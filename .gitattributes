@@ -2,4 +2,5 @@
 docker/demo.env text eol=lf
 # Two branches adding entries merge without a conflict (both lines are kept).
 CHANGELOG.md text eol=lf merge=union
+CHANGELOG.full.md text eol=lf merge=union
 release.conf text eol=lf
