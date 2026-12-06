@@ -57,6 +57,11 @@
   <router-outlet />
 </main>
 <footer class="app-footer">
-  <span class="footer-version">{{ version() }}</span>
+  <!-- the version opens the changelog; the page needs a session, so logged out it is plain text -->
+  @if (loggedIn()) {
+    <a class="footer-version" routerLink="/changelog" title="What's new">{{ version() }}</a>
+  } @else {
+    <span class="footer-version">{{ version() }}</span>
+  }
   <span class="footer-copyright">&copy; {{ year }}</span>
 </footer>

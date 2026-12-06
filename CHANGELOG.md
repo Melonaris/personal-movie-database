@@ -5,3 +5,6 @@ New entries go under "Unreleased"; the release script gives them the version and
 Versions up to 1.3.1 are not listed here.
 
 ## [Unreleased]
+
+### Added
+- Changelog: the version at the bottom of every page opens the list of what is new in each version.
