@@ -6,6 +6,8 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
 ### Added
 - Pages: an open page loads again by itself when you were logged out in the meantime, and comes back after the login.
 
