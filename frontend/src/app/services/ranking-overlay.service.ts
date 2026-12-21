@@ -10,8 +10,8 @@ import { RankingService } from './ranking.service';
 /** "Rank entries" suggests a break after every this many rounds (ranking-spec 14.3, `BREAK_EVERY`). */
 export const BREAK_EVERY = 8;
 
-/** The login asks for up to this many rounds while the list is in build-up (ranking-spec 14.1, `LOGIN_ROUNDS`). */
-export const LOGIN_ROUNDS = 3;
+/** The day's first visit asks for up to this many rounds while the list is in build-up (ranking-spec 14.1, `DAILY_ROUNDS`). */
+export const DAILY_ROUNDS = 3;
 
 /** An entry that became eligible gets up to this many rounds when every other entry is settled (spec 14.2). */
 export const NEW_ENTRY_ROUNDS = 6;
@@ -38,7 +38,7 @@ export interface RankingOverlayOptions {
    * the person leaves ("Rank entries": "Rounds this session: n" and the break reminder every 8 rounds).
    */
   rounds?: number;
-  /** Before every round, the first included, ask the status and stop once nothing needs rounds (the login rounds). */
+  /** Before every round, the first included, ask the status and stop once nothing needs rounds (the daily rounds). */
   whileNeedsRounds?: boolean;
   /**
    * Several entries that just became eligible (step 28.10, the add dialog's Several entries and collection mode): each
@@ -114,9 +114,9 @@ export class RankingOverlayService {
    */
   readonly closed: Observable<number> = this.closedSubject.asObservable();
 
-  /** The login rounds (spec 14.1): up to 3, the status checked before each, with "Later". */
-  openAfterLogin(): Promise<number> {
-    return this.open({ rounds: LOGIN_ROUNDS, whileNeedsRounds: true });
+  /** The daily rounds (spec 14.1): up to 3, the status checked before each, with "Later". */
+  openDaily(): Promise<number> {
+    return this.open({ rounds: DAILY_ROUNDS, whileNeedsRounds: true });
   }
 
   /**
@@ -168,7 +168,7 @@ export class RankingOverlayService {
   }
 
   /**
-   * The next round, after the status check of the login rounds; `null` when there is none to rank. A run over several
+   * The next round, after the status check of the daily rounds; `null` when there is none to rank. A run over several
    * entries asks for the current entry's round and passes over an entry that gets none.
    */
   private nextRound(options: RankingOverlayOptions, run: EntryRun | null): Observable<RankingRound | null> {

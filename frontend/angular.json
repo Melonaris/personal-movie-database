@@ -184,6 +184,14 @@
                   "with": "src/app/components/person-menu-options/person-menu-options.component.full.ts"
                 },
                 {
+                  "replace": "src/app/components/session-actions/session-actions.component.ts",
+                  "with": "src/app/components/session-actions/session-actions.component.full.ts"
+                },
+                {
+                  "replace": "src/app/utils/build-id.ts",
+                  "with": "src/app/utils/build-id.full.ts"
+                },
+                {
                   "replace": "src/app/testing/build-variant.ts",
                   "with": "src/app/testing/build-variant.full.ts"
                 }
@@ -192,10 +200,6 @@
             "demo": {
               "outputPath": "dist/frontend-demo",
               "fileReplacements": [
-                {
-                  "replace": "src/app/components/login-extras/login-extras.component.ts",
-                  "with": "src/app/components/login-extras/login-extras.component.demo.ts"
-                },
                 {
                   "replace": "src/app/components/shell-extras/shell-extras.component.ts",
                   "with": "src/app/components/shell-extras/shell-extras.component.demo.ts"
@@ -338,12 +342,16 @@
                   "with": "src/app/components/person-menu-options/person-menu-options.component.full.ts"
                 },
                 {
-                  "replace": "src/app/testing/build-variant.ts",
-                  "with": "src/app/testing/build-variant.full.ts"
+                  "replace": "src/app/components/session-actions/session-actions.component.ts",
+                  "with": "src/app/components/session-actions/session-actions.component.full.ts"
                 },
                 {
-                  "replace": "src/app/components/login-extras/login-extras.component.ts",
-                  "with": "src/app/components/login-extras/login-extras.component.demo.ts"
+                  "replace": "src/app/utils/build-id.ts",
+                  "with": "src/app/utils/build-id.full.ts"
+                },
+                {
+                  "replace": "src/app/testing/build-variant.ts",
+                  "with": "src/app/testing/build-variant.full.ts"
                 },
                 {
                   "replace": "src/app/components/shell-extras/shell-extras.component.ts",

@@ -6,6 +6,7 @@ import com.pmdb.BackendApplication;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.Task;
 import com.pmdb.model.TaskInbox;
+import com.pmdb.security.AuthTestSupport;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -102,7 +103,7 @@ class DropRatingMigrationTest {
 	private TaskService startApp() {
 		app = new SpringApplicationBuilder(BackendApplication.class).run("--spring.datasource.url=" + DB.getJdbcUrl(),
 				"--spring.datasource.username=" + DB.getUsername(), "--spring.datasource.password=" + DB.getPassword(),
-				"--server.port=0");
+				"--app.sso.jwks-uri=" + AuthTestSupport.jwksUri(), "--server.port=0");
 		return app.getBean(TaskService.class);
 	}
 

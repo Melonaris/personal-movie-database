@@ -8,8 +8,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The version for the footer, which is also on the login page: outside {@code /api}, so it needs no session (like the
- * app's own files). It says nothing about the data or the session's mode.
+ * The version for the footer. {@code /version.json} needs no session: it is the container's health check too.
+ * {@code /api/version} needs one like every {@code /api} path: an open page asks it whether its session is still the
+ * same (a 401, or another build in the answer's header). Neither says anything about the data or the session's mode.
  */
 @RestController
 public class VersionController {
@@ -20,7 +21,7 @@ public class VersionController {
 		this.properties = properties;
 	}
 
-	@GetMapping("/version.json")
+	@GetMapping({ "/version.json", "/api/version" })
 	public ResponseEntity<VersionResponse> version() {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new VersionResponse(properties.version()));
 	}

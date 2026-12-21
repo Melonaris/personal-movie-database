@@ -36,7 +36,7 @@ services:
       db-demo:
         condition: service_healthy
     env_file:
-      # raw: no $-interpolation, the BCrypt hashes contain $ characters
+      # raw: no $-interpolation
       - path: docker/demo.env
         format: raw
     environment:

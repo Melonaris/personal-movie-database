@@ -1,6 +1,6 @@
 package com.pmdb.controller;
 
-import com.pmdb.security.SessionCookie;
+import com.pmdb.security.DemoSsoFilter;
 import com.pmdb.service.DemoService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -20,21 +20,24 @@ public class DemoController {
 
 	private final DemoSeeder seeder;
 
-	public DemoController(DemoService demo, DemoSeeder seeder) {
+	private final DemoSsoFilter login;
+
+	public DemoController(DemoService demo, DemoSeeder seeder, DemoSsoFilter login) {
 		this.demo = demo;
+		this.login = login;
 		this.seeder = seeder;
 	}
 
 	/** Ends the current session as if it had run out; the cookie stays, so the next request shows the expired session. */
 	@PostMapping("/session/expire")
 	public ResponseEntity<Void> expire(HttpServletRequest request) {
-		demo.expire(SessionCookie.read(request).orElse(null));
+		login.expire(request);
 		return ResponseEntity.noContent().build();
 	}
 
 	/**
 	 * Wipes the library and seeds it again (the Demo menu's "Reset data"). For any session: the answer is the same bare
-	 * 204 in both modes, and the session stays (its row is not touched).
+	 * 204 in both modes, and the session stays.
 	 */
 	@PostMapping("/reset")
 	public ResponseEntity<Void> reset() {

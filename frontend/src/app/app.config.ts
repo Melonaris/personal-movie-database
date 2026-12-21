@@ -5,8 +5,8 @@ import { AnimationsConfig, MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { RouteReuseStrategy, Router, TitleStrategy, provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { AppRouteReuseStrategy } from './app.route-reuse';
 import { routes } from './app.routes';
-import { authInterceptor } from './interceptors/auth.interceptor';
-import { AuthService } from './services/auth.service';
+import { sessionInterceptor } from './interceptors/session.interceptor';
+import { SessionService } from './services/session.service';
 import { AppTitleStrategy } from './services/app-title.strategy';
 import { prefersReducedMotion } from './utils/motion';
 
@@ -17,7 +17,7 @@ import { prefersReducedMotion } from './utils/motion';
  */
 function onNavigationError(): void {
   if (inject(Router).navigated) {
-    inject(AuthService).pageFailedToLoad();
+    inject(SessionService).pageFailedToLoad();
   }
 }
 
@@ -36,7 +36,7 @@ export const appConfig: ApplicationConfig = {
     // step 33: a route can ask for a new page when its parameters change (the entry page)
     { provide: RouteReuseStrategy, useClass: AppRouteReuseStrategy },
     { provide: TitleStrategy, useExisting: AppTitleStrategy },
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([sessionInterceptor])),
     { provide: MATERIAL_ANIMATIONS, useFactory: materialAnimations },
   ]
 };

@@ -7,14 +7,10 @@ Angular frontend, Spring Boot backend, Postgres in Docker. See `docs/plan.md`.
 JDK 21+, Node 20+ with npm, Docker.
 
 ## Configuration
-1. Copy `.env.example` to `.env` (database settings for docker compose) and to `backend/.env` (backend: same Postgres values plus the hashes below). Fill in the values. Never commit them.
-2. Create the BCrypt password hashes (build the jar first: `cd backend && ./mvnw -DskipTests package`):
-   `java -jar backend/target/backend-0.0.1-SNAPSHOT.jar hash-password`
-   It asks for the normal-mode and the full-mode password, each twice, refuses the same password for both, and prints
-   the two lines `APP_PASSWORD_HASH_NORMAL=...` and `APP_PASSWORD_HASH_FULL=...`: paste them into `backend/.env` as
-   printed (the file is read as a properties file). Without a terminal (piped stdin) it reads four lines in the order
-   of the prompts: normal password, normal again, full password, full again. Two different passwords matter: a
-   password that matches both hashes is refused at login like a wrong one, and only the server log says why.
+1. Copy `.env.example` to `.env` (database settings for docker compose) and to `backend/.env` (backend: same Postgres values plus the settings below). Fill in the values. Never commit them.
+2. The login is the single sign-on of all my apps (`docs/architecture.md` → "Login"); the app has no password of its own.
+   `APP_SSO_ISSUER`, `APP_SSO_JWKS_URI` and `APP_SSO_AUDIENCE` say whose tokens it accepts; production sets them in
+   `schwiede-gitops`. Locally use the demo, which has its own login page.
 3. Set `APP_RANKING_TOKEN_SECRET` in `backend/.env`: a random secret of at least 32 characters that signs the
    ranking's round tokens, e.g. the output of `openssl rand -base64 32`. Without it the backend refuses to start.
    Changing it only makes rounds picked before the change unsubmittable.
@@ -62,8 +58,9 @@ demo uses manual entries only unless `TMDB_API_KEY` is set (then it reads TMDB, 
 ## Run (development)
 ```
 docker compose up -d db-demo               # only the demo Postgres (127.0.0.1:5433, tmpfs, made-up data)
-cd backend && ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run; http://localhost:8080 (API only)
-cd frontend && npm install && npm start   # http://localhost:4200, /api proxied to the backend
+cd backend && set -a && . ../docker/demo.env && set +a      # Git Bash; the demo's settings and login
+SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5433/pmdb_demo ./mvnw -Pdemo spring-boot:run   # http://localhost:8080 (API only)
+cd frontend && npm install && npm start   # http://localhost:4200/dev/login, then the app; the backend is proxied
 ```
 The frontend has two builds of one codebase (docs/architecture.md → "Normal and full build"): `npm start` serves the
 normal one, `npm run start:full` the full one (the only one with full-mode UI). The Docker image contains both, and
@@ -91,7 +88,7 @@ Opt-in only, behind `TMDB_LIVE_TEST=true`. The token comes from `TMDB_API_KEY` i
 cd backend
 TMDB_LIVE_TEST=true ./mvnw test -Dtest=TmdbLiveTest                                # structure checks against the real TMDB
 TMDB_LIVE_TEST=true TMDB_RECORD=true ./mvnw test -Dtest=TmdbFixtureRecorder       # re-record the fixtures
-TMDB_LIVE_TEST=true ./mvnw spring-boot:test-run                                    # throwaway DB + test passwords + real TMDB
+TMDB_LIVE_TEST=true ./mvnw -Pdemo spring-boot:test-run                             # throwaway DB + demo login + real TMDB
 ```
 (PowerShell: `$env:TMDB_LIVE_TEST='true'; .\mvnw.cmd test -Dtest=TmdbLiveTest`, and remove the variable afterwards.)
 The recorder writes response bodies only (no headers) and refuses to write anything that contains the token or a

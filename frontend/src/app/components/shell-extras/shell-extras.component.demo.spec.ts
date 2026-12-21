@@ -7,36 +7,24 @@ import { ShellExtrasComponent } from './shell-extras.component';
 describe.runIf(EXTRAS_BUILD)('ShellExtrasComponent (demo)', () => {
   let fixture: ComponentFixture<ShellExtrasComponent>;
 
-  async function render(loggedIn: boolean) {
+  beforeEach(async () => {
     fixture = TestBed.createComponent(ShellExtrasComponent);
-    fixture.componentRef.setInput('loggedIn', loggedIn);
     await fixture.whenStable();
-  }
+  });
 
   const el = () => fixture.nativeElement as HTMLElement;
 
-  it('always shows the Demo label, logged in or not', async () => {
-    for (const loggedIn of [false, true]) {
-      await render(loggedIn);
-      expect(el().querySelector('.demo-label')?.textContent?.trim()).toBe('Demo');
-    }
-  });
-
-  it('shows the Demo menu only when logged in', async () => {
-    await render(false);
-    expect(el().querySelector('.demo-menu-button')).toBeNull();
-    await render(true);
+  it('shows the Demo label and the Demo menu', () => {
+    expect(el().querySelector('.demo-label')?.textContent?.trim()).toBe('Demo');
     expect(el().querySelector('.demo-menu-button')).not.toBeNull();
   });
 
-  it('the menu items emit reset, logout and expire', async () => {
-    await render(true);
+  it('the menu items emit reset and expire', async () => {
     const emitted: string[] = [];
     fixture.componentInstance.run.subscribe((id) => emitted.push(id));
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const items: [string, string, string][] = [
       ['.demo-reset', 'Reset data', 'reset'],
-      ['.demo-logout', 'Log out', 'logout'],
       ['.demo-expire', 'Expire session', 'expire'],
     ];
     for (const [cls, text, id] of items) {
@@ -48,6 +36,6 @@ describe.runIf(EXTRAS_BUILD)('ShellExtrasComponent (demo)', () => {
       await fixture.whenStable();
       expect(emitted.at(-1)).toBe(id);
     }
-    expect(emitted).toEqual(['reset', 'logout', 'expire']);
+    expect(emitted).toEqual(['reset', 'expire']);
   });
 });

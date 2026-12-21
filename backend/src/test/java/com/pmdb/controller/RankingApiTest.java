@@ -348,10 +348,6 @@ class RankingApiTest {
 		String token = pick(normal, "").get("token").asString();
 		assertThat(api.send(null, HttpMethod.POST, "/api/ranking/rounds", "{\"token\":\"" + token + "\"}").getStatus())
 			.isEqualTo(401);
-		// a logged-out session's token is refused too
-		mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/logout")
-			.cookie(normal));
-		assertThat(submit(normal, "{\"token\":\"" + token + "\"}").getStatus()).isEqualTo(401);
 		assertThat(storedRows()).isZero();
 	}
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, output } from '@angular/core';
 
 /**
  * A slot in the top bar, before the spacer. This build has nothing to put there; another build configuration replaces
@@ -12,7 +12,5 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
   styleUrl: './shell-extras.component.scss',
 })
 export class ShellExtrasComponent {
-  /** Whether a session is logged in. */
-  readonly loggedIn = input(false);
   readonly run = output<string>();
 }

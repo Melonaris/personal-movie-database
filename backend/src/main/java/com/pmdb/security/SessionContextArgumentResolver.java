@@ -9,7 +9,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
 /**
- * Lets controller methods declare a {@link SessionContext} parameter: the one {@link SessionAuthFilter} put into the
+ * Lets controller methods declare a {@link SessionContext} parameter: the one {@link SsoTokenFilter} put into the
  * security context. Without a session the request fails as unauthenticated (401), never with a default context.
  */
 public class SessionContextArgumentResolver implements HandlerMethodArgumentResolver {

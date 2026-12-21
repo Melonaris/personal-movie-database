@@ -34,6 +34,10 @@
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 		<dependency>
@@ -255,8 +259,8 @@
 					</plugin>
 					<plugin>
 						<!-- tells the shared tests that this is the demo run (ArchitectureTest checks the demo classes are there),
-						     and loads the demo hashes over the shared test hashes: the demo's startup guard
-						     (DemoPasswordGuard) refuses any other hashes -->
+						     and loads the demo's login settings over the shared test ones: the demo's startup guard
+					     (DemoConfigGuard) refuses any others -->
 						<groupId>org.apache.maven.plugins</groupId>
 						<artifactId>maven-surefire-plugin</artifactId>
 						<configuration>
@@ -264,7 +268,7 @@
 								<pmdb.demo>true</pmdb.demo>
 								<!-- the startup seed (DemoSeeder) is off in the demo tests, which expect an empty database; the seed tests switch it on or call it -->
 								<app.demo.seed>false</app.demo.seed>
-								<spring.config.additional-location>classpath:/test-supplement/auth.properties</spring.config.additional-location>
+								<spring.config.additional-location>classpath:/test-supplement/sso.properties</spring.config.additional-location>
 							</systemPropertyVariables>
 						</configuration>
 					</plugin>

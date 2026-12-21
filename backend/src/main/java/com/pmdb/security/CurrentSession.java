@@ -6,7 +6,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * The session of the request being handled, as {@link SessionAuthFilter} put it into the security context.
+ * The session of the request being handled, as {@link SsoTokenFilter} put it into the security context.
  * <p>
  * Controllers get it as a method parameter ({@link SessionContextArgumentResolver}) and pass it on explicitly; this
  * lookup is only for the code that handles a request before or instead of a controller method and returns no data:

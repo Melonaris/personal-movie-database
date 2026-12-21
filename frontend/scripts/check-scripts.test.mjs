@@ -62,8 +62,8 @@ describe('check-architecture.mjs: demo rules', () => {
     };
   }
 
-  const STAND_IN = 'src/app/components/login-extras/login-extras.component.ts';
-  const DEMO_FILE = 'src/app/components/login-extras/login-extras.component.demo.ts';
+  const STAND_IN = 'src/app/components/shell-extras/shell-extras.component.ts';
+  const DEMO_FILE = 'src/app/components/shell-extras/shell-extras.component.demo.ts';
 
   it('passes on the real tree (HttpClient in services/*.service.demo.ts is allowed)', () => {
     assertPasses(project().check());
@@ -73,16 +73,16 @@ describe('check-architecture.mjs: demo rules', () => {
     const p = project();
     p.append('app.ts', "\nimport { X } from './services/shell-extras.service.demo';\n");
     p.append('app.routes.ts', "\nconst lazy = () => import('./pages/list/list.page.demo');\n");
-    p.append('pages/login/login.page.ts', "\nconst t = { templateUrl: './login.page.demo.html' };\n");
+    p.append('pages/tags/tags.page.ts', "\nconst t = { templateUrl: './tags.page.demo.html' };\n");
     p.append('components/item-badge/item-badge.component.ts', "\nconst s = { styleUrl: './item-badge.demo.scss' };\n");
-    p.append('pages/login/login.page.scss', "\n@use './extras.demo';\n");
+    p.append('pages/tags/tags.page.scss', "\n@use './extras.demo';\n");
     assertFails(
       p.check(),
       'src/app/app.ts: names ./services/shell-extras.service.demo, a demo-build file',
       'src/app/app.routes.ts: names ./pages/list/list.page.demo, a demo-build file',
-      'src/app/pages/login/login.page.ts: names ./login.page.demo.html, a demo-build file',
+      'src/app/pages/tags/tags.page.ts: names ./tags.page.demo.html, a demo-build file',
       'src/app/components/item-badge/item-badge.component.ts: names ./item-badge.demo.scss, a demo-build file',
-      'src/app/pages/login/login.page.scss: names ./extras.demo, a demo-build file',
+      'src/app/pages/tags/tags.page.scss: names ./extras.demo, a demo-build file',
     );
   });
 
@@ -100,10 +100,10 @@ describe('check-architecture.mjs: demo rules', () => {
 
   it('fails on a .demo.ts without stand-in or not in the demo configurations', () => {
     const p = project();
-    p.write('components/login-extras/other.component.demo.ts', 'export const X = 1;\n');
+    p.write('components/shell-extras/other.component.demo.ts', 'export const X = 1;\n');
     assertFails(
       p.check(),
-      'other.component.demo.ts: has no stand-in components/login-extras/other.component.ts',
+      'other.component.demo.ts: has no stand-in components/shell-extras/other.component.ts',
       "other.component.demo.ts: is not in the demo configuration's fileReplacements",
       "other.component.demo.ts: is not in the full-demo configuration's fileReplacements",
     );
@@ -112,12 +112,12 @@ describe('check-architecture.mjs: demo rules', () => {
   it('fails when a demo file is missing from the demo list only, or from the full-demo list only', () => {
     let p = project();
     p.angular((c) => (c.demo.fileReplacements = c.demo.fileReplacements.filter((r) => r.with !== DEMO_FILE)));
-    assertFails(p.check(), "login-extras.component.demo.ts: is not in the demo configuration's fileReplacements");
+    assertFails(p.check(), "shell-extras.component.demo.ts: is not in the demo configuration's fileReplacements");
     p = project();
     p.angular((c) => (c['full-demo'].fileReplacements = c['full-demo'].fileReplacements.filter((r) => r.with !== DEMO_FILE)));
     assertFails(
       p.check(),
-      "login-extras.component.demo.ts: is not in the full-demo configuration's fileReplacements",
+      "shell-extras.component.demo.ts: is not in the full-demo configuration's fileReplacements",
       "full-demo's fileReplacements must be exactly the full configuration's list followed by demo's",
     );
   });
@@ -168,14 +168,14 @@ describe('check-architecture.mjs: demo rules', () => {
   it('fails on a demo marker in shared code: ts, html, scss, specs, index.html, file names; any case', () => {
     const p = project();
     p.append('app.ts', '\n// a Demo helper\n');
-    p.append('pages/login/login.page.html', '\n<span>DEMO</span>\n');
+    p.append('pages/tags/tags.page.html', '\n<span>DEMO</span>\n');
     p.append('app.scss', '\n.demo-x { display: none; }\n');
     p.append('app.spec.ts', "\nconst label = 'demo';\n");
     p.write('utils/demos.ts', 'export const X = 1;\n');
     assertFails(
       p.check(),
       'src/app/app.ts:',
-      'src/app/pages/login/login.page.html:',
+      'src/app/pages/tags/tags.page.html:',
       'src/app/app.scss:',
       'src/app/app.spec.ts:',
       'src/app/utils/demos.ts: demo marker in the file name',
@@ -190,18 +190,18 @@ describe('check-architecture.mjs: demo rules', () => {
 
   it("allows demo markers in the demo files and in their specs (*.demo.spec.ts), not in a stand-in's", () => {
     let p = project();
-    p.append('components/login-extras/login-extras.component.demo.spec.ts', "\n// Demo, demo, DEMO\n");
-    p.append('components/login-extras/login-extras.component.demo.html', '\n<!-- Demo -->\n');
+    p.append('components/shell-extras/shell-extras.component.demo.spec.ts', "\n// Demo, demo, DEMO\n");
+    p.append('components/shell-extras/shell-extras.component.demo.html', '\n<!-- Demo -->\n');
     assertPasses(p.check());
     p = project();
-    p.append('components/login-extras/login-extras.component.ts', '\n// Demo\n');
+    p.append('components/shell-extras/shell-extras.component.ts', '\n// Demo\n');
     assertFails(p.check(), `${STAND_IN}:`, "demo marker in shared code");
   });
 
   it('fails on HttpClient in a demo file outside services/*.service.demo.ts', () => {
     const p = project();
-    p.append('components/login-extras/login-extras.component.demo.ts', "\nimport { HttpClient } from '@angular/common/http';\n");
-    assertFails(p.check(), 'login-extras.component.demo.ts: HttpClient is only used in services/');
+    p.append('components/shell-extras/shell-extras.component.demo.ts', "\nimport { HttpClient } from '@angular/common/http';\n");
+    assertFails(p.check(), 'shell-extras.component.demo.ts: HttpClient is only used in services/');
   });
 });
 
@@ -256,11 +256,6 @@ describe('check-build.mjs: demo markers and --demo', () => {
     );
   });
 
-  it("allowlists the demo login button's text only in --demo", () => {
-    assertFails(real({ normal: { 'chunk-L1.js': 'x="Full (hidden)"' } }), 'normal chunk-L1.js: marker "hidden"');
-    assertPasses(demo({ shared: { ...DEMO_TEXT, 'chunk-L1.js': 'x="Full (hidden)"' } }));
-  });
-
   it('--demo: allows demo markers and keeps the full-mode rules', () => {
     assertPasses(demo({ shared: DEMO_TEXT }));
     assertFails(demo({ shared: DEMO_TEXT, normal: { 'chunk-H1.js': 'x="hidden"' } }), 'normal chunk-H1.js: marker "hidden"');
@@ -280,23 +275,17 @@ describe('check-build.mjs: demo markers and --demo', () => {
   });
 });
 
-describe('demo login box: constants match docker/demo.env', () => {
-  it('the database name, user and password shown in the demo credentials box are the ones in docker/demo.env', () => {
-    const env = fs.readFileSync(path.resolve(frontend, '..', 'docker', 'demo.env'), 'utf8');
-    const source = fs.readFileSync(
-      path.join(frontend, 'src/app/components/login-extras/login-extras.component.demo.ts'),
-      'utf8',
-    );
-    const envValue = (key) => env.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1].trim();
-    const constant = (name) => source.match(new RegExp(`export const ${name} = '([^']*)'`))?.[1];
-    for (const [key, name] of [
-      ['POSTGRES_DB', 'DEMO_DB_NAME'],
-      ['POSTGRES_USER', 'DEMO_DB_USER'],
-      ['POSTGRES_PASSWORD', 'DEMO_DB_PASSWORD'],
-    ]) {
-      assert.ok(envValue(key), `${key} missing in docker/demo.env`);
-      assert.equal(constant(name), envValue(key), `${name} differs from ${key} in docker/demo.env`);
-    }
+describe("the demo's login page matches docker/demo.env", () => {
+  it('names the database, its user and password as in docker/demo.env', () => {
+    const repository = path.resolve(frontend, '..');
+    const env = fs.readFileSync(path.join(repository, 'docker', 'demo.env'), 'utf8');
+    const page = fs.readFileSync(path.join(repository, 'backend/src/demo/resources/demo/login.html'), 'utf8');
+    const [name, user, password] = ['POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD'].map((key) => {
+      const value = env.match(new RegExp(`^${key}=(.*)$`, 'm'))?.[1].trim();
+      assert.ok(value, `${key} missing in docker/demo.env`);
+      return value;
+    });
+    assert.ok(page.includes(`Database: <code>${name}</code>, user <code>${user}</code>, password <code>${password}</code>`));
   });
 });
 

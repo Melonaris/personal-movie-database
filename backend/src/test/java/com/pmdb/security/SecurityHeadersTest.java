@@ -42,7 +42,7 @@ class SecurityHeadersTest {
 
 	@Test
 	void theOnlyFrameSourceIsYouTubesNoCookieOrigin() throws Exception {
-		String csp = call(get("/")).getHeader("Content-Security-Policy");
+		String csp = call(get("/").cookie(AuthTestSupport.normal(mvc))).getHeader("Content-Security-Policy");
 		assertThat(csp).isNotNull();
 		String frameSrc = null;
 		for (String directive : csp.split(";")) {
@@ -58,8 +58,10 @@ class SecurityHeadersTest {
 
 	@Test
 	void theFrontendHasTheHeaders() throws Exception {
-		assertHeaders(call(get("/")), 200);
-		assertHeaders(call(get("/entries/x")), 200);
+		Cookie normal = AuthTestSupport.normal(mvc);
+		assertHeaders(call(get("/").cookie(normal)), 200);
+		assertHeaders(call(get("/entries/x").cookie(normal)), 200);
+		assertHeaders(call(get("/")), 401);
 		Cookie full = AuthTestSupport.full(mvc);
 		assertHeaders(call(get("/index.html").cookie(full)), 200);
 	}
