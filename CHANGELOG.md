@@ -6,6 +6,8 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-21
+
 ### Changed
 - Database: the unused table of the old login is removed. Going back to 1.4.1 or older now needs a database backup.
 
