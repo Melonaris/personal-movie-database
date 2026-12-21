@@ -543,7 +543,7 @@ Since 2.0.0 the app has no login, no password and no session of its own (plan.md
 
 **Tests:** `AuthTestSupport` has a key of its own, serves its public half and makes tokens; `TestProxyFilter` turns the tests' session cookie into the header and adds the CSRF pair, so the API tests read like before; `SsoTokenTest` tests the token and CSRF rules without it.
 
-The table `auth_session` is unused and is dropped in 2.0.1.
+The former table `auth_session` is gone since 2.0.1 (V18).
 
 ## Normal and full build
 
