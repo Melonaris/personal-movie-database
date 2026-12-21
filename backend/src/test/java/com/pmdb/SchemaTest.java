@@ -54,6 +54,13 @@ class SchemaTest {
 	}
 
 	@Test
+	void theOldLoginsSessionTableIsDropped() {
+		// V18: the login is the single sign-on's
+		assertThat(jdbc.queryForObject("select count(*) from information_schema.tables"
+				+ " where table_name = 'auth_session'", Integer.class)).isZero();
+	}
+
+	@Test
 	void deletingAnEntryCascadesToEverythingAttached() {
 		UUID id = movie("Heat");
 		UUID tag = UUID.randomUUID();
