@@ -2,7 +2,8 @@
 //
 // `mat.theme` sets up the dark theme (typography, density, elevation, shape); its generated colours are then all
 // replaced: `mat.theme-overrides` maps every Material colour role onto a `--pmdb-*` token of `_tokens.scss`, and the
-// component overrides below read tokens only. This file has no colour value of its own (decision U6), so a light
+// component overrides below read tokens only, so nothing of the orange and yellow palettes is left and the accent
+// follows the hue of `_tokens.scss`. This file has no colour value of its own (decision U6), so a light
 // token set later restyles Material as well.
 @use '@angular/material' as mat;
 
@@ -50,7 +51,7 @@
       surface-tint: var(--pmdb-amber),
       primary: var(--pmdb-amber),
       on-primary: var(--pmdb-on-amber),
-      primary-container: var(--pmdb-pill-watching-bg),
+      primary-container: var(--pmdb-accent-container),
       on-primary-container: var(--pmdb-amber),
       primary-fixed: var(--pmdb-amber),
       primary-fixed-dim: var(--pmdb-amber),
@@ -78,6 +79,11 @@
       on-error-container: var(--pmdb-note-error-text),
     )
   );
+
+  // The two colours of the palettes above that are no role (`theme-overrides` ignores them): left alone they would
+  // stay orange-tinted.
+  --mat-sys-neutral10: var(--pmdb-page);
+  --mat-sys-neutral-variant20: var(--pmdb-control);
 
   @include mat.toolbar-overrides(
     (

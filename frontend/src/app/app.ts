@@ -16,6 +16,7 @@ import { TaskService } from './services/task.service';
 import { VersionService } from './services/version.service';
 import { CURRENT_YEAR, versionLabel } from './utils/app-info';
 import { takeFirstVisitToday } from './utils/daily-visit';
+import { FILM_SLATE_PATH } from './utils/film-slate';
 
 /** The routes the More menu holds; the button is highlighted on them. */
 const MORE_ROUTES = ['/collections', '/studios', '/trash', '/export', '/import'];
@@ -54,6 +55,7 @@ export class App {
   /** The running app's version for the footer; empty until the server has answered. */
   protected readonly version = toSignal(inject(VersionService).current().pipe(map(versionLabel)), { initialValue: '' });
   protected readonly year = inject(CURRENT_YEAR);
+  protected readonly logoPath = FILM_SLATE_PATH;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page). */
   readonly taskCount = signal(0);
   /** The number of actors that need a picture (step 25, the Tasks page's actor section). */
