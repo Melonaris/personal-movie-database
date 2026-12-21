@@ -6,6 +6,14 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+### Added
+- Pages: an open page loads again by itself when you were logged out in the meantime, and comes back after the login.
+
+### Changed
+- Login: the app uses the shared login of all my apps; its own login page and password settings are gone.
+- Logout: logs you out of every app.
+- Ranking: the rounds come on the first visit of each day instead of after every login.
+
 ## [1.4.1] - 2026-12-06
 
 ### Changed

@@ -4,8 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { Router } from '@angular/router';
 import { appConfig } from './app.config';
-import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
+import { SessionService } from './services/session.service';
 
 @Component({ template: '' })
 class StubPage {}
@@ -15,22 +15,19 @@ const missingFile = () => Promise.reject(new TypeError('Failed to fetch dynamica
 
 describe('appConfig: a page that fails to load (review R53)', () => {
   let router: Router;
-  let load: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    load = vi.fn();
     reload = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         ...appConfig.providers,
         provideHttpClientTesting(),
-        { provide: PageLoadService, useValue: { load, reload } },
-        { provide: SESSION_CHANNEL, useValue: null },
+        { provide: PageLoadService, useValue: { reload } },
       ],
     });
     router = TestBed.inject(Router);
-    // The app's router with its features, but routes without guards or real pages.
+    // The app's router with its features, but routes without real pages.
     router.resetConfig([
       { path: '', component: StubPage },
       { path: 'gone', loadComponent: missingFile },
@@ -38,13 +35,14 @@ describe('appConfig: a page that fails to load (review R53)', () => {
     ]);
   });
 
+  afterEach(() => sessionStorage.clear());
+
   it('loads the page again when a later page fails to load', async () => {
     expect(await router.navigateByUrl('/')).toBe(true);
 
     await expect(router.navigateByUrl('/gone')).rejects.toThrow(TypeError);
 
     expect(reload).toHaveBeenCalledOnce();
-    expect(load).not.toHaveBeenCalled();
   });
 
   it('loads the page again only once, however often a page fails to load', async () => {
@@ -61,17 +59,15 @@ describe('appConfig: a page that fails to load (review R53)', () => {
     await expect(router.navigateByUrl('/gone')).rejects.toThrow(TypeError);
 
     expect(reload).not.toHaveBeenCalled();
-    expect(load).not.toHaveBeenCalled();
   });
 
   it('loads nothing more when the page is already being replaced', async () => {
     await router.navigateByUrl('/');
-    TestBed.inject(AuthService).sessionEnded();
+    TestBed.inject(SessionService).ended();
 
     await expect(router.navigateByUrl('/gone')).rejects.toThrow(TypeError);
 
-    expect(load).toHaveBeenCalledExactlyOnceWith('/login');
-    expect(reload).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });
 
@@ -82,7 +78,7 @@ describe('appConfig: Material animations and reduced motion (step 18.3)', () => 
   function animationsWith(matchMedia: unknown) {
     view.matchMedia = matchMedia;
     TestBed.configureTestingModule({
-      providers: [...appConfig.providers, provideHttpClientTesting(), { provide: SESSION_CHANNEL, useValue: null }],
+      providers: [...appConfig.providers, provideHttpClientTesting()],
     });
     return TestBed.inject(MATERIAL_ANIMATIONS);
   }

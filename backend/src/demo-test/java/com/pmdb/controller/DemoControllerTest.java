@@ -5,12 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.security.AuthTestSupport;
-import com.pmdb.security.SessionCookie;
 import com.pmdb.service.DemoService;
-import com.pmdb.service.SessionTokens;
 import jakarta.servlet.http.Cookie;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -27,8 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 
 /**
- * The demo endpoints (plan.md → Feature 10 "What the demo adds"): {@code POST /api/demo/session/expire} and
- * {@code POST /api/demo/reset}.
+ * The demo endpoints (plan.md → Feature 10 "What the demo adds"): {@code POST /api/demo/session/expire} (what it
+ * does to a session: DemoSsoFilterTest) and {@code POST /api/demo/reset}.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -65,40 +61,6 @@ class DemoControllerTest {
 	@AfterEach
 	void clean() {
 		TestData.wipe(jdbc);
-	}
-
-	private Instant expiresAt(Cookie session) {
-		return jdbc.queryForObject("select expires_at from auth_session where token_hash = ?", Timestamp.class,
-				SessionTokens.hash(session.getValue()))
-			.toInstant();
-	}
-
-	@Test
-	void expireEndsTheCurrentSessionInBothModesAndTheNextRequestIsTheBare401() throws Exception {
-		MockHttpServletResponse unknownSession = api.get(new Cookie(SessionCookie.NAME, "no-such-token"), "/api/entries");
-		for (Cookie session : List.of(AuthTestSupport.normal(mvc), AuthTestSupport.full(mvc))) {
-			Cookie other = AuthTestSupport.normal(mvc);
-			assertThat(api.get(session, "/api/auth/session").getStatus()).isEqualTo(204);
-
-			Instant before = Instant.now();
-			MockHttpServletResponse r = api.post(session, EXPIRE);
-			assertThat(r.getStatus()).isEqualTo(204);
-			assertThat(r.getContentAsString()).isEmpty();
-
-			// the row is still there, expired now
-			assertThat(expiresAt(session)).isBeforeOrEqualTo(Instant.now()).isAfterOrEqualTo(before.minusSeconds(1));
-			// the next request is the expired session's 401: like an unknown session, bare
-			for (String url : List.of("/api/auth/session", "/api/entries")) {
-				MockHttpServletResponse next = api.get(session, url);
-				assertThat(next.getStatus()).as(url).isEqualTo(401);
-				assertThat(next.getContentAsString()).as(url).isEmpty();
-				assertThat(next.getHeaderNames()).as(url).containsExactlyInAnyOrderElementsOf(unknownSession.getHeaderNames());
-			}
-			// a second expire is the same 401 as any request of an ended session
-			assertThat(api.post(session, EXPIRE).getStatus()).isEqualTo(401);
-			// only the current session ends
-			assertThat(api.get(other, "/api/auth/session").getStatus()).isEqualTo(204);
-		}
 	}
 
 	@Test
@@ -171,10 +133,10 @@ class DemoControllerTest {
 			assertThat(count("collection where name like 'Mine%'")).isZero();
 			assertThat(count("collection_child")).isEqualTo(DemoSeedTest.COLLECTION_LINKS);
 			assertThat(count("collection_entry")).isEqualTo(DemoSeedTest.COLLECTION_MEMBERS);
-			// the schema's own tables stay, and the session that asked still works (its row was not touched)
+			// the schema's own tables stay, and the session that asked still works
 			assertThat(count("flyway_schema_history")).isEqualTo(migrations);
-			assertThat(api.get(session, "/api/auth/session").getStatus()).isEqualTo(204);
-			assertThat(api.get(full, "/api/auth/session").getStatus()).isEqualTo(204);
+			assertThat(api.get(session, "/api/version").getStatus()).isEqualTo(200);
+			assertThat(api.get(full, "/api/version").getStatus()).isEqualTo(200);
 		}
 	}
 
@@ -240,7 +202,7 @@ class DemoControllerTest {
 			.isEqualTo(DemoSeedTest.TRASHED - DemoSeedTest.TRASHED_HIDDEN);
 		assertThat(EntryApi.ok(api.get(normal, "/api/tasks?size=1")).get("total").asInt())
 			.isEqualTo(DemoSeedTest.TASKS - DemoSeedTest.TASKS_HIDDEN);
-		assertThat(api.get(normal, "/api/auth/session").getStatus()).isEqualTo(204);
+		assertThat(api.get(normal, "/api/version").getStatus()).isEqualTo(200);
 	}
 
 }

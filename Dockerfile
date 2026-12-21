@@ -25,12 +25,17 @@ COPY CHANGELOG.md CHANGELOG.full.md src/main/resources/changelog/
 RUN ./mvnw -B -q -DskipTests package && cp target/backend-0.0.1-SNAPSHOT.jar /app.jar
 # No demo in the real jar (docs/architecture.md → "Demo build"): the build fails on any entry whose path contains "demo",
 # ignoring case, and lists them. The first check proves the listing is the real jar's (an empty listing passes nothing).
-# The changelog files must be in it too (the changelog page).
+# The changelog files must be in it too (the changelog page). Nor may any file of ours name the demo's passwords or its
+# login page: the real app has no login of its own.
 RUN jar tf /app.jar > /tmp/jar-entries \
 	&& grep -qx 'BOOT-INF/classes/com/pmdb/BackendApplication.class' /tmp/jar-entries \
 	&& grep -qx 'BOOT-INF/classes/changelog/CHANGELOG.md' /tmp/jar-entries \
 	&& grep -qx 'BOOT-INF/classes/changelog/CHANGELOG.full.md' /tmp/jar-entries \
-	&& if grep -i demo /tmp/jar-entries; then echo "The real jar has demo entries (listed above)." >&2; exit 1; fi
+	&& if grep -i demo /tmp/jar-entries; then echo "The real jar has demo entries (listed above)." >&2; exit 1; fi \
+	&& mkdir /tmp/jar && cd /tmp/jar && jar xf /app.jar BOOT-INF/classes \
+	&& test -f BOOT-INF/classes/com/pmdb/BackendApplication.class \
+	&& if grep -rlE 'demo-(normal|full)|/dev/login' BOOT-INF/classes; then \
+		echo "The real jar has the demo's login (files listed above)." >&2; exit 1; fi
 
 # Demo stages (docs/architecture.md → "Demo build"): built only for the target runtime-demo (BuildKit builds only the
 # stages a target needs). They come before runtime, so the last stage, and with it a plain `docker build .`, stays the

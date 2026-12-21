@@ -2,15 +2,10 @@ package com.pmdb.service;
 
 import com.pmdb.model.DemoSeed;
 import com.pmdb.model.SessionContext;
-import com.pmdb.model.entity.AuthSession;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.repository.AuthSessionRepository;
 import com.pmdb.repository.DemoResetRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.spec.EntrySorts;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.jpa.domain.Specification;
@@ -25,10 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DemoService {
 
-	private final AuthSessionRepository sessions;
-
-	private final Clock clock;
-
 	private final DemoResetRepository library;
 
 	private final ImportService importer;
@@ -37,28 +28,12 @@ public class DemoService {
 
 	private final EntryRepository entries;
 
-	public DemoService(AuthSessionRepository sessions, Clock clock, DemoResetRepository library,
-			ImportService importer, TrashService trash, EntryRepository entries) {
-		this.sessions = sessions;
-		this.clock = clock;
+	public DemoService(DemoResetRepository library, ImportService importer, TrashService trash,
+			EntryRepository entries) {
 		this.library = library;
 		this.importer = importer;
 		this.trash = trash;
 		this.entries = entries;
-	}
-
-	/**
-	 * Ends the session of {@code token} as if its 8 hours had run out: its expiry becomes now, so the next request with
-	 * it is the expired session's bare 401 (the row stays until the cleanup job removes it). No-op without a session.
-	 */
-	@Transactional
-	public void expire(String token) {
-		if (token == null || token.isBlank()) {
-			return;
-		}
-		Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-		sessions.findById(SessionTokens.hash(token))
-			.ifPresent(s -> sessions.save(new AuthSession(s.getTokenHash(), s.isFullAccess(), s.getCreatedAt(), now)));
 	}
 
 	/**
@@ -74,7 +49,7 @@ public class DemoService {
 		return true;
 	}
 
-	/** Wipes the library tables and seeds again, in one transaction (sessions, field definitions and the schema stay). */
+	/** Wipes the library tables and seeds again, in one transaction (field definitions and the schema stay). */
 	@Transactional
 	public void reset(DemoSeed seed) {
 		library.wipeLibrary();

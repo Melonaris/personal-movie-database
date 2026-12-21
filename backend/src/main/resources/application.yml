@@ -30,10 +30,12 @@ spring:
 app:
   # the footer's version (/version.json); production sets APP_VERSION next to the image tag, empty = development-SNAPSHOT
   version: ${APP_VERSION:}
-  auth:
-    # BCrypt hashes only, see `hash-password`. Empty default so the startup check can report a clear error.
-    password-hash-normal: ${APP_PASSWORD_HASH_NORMAL:}
-    password-hash-full: ${APP_PASSWORD_HASH_FULL:}
+  sso:
+    # The single sign-on's token, which every request must carry (docs/architecture.md → "Login"): who signs it, where
+    # the public keys are, and this app's host name. Empty defaults so the startup check can report a clear error.
+    issuer: ${APP_SSO_ISSUER:}
+    jwks-uri: ${APP_SSO_JWKS_URI:}
+    audience: ${APP_SSO_AUDIENCE:}
   ranking:
     # HMAC secret of the round tokens (step 23.4), e.g. `openssl rand -base64 32`. Empty default so the startup check
     # (RoundTokens) can report a clear error.

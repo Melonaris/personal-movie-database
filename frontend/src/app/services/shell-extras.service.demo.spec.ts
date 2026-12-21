@@ -1,7 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AuthService, SESSION_CHANNEL } from './auth.service';
 import { PageLoadService } from './page-load.service';
 import { EXTRAS_BUILD } from '../testing/extras-variant';
 import { ShellExtrasService } from './shell-extras.service';
@@ -18,8 +17,7 @@ describe.runIf(EXTRAS_BUILD)('ShellExtrasService (demo)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: PageLoadService, useValue: { load: vi.fn(), reload } },
-        { provide: SESSION_CHANNEL, useValue: null },
+        { provide: PageLoadService, useValue: { reload } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -42,12 +40,6 @@ describe.runIf(EXTRAS_BUILD)('ShellExtrasService (demo)', () => {
       expect(reload).toHaveBeenCalledOnce();
     });
   }
-
-  it('logout: the normal logout', async () => {
-    const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockResolvedValue();
-    await service.run('logout');
-    expect(logout).toHaveBeenCalledOnce();
-  });
 
   it('refuses an unknown id', async () => {
     await expect(service.run('nope')).rejects.toThrow('nope');

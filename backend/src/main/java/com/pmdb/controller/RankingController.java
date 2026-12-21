@@ -5,9 +5,8 @@ import com.pmdb.controller.dto.ranking.RoundResponse;
 import com.pmdb.controller.dto.ranking.RoundSubmitRequest;
 import com.pmdb.controller.mapper.RankingMapper;
 import com.pmdb.model.SessionContext;
-import com.pmdb.security.SessionCookie;
+import com.pmdb.security.SessionAuthentication;
 import com.pmdb.service.RankingService;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  * ratings, 204. Every refused round is the same 400 {@code {"errors": {"round": ...}}}.</li>
  * <li>{@code GET /api/ranking/status}: {@code needsRounds}, {@code canRank}, {@code unranked}.</li>
  * </ul>
- * The round token is bound to the session (its cookie), so the controller hands the cookie's value to the service.
+ * The round token is bound to the session and its mode, so the controller hands their key to the service.
  */
 @RestController
 @RequestMapping("/api/ranking")
@@ -47,8 +46,8 @@ public class RankingController {
 
 	@GetMapping("/round")
 	public ResponseEntity<RoundResponse> round(SessionContext ctx, @RequestParam(required = false) String include,
-			HttpServletRequest request) {
-		return ranking.pick(ctx, sessionToken(request), idOrNull(include))
+			SessionAuthentication session) {
+		return ranking.pick(ctx, session.getSessionKey(), idOrNull(include))
 			.map(round -> ResponseEntity.ok(mapper.toResponse(round)))
 			.orElseGet(() -> ResponseEntity.noContent().build());
 	}
@@ -56,19 +55,14 @@ public class RankingController {
 	@PostMapping("/rounds")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void submit(SessionContext ctx, @RequestBody(required = false) RoundSubmitRequest body,
-			HttpServletRequest request) {
-		ranking.submit(ctx, sessionToken(request), body == null ? null : body.token(),
+			SessionAuthentication session) {
+		ranking.submit(ctx, session.getSessionKey(), body == null ? null : body.token(),
 				mapper.toPlaces(body == null ? null : body.places()));
 	}
 
 	@GetMapping("/status")
 	public RankingStatusResponse status(SessionContext ctx) {
 		return mapper.toResponse(ranking.status(ctx));
-	}
-
-	/** The session cookie's value; an authenticated request always has one (SessionAuthFilter). */
-	private static String sessionToken(HttpServletRequest request) {
-		return SessionCookie.read(request).orElseThrow(() -> new IllegalStateException("no session cookie"));
 	}
 
 	/** {@code include} as sent; anything that isn't an id counts as missing (plan.md: "ignored like a missing one"). */

@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AuthService } from './auth.service';
 import { PageLoadService } from './page-load.service';
 
 /**
@@ -12,7 +11,6 @@ import { PageLoadService } from './page-load.service';
 @Injectable({ providedIn: 'root' })
 export class ShellExtrasService {
   private readonly http = inject(HttpClient);
-  private readonly auth = inject(AuthService);
   private readonly pageLoad = inject(PageLoadService);
 
   async run(id: string): Promise<void> {
@@ -20,9 +18,6 @@ export class ShellExtrasService {
       case 'reset':
         await firstValueFrom(this.http.post('/api/demo/reset', null));
         this.pageLoad.reload();
-        return;
-      case 'logout':
-        await this.auth.logout();
         return;
       case 'expire':
         await firstValueFrom(this.http.post('/api/demo/session/expire', null));

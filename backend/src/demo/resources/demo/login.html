@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login · Demo</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 26rem; margin: 10vh auto; padding: 0 1rem; }
+  form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+  input, button { font: inherit; padding: .5rem .75rem; }
+  input { flex: 1 1 12rem; }
+  .error { color: #d33; min-height: 1.5em; }
+  dl { font-size: .875rem; }
+  dd { margin: 0; }
+</style>
+</head>
+<body>
+<h1>Movie Database <small>Demo</small></h1>
+<p>The demo's stand-in for the single sign-on.</p>
+<form method="post" action="/dev/login">
+  <input type="hidden" name="rd" value="{{rd}}">
+  <input type="password" name="password" aria-label="Password" autocomplete="current-password" autofocus>
+  <button type="submit">Log in</button>
+</form>
+<div class="error" role="alert">{{error}}</div>
+<form method="post" action="/dev/login">
+  <input type="hidden" name="rd" value="{{rd}}">
+  <button type="submit" name="password" value="demo-normal">Normal</button>
+  <button type="submit" name="password" value="demo-full">Full (hidden)</button>
+  <button type="submit" name="password" value="wrong-password">Wrong password</button>
+</form>
+<dl>
+  <dt>Demo credentials</dt>
+  <dd>Normal: <code>demo-normal</code></dd>
+  <dd>Full: <code>demo-full</code></dd>
+  <dd>Database: <code>pmdb_demo</code>, user <code>pmdb_demo</code>, password <code>pmdb_demo</code></dd>
+</dl>
+</body>
+</html>

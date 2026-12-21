@@ -28,7 +28,7 @@ class RoundTokensTest {
 
 	final Instant now = Instant.parse("2026-11-26T12:00:00Z");
 
-	final String session = SessionTokens.newToken();
+	final String session = UUID.randomUUID().toString();
 
 	@Test
 	void aTokenVerifiesInItsSessionAndGivesTheRoundBack() {
@@ -42,7 +42,7 @@ class RoundTokensTest {
 	@Test
 	void anotherSessionExpiryOrTheFutureAreRefused() {
 		String token = tokens.issue(round, now, session);
-		assertThat(tokens.verify(token, SessionTokens.newToken(), now)).isEmpty();
+		assertThat(tokens.verify(token, UUID.randomUUID().toString(), now)).isEmpty();
 		assertThat(tokens.verify(token, null, now)).isEmpty();
 		assertThat(tokens.verify(token, session, now.plus(RoundTokens.MAX_AGE).plusSeconds(1))).isEmpty();
 		assertThat(tokens.verify(token, session, now.minus(Duration.ofMinutes(2)))).isEmpty();
@@ -75,7 +75,7 @@ class RoundTokensTest {
 			.doesNotContainIgnoringCase("normal")
 			.doesNotContainIgnoringCase("hidden")
 			.doesNotContainIgnoringCase("mode");
-		assertThat(token).doesNotContain(session).doesNotContain(SessionTokens.hash(session));
+		assertThat(token).doesNotContain(session);
 		// two rounds with the same entries are two different tokens (the round id)
 		RoundTokens.Round again = new RoundTokens.Round(UUID.randomUUID(), round.entryIds());
 		assertThat(tokens.issue(again, now, session)).isNotEqualTo(token);

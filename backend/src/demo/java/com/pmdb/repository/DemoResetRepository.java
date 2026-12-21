@@ -22,7 +22,7 @@ public interface DemoResetRepository extends Repository<Entry, UUID> {
 	 * Empties every library table: entries with their seasons, watch events, watchthroughs, unknown markers, labels and
 	 * roles, director and creator lists, studio and network links, the ranking rounds (step 23), the collections with their
 	 * links, members and reach rows (step 28), the entries' shorts (step 30), the studios and networks, the actors, the composers, the filmmakers and the
-	 * saved searches. Not {@code flyway_schema_history} or {@code auth_session}, so the schema stays and the session that
+	 * saved searches. Not {@code flyway_schema_history}, so the schema stays, and the session that
 	 * asked keeps working.
 	 */
 	@Modifying

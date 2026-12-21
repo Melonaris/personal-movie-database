@@ -14,7 +14,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
-import com.pmdb.repository.AuthSessionRepository;
 import com.pmdb.repository.CastRoleRepository;
 import com.pmdb.repository.CollectionChildRepository;
 import com.pmdb.repository.CollectionMemberRepository;
@@ -289,14 +288,14 @@ class ArchitectureTest {
 		.notBeMetaAnnotatedWith(org.springframework.stereotype.Controller.class);
 
 	/**
-	 * Repositories that hold nothing hidden-relevant: login sessions, and the collections' reach table, whose repository
+	 * Repositories that hold nothing hidden-relevant: the collections' reach table, whose repository
 	 * has no read method at all (only the maintenance write {@code rebuild}, see {@link #MAINTENANCE_CALLERS}); the
 	 * ranking's maintenance statements (step 32), unfiltered by design but only ever called by {@code RankingService},
 	 * which returns nothing from them ({@link #RANKING_MAINTENANCE_ONLY_FROM_THE_RANKING}); plus those a build profile
 	 * adds through {@link TestSupplement#UNGUARDED_REPOSITORIES}.
 	 */
 	static final Set<String> UNGUARDED_REPOSITORIES = Stream
-		.concat(Stream.of(AuthSessionRepository.class, CollectionReachRepository.class,
+		.concat(Stream.of(CollectionReachRepository.class,
 				RankingMaintenanceRepository.class).map(Class::getName),
 				TestSupplement.lines(TestSupplement.UNGUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());

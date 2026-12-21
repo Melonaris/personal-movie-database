@@ -24,9 +24,9 @@ import org.springframework.stereotype.Component;
  * <li>payload: a version byte, the {@code round_id}, the 5 entry ids (display order) and the issue time (epoch
  * seconds). No mode, user or {@code hidden}: a normal session learns nothing from it that the round's response
  * doesn't already say.</li>
- * <li>signature: HMAC-SHA256 with {@code APP_RANKING_TOKEN_SECRET} over the payload and the SHA-256 of the session
- * token ({@link SessionTokens#hash}). So a token only verifies in the session it was issued in: another session, and
- * after a mode switch (a new login, so a new session) the same round, are refused (spec 15.3 "a round belongs to its
+ * <li>signature: HMAC-SHA256 with {@code APP_RANKING_TOKEN_SECRET} over the payload and the session's key
+ * ({@code SessionAuthentication}: the login and its mode). So a token only verifies in the session it was issued in:
+ * another session, and after a mode switch the same round, are refused (spec 15.3 "a round belongs to its
  * mode").</li>
  * </ul>
  * {@link #verify} answers only "valid" (the round) or "not valid" (empty), never why.
@@ -89,23 +89,23 @@ public class RoundTokens {
 
 	}
 
-	/** The token of {@code round}, issued at {@code issuedAt} to the session with this (raw) session token. */
-	public String issue(Round round, Instant issuedAt, String sessionToken) {
+	/** The token of {@code round}, issued at {@code issuedAt} to the session with this key. */
+	public String issue(Round round, Instant issuedAt, String sessionKey) {
 		ByteBuffer payload = ByteBuffer.allocate(PAYLOAD_LENGTH);
 		payload.put(VERSION);
 		put(payload, round.roundId());
 		round.entryIds().forEach(id -> put(payload, id));
 		payload.putLong(issuedAt.getEpochSecond());
 		byte[] bytes = payload.array();
-		return ENCODER.encodeToString(bytes) + "." + ENCODER.encodeToString(sign(bytes, sessionToken));
+		return ENCODER.encodeToString(bytes) + "." + ENCODER.encodeToString(sign(bytes, sessionKey));
 	}
 
 	/**
 	 * The round of {@code token} if it is one this server issued to this session, not older than {@link #MAX_AGE} at
 	 * {@code now}; otherwise empty (garbage, another session, a changed byte, expired: all the same).
 	 */
-	public Optional<Round> verify(String token, String sessionToken, Instant now) {
-		if (token == null || sessionToken == null || token.length() > 512) {
+	public Optional<Round> verify(String token, String sessionKey, Instant now) {
+		if (token == null || sessionKey == null || token.length() > 512) {
 			return Optional.empty();
 		}
 		int dot = token.indexOf('.');
@@ -125,7 +125,7 @@ public class RoundTokens {
 		if (!token.equals(ENCODER.encodeToString(payload) + "." + ENCODER.encodeToString(signature))) {
 			return Optional.empty();
 		}
-		if (payload.length != PAYLOAD_LENGTH || !MessageDigest.isEqual(signature, sign(payload, sessionToken))) {
+		if (payload.length != PAYLOAD_LENGTH || !MessageDigest.isEqual(signature, sign(payload, sessionKey))) {
 			return Optional.empty();
 		}
 		ByteBuffer buffer = ByteBuffer.wrap(payload);
@@ -144,13 +144,13 @@ public class RoundTokens {
 		return Optional.of(new Round(roundId, entryIds));
 	}
 
-	private byte[] sign(byte[] payload, String sessionToken) {
+	private byte[] sign(byte[] payload, String sessionKey) {
 		try {
 			Mac mac = Mac.getInstance("HmacSHA256");
 			mac.init(key);
 			mac.update(DOMAIN);
 			mac.update(payload);
-			mac.update(SessionTokens.hash(sessionToken).getBytes(StandardCharsets.UTF_8));
+			mac.update(sessionKey.getBytes(StandardCharsets.UTF_8));
 			return mac.doFinal();
 		}
 		catch (GeneralSecurityException e) {

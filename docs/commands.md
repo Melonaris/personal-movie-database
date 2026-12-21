@@ -31,10 +31,10 @@ For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real da
 `docker compose down -v` without asking.
 
 ## Backend
-- Run: `cd backend && ./mvnw spring-boot:run` (Windows cmd/PowerShell: `mvnw.cmd`); listens on 8080.
+- Run: with the demo's settings and login, see README → "Run (development)"; listens on 8080.
 - Needs JDK 21+. If `java` is not on PATH:
   `export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.9-hotspot"; export PATH="$JAVA_HOME/bin:$PATH"`
-- Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, two BCrypt hashes, the ranking's
+- Config comes from `backend/.env`: a copy of `.env.example` with the Postgres values, the login settings ("Login settings" below), the ranking's
   `APP_RANKING_TOKEN_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`; step 23) and an optional TMDB
   key. Optional, the score curve (plan.md Feature 14 "Score"): `APP_RANKING_SCORE_MEDIAN` (strictly between 1 and 10,
   default 6.0) and `APP_RANKING_SCORE_SPREAD` (above 0, default 1.0); empty or missing = the default, anything else
@@ -48,8 +48,8 @@ For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real da
 
 ## Frontend
 - Dev servers: `cd frontend && npm start` (normal build) or `npm run start:full` (full build; full-mode UI only shows
-  there, log in with the full password), both on 4200 with the `/api` proxy. A local `spring-boot:run` has no frontend
-  builds; use `ng serve`.
+  there, log in in full mode), both on 4200 with `/api`, `/dev` and `/_sso` proxied. A local backend has no frontend
+  builds; use `ng serve`, and log in at http://localhost:4200/dev/login (the backend's demo profile has that page).
 - Run **one dev server at a time**: two `ng serve` (even on different ports) share the Vite cache under
   `.angular/cache` and break each other ("504 Outdated Optimize Dep", a blank page). Stop one before starting the
   other; after switching, a blank page means: restart the server.
@@ -64,7 +64,8 @@ For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real da
   backend serves the full one only to full sessions.
 
 ## Throwaway run for manual checks
-`cd backend && ./mvnw spring-boot:test-run`: Testcontainers DB, test passwords, TMDB served by the WireMock fixtures in
+`cd backend && ./mvnw -Pdemo spring-boot:test-run`: Testcontainers DB with the demo data, the demo's login (`/dev/login`; the
+app itself has none, so without `-Pdemo` it stops), TMDB served by the WireMock fixtures in
 `src/test/resources/wiremock/tmdb`. Never use the dev DB for manual checks. With `TMDB_LIVE_TEST=true` in front, the
 same run uses the real TMDB (token from `TMDB_API_KEY` or `backend/.env`).
 
@@ -80,14 +81,13 @@ empty = 6.0 / 1.0); `docker compose up -d app-demo` again picks a change up.
   `docker compose rm -sf app-demo db-demo`. Always name the demo services: a plain
   `docker compose down` on the default project would stop the real `app` and `db` too, and never run
   `docker compose down -v` without asking.
-- **Fresh data:** the library is seeded at startup into the empty database. **Demo → Reset data** (toolbar menu, after
-  login) wipes and seeds again without a restart and keeps the session; a restart of the two services
+- **Fresh data:** the library is seeded at startup into the empty database. **Demo → Reset data** (toolbar menu)
+  wipes and seeds again without a restart and keeps the session; a restart of the two services
   (`docker compose restart db-demo app-demo`) gives a new database, since the `tmpfs` goes with the
   container. The seed has 130 live entries in normal mode (154 in full mode), plus 9 / 12 in the trash.
-- **Logins:** the buttons on the login page (Normal, Full (hidden), Unauthenticated) or type the passwords: normal
-  `demo-normal`, full `demo-full`, the wrong one `wrong-password`. The login page also lists them and the demo
-  database's values as text (database, user and password `pmdb_demo`; the database is not published to the host, use
-  `docker exec`). The login rate limit is the real one.
+- **Login:** the demo has its own page, `/dev/login`, in place of the single sign-on (architecture.md → "Demo build"):
+  the buttons Normal, Full (hidden) and Wrong password, or type `demo-normal` / `demo-full`. The page also lists the demo
+  database's values (database, user and password `pmdb_demo`).
 - **TMDB (optional):** without a key the demo has manual entries only. With `TMDB_API_KEY` set in the shell, or in a
   root `.env` that defines it, the demo uses the real TMDB (read only; what it adds lands in the demo database).
 - **Tests:** backend `cd backend && ./mvnw test -Pdemo` (every test plus the demo ones; no `clean` when switching);
@@ -109,12 +109,10 @@ empty = 6.0 / 1.0); `docker compose up -d app-demo` again picks a change up.
 - Never commit the token: `FixtureSecretsTest` scans `src/`, and grep the repo for the value from `backend/.env`
   (without printing it) before committing.
 
-## Password hashes
-`cd backend && ./mvnw -DskipTests package`, then `java -jar target/backend-0.0.1-SNAPSHOT.jar hash-password`. It asks for
-the normal-mode and the full-mode password (each twice, they must differ) and prints the two `backend/.env` lines
-`APP_PASSWORD_HASH_NORMAL=...` / `APP_PASSWORD_HASH_FULL=...`. When not on a terminal it reads four lines from stdin
-(normal, normal again, full, full again). A password matching both hashes is refused at login like a wrong one
-(server-log error only).
+## Login settings
+The app has no password of its own (architecture.md → "Login"). It needs `APP_SSO_ISSUER`, `APP_SSO_JWKS_URI` and
+`APP_SSO_AUDIENCE`; production sets them in `schwiede-gitops` (`apps/pmdb/compose.yaml`), the demo in `docker/demo.env`.
+Passwords and how long a login lasts are the SSO service's (`apps/sso` there).
 
 ## Backup and restore
 - Backup: `scripts/backup.sh [--container NAME] [--out-dir DIR]` (defaults: `pmdb-db`, `backups/`).

@@ -96,14 +96,14 @@ describe('RankingOverlayService', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('the login rounds: nothing when no rounds are needed', async () => {
+  it('the daily rounds: nothing when no rounds are needed', async () => {
     const result = service.open({ rounds: 3, whileNeedsRounds: true });
     flushStatus(false);
     expect(await result).toBe(0);
     expect(open).not.toHaveBeenCalled();
   });
 
-  it('runs the login rounds one after another and closes after the third', async () => {
+  it('runs the daily rounds one after another and closes after the third', async () => {
     const result = service.open({ rounds: 3, whileNeedsRounds: true });
     flushStatus(true);
     await settle();
@@ -138,7 +138,7 @@ describe('RankingOverlayService', () => {
     expect(await result).toBe(3);
   });
 
-  it('the login rounds stop early once nothing needs rounds', async () => {
+  it('the daily rounds stop early once nothing needs rounds', async () => {
     const result = service.open({ rounds: 3, whileNeedsRounds: true });
     flushStatus(true);
     await settle();
@@ -338,9 +338,9 @@ describe('RankingOverlayService', () => {
     expect(newEntryRounds(null)).toBe(1);
   });
 
-  it('step 23.8: the login rounds and the new entry rounds are the options of open', async () => {
+  it('step 23.8: the daily rounds and the new entry rounds are the options of open', async () => {
     const spy = vi.spyOn(service, 'open').mockResolvedValue(0);
-    await service.openAfterLogin();
+    await service.openDaily();
     expect(spy).toHaveBeenLastCalledWith({ rounds: 3, whileNeedsRounds: true });
     await service.openForNewEntry('n1', { needsRounds: false, canRank: true, unranked: 0 });
     expect(spy).toHaveBeenLastCalledWith({ include: 'n1', rounds: 6 });

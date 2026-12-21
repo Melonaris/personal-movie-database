@@ -6,11 +6,11 @@ import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
-import { AuthService, SESSION_CHANNEL } from './services/auth.service';
 import { PageLoadService } from './services/page-load.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
 import { CURRENT_YEAR } from './utils/app-info';
-import { markLogin } from './utils/login-mark';
+import { LAST_VISIT_KEY } from './utils/daily-visit';
+import { localDate } from './utils/dates';
 import { ShellExtrasService } from './services/shell-extras.service';
 
 @Component({ template: '' })
@@ -38,19 +38,20 @@ describe('App', () => {
         ),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: PageLoadService, useValue: { load: vi.fn(), reload: vi.fn() } },
-        { provide: SESSION_CHANNEL, useValue: null },
+        { provide: PageLoadService, useValue: { reload: vi.fn() } },
         { provide: CURRENT_YEAR, useValue: 2031 },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    // the daily rounds (step 23.8) have their own specs below: today was visited already
+    localStorage.setItem(LAST_VISIT_KEY, localDate());
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    sessionStorage.clear();
+    localStorage.clear();
     document.querySelectorAll('.cdk-overlay-container').forEach((c) => (c.innerHTML = ''));
   });
 
@@ -58,13 +59,7 @@ describe('App', () => {
   const text = () => el().textContent ?? '';
   const tasksRequest = () => http.expectOne((r) => r.url === '/api/tasks' && r.params.get('size') === '1');
 
-  async function loggedIn(total = 0) {
-    const auth = TestBed.inject(AuthService);
-    const login = auth.login('pw');
-    http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
-    await login;
-    // the login rounds (step 23.8) have their own specs below
-    vi.spyOn(TestBed.inject(RankingOverlayService), 'openAfterLogin').mockResolvedValue(0);
+  async function start(total = 0) {
     fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     tasksRequest().flush({ fields: [], items: [], total, page: 0, size: 1 });
@@ -86,7 +81,7 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('shows a footer with the version and the year from the clock, also on the login page', async () => {
+  it('shows a footer with the version and the year from the clock', async () => {
     fixture = TestBed.createComponent(App);
     http.expectOne('/version.json').flush({ version: '2.3.4' });
     await fixture.whenStable();
@@ -94,27 +89,16 @@ describe('App', () => {
     expect(footer).not.toBeNull();
     expect(footer.querySelector('.footer-version')?.textContent?.trim()).toBe('v2.3.4');
     expect(footer.querySelector('.footer-copyright')?.textContent?.trim()).toBe('© 2031');
-    // logged out the changelog can't load, so the version is no link
-    expect(footer.querySelector('a.footer-version')).toBeNull();
   });
 
-  it('makes the footer version a link to the changelog once logged in', async () => {
-    await loggedIn();
+  it('the footer version is a link to the changelog', async () => {
+    await start();
     http.match('/version.json').forEach((r) => r.flush({ version: '2.3.4' }));
     await fixture.whenStable();
     const link = el().querySelector('footer.app-footer a.footer-version') as HTMLAnchorElement;
     expect(link).not.toBeNull();
     expect(link.getAttribute('href')).toBe('/changelog');
     expect(link.textContent?.trim()).toBe('v2.3.4');
-  });
-
-  it('shows only the login link while logged out', async () => {
-    fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    expect(text()).toContain('Login');
-    expect(text()).not.toContain('Trash');
-    expect(text()).not.toContain('Tasks');
-    http.expectNone('/api/tasks');
   });
 
   it('the brand link has no aria-label that could differ from its visible text', async () => {
@@ -125,9 +109,9 @@ describe('App', () => {
     expect(brand.textContent).toContain('PMDB');
   });
 
-  describe('the bar once logged in', () => {
+  describe('the bar', () => {
     it('has Library, Actors (step 22), Genres, Tags, Tasks, More and Logout, and none of the old links', async () => {
-      await loggedIn();
+      await start();
       const items = [...el().querySelectorAll('nav a, nav button, button.logout')].map((e) => e.textContent?.trim());
       expect(items).toEqual(['Library', 'Actors', 'Genres', 'Tags', 'Tasks', 'More arrow_drop_down', 'Logout']);
       for (const gone of ['Continue watching', 'Search', 'Add', 'Trash', 'Export', 'Import']) {
@@ -142,19 +126,14 @@ describe('App', () => {
   describe('the slot before the spacer (app-shell-extras)', () => {
     const slot = () => fixture.debugElement.query(By.directive(ShellExtrasComponent));
 
-    it('sits in the toolbar before the spacer and gets whether a session is logged in', async () => {
-      fixture = TestBed.createComponent(App);
-      await fixture.whenStable();
+    it('sits in the toolbar before the spacer', async () => {
+      await start();
       expect(el().querySelector('mat-toolbar app-shell-extras + .spacer')).not.toBeNull();
-      expect((slot().componentInstance as ShellExtrasComponent).loggedIn()).toBe(false);
-      fixture.destroy();
-      await loggedIn();
-      expect((slot().componentInstance as ShellExtrasComponent).loggedIn()).toBe(true);
     });
 
     it('hands every id the slot emits to ShellExtrasService.run', async () => {
       const run = vi.spyOn(TestBed.inject(ShellExtrasService), 'run').mockResolvedValue();
-      await loggedIn();
+      await start();
       const extras = slot().componentInstance as ShellExtrasComponent;
       extras.run.emit('first');
       extras.run.emit('second');
@@ -167,13 +146,13 @@ describe('App', () => {
     const absent = () => badge() === null;
 
     it('shows the number of entries with open tasks from /api/tasks', async () => {
-      await loggedIn(4);
+      await start(4);
       expect(badge()?.textContent?.trim()).toBe('4');
       expect(absent()).toBe(false);
     });
 
     it('counts the actors that need a picture too (step 25), and says both to a screen reader', async () => {
-      await loggedIn(3);
+      await start(3);
       const actors = http.expectOne((r) => r.url === '/api/people/picture-tasks');
       expect(actors.request.params.get('size')).toBe('1');
       actors.flush({ items: [], total: 4, page: 0, size: 1 });
@@ -185,7 +164,7 @@ describe('App', () => {
     });
 
     it('shows the badge for actor tasks alone', async () => {
-      await loggedIn(0);
+      await start(0);
       http
         .expectOne((r) => r.url === '/api/people/picture-tasks')
         .flush({ items: [], total: 1, page: 0, size: 1 });
@@ -195,13 +174,13 @@ describe('App', () => {
     });
 
     it('has no badge at 0', async () => {
-      await loggedIn(0);
+      await start(0);
       expect(absent()).toBe(true);
       expect(el().querySelector('.nav-tasks')!.textContent).not.toContain('0');
     });
 
     it('is not loaded again when only the query changes (a filter, a page, the typed title)', async () => {
-      await loggedIn(2);
+      await start(2);
       const router = TestBed.inject(Router);
       for (const url of ['/?q=alien', '/?q=alien&page=1', '/?q=alien&page=1#top', '/']) {
         await router.navigateByUrl(url);
@@ -220,7 +199,7 @@ describe('App', () => {
     });
 
     it('is loaded again after every route change', async () => {
-      await loggedIn(2);
+      await start(2);
       await TestBed.inject(Router).navigateByUrl('/trash');
       await fixture.whenStable();
       tasksRequest().flush({ fields: [], items: [], total: 1, page: 0, size: 1 });
@@ -235,7 +214,7 @@ describe('App', () => {
     });
 
     it('a failing request keeps the number it had', async () => {
-      await loggedIn(3);
+      await start(3);
       await TestBed.inject(Router).navigateByUrl('/trash');
       await fixture.whenStable();
       tasksRequest().flush(null, { status: 500, statusText: 'Server Error' });
@@ -244,7 +223,7 @@ describe('App', () => {
     });
 
     it('describes itself for screen readers', async () => {
-      await loggedIn(2);
+      await start(2);
       expect(el().querySelector('.nav-tasks .sr-only')?.textContent).toContain('2 entries need input');
       expect(el().querySelector('.nav-tasks .task-badge')?.getAttribute('aria-hidden')).toBe('true');
     });
@@ -252,7 +231,7 @@ describe('App', () => {
 
   describe('More (components/more-menu has the menu itself, deferred: review R97)', () => {
     it('is in the bar as a menu button: first the stand-in, the menu once the browser is idle', async () => {
-      await loggedIn();
+      await start();
       expect(realMore()).toBeNull();
       expect(menu()).toBeNull();
       expect(el().querySelector('nav > .nav-more')).toBe(more());
@@ -267,7 +246,7 @@ describe('App', () => {
     });
 
     it('is highlighted while Studios & Networks, Trash, Export or Import is the active route, the stand-in too', async () => {
-      await loggedIn();
+      await start();
       const router = TestBed.inject(Router);
       const visit = async (url: string) => {
         await router.navigateByUrl(url);
@@ -292,7 +271,7 @@ describe('App', () => {
     // (once the menu's code is loaded, the first hover or focus swaps the stand-in at once; what the stand-in records
     // while the code still loads, a click included, is replayed by the menu: more-menu.component.spec.ts)
     it('the focus on the stand-in loads the menu and stays on More, closed', async () => {
-      await loggedIn();
+      await start();
       more().focus();
       await vi.waitFor(() => expect(realMore()).not.toBeNull());
       await fixture.whenStable();
@@ -301,7 +280,7 @@ describe('App', () => {
     });
 
     it('a mouse over the stand-in loads the menu and opens it like a hover, the focus left alone', async () => {
-      await loggedIn();
+      await start();
       const search = document.createElement('input');
       document.body.appendChild(search);
       search.focus();
@@ -313,7 +292,7 @@ describe('App', () => {
     });
 
     it('a mouse that left the stand-in before the menu loaded opens nothing', async () => {
-      await loggedIn();
+      await start();
       const pointer = (type: string) => more().dispatchEvent(Object.assign(new Event(type), { pointerType: 'mouse' }));
       pointer('pointerenter');
       pointer('pointerleave');
@@ -324,7 +303,7 @@ describe('App', () => {
   });
 
   it('Library and Tasks are highlighted on their own routes', async () => {
-    await loggedIn();
+    await start();
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/tasks');
     await fixture.whenStable();
@@ -336,7 +315,7 @@ describe('App', () => {
   });
 
   it('Actors is highlighted on the Actors page, with its query, and on a person page (step 22)', async () => {
-    await loggedIn();
+    await start();
     const router = TestBed.inject(Router);
     const actors = () => el().querySelector('.nav-actors')!.classList.contains('active');
     for (const url of ['/people', '/people?q=val&sort=entries', '/people/p1']) {
@@ -354,7 +333,7 @@ describe('App', () => {
   });
 
   it('Library stays highlighted while the library URL has a query or a fragment (R78)', async () => {
-    await loggedIn();
+    await start();
     const router = TestBed.inject(Router);
     const library = () => el().querySelector('.nav-library')!.classList.contains('active');
     for (const url of ['/', '/?q=heat&filter=watching', '/?q=heat&filter=watching#top', '/?page=2&sort=added']) {
@@ -371,49 +350,15 @@ describe('App', () => {
     expect(library()).toBe(false);
   });
 
-  describe("the ranking's login rounds (step 23.8)", () => {
-    function spyRounds() {
-      return vi.spyOn(TestBed.inject(RankingOverlayService), 'openAfterLogin').mockResolvedValue(0);
-    }
-
-    it('a page loaded right after a login in this tab opens them once the session is confirmed', async () => {
-      const rounds = spyRounds();
-      const auth = TestBed.inject(AuthService);
-      const login = auth.login('pw');
-      http.expectOne('/api/auth/login').flush(null, { status: 204, statusText: 'No Content' });
-      await login;
-      fixture = TestBed.createComponent(App);
-      await fixture.whenStable();
+  describe("the ranking's daily rounds (step 23.8)", () => {
+    it("open on the day's first visit, once", async () => {
+      localStorage.setItem(LAST_VISIT_KEY, '2020-01-01');
+      const rounds = vi.spyOn(TestBed.inject(RankingOverlayService), 'openDaily').mockResolvedValue(0);
+      await start();
       expect(rounds).toHaveBeenCalledTimes(1);
-      // only once, also when the session state changes again
-      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
-      await fixture.whenStable();
+      fixture.destroy();
+      await start(); // loaded again on the same day
       expect(rounds).toHaveBeenCalledTimes(1);
-    });
-
-    it('a page loaded without a login in this tab (a reload, another tab) asks nothing', async () => {
-      const rounds = spyRounds();
-      fixture = TestBed.createComponent(App);
-      await fixture.whenStable();
-      const check = TestBed.inject(AuthService).check().subscribe();
-      http.expectOne('/api/auth/session').flush({});
-      await fixture.whenStable();
-      tasksRequest().flush({ fields: [], items: [], total: 0, page: 0, size: 1 });
-      expect(rounds).not.toHaveBeenCalled();
-      check.unsubscribe();
-    });
-
-    it('a mark without a session is forgotten', async () => {
-      const rounds = spyRounds();
-      markLogin();
-      fixture = TestBed.createComponent(App);
-      await fixture.whenStable();
-      const check = TestBed.inject(AuthService).check().subscribe();
-      http.expectOne('/api/auth/session').flush(null, { status: 401, statusText: 'Unauthorized' });
-      await fixture.whenStable();
-      expect(rounds).not.toHaveBeenCalled();
-      expect(sessionStorage.length).toBe(0);
-      check.unsubscribe();
     });
   });
 });

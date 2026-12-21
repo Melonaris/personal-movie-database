@@ -349,7 +349,7 @@ export class DetailPage implements OnInit {
   constructor() {
     // the edit sheet belongs to the page: it does not outlive it
     inject(DestroyRef).onDestroy(() => this.editRef?.close());
-    // the rounds of any overlay (login, this entry's) may have changed the score: load the entry again (spec 16.3)
+    // the rounds of any overlay (the day's first visit, this entry's) may have changed the score: load the entry again (spec 16.3)
     this.rankingOverlay.closed.pipe(takeUntilDestroyed()).subscribe(() => {
       const e = this.entry();
       if (!e) return;

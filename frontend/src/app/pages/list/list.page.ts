@@ -283,7 +283,7 @@ export class ListPage implements OnInit {
       this.progressRef?.close();
     });
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.applyUrl(params));
-    // whoever opened the ranking overlay (login, a new entry, "Rank entries"), the list shows the new scores once it
+    // whoever opened the ranking overlay (the day's first visit, a new entry, "Rank entries"), the list shows the new scores once it
     // closes (ranking-spec 16.3)
     this.rankingOverlay.closed.pipe(takeUntilDestroyed()).subscribe(() => this.reload());
     this.requests

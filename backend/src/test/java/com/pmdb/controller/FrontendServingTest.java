@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.pmdb.TestcontainersConfiguration;
 import com.pmdb.security.AuthTestSupport;
 import jakarta.servlet.http.Cookie;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,23 +64,24 @@ class FrontendServingTest {
 		return call(get(path), session);
 	}
 
-	/** No session and a normal session: both are "not full". */
-	private List<Cookie> notFull() {
-		List<Cookie> sessions = new ArrayList<>();
-		sessions.add(null);
-		sessions.add(normal);
-		return sessions;
+	@Test
+	void clientRoutesServeTheNormalIndexToNormalSessions() throws Exception {
+		for (String path : CLIENT_ROUTES) {
+			MockHttpServletResponse r = fetch(path, normal);
+			assertThat(r.getStatus()).as(path).isEqualTo(200);
+			assertThat(r.getContentAsString()).as(path).contains("normal-index-marker").doesNotContain("full");
+			assertThat(r.getHeader("Cache-Control")).as(path).isEqualTo("no-store");
+		}
 	}
 
+	/** The login is in front of the app: without a session there is no page to show. */
 	@Test
-	void clientRoutesServeTheNormalIndexWithoutASessionAndToNormalSessions() throws Exception {
-		for (Cookie session : notFull()) {
-			for (String path : CLIENT_ROUTES) {
-				MockHttpServletResponse r = fetch(path, session);
-				assertThat(r.getStatus()).as(path).isEqualTo(200);
-				assertThat(r.getContentAsString()).as(path).contains("normal-index-marker").doesNotContain("full");
-				assertThat(r.getHeader("Cache-Control")).as(path).isEqualTo("no-store");
-			}
+	void withoutASessionNoFileIsServed() throws Exception {
+		for (String path : List.of("/", "/index.html", "/search", "/main-NORMAL01.js", "/main-FULL0001.js", "/favicon.ico",
+				"/main-MISSING.js")) {
+			MockHttpServletResponse r = fetch(path, null);
+			assertThat(r.getStatus()).as(path).isEqualTo(401);
+			assertThat(r.getContentAsString()).as(path).isEmpty();
 		}
 	}
 
@@ -98,7 +98,7 @@ class FrontendServingTest {
 	/** MockMvc doesn't follow forwards; the forwarded {@code /index.html} is the session's (see the tests above). */
 	@Test
 	void theRootIsForwardedToIndexHtml() throws Exception {
-		for (Cookie session : new Cookie[] { null, normal, full }) {
+		for (Cookie session : List.of(normal, full)) {
 			MockHttpServletResponse r = fetch("/", session);
 			assertThat(r.getStatus()).isEqualTo(200);
 			assertThat(r.getForwardedUrl()).isEqualTo("/index.html");
@@ -108,25 +108,23 @@ class FrontendServingTest {
 	@Test
 	void theBuildIsChosenPerRequestAndNeverCachedAcrossSessions() throws Exception {
 		assertThat(fetch("/search", full).getContentAsString()).contains("full-index-marker");
-		assertThat(fetch("/search", null).getContentAsString()).contains("normal-index-marker");
+		assertThat(fetch("/search", normal).getContentAsString()).contains("normal-index-marker");
 		assertThat(fetch("/main-FULL0001.js", full).getStatus()).isEqualTo(200);
 		assertThat(fetch("/main-FULL0001.js", normal).getStatus()).isEqualTo(404);
 		assertThat(fetch("/search", normal).getContentAsString()).contains("normal-index-marker");
 	}
 
 	@Test
-	void aFullBuildFileAnswersANonFullRequestExactlyLikeAnUnknownPath() throws Exception {
-		for (Cookie session : notFull()) {
-			MockHttpServletResponse fullOnly = fetch("/main-FULL0001.js", session);
-			assertThat(fullOnly.getStatus()).isEqualTo(404);
-			assertThat(fullOnly.getContentAsString()).isEmpty();
-			assertThat(whole(fullOnly)).isEqualTo(whole(fetch("/main-UNKNOWN1.js", session)));
-			assertThat(whole(call(head("/main-FULL0001.js"), session)))
-				.isEqualTo(whole(call(head("/main-UNKNOWN1.js"), session)));
-			// also with a validator a browser could send
-			assertThat(whole(call(get("/main-FULL0001.js").header("If-Modified-Since", IF_MODIFIED_SINCE), session)))
-				.isEqualTo(whole(call(get("/main-UNKNOWN1.js").header("If-Modified-Since", IF_MODIFIED_SINCE), session)));
-		}
+	void aFullBuildFileAnswersANormalSessionExactlyLikeAnUnknownPath() throws Exception {
+		MockHttpServletResponse fullOnly = fetch("/main-FULL0001.js", normal);
+		assertThat(fullOnly.getStatus()).isEqualTo(404);
+		assertThat(fullOnly.getContentAsString()).isEmpty();
+		assertThat(whole(fullOnly)).isEqualTo(whole(fetch("/main-UNKNOWN1.js", normal)));
+		assertThat(whole(call(head("/main-FULL0001.js"), normal)))
+			.isEqualTo(whole(call(head("/main-UNKNOWN1.js"), normal)));
+		// also with a validator a browser could send
+		assertThat(whole(call(get("/main-FULL0001.js").header("If-Modified-Since", IF_MODIFIED_SINCE), normal)))
+			.isEqualTo(whole(call(get("/main-UNKNOWN1.js").header("If-Modified-Since", IF_MODIFIED_SINCE), normal)));
 		// the stand-in really is there for a full session
 		assertThat(fetch("/main-FULL0001.js", full).getContentAsString()).contains("full-main-marker");
 	}
@@ -144,16 +142,14 @@ class FrontendServingTest {
 
 	@Test
 	void theNormalBuildsHashedFilesAreImmutableAndOtherFilesRevalidate() throws Exception {
-		for (Cookie session : notFull()) {
-			MockHttpServletResponse main = fetch("/main-NORMAL01.js", session);
-			assertThat(main.getStatus()).isEqualTo(200);
-			assertThat(main.getContentAsString()).contains("normal-main-marker");
-			assertThat(main.getHeader("Cache-Control")).isEqualTo("max-age=31536000, immutable");
-			MockHttpServletResponse shared = fetch("/chunk-SHARED01.js", session);
-			assertThat(shared.getHeader("Cache-Control")).isEqualTo("max-age=31536000, immutable");
-			assertThat(shared.getContentAsString()).isEqualTo(fetch("/chunk-SHARED01.js", full).getContentAsString());
-			assertThat(fetch("/favicon.ico", session).getHeader("Cache-Control")).isEqualTo("no-cache");
-		}
+		MockHttpServletResponse main = fetch("/main-NORMAL01.js", normal);
+		assertThat(main.getStatus()).isEqualTo(200);
+		assertThat(main.getContentAsString()).contains("normal-main-marker");
+		assertThat(main.getHeader("Cache-Control")).isEqualTo("max-age=31536000, immutable");
+		MockHttpServletResponse shared = fetch("/chunk-SHARED01.js", normal);
+		assertThat(shared.getHeader("Cache-Control")).isEqualTo("max-age=31536000, immutable");
+		assertThat(shared.getContentAsString()).isEqualTo(fetch("/chunk-SHARED01.js", full).getContentAsString());
+		assertThat(fetch("/favicon.ico", normal).getHeader("Cache-Control")).isEqualTo("no-cache");
 	}
 
 	@Test
@@ -170,7 +166,7 @@ class FrontendServingTest {
 
 	@Test
 	void aMissingFileIsA404NotIndexHtml() throws Exception {
-		for (Cookie session : new Cookie[] { null, normal, full }) {
+		for (Cookie session : List.of(normal, full)) {
 			MockHttpServletResponse r = fetch("/main-MISSING.js", session);
 			assertThat(r.getStatus()).isEqualTo(404);
 			assertThat(r.getContentAsString()).doesNotContain("index-marker");
@@ -185,7 +181,7 @@ class FrontendServingTest {
 
 	@Test
 	void postingToAClientSideRouteIsNotAnApiWrite() throws Exception {
-		int status = mvc.perform(post("/search")).andReturn().getResponse().getStatus();
+		int status = call(post("/search"), normal).getStatus();
 		assertThat(status).isIn(404, 405);
 	}
 

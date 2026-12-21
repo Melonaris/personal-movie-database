@@ -2,7 +2,9 @@
 # so its rules always cover the demo code (com.pmdb.TestSupplement; docs/architecture.md → "Demo build").
 com.pmdb.controller.DemoController
 com.pmdb.service.DemoService
-com.pmdb.security.DemoPasswordGuard
+com.pmdb.security.DemoConfigGuard
+com.pmdb.security.DemoSso
+com.pmdb.security.DemoSsoFilter
 com.pmdb.controller.DemoSeeder
 com.pmdb.model.DemoSeed
 com.pmdb.repository.DemoResetRepository

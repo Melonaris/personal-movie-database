@@ -3,65 +3,54 @@
     <span class="brand-long">Movie Database</span>
     <span class="brand-short">PMDB</span>
   </a>
-  @if (loggedIn()) {
-    <nav aria-label="Main">
-      <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="libraryActive" class="nav-library"
-        >Library</a
-      >
-      <a mat-button routerLink="/people" routerLinkActive="active" class="nav-actors">Actors</a>
-      <a mat-button routerLink="/genres" routerLinkActive="active" class="nav-genres">Genres</a>
-      <a mat-button routerLink="/tags" routerLinkActive="active" class="nav-tags">Tags</a>
-      <a
+  <nav aria-label="Main">
+    <a mat-button routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="libraryActive" class="nav-library"
+      >Library</a
+    >
+    <a mat-button routerLink="/people" routerLinkActive="active" class="nav-actors">Actors</a>
+    <a mat-button routerLink="/genres" routerLinkActive="active" class="nav-genres">Genres</a>
+    <a mat-button routerLink="/tags" routerLinkActive="active" class="nav-tags">Tags</a>
+    <a
+      mat-button
+      routerLink="/tasks"
+      routerLinkActive="active"
+      class="nav-tasks"
+      >Tasks
+      @if (badgeCount() > 0) {
+        <span class="task-badge" aria-hidden="true">{{ badgeCount() }}</span>
+        <span class="sr-only">, {{ badgeText() }}</span>
+      }</a
+    >
+    <!-- the Material menu and its overlay code load after the first paint (review R97); the stand-in looks the same -->
+    @defer (on idle; on hover; on interaction) {
+      <app-more-menu [active]="moreActive()" [start]="moreEarly()" />
+    } @placeholder {
+      <button
         mat-button
-        routerLink="/tasks"
-        routerLinkActive="active"
-        class="nav-tasks"
-        >Tasks
-        @if (badgeCount() > 0) {
-          <span class="task-badge" aria-hidden="true">{{ badgeCount() }}</span>
-          <span class="sr-only">, {{ badgeText() }}</span>
-        }</a
+        type="button"
+        class="nav-more"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        [class.active]="moreActive()"
+        (pointerenter)="earlyMore($event)"
+        (pointerleave)="earlyMore($event)"
+        (focus)="earlyMore($event)"
+        (blur)="earlyMore($event)"
+        (click)="earlyMore($event)"
       >
-      <!-- the Material menu and its overlay code load after the first paint (review R97); the stand-in looks the same -->
-      @defer (on idle; on hover; on interaction) {
-        <app-more-menu [active]="moreActive()" [start]="moreEarly()" />
-      } @placeholder {
-        <button
-          mat-button
-          type="button"
-          class="nav-more"
-          aria-haspopup="menu"
-          aria-expanded="false"
-          [class.active]="moreActive()"
-          (pointerenter)="earlyMore($event)"
-          (pointerleave)="earlyMore($event)"
-          (focus)="earlyMore($event)"
-          (blur)="earlyMore($event)"
-          (click)="earlyMore($event)"
-        >
-          More
-          <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
-        </button>
-      }
-    </nav>
-  }
-  <app-shell-extras [loggedIn]="loggedIn()" (run)="runExtra($event)" />
+        More
+        <mat-icon iconPositionEnd fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
+      </button>
+    }
+  </nav>
+  <app-shell-extras (run)="runExtra($event)" />
   <span class="spacer"></span>
-  @if (loggedIn()) {
-    <button mat-button type="button" class="logout" (click)="logout()">Logout</button>
-  } @else {
-    <a mat-button routerLink="/login">Login</a>
-  }
+  <app-session-actions />
 </mat-toolbar>
 <main>
   <router-outlet />
 </main>
 <footer class="app-footer">
-  <!-- the version opens the changelog; the page needs a session, so logged out it is plain text -->
-  @if (loggedIn()) {
-    <a class="footer-version" routerLink="/changelog" title="What's new">{{ version() }}</a>
-  } @else {
-    <span class="footer-version">{{ version() }}</span>
-  }
+  <a class="footer-version" routerLink="/changelog" title="What's new">{{ version() }}</a>
   <span class="footer-copyright">&copy; {{ year }}</span>
 </footer>
