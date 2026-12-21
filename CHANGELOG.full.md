@@ -12,6 +12,8 @@ entries under "Unreleased", give them the same version heading by hand on the re
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
 ### Added
 - Top bar: Leave full mode goes back to normal mode on the same page, without a new login.
 
