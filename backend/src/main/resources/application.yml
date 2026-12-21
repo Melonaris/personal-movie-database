@@ -30,6 +30,10 @@ spring:
 app:
   # the footer's version (/version.json); production sets APP_VERSION next to the image tag, empty = development-SNAPSHOT
   version: ${APP_VERSION:}
+  theme:
+    # the colour hue (0 to 360) for development and the demo, served as /_sso/theme.css; empty = neutral grey.
+    # Production's reverse proxy answers that path itself.
+    hue: ${APP_THEME_HUE:}
   sso:
     # The single sign-on's token, which every request must carry (docs/architecture.md → "Login"): who signs it, where
     # the public keys are, and this app's host name. Empty defaults so the startup check can report a clear error.

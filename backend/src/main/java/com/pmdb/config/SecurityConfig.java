@@ -7,6 +7,7 @@ import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -21,7 +22,8 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 /**
  * Security: no login of its own. The app runs behind the single sign-on (docs/architecture.md → "Login"): the reverse
  * proxy sends the SSO service's token with every request, and {@link SsoTokenFilter} turns it into the session. Without
- * a valid token every path, the frontend's files included, answers a bare 401; only {@code /version.json} is open.
+ * a valid token every path, the frontend's files included, answers a bare 401; only {@code /version.json} and
+ * {@code GET /_sso/theme.css} (the colour hue, {@code ThemeController}) are open.
  * <p>
  * CSRF tokens are on (a cookie the frontend sends back as a header): the proxy adds the token to every request that has
  * the SSO service's cookie, and the browser sends that cookie from the sibling sites too.
@@ -71,6 +73,8 @@ public class SecurityConfig {
 				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD)
 				.permitAll()
 				.requestMatchers("/version.json")
+				.permitAll()
+				.requestMatchers(HttpMethod.GET, "/_sso/theme.css")
 				.permitAll()
 				.anyRequest()
 				.authenticated());

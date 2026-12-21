@@ -44,5 +44,7 @@ services:
       # optional: the demo's TMDB search; without a key those calls fail like in the real app
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       TZ: ${TZ:-UTC}
+      # optional: the colour hue, 0 to 360; empty = neutral grey
+      APP_THEME_HUE: ${APP_THEME_HUE:-}
     ports:
       - "127.0.0.1:${DEMO_PORT:-8080}:8080"
