@@ -6,6 +6,12 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-21
+
+### Changed
+- The main color of the app is now set per installation instead of always being amber; without a setting the app is grey. The icon in the browser tab has the same color.
+- A film slate is the app's new logo, in the top bar beside the name and as the browser tab icon.
+
 ## [2.0.1] - 2026-12-21
 
 ### Changed

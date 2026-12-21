@@ -6,27 +6,36 @@
 // variant later is a second set of these properties (with `color-scheme: light`) behind a switch (a
 // `prefers-color-scheme` block or a `data-theme` attribute) and its own contrast check, with no component change.
 //
+// The accent, the surfaces and the borders take their hue from `--hue`, which `/_sso/theme.css` defines (never set it
+// here): `hued` gives lightness and chroma, and without a hue the token is the grey of the same lightness. "amber" is
+// the accent's old name; its colour is whatever the hue says.
+//
 // Contrast (WCAG 2.2 AA) is in plan.md → Feature 9 "Contrast"; three values differ from the spec on purpose
 // (approved): the placeholder, the editable input border and the badge over a poster.
+
+@mixin hued($name, $lightness, $chroma, $alpha: 1) {
+  --pmdb-#{$name}-hued: oklch(#{$lightness} #{$chroma} var(--hue) / #{$alpha});
+  --pmdb-#{$name}: var(--pmdb-#{$name}-hued, oklch(#{$lightness} 0 0 / #{$alpha}));
+}
 
 :root {
   color-scheme: dark;
 
   // Surfaces
-  --pmdb-page: #11131a;
-  --pmdb-raised: #171a23; // the top bar and raised surfaces
-  --pmdb-control: #1b1e28; // input and control background
-  --pmdb-inset: #11131a; // inputs inside dialogs
-  --pmdb-dialog: #171a23;
-  --pmdb-backdrop: #0b0c11; // behind a dialog (dimmed, below), and the trailer's letterbox
+  @include hued(page, 18.8%, 0.015);
+  @include hued(raised, 21.9%, 0.018); // the top bar and raised surfaces
+  @include hued(control, 23.7%, 0.02); // input and control background
+  --pmdb-inset: var(--pmdb-page); // inputs inside dialogs
+  --pmdb-dialog: var(--pmdb-raised);
+  @include hued(backdrop, 15.5%, 0.012); // behind a dialog (dimmed, below), and the trailer's letterbox
   --pmdb-backdrop-dim: color-mix(in srgb, var(--pmdb-backdrop) 70%, transparent);
 
   // Borders
-  --pmdb-hairline: #262a36;
-  --pmdb-border: #2b3040; // controls identified otherwise (a button by its text, a select by its arrow)
-  --pmdb-border-warm: #3a3220; // hover / active
-  --pmdb-border-menu: #2e3342;
-  --pmdb-border-input: #636a7d; // editable text inputs (non-text contrast 3:1; instead of the controls' border)
+  @include hued(hairline, 28.5%, 0.022);
+  @include hued(border, 31%, 0.028); // controls identified otherwise (a button by its text, a select by its arrow)
+  @include hued(border-warm, 32%, 0.035); // hover / active
+  @include hued(border-menu, 32.5%, 0.027);
+  @include hued(border-input, 52.5%, 0.031); // editable text inputs (non-text contrast 3:1)
 
   // Text
   --pmdb-text: #e8e6df;
@@ -36,14 +45,16 @@
   --pmdb-text-placeholder: #8a877d; // 4.5:1 on every surface (instead of the spec's #6f6c63)
 
   // Accent
-  --pmdb-amber: #f5b942;
-  --pmdb-on-amber: #2a1c00;
-  --pmdb-amber-end: #ff8a3d; // the progress gradient's end
+  @include hued(amber, 78%, 0.11);
+  @include hued(on-amber, 20.3%, 0.045);
+  @include hued(amber-end, 70%, 0.13); // the progress gradient's end
+  @include hued(logo, 54%, 0.13); // the logo's square, the same colour as the tab icon (utils/tab-icon)
+  --pmdb-logo-symbol: #ffffff; // the symbol of the logo on that square
   --pmdb-progress: linear-gradient(90deg, var(--pmdb-amber), var(--pmdb-amber-end));
-  --pmdb-glow: rgba(245, 185, 66, 0.15); // the soft halo around the focus ring
-  --pmdb-glow-strong: rgba(245, 185, 66, 0.35); // the primary button's hover shadow
-  // The focus ring (step 18.14): the 15% glow alone is 1.3:1 against the page, far below the 3:1 of WCAG 1.4.11 /
-  // 2.4.11, so the ring is a solid 2 px amber line (9.4:1 to 10.5:1 on every surface) with the glow around it.
+  @include hued(glow, 78%, 0.11, 0.2); // the soft halo around the focus ring
+  @include hued(glow-strong, 78%, 0.11, 0.35); // the primary button's hover shadow
+  // The focus ring (step 18.14): the glow alone is about 1.5:1 against the page, far below the 3:1 of WCAG 1.4.11 /
+  // 2.4.11, so the ring is a solid 2 px accent line (about 8:1 or more on every surface) with the glow around it.
   // A box shadow, not an outline: Material's buttons set their own `outline: none` with a higher specificity. An amber
   // button gets a 2 px gap in the page colour inside the ring (`--pmdb-focus-ring-gap`), or the ring would merge with it.
   --pmdb-glow-ring: 0 0 0 3px var(--pmdb-glow); // hover on a field: the glow without the ring
@@ -52,22 +63,27 @@
   --pmdb-hover-shadow: 0 4px 14px var(--pmdb-glow-strong);
 
   // A missing field's chip on the Tasks page (step 18.12): dashed amber outline, a faint amber fill
-  --pmdb-chip-missing-bg: rgba(245, 185, 66, 0.08);
+  @include hued(chip-missing-bg, 78%, 0.11, 0.08);
   --pmdb-chip-missing-border: var(--pmdb-amber);
 
-  // Status pills (Watched only on the add flow's Preview card; the library shows no Watched pill)
+  // A dark tint of the accent (Material's primary container)
+  @include hued(accent-container, 31%, 0.05);
+
+  // Status pills (Watched only on the add flow's Preview card; the library shows no Watched pill). Status colours don't
+  // follow the hue.
   --pmdb-pill-watching-bg: #3a2f12;
-  --pmdb-pill-watching-text: var(--pmdb-amber);
+  --pmdb-pill-watching-text: #f5b942;
   --pmdb-pill-watchlist-bg: #23283a;
   --pmdb-pill-watchlist-text: #9fb3ff;
   --pmdb-pill-watched-bg: #16301f;
   --pmdb-pill-watched-text: #7fd6a0;
 
   // Overlays
-  --pmdb-badge-bg: rgba(10, 11, 16, 0.75); // a badge over a poster, e.g. a person card's count (instead of the spec's .55)
+  @include hued(badge-bg, 15%, 0.012, 0.75); // a badge over a poster, e.g. a person card's count (instead of the spec's .55)
   --pmdb-player: #000000; // the black behind a short (step 30)
-  // A library card on hover (step 18.6): a deep shadow and a faint amber ring
-  --pmdb-card-hover-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 185, 66, 0.25);
+  // A library card on hover (step 18.6): a deep shadow and a faint accent ring
+  @include hued(card-ring, 78%, 0.11, 0.25);
+  --pmdb-card-hover-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--pmdb-card-ring);
 
   // Poster placeholders (step 18.5): eight dark pairs for `linear-gradient(160deg, <tone>, <tone>-dark)`, picked by
   // `utils/poster-placeholder.ts` from the title. The initials (`--pmdb-text`) reach 6.4:1 or more on every colour.
@@ -98,11 +114,11 @@
   --pmdb-note-error-bg: #2e1616;
   --pmdb-note-error-border: #5a2424;
   --pmdb-note-error-text: #ffb3b3;
-  --pmdb-menu-bg: #1d212c;
-  --pmdb-menu-hover: #2a2f3d;
+  @include hued(menu-bg, 25%, 0.022);
+  @include hued(menu-hover, 30.5%, 0.026);
   --pmdb-menu-hover-text: var(--pmdb-amber);
   // The search highlight in a name (step 22, the Actors page)
-  --pmdb-mark-bg: rgba(245, 185, 66, 0.22);
+  @include hued(mark-bg, 78%, 0.11, 0.22);
   --pmdb-mark-text: var(--pmdb-amber);
 
   // Radii

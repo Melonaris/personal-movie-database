@@ -50,6 +50,8 @@ For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real da
 - Dev servers: `cd frontend && npm start` (normal build) or `npm run start:full` (full build; full-mode UI only shows
   there, log in in full mode), both on 4200 with `/api`, `/dev` and `/_sso` proxied. A local backend has no frontend
   builds; use `ng serve`, and log in at http://localhost:4200/dev/login (the backend's demo profile has that page).
+- Colour: without a hue the app is grey. Set `APP_THEME_HUE` (0 to 360; Movies is 10) in the backend's environment or
+  `backend/.env`, for the demo in the shell or the root `.env`, then restart the backend.
 - Run **one dev server at a time**: two `ng serve` (even on different ports) share the Vite cache under
   `.angular/cache` and break each other ("504 Outdated Optimize Dep", a blank page). Stop one before starting the
   other; after switching, a blank page means: restart the server.
