@@ -1,0 +1,15 @@
+:host {
+  display: flex;
+}
+// the same tighter buttons as the bar's links on a phone (app.scss)
+@media (max-width: 599px) {
+  .mat-mdc-button {
+    min-width: 0;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 399px) {
+  .mat-mdc-button {
+    padding: 0 4px;
+  }
+}

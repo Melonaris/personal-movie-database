@@ -92,7 +92,7 @@ export class RankingOverlayComponent {
   readonly busy = input(false);
   /** The break reminder instead of a round ("Rank entries", every 8 rounds). */
   readonly pause = input(false);
-  /** Offer "Later" (the rounds at login and after an entry becomes eligible). */
+  /** Offer "Later" (the daily rounds and after an entry becomes eligible). */
   readonly later = input(false);
   /** A neutral line above the round, e.g. that the last one could not be saved. */
   readonly notice = input<string | null>(null);

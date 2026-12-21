@@ -7,15 +7,15 @@ import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActi
 import { EMPTY, Subject, catchError, filter, map, switchMap } from 'rxjs';
 import { MoreMenuComponent } from './components/more-menu/more-menu.component';
 import type { MoreStart } from './components/more-menu/more-menu.component';
+import { SessionActionsComponent } from './components/session-actions/session-actions.component';
 import { ShellExtrasComponent } from './components/shell-extras/shell-extras.component';
-import { AuthService } from './services/auth.service';
 import { PersonService } from './services/person.service';
 import { RankingOverlayService } from './services/ranking-overlay.service';
 import { ShellExtrasService } from './services/shell-extras.service';
 import { TaskService } from './services/task.service';
 import { VersionService } from './services/version.service';
 import { CURRENT_YEAR, versionLabel } from './utils/app-info';
-import { takeLoginMark } from './utils/login-mark';
+import { takeFirstVisitToday } from './utils/daily-visit';
 
 /** The routes the More menu holds; the button is highlighted on them. */
 const MORE_ROUTES = ['/collections', '/studios', '/trash', '/export', '/import'];
@@ -23,9 +23,9 @@ const MORE_ROUTES = ['/collections', '/studios', '/trash', '/export', '/import']
 /**
  * The top bar (plan.md → Feature 8): Library, Actors (step 22), Tasks (with the number of open tasks: entries that need
  * input plus actors that need a picture, step 25),
- * More (Collections, Studios & Networks, Trash, Export, Import; `components/more-menu`, review R71) and Logout. The More menu is deferred (review R97):
+ * More (Collections, Studios & Networks, Trash, Export, Import; `components/more-menu`, review R71) and Logout (`components/session-actions`). The More menu is deferred (review R97):
  * until it has loaded, a stand-in button that looks the same holds its place and remembers what happened to it
- * (`moreEarly`). Right after a login (this tab's, `utils/login-mark`) it opens the ranking's login rounds (step 23.8:
+ * (`moreEarly`). On the day's first visit (`utils/daily-visit`) it opens the ranking's daily rounds (step 23.8:
  * up to 3 while the list is in build-up, ranking-spec 14.1); the pages load their scores again when they close.
  */
 @Component({
@@ -38,25 +38,22 @@ const MORE_ROUTES = ['/collections', '/studios', '/trash', '/export', '/import']
     MatButtonModule,
     MatIconModule,
     MoreMenuComponent,
+    SessionActionsComponent,
     ShellExtrasComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
 export class App {
-  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly tasks = inject(TaskService);
   private readonly people = inject(PersonService);
   private readonly extras = inject(ShellExtrasService);
   private readonly rankingOverlay = inject(RankingOverlayService);
-  /** This page load follows a login in this tab: the login rounds are still to be asked for. */
-  private loginRounds = takeLoginMark();
 
   /** The running app's version for the footer; empty until the server has answered. */
   protected readonly version = toSignal(inject(VersionService).current().pipe(map(versionLabel)), { initialValue: '' });
   protected readonly year = inject(CURRENT_YEAR);
-  protected readonly loggedIn = this.auth.loggedIn;
   /** The number of entries with open tasks (the same session-filtered data as the Tasks page). */
   readonly taskCount = signal(0);
   /** The number of actors that need a picture (step 25, the Tasks page's actor section). */
@@ -119,32 +116,14 @@ export class App {
         takeUntilDestroyed(),
       )
       .subscribe((page) => this.actorTaskCount.set(page.total));
-    // after login and after every navigation to another path (a quick fill, an add or an import shows up when the
-    // page is left)
-    // the ranking's login rounds (step 23.8)
-    effect(() => {
-      this.auth.checked();
-      this.loggedIn();
-      untracked(() => this.askLoginRounds());
-    });
+    // at the start and after every navigation to another path (a quick fill, an add or an import shows up when the page
+    // is left)
     effect(() => {
       this.navigations();
-      if (this.loggedIn()) {
-        untracked(() => this.countRequests.next());
-      } else {
-        untracked(() => {
-          this.taskCount.set(0);
-          this.actorTaskCount.set(0);
-        });
-      }
+      untracked(() => this.countRequests.next());
     });
-  }
-
-  /** Opens the login rounds once, as soon as the session is confirmed; a page without a session forgets them. */
-  private askLoginRounds(): void {
-    if (!this.loginRounds || !this.auth.checked()) return;
-    this.loginRounds = false;
-    if (this.loggedIn()) void this.rankingOverlay.openAfterLogin();
+    // the ranking's daily rounds (step 23.8)
+    if (takeFirstVisitToday()) void this.rankingOverlay.openDaily();
   }
 
   /**
@@ -180,11 +159,6 @@ export class App {
   /** Runs what the top bar's slot (`app-shell-extras`) emits; the component itself never calls a service. */
   protected runExtra(id: string): void {
     void this.extras.run(id);
-  }
-
-  /** Logs out; the app is then loaded again at the login page. */
-  protected async logout(): Promise<void> {
-    await this.auth.logout();
   }
 }
 

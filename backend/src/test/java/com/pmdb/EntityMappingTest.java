@@ -3,7 +3,6 @@ package com.pmdb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.pmdb.model.entity.AuthSession;
 import com.pmdb.model.entity.CastRole;
 import com.pmdb.model.entity.CollectionChild;
 import com.pmdb.model.entity.CollectionMember;
@@ -24,7 +23,6 @@ import com.pmdb.repository.CollectionReachRepository;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -180,15 +178,6 @@ class EntityMappingTest {
 		EntryCollection normal = new EntryCollection("Normal", null, false);
 		em.persist(normal);
 		assertThatThrownBy(() -> CollectionChild.between(normal, phase)).isInstanceOf(IllegalArgumentException.class);
-	}
-
-	@Test
-	void authSessionsAreMapped() {
-		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-		em.persist(new AuthSession("a".repeat(64), true, now, now.plus(8, ChronoUnit.HOURS)));
-		em.flush();
-		em.clear();
-		assertThat(em.find(AuthSession.class, "a".repeat(64)).isFullAccess()).isTrue();
 	}
 
 }

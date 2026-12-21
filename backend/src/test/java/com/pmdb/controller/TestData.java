@@ -19,7 +19,6 @@ public final class TestData {
 		jdbc.update("delete from studio"); // step 21, after the entries (their links cascade)
 		jdbc.update("delete from network");
 		jdbc.update("delete from saved_search");
-		jdbc.update("delete from auth_session");
 	}
 
 }

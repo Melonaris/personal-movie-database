@@ -391,7 +391,7 @@ class HiddenModeLeakTest {
 			}
 		}
 		assertThat(checked).contains("/api/entries", "/api/entries/{id}", "/api/trash", "/api/tags", "/api/genres",
-				"/api/fields", "/api/auth/session", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
+				"/api/fields", "/api/version", "/api/entries/similar", "/api/tmdb/search", "/api/tmdb/preview",
 				"/api/entries/{id}/tmdb-diff", "/api/entries/{id}/watch-events", "/api/entries/{id}/watchthroughs",
 				"/api/continue-watching", "/api/tasks", "/api/export", "/api/saved-searches", "/api/entries/{id}/cast",
 				"/api/people/{id}/entries", "/api/people", "/api/people/browse", "/api/composers", "/api/filmmakers",
@@ -713,7 +713,7 @@ class HiddenModeLeakTest {
 		Set<String> found = new TreeSet<>();
 		for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
 			for (String pattern : info.getDirectPaths().isEmpty() ? info.getPatternValues() : info.getDirectPaths()) {
-				if (!pattern.startsWith("/api/") || pattern.startsWith("/api/auth/")) {
+				if (!pattern.startsWith("/api/")) {
 					continue;
 				}
 				for (RequestMethod method : info.getMethodsCondition().getMethods()) {

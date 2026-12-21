@@ -35,8 +35,8 @@ import org.springframework.web.servlet.resource.ResourceResolverChain;
  * <p>
  * The builds are on the classpath at {@code frontend/normal/} and {@code frontend/full/} (the Dockerfile copies them
  * there; not in git; the test classpath has stand-ins). Everyone uses the same URLs: a full session gets the full
- * build, everyone else (no session, a normal session) the normal build, which has the login page. So a non-full
- * request for a file only the full build has is looked up in the normal build and answers exactly like an unknown
+ * build, a normal session the normal build (without a session nothing is served, SecurityConfig). So a normal
+ * session's request for a file only the full build has is looked up in the normal build and answers exactly like an unknown
  * path.
  * <p>
  * A path that is not a file falls back to that build's {@code index.html}, so client-side routes (deep links such as

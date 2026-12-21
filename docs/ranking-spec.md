@@ -35,7 +35,7 @@ Everything here was chosen and tuned by simulation (see [Evidence](#11-evidence-
 * Entries with 0 rounds are **unranked**: they have no score, and they are left out of every other entry's score.
 * Entries can be added at any moment. A new entry is always in the next round.
 * Only **watched** entries (at least one watch log) take part. Watchlist entries are ignored until they are marked as watched (section 3.1).
-* Two phases, decided by a simple check rather than a stored switch (section 14): while any entry has fewer than 6 rounds, the person does a few rounds at every login (**build-up**). Once every entry has 6 or more, logins have no rounds, and each new entry gets up to 6 rounds right after it is created (**maintenance**). During build-up a new entry gets just 1 round right away; the login rounds do the rest.
+* Two phases, decided by a simple check rather than a stored switch (section 14): while any entry has fewer than 6 rounds, the person does a few rounds on the first visit of each day (**build-up**). Once every entry has 6 or more, the daily visit has no rounds, and each new entry gets up to 6 rounds right after it is created (**maintenance**). During build-up a new entry gets just 1 round right away; the daily rounds do the rest.
 
 ---
 
@@ -136,9 +136,9 @@ Entries can be added to a watchlist before they have been seen. They can't be ju
 | `SPREAD_SEEDS` | **2** | New entries per spread round. | 1 or 2. 2 is better for the whole list. |
 | `POOL_MIN` | **15** | Minimum candidate pool size for spread fillers. | Not tuned. |
 | `NEAR` | **8** | Settle rounds choose their 4 fillers from this many closest ratings. | Not tuned beyond 4 vs 8. 8 with "fewest rounds first" prevents some entries piling up rounds. |
-| `GOOD_ROUNDS` | **6** | An entry counts as settled once it has this many rounds. Login rounds happen only while some entry in the current mode is below it (section 14.1). | 4, 6 and 8 compared (section 10). |
+| `GOOD_ROUNDS` | **6** | An entry counts as settled once it has this many rounds. Daily rounds happen only while some entry in the current mode is below it (section 14.1). | 4, 6 and 8 compared (section 10). |
 | `NEW_ENTRY_ROUNDS` | **6** | Rounds offered right after an entry becomes eligible, each one including it, when every other entry already has 6+ rounds; otherwise 1 round (section 14.2). | 1–8. Placement improves up to about 6 rounds, then flattens (section 11). |
-| `LOGIN_ROUNDS` | **3** | Maximum rounds per login during build-up (section 14.1). | Product choice, not simulated. |
+| `DAILY_ROUNDS` | **3** | Maximum rounds per day's first visit during build-up (section 14.1). | Product choice, not simulated. |
 | `BREAK_EVERY` | **8** | Break reminder interval in "Rank entries" (section 14.3). | Product choice, not simulated. |
 | Glicko `c` (RD growth over time) | **0** | Entries don't change over time, so uncertainty never grows back. | – |
 | Ranking key | **rating** | Never rank by `rating − 2·RD`; that was worse in every test. | – |
@@ -360,7 +360,7 @@ Accuracy depends on **rounds per entry**, not on the number of entries. The numb
 | **6** (recommended) | About 60% within ±5%. True top 10% in the estimated top 15%: about 92%. Top-10% outliers almost gone. |
 | **8** | About 67% within ±5%. True top 10% in the estimated top 15%: about 95%. No top-10% outliers. |
 
-Suggested stopping rule: **every ranked entry has at least 6 rounds** (`GOOD_ROUNDS`). Because round counts stay within about 2 of each other, some entries will have 7–8 by then. The same threshold turns the login rounds off (section 14.1).
+Suggested stopping rule: **every ranked entry has at least 6 rounds** (`GOOD_ROUNDS`). Because round counts stay within about 2 of each other, some entries will have 7–8 by then. The same threshold turns the daily rounds off (section 14.1).
 
 Don't promise exact positions in large lists. With 1,000 entries, even 32 rounds per entry leaves only about 60% within ±20 ranks. State goals in **percent of the list** instead.
 
@@ -412,7 +412,7 @@ import random
 
 K, R0, RD0 = 5, 1500.0, 500.0
 SETTLE_AFTER, SPREAD_SEEDS, POOL_MIN, NEAR = 1, 2, 15, 8
-GOOD_ROUNDS, NEW_ENTRY_ROUNDS, LOGIN_ROUNDS, BREAK_EVERY = 6, 6, 3, 8
+GOOD_ROUNDS, NEW_ENTRY_ROUNDS, DAILY_ROUNDS, BREAK_EVERY = 6, 6, 3, 8
 Q = math.log(10) / 400
 
 
@@ -545,8 +545,8 @@ def needs_rounds(pool):
 # Everything below works on the eligible entries only (in two-mode apps: rankable(), section 15.6).
 pool = eligible(all_entries)
 
-# 14.1 on login: up to 3 rounds, only while the list is still building up; checked before every round
-for _ in range(LOGIN_ROUNDS):
+# 14.1 on the first visit of the day: up to 3 rounds, only while the list is still building up; checked before every round
+for _ in range(DAILY_ROUNDS):
     if not needs_rounds(pool) or not run_round(pool):
         break
 
@@ -557,7 +557,7 @@ others_settled = all(e.rounds >= GOOD_ROUNDS for e in pool if e is not entry)
 target = NEW_ENTRY_ROUNDS if others_settled else 1
 while len(pool) >= K and entry.rounds < target:
     if not run_round(pool, include=entry):
-        break   # closed / "Later": the entry stays below 6 rounds, so login rounds take it up (14.1)
+        break   # closed / "Later": the entry stays below 6 rounds, so daily rounds take it up (14.1)
 
 # 14.3 "Rank entries": one round after another until the person leaves
 while run_round(pool):
@@ -609,20 +609,20 @@ Rounds are collected in small pieces during normal use, so enough data builds up
 
 Filling the list at the start is the big job (about `6 × entries ÷ 5` rounds, section 14.6). After that, keeping it up to date is cheap: about 6 rounds per new entry. The application therefore works in two phases:
 
-| Phase | When | Login (14.1) | When an entry becomes eligible (14.2) | "Rank entries" (14.3) |
+| Phase | When | First visit of the day (14.1) | When an entry becomes eligible (14.2) | "Rank entries" (14.3) |
 |---|---|---|---|---|
 | **Build-up** | some entry has fewer than `GOOD_ROUNDS` (6) rounds | up to 3 rounds | **1 round** with the new entry | available |
 | **Maintenance** | every entry has 6 or more rounds | no rounds | **up to 6 rounds** with the new entry | available, voluntary |
 
 **Don't store a phase flag.** The phase is the result of `needs_rounds` (section 13), evaluated whenever it is needed. That way it switches back to build-up on its own when entries stay below 6 rounds: several entries added without ranking them, a person who stopped the creation rounds early, an import. It switches to maintenance again once they have caught up. Only entries visible in the current mode count (section 15.3).
 
-### 14.1 On login: up to 3 rounds, during build-up only
+### 14.1 On the first visit of each day: up to 3 rounds, during build-up only
 
-* Right after a successful login, check `needs_rounds` for the entries of the current mode. If no entry has fewer than 6 rounds (maintenance), skip the overlay and go straight to the application.
+* When the application is opened for the first time on a day (local time; until 1.4.1: right after a login), check `needs_rounds` for the entries of the current mode. If no entry has fewer than 6 rounds (maintenance), skip the overlay and go straight to the application.
 * Otherwise a ranking overlay opens on top of the application.
-* It asks for **up to 3 rounds in a row** (`LOGIN_ROUNDS = 3`), shown one after another. A progress indicator shows "1 of 3", "2 of 3", "3 of 3".
+* It asks for **up to 3 rounds in a row** (`DAILY_ROUNDS = 3`), shown one after another. A progress indicator shows "1 of 3", "2 of 3", "3 of 3".
 * Check `needs_rounds` again before each round. If the last entry below 6 rounds reaches 6 earlier, the overlay closes early.
-* The rounds use the normal `pick_round`. Its seed is always the entry with the fewest rounds, so login rounds go to the entries below 6 rounds first, without any extra rule.
+* The rounds use the normal `pick_round`. Its seed is always the entry with the fewest rounds, so daily rounds go to the entries below 6 rounds first, without any extra rule.
 * After the last round is submitted, the overlay closes and the person continues to the application.
 * Each round is picked only after the previous one was submitted, because the pick depends on the updated ratings.
 * Don't show the overlay if fewer than 5 watched entries exist.
@@ -632,8 +632,8 @@ Filling the list at the start is the big job (about `6 × entries ÷ 5` rounds, 
 
 * An entry becomes eligible when it is **created as watched**, or when a watchlist entry gets its **first watch log** (section 3.1). Creating a watchlist entry triggers nothing. Below, "new entry" means the entry that just became eligible.
 * Right after that, a ranking overlay opens. How many rounds it asks for depends on the other eligible entries in the current mode:
-  * **Every other entry has 6 or more rounds (maintenance):** **up to 6 rounds** (`NEW_ENTRY_ROUNDS = 6`), progress "1 of 6", "2 of 6", … The new entry is the only one that needs rounds, so giving it all of them right away is exactly what the normal "fewest rounds first" rule would do anyway, just without waiting for logins.
-  * **Some other entry is below 6 rounds (build-up):** **1 round**. Forcing 6 rounds onto the new entry here would push it ahead of entries that have fewer rounds, against the "fewest rounds first" rule the method relies on. One round gives it a rough place and a score; the login rounds (section 14.1) then share the remaining rounds fairly between all entries below 6.
+  * **Every other entry has 6 or more rounds (maintenance):** **up to 6 rounds** (`NEW_ENTRY_ROUNDS = 6`), progress "1 of 6", "2 of 6", … The new entry is the only one that needs rounds, so giving it all of them right away is exactly what the normal "fewest rounds first" rule would do anyway, just without waiting for the next days.
+  * **Some other entry is below 6 rounds (build-up):** **1 round**. Forcing 6 rounds onto the new entry here would push it ahead of entries that have fewer rounds, against the "fewest rounds first" rule the method relies on. One round gives it a rough place and a score; the daily rounds (section 14.1) then share the remaining rounds fairly between all entries below 6.
   * Decide this once, when the overlay opens.
 * **Every one of these rounds must include the new entry.** Call `pick_round(entries, include=new_entry)` for each:
   * Round 1 (the entry has 0 rounds): the new entry is the first seed of a spread round (section 5.1), so it meets entries from across the whole list and gets a rough place.
@@ -641,8 +641,8 @@ Filling the list at the start is the big job (about `6 × entries ÷ 5` rounds, 
   * Forcing it is needed because otherwise `pick_round` would pick other entries: random ones among several new entries, or older entries with fewer rounds.
 * Why 6 in maintenance: in simulation, a new entry added to a settled list was a median of about 9% of the list away from its true place after 1 round, about 6% after 3 and about 3.5% after 6. More rounds barely helped (section 11). The rest is the person's own judgment noise.
 * After the first round the entry has a rating and a score. The following rounds refine it.
-* **The person can stop at any time** ("Later", close button, Escape). Submitted rounds count; the round on screen is simply never submitted. The entry then stays below 6 rounds, which puts the application back into build-up: the next logins have rounds again (section 14.1), and the new entry is their first seed because it has the fewest rounds.
-* Several entries in a row: the first one, if everything else was settled, gets up to 6 rounds. If it is stopped early, the next one finds an entry below 6 and gets 1 round; the logins then work both off. For bulk imports, don't open an overlay per entry; the login rounds will work them off.
+* **The person can stop at any time** ("Later", close button, Escape). Submitted rounds count; the round on screen is simply never submitted. The entry then stays below 6 rounds, which puts the application back into build-up: the next days have rounds again (section 14.1), and the new entry is their first seed because it has the fewest rounds.
+* Several entries in a row: the first one, if everything else was settled, gets up to 6 rounds. If it is stopped early, the next one finds an entry below 6 and gets 1 round; the next days then work both off. For bulk imports, don't open an overlay per entry; the daily rounds will work them off.
 * Don't show the overlay if fewer than 5 eligible entries exist (including the new one). The entry stays unranked until there are enough.
 * If the person closes the overlay before the first round is submitted, the entry stays unranked. It will be a seed in the next round anyway, because it has 0 rounds.
 
@@ -670,17 +670,17 @@ Filling the list at the start is the big job (about `6 × entries ÷ 5` rounds, 
 
 ### 14.6 How fast data builds up
 
-Each round gives 5 entries one more round. With 3 rounds per login and nothing else:
+Each round gives 5 entries one more round. With 3 rounds per day and nothing else:
 
-| Entries | Rounds for 4 per entry | Logins | Rounds for 6 per entry (recommended) | Logins |
+| Entries | Rounds for 4 per entry | Days | Rounds for 6 per entry (recommended) | Days |
 |---|---|---|---|---|
 | 200 | 160 | 54 | 240 | 80 |
 | 500 | 400 | 134 | 600 | 200 |
 | 1,000 | 800 | 267 | 1,200 | 400 |
 
-During build-up every created entry brings 1 round of its own (section 14.2), which also gives 4 other entries a round. A 10-minute "Rank entries" session is about 30 rounds, worth about 10 logins.
+During build-up every created entry brings 1 round of its own (section 14.2), which also gives 4 other entries a round. A 10-minute "Rank entries" session is about 30 rounds, worth about 10 days.
 
-Once every entry has 6 rounds (maintenance), logins have no rounds at all. The only regular work left is about 6 rounds, roughly 2 minutes, per new entry.
+Once every entry has 6 rounds (maintenance), the daily visit has no rounds at all. The only regular work left is about 6 rounds, roughly 2 minutes, per new entry.
 
 ---
 
@@ -714,8 +714,8 @@ The score must be computed against the entries visible in the current mode. If n
 * **Show only the score and the certainty** (sections 8 and 8.1). Don't show rating values, round counts, comparison history or "last ranked" timestamps; those would reveal rounds that normal mode didn't see.
 * **No rank numbers** (section 7), so no gaps or renumbering can reveal hidden entries.
 * **A round belongs to its mode.** The round token contains the mode it was picked in. A submit is rejected if the mode has changed since, for example a round picked in full mode and submitted after switching to normal mode. The interface closes the overlay on a mode switch.
-* The login overlay, the creation overlay and "Rank entries" (section 14) always use the current mode.
-* **The build-up check (`needs_rounds`, section 14.1) only looks at entries visible in the current mode.** Otherwise a full entry below 6 rounds would cause login rounds in normal mode, which would hint that hidden entries exist.
+* The daily overlay, the creation overlay and "Rank entries" (section 14) always use the current mode.
+* **The build-up check (`needs_rounds`, section 14.1) only looks at entries visible in the current mode.** Otherwise a full entry below 6 rounds would cause daily rounds in normal mode, which would hint that hidden entries exist.
 
 ### 15.4 The accepted remaining leak
 
@@ -784,7 +784,7 @@ The interface shows as little of the machinery as possible: a score, a certainty
   * **Click in order:** click the best entry first, then the second best, and so on. Each click puts the entry into the next free place. Clicking an entry that already has a place takes it back out, and the entries after it move up.
 * **Ties:** dropping an entry onto a place that is already taken puts both on that place. In click mode, a small "same place as previous" control next to a placed entry ties it with the one above. Tied entries are shown side by side on one place, and the numbering follows section 6.1 (1, 2, 2, 4, 5). Untie by dragging an entry away or using the same control again. Ties are always optional; no pre-filled ties.
 * "Submit" is enabled only when all 5 entries have a place.
-* Progress: "1 of 3" at login; "1 of 6" after creating an entry in maintenance, with a "Later" button to stop early (a single round in build-up needs no progress); "Rounds this session: 12" in "Rank entries".
+* Progress: "1 of 3" on the first visit of the day; "1 of 6" after creating an entry in maintenance, with a "Later" button to stop early (a single round in build-up needs no progress); "Rounds this session: 12" in "Rank entries".
 * Always a clear way out (close button, Escape). Closing simply doesn't submit the round on screen; nothing is stored.
 * Keyboard and screen-reader friendly: ordering must also work without a mouse, for example by selecting an entry and moving it with the arrow keys, with a key for "same place as previous".
 * In "Rank entries": the break reminder after every 8 rounds (section 14.3).
@@ -813,7 +813,7 @@ The interface shows as little of the machinery as possible: a score, a certainty
 - [ ] Scores are computed with the formula in section 8 and shown with one decimal. (This app, 2026-11-30: then put through section 8's bell curve onto 1 to 10, median and spread configurable.)
 - [ ] The displayed order of the 5 entries in a round is shuffled.
 - [ ] A stopping or "good enough" rule is chosen (suggested: every entry has at least 6 rounds).
-- [ ] Login shows up to 3 rounds only while some entry in the current mode has fewer than 6 rounds, checked before every round; in maintenance it shows nothing (section 14.1).
+- [ ] The first visit of a day shows up to 3 rounds only while some entry in the current mode has fewer than 6 rounds, checked before every round; in maintenance it shows nothing (section 14.1).
 - [ ] There is no stored phase flag; build-up vs maintenance is always computed with `needs_rounds` (section 14).
 - [ ] Only watched entries (at least one watch log) take part: picking, scores, the 5-entry minimum and `needs_rounds` all ignore watchlist entries (section 3.1).
 - [ ] When an entry becomes eligible (created as watched, or first watch log added), an overlay opens with rounds that each include it via `pick_round(entries, include=entry)`: up to 6 (with "Later") if every other eligible entry has 6+ rounds, otherwise 1 (section 14.2).

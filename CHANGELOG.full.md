@@ -12,6 +12,12 @@ entries under "Unreleased", give them the same version heading by hand on the re
 
 ## [Unreleased]
 
+### Added
+- Top bar: Leave full mode goes back to normal mode on the same page, without a new login.
+
+### Changed
+- Full mode: applies to every app at once and ends by itself (after 30 minutes without use, 8 hours at the latest); open pages then switch to normal mode.
+
 ## [1.3.0] - 2026-12-01
 
 ### Changed

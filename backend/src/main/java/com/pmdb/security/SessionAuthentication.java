@@ -9,9 +9,12 @@ public class SessionAuthentication extends AbstractAuthenticationToken {
 
 	private final SessionContext context;
 
-	public SessionAuthentication(SessionContext context) {
+	private final String sessionKey;
+
+	public SessionAuthentication(SessionContext context, String sessionKey) {
 		super(List.of());
 		this.context = context;
+		this.sessionKey = sessionKey;
 		setAuthenticated(true);
 	}
 
@@ -23,6 +26,11 @@ public class SessionAuthentication extends AbstractAuthenticationToken {
 	@Override
 	public SessionContext getPrincipal() {
 		return context;
+	}
+
+	/** Tells this session and mode apart from every other, the same for all its requests. Never sent or logged. */
+	public String getSessionKey() {
+		return sessionKey;
 	}
 
 	@Override

@@ -8,8 +8,7 @@
 //  - a demo marker (`demo`, ignoring case) in either build's files or file names (step 19: the real builds have no
 //    demo trace; docs/architecture.md → "Demo build")
 // `--demo` checks the demo pair instead (`ng build --configuration production,demo` and `production,full-demo`, by
-// `npm run check:build:demo`): the same rules, except that demo markers are allowed and the demo login button's text
-// is allowlisted for the full-mode markers. `--dist <dir>` reads the builds from another folder (the self-test,
+// `npm run check:build:demo`): the same rules, except that demo markers are allowed. `--dist <dir>` reads the builds from another folder (the self-test,
 // scripts/check-scripts.test.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,8 +84,6 @@ const ALLOWLIST = [
     why: "the CDK dialog's aria-hidden of the rest of the page",
   },
   { pattern: words('hide_image'), why: "the app's normal-mode icon for an actor whose picture is marked unknown" },
-  // step 19: the demo builds only; the demo's own login button (step 19.6) names the full mode on purpose
-  ...(DEMO ? [{ pattern: /Full \(hidden\)/g, why: "the demo login button's text (demo builds only)" }] : []),
 ];
 
 /** An allowlist pattern of exact words: each one only as a whole identifier or class name, case-sensitive. */
