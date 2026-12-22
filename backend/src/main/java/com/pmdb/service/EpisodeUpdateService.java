@@ -3,6 +3,7 @@ package com.pmdb.service;
 import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.SessionContext;
 import com.pmdb.model.entity.Entry;
+import com.pmdb.model.entity.EpisodeRelease;
 import com.pmdb.model.entity.SeriesCheck;
 import com.pmdb.model.entity.SeriesSeason;
 import com.pmdb.model.entity.Watchthrough;
@@ -10,6 +11,7 @@ import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.enums.SeriesStatus;
 import com.pmdb.model.tmdb.TmdbSeries;
 import com.pmdb.repository.EntryRepository;
+import com.pmdb.repository.EpisodeReleaseRepository;
 import com.pmdb.repository.SeriesCheckRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.WatchthroughRepository;
@@ -27,7 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  * <li><b>First check = correction:</b> the counts become the released ones, also downwards, but never below the position
  * of one of its watchthroughs. A typed season 0 stays (TMDB's specials never count).</li>
- * <li><b>Every later check only raises:</b> a count goes up or a season is added; nothing is lowered or removed.</li>
+ * <li><b>Every later check only raises:</b> a count goes up or a season is added; nothing is lowered or removed. With a
+ * notification service configured, what came out is recorded in the same transaction ({@link EpisodeRelease}) and sent
+ * after the run ({@link EpisodeMessageService}).</li>
  * </ul>
  */
 @Service
@@ -41,18 +45,24 @@ public class EpisodeUpdateService {
 
 	private final SeriesCheckRepository checks;
 
+	private final EpisodeReleaseRepository releases;
+
 	private final ReleasedEpisodes releasedEpisodes;
+
+	private final NotifyClient notify;
 
 	private final Clock clock;
 
 	public EpisodeUpdateService(EntryRepository entries, SeriesSeasonRepository seasons,
-			WatchthroughRepository watchthroughs, SeriesCheckRepository checks, ReleasedEpisodes releasedEpisodes,
-			Clock clock) {
+			WatchthroughRepository watchthroughs, SeriesCheckRepository checks, EpisodeReleaseRepository releases,
+			ReleasedEpisodes releasedEpisodes, NotifyClient notify, Clock clock) {
 		this.entries = entries;
 		this.seasons = seasons;
 		this.watchthroughs = watchthroughs;
 		this.checks = checks;
+		this.releases = releases;
 		this.releasedEpisodes = releasedEpisodes;
+		this.notify = notify;
 		this.clock = clock;
 	}
 
@@ -77,6 +87,9 @@ public class EpisodeUpdateService {
 		if (changed) {
 			seasons.replace(ctx, entryId,
 					target.entrySet().stream().map(s -> new SeriesSeason(entryId, s.getKey(), s.getValue())).toList());
+			if (check != null && notify.configured()) {
+				record(entry, current, target);
+			}
 		}
 		changed |= followStatus(entry, series);
 		if (changed) {
@@ -89,6 +102,16 @@ public class EpisodeUpdateService {
 		check.checked(clock.instant(), isFinished(entry, series) && releasedEpisodes.nothingDatedToCome(series));
 		checks.save(check);
 		return changed;
+	}
+
+	/** One release per raised or added season: the episodes after the count so far. */
+	private void record(Entry entry, Map<Integer, Integer> before, Map<Integer, Integer> after) {
+		after.forEach((season, count) -> {
+			int known = before.getOrDefault(season, 0);
+			if (count > known) {
+				releases.save(new EpisodeRelease(entry, season, known + 1, count, clock.instant()));
+			}
+		});
 	}
 
 	/** The released counts; the current ones when TMDB lists no episodes at all (it has nothing to correct them from). */

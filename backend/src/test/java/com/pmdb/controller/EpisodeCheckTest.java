@@ -241,6 +241,9 @@ class EpisodeCheckTest {
 		show.releasedSeason(1, 8).season(2, YESTERDAY, YESTERDAY).season(3, YESTERDAY, NEXT_WEEK).publish(tmdb);
 		check.run();
 		assertThat(seasons(id)).containsExactly("1=10", "2=2", "3=1");
+		assertThat(jdbc.queryForObject("select count(*) from episode_release", Integer.class))
+			.as("no notification service: nothing is kept for later")
+			.isZero();
 
 		// a count typed higher in the meantime stays
 		api.update(normal, id, body().with("seasons", List.of(season(1, 10), season(2, 6), season(3, 1))));

@@ -8,6 +8,7 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ### Added
 - Series: once a day the app looks up the series that are not finished on TMDB and updates their episode counts and airing status when a new episode is out.
+- Series: with a notification service set up, each new episode sends a message ("Yellowjackets: S4 E5 is out"), one row per series there.
 
 ### Changed
 - Series: the first of these checks corrects the episode counts you already have once, also downwards, but never below where you are in a series.

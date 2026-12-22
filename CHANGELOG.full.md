@@ -13,7 +13,7 @@ entries under "Unreleased", give them the same version heading by hand on the re
 ## [Unreleased]
 
 ### Added
-- Series: the daily check for new episodes covers hidden series too.
+- Series: the daily check for new episodes covers hidden series too; their messages are sent as private.
 
 ## [2.0.0] - 2026-12-21
 

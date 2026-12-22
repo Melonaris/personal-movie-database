@@ -15,7 +15,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * The daily episode check (step 35, plan.md → Feature 26 "The daily job"): looks up every series that isn't finished on
- * TMDB and lets {@link EpisodeUpdateService} write what came out. Started by the schedule only ({@code
+ * TMDB, lets {@link EpisodeUpdateService} write what came out and {@link EpisodeMessageService} tell the notification
+ * service. Started by the schedule only ({@code
  * config/SchedulingConfig}), never by a request, and it answers nothing.
  * <p>
  * It is the one place that acts as {@link SessionContext#FULL} without a full session (ArchUnit-checked), so hidden
@@ -32,15 +33,20 @@ public class EpisodeCheckService {
 
 	private final EpisodeUpdateService updates;
 
-	public EpisodeCheckService(TmdbClient tmdb, EntryRepository entries, EpisodeUpdateService updates) {
+	private final EpisodeMessageService messages;
+
+	public EpisodeCheckService(TmdbClient tmdb, EntryRepository entries, EpisodeUpdateService updates,
+			EpisodeMessageService messages) {
 		this.tmdb = tmdb;
 		this.entries = entries;
 		this.updates = updates;
+		this.messages = messages;
 	}
 
 	/**
 	 * One run: one series at a time, its TMDB requests first, then its own transaction. A series that fails is skipped
-	 * until the next run and never stops the others. Without a TMDB key nothing happens.
+	 * until the next run and never stops the others. Then everything unsent goes out, one message per series. Without a
+	 * TMDB key nothing happens.
 	 */
 	public void run() {
 		if (!tmdb.configured()) {
@@ -62,6 +68,7 @@ public class EpisodeCheckService {
 			}
 		}
 		log.info("Episode check: {} series looked up, {} changed, failed: {}", due.size(), changed, failures);
+		messages.sendUnsent(ctx);
 	}
 
 }

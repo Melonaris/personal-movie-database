@@ -17,9 +17,10 @@ class EpisodeCheckWithoutKeyTest {
 		TmdbClient tmdb = mock(TmdbClient.class); // configured() is false
 		EntryRepository entries = mock(EntryRepository.class);
 		EpisodeUpdateService updates = mock(EpisodeUpdateService.class);
-		new EpisodeCheckService(tmdb, entries, updates).run();
+		EpisodeMessageService messages = mock(EpisodeMessageService.class);
+		new EpisodeCheckService(tmdb, entries, updates, messages).run();
 		verify(entries, never()).findAllLive(any(), any(), any());
-		verifyNoInteractions(updates);
+		verifyNoInteractions(updates, messages);
 	}
 
 }

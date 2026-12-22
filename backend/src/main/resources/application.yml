@@ -53,6 +53,11 @@ app:
     # The daily check for new episodes (plan.md Feature 26): when it runs, six cron fields in the server's zone (TZ).
     # Empty = 10:00 every day (EpisodeProperties), "-" = off. Without a TMDB key it does nothing.
     cron: ${APP_EPISODES_CRON:}
+  notify:
+    # The notification service that is told about new episodes (plan.md Feature 26): the full address messages are posted
+    # to and this app's key there. Without both nothing is recorded or sent.
+    url: ${APP_NOTIFY_URL:}
+    key: ${APP_NOTIFY_KEY:}
   tmdb:
     # optional: without a key TMDB search and preview answer "TMDB is not configured" and entries are added by hand
     api-key: ${TMDB_API_KEY:}

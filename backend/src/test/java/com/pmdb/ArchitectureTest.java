@@ -24,6 +24,7 @@ import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.EntryShortRepository;
+import com.pmdb.repository.EpisodeReleaseRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.PersonRepository;
@@ -222,7 +223,8 @@ class ArchitectureTest {
 					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class,
 					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class,
 					RoundEntryRepository.class, CollectionRepository.class, CollectionChildRepository.class,
-					CollectionMemberRepository.class, EntryShortRepository.class, SeriesCheckRepository.class)
+					CollectionMemberRepository.class, EntryShortRepository.class, SeriesCheckRepository.class,
+					EpisodeReleaseRepository.class)
 			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
