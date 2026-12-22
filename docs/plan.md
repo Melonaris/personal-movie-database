@@ -231,7 +231,7 @@ TMDB never writes to an entry directly. You always see what it would change and 
 - `TmdbMapper` turns a TMDB response into field values:
   - **both types:** title, original title, release or first-air date, description (from TMDB's overview), poster, genres
   - **movies:** runtime
-  - **series:** seasons with their episode counts (→ `series_season`) and airing status (→ `series_status`)
+  - **series:** seasons with the number of their released episodes (→ `series_season`; Feature 26) and airing status (→ `series_status`)
   - **cast** (step 13): the actors and their roles from the credits appended to the same details request (`credits` for movies, `aggregate_credits` for series); never a field, only offered for ticking (Feature 5)
   - **composer** (step 15): the composer candidates from the crew of the same credits (Feature 6); a field like the others, offered on the preview and the comparison screen
   - **trailer** (step 16): one YouTube trailer key picked from the `videos` appended to the same details request (Feature 7); a field like the others
@@ -260,7 +260,7 @@ Both duplicate checks are **warnings, never blocks**, and in normal mode they on
 **Refresh (comparison screen):** `GET /api/entries/{id}/tmdb-diff` returns, per field, **your current value vs. TMDB's current value**.
 - Only differing fields are highlighted, and nothing is ticked by default. Season data is compared as a whole, e.g. "TMDB now has 5 seasons, you have 4".
 - You tick what to take over, and it's saved through the normal field update (taking a value also removes any unknown marker).
-- Your own edits are never overwritten without asking, so the app doesn't need to store which values came from TMDB.
+- Your own edits are never overwritten without asking (one exception: the daily episode check, Feature 26), so the app doesn't need to store which values came from TMDB.
 - A **Cast** section (step 13) offers TMDB's first 20 actors again; roles the entry already has are shown ticked (unticking one removes it), the others can be ticked and are added, all with the same save (Feature 5).
 - The **composer** (step 15) is a field row like the others (not ticked by default); with several TMDB composers the row has a choice of them (Feature 6).
 - A **Keywords** section (step 34) offers TMDB's keywords the entry doesn't carry as a tag yet, ticked like on the Check step (the first 15; the rest behind "Show more" unticked), added as tags with the same save (`addTags`, Feature 25).
@@ -1499,6 +1499,40 @@ The user's request (2026-11-30): TMDB's keywords of a title are offered as tags 
 - **No TMDB keyword id is stored:** keywords are tags by name, so a keyword and a typed tag of the same name are one tag.
 - **The Preview step's summary has no Tags line** (it never listed tags; not asked): the chosen keywords show on the Check step only.
 - **Fixtures:** the recorded TMDB bodies were not re-recorded (no live key in an agent session) and carry no keywords; the edge fixtures 990400 (movie) and 990003 (series) carry made-up keywords with the edge cases, and `TmdbFixtureRecorder` derives them on the next re-record.
+
+## Feature 26: New episodes, checked daily (step 35)
+The user's request (2026-12-22): once a day the app looks up the series that are not finished on TMDB, counts an episode **only once it is released**, updates the entry, and sends a message to the user's notification service ("series X: S4 E5 is out"), each series with its own key. The user agreed that this job may write to entries without asking, and that existing counts are corrected once. It is the one exception to "TMDB never writes to an entry without the user choosing it", limited to the seasons, their episode counts and the airing status.
+
+### Which episodes count (everywhere)
+- TMDB's `episode_count` includes announced episodes, so it is no longer taken as it is. An episode counts as released **from the day after its `air_date`** (`air_date` < today in the server's zone): TMDB's date has no time or zone, and a US evening episode is already the next day here.
+- An episode without a date counts only when a later episode of the series (by season and episode number) is released: old shows have gaps, an announced or cancelled episode has no date either.
+- A season without a released episode is left out, as is season 0.
+- The same rule applies to the add flow's preview, the comparison screen and the daily job: one place in the code.
+- **Source:** the episodes come from `season/<n>` appended to `GET /tv/{id}` (`append_to_response`, at most 20 per request, more seasons in more requests). No extra request when the details alone prove that everything is out: `next_episode_to_air` is null, `last_episode_to_air` is before today, in the last listed season, and its number is that season's `episode_count`.
+- A failed season request fails the whole lookup (the usual TMDB errors); a half count is never used.
+
+### The daily job
+- Runs at 10:00 server time (`APP_EPISODES_CRON`, `-` = off). Without a TMDB key it does nothing.
+- **Which series:** live entries (not in the trash) of type series with a TMDB id that are not finished. Finished = airing status ENDED or CANCELED. Two exceptions: a series never checked before is checked once (the correction), and a series TMDB calls ended stays in until all its dated episodes are released (else the finale could be missed).
+- **First check of a series = correction:** the counts are set to the released ones, also downwards, but never below the position of any of its watchthroughs. It sends no message. Counts typed in by hand can change here (the app can't tell them apart; the user agreed).
+- **Every later check only raises:** a season's count goes up or a new season is added; nothing is lowered or removed.
+- The airing status follows TMDB's when TMDB has one; one marked unknown stays unknown.
+- One series at a time, each in its own transaction, the TMDB requests before it. A failure (TMDB down, id unknown) skips that series until the next day and never stops the others.
+- State: table `series_check` (`entry_id` PK, FK cascade, `checked_at`, `complete`: ended and nothing dated left to come). Not exported: an imported series starts with its first check again, so it sends no flood.
+- Reads TMDB past the caches, so the answers are of today and no session's cache is warmed.
+
+### Messages to the notification service
+- `POST <APP_NOTIFY_URL>` with `Authorization: Bearer <APP_NOTIFY_KEY>`; without both, nothing is recorded or sent (so configuring it later sends no old news).
+- `{"sender": "pmdb", "key": "series-<entry id>", "type": "progress", "visibility": "public" | "private", "state": "released", "title": "Yellowjackets: S4 E5 is out", "data": {"season": 4, "episode": 5}}`. The service merges unread messages of one key into one row per series. Several episodes: "Emily in Paris: S6 E1–E10 are out"; across seasons the first and the last ("S1 E10 – S2 E3"). `data` names the newest. Titles are cut to the service's 200 characters.
+- **Saved first, sent after:** table `episode_release` (`id`, `entry_id` FK cascade, season, first and last episode, `created_at`, `sent_at`) is written in the transaction that raises the counts. Everything unsent goes out after the run, one message per series; what fails is retried the next day.
+
+### Hidden mode
+- The job reads all entries (`SessionContext.FULL`, passed explicitly; only the job may). It answers nothing to a session: no endpoint, no field, no property tells that it ran.
+- A **hidden** series is sent as `private` (only the full login sees it there), decided when sending, by the entry as it is then. Any doubt = not sent. A trashed entry's messages are not sent.
+- Log lines have counts only: no titles, TMDB ids, entry ids or the key.
+
+### Not built
+Episode lengths (needs a new field), phone push (belongs to the notification service), a button "check now".
 
 ## Build order
 > The detailed, executable version of this order (with sub-tasks, models, effort and done criteria) is in [build-steps.md](build-steps.md). Progress is tracked in [progress.md](progress.md).
