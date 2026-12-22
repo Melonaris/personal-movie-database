@@ -49,6 +49,10 @@ app:
     # (RankingProperties), anything invalid stops the start (ScoreCurve).
     score-median: ${APP_RANKING_SCORE_MEDIAN:6.0}
     score-spread: ${APP_RANKING_SCORE_SPREAD:1.0}
+  episodes:
+    # The daily check for new episodes (plan.md Feature 26): when it runs, six cron fields in the server's zone (TZ).
+    # Empty = 10:00 every day (EpisodeProperties), "-" = off. Without a TMDB key it does nothing.
+    cron: ${APP_EPISODES_CRON:}
   tmdb:
     # optional: without a key TMDB search and preview answer "TMDB is not configured" and entries are added by hand
     api-key: ${TMDB_API_KEY:}

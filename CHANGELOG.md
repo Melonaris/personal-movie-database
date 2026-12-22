@@ -6,7 +6,11 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+### Added
+- Series: once a day the app looks up the series that are not finished on TMDB and updates their episode counts and airing status when a new episode is out.
+
 ### Changed
+- Series: the first of these checks corrects the episode counts you already have once, also downwards, but never below where you are in a series.
 - TMDB: adding or refreshing a series counts only the episodes that are out (from the day after they air), not the announced ones.
 
 ## [2.1.0] - 2026-12-21

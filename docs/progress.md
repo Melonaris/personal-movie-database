@@ -5,7 +5,7 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
-- **Step 35 (New episodes, checked daily, plan.md Feature 26) is started** on branch `feature/episode-check` (from develop, 2026-12-22): 35.1 and 35.2 done, next 35.3. The TMDB token in `backend/.env` is rejected by TMDB (401), so fixtures are made by hand.
+- **Step 35 (New episodes, checked daily, plan.md Feature 26) is started** on branch `feature/episode-check` (from develop, 2026-12-22): 35.1 to 35.3 done, next 35.4. The TMDB token in `backend/.env` is rejected by TMDB (401), so fixtures are made by hand.
 - **Old session table dropped (2.0.1, the user's go-ahead 2026-12-21 after 2.0.0 ran in production, branch `feature/drop-auth-session`, from develop):** `V18__drop_auth_session.sql`. From here a return to 1.4.1 needs a database backup. No other code change.
 - **Behind the single sign-on (2.0.0, the user's request 2026-12-21, branch `feature/sso`, from develop, released and live 2026-12-21):** own login, sessions and password hashes removed; every request needs the SSO service's token (architecture.md → "Login"); Logout / Leave full mode are form posts to the proxy; the ranking's login rounds come on the day's first visit; the demo has its own `/dev/login`. Full suites, all four frontend builds and both images green; tried in the demo and behind the real proxy and SSO service locally. 2.0.1 drops `auth_session`.
 - **Changelog page (ad hoc, 2026-12-06, branch `feature/changelog-page`, from develop):** the footer's version (logged in) opens `/changelog`, from `GET /api/changelog`; the Dockerfile copies `CHANGELOG.md` and the new `CHANGELOG.full.md` (full-only entries, never in CHANGELOG.md) into the jar, the server filters by session (architecture.md → "Changelog page"). Released versions only. Manual release step for `CHANGELOG.full.md` in commands.md → "Git flow" (release-tools stamps only CHANGELOG.md; not changed, it is outside this repo).
@@ -119,7 +119,7 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 ### Step 35: New episodes, checked daily (branch `feature/episode-check`)
 - [x] 35.1 Docs
 - [x] 35.2 Only released episodes count
-- [ ] 35.3 The daily job with the correction
+- [x] 35.3 The daily job with the correction
 - [ ] 35.4 Messages to the notification service
 - [ ] 35.5 Wrap-up: architecture.md, settings, full suites, archive
 
