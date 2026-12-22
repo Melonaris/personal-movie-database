@@ -38,11 +38,12 @@ personal-movie-database/
 - The values live in `backend/.env`, loaded via `spring.config.import: optional:file:.env[.properties]`. **`.env` is in `.gitignore`.** `.env.example` with empty values is committed as a template.
 - The app stores no password and no hash (since 2.0.0): the two passwords are the SSO service's.
 
-## Data model (Flyway `V1__init.sql`, plus `V3` rating, `V4` saved_search, `V5` cast, `V6` composer, `V7` trailer, `V8` director / creator, `V9` studio / network, `V10` dropping the rating again (step 23.1), `V11` the entry ranking (step 23.2, see Feature 14), `V12` dropping `field_definition` (the field configuration is code), `V13` the actor picture's unknown mark (step 25, see Feature 16) `V14` collections (step 28, see Feature 20), `V15` the trailer's Dailymotion form (step 29, see Feature 21), `V16` the shorts of an entry (step 30, see Feature 22) and `V17` narrowing them to YouTube (step 30.10, deletes the saved Instagram Reels) and `V18` dropping `auth_session` (2.0.1: the login is the single sign-on's))
+## Data model (Flyway `V1__init.sql`, plus `V3` rating, `V4` saved_search, `V5` cast, `V6` composer, `V7` trailer, `V8` director / creator, `V9` studio / network, `V10` dropping the rating again (step 23.1), `V11` the entry ranking (step 23.2, see Feature 14), `V12` dropping `field_definition` (the field configuration is code), `V13` the actor picture's unknown mark (step 25, see Feature 16) `V14` collections (step 28, see Feature 20), `V15` the trailer's Dailymotion form (step 29, see Feature 21), `V16` the shorts of an entry (step 30, see Feature 22) and `V17` narrowing them to YouTube (step 30.10, deletes the saved Instagram Reels) , `V18` dropping `auth_session` (2.0.1: the login is the single sign-on's), and `V19` / `V20` the daily episode check's tables (step 35, see Feature 26))
 - **entry**: `id UUID` (UUIDs so gaps in sequential IDs can't hint at hidden rows), `type` (MOVIE|SERIES), `status` (WANT_TO_WATCH|WATCHED, nullable; a regular ENUM field, see Watch status), `title`, `original_title`, `release_date`, `description` (prefilled from TMDB's overview, editable), `poster_path`, `tmdb_id`, `runtime_minutes` (movies), `series_status` (series: RETURNING|ENDED|CANCELED|IN_PRODUCTION, i.e. still airing or not), `composer_id` (V6; nullable FK → `composer`, `ON DELETE RESTRICT`, indexed; Feature 6), `trailer_key` (V7; nullable, the YouTube video key of the trailer, `CHECK (trailer_key ~ '^[A-Za-z0-9_-]{11}$')`, `needsInput = false`; Feature 7), `hidden BOOLEAN NOT NULL DEFAULT false`, `deleted_at TIMESTAMP NULL` (trash), `created_at`, `updated_at`.
   - There is deliberately **no** unique constraint on `tmdb_id`: a constraint error when re-adding a hidden movie in normal mode would leak that it exists. Duplicates are caught by a soft check instead (see Feature 4).
   - Indexes: on `tmdb_id`, plus `pg_trgm` GIN indexes on `title` and `original_title` (`CREATE EXTENSION pg_trgm` in V1).
 - **series_season** (series only): `entry_id` (FK, cascade), `season_number`, `episode_count`, PK (`entry_id`, `season_number`). Filled from TMDB through the preview and comparison screens. **Number of seasons** and **total episodes** are computed from these rows rather than stored, so they can never disagree. In the API and search they appear as read-only fields `seasonCount` and `totalEpisodes`.
+- **series_check** (V19) and **episode_release** (V20): the daily episode check's state per series and the released episodes still to be sent; internal, never in a response or the export (Feature 26).
 - **entry_short** (V16, step 30, narrowed by V17, Feature 22 → "Data"): `id`, `entry_id` (FK, cascade), `video_key` (the bare 11-character YouTube key, `CHECK`ed), `title` (YouTube's, nullable, 1 to 300 characters), `position`; `UNIQUE (entry_id, video_key)`; the order is `position, id`. Rows reached through their entry only.
 - **genre**: `id`, `tmdb_genre_id` (unique, for matching on refresh), `name`, `hidden BOOLEAN NOT NULL DEFAULT false`. Linked via **entry_genre** (m:n), filled from TMDB.
 - **tag**: `id`, `name`, `hidden BOOLEAN NOT NULL DEFAULT false`, unique on (`lower(name)`, `hidden`) (a unique index since V2, review R25; names are compared ignoring case). Linked via **entry_tag** (m:n). These are your own labels such as "comfort watch". Searchable as the `tag` field, with autocomplete in the UI.
@@ -1531,6 +1532,17 @@ The user's request (2026-12-22): once a day the app looks up the series that are
 - A **hidden** series is sent as `private` (only the full login sees it there), decided when sending, by the entry as it is then. Any doubt = not sent. A trashed entry's messages are not sent.
 - Log lines have counts only: no titles, TMDB ids, entry ids or the key.
 
+### As built (step 35): closest readings
+- A season TMDB lists with 0 episodes hides none, so it doesn't stop the "no extra request" shortcut and is never asked for.
+- A season TMDB leaves out of an answer it was asked for fails the lookup like a failed request.
+- First check: a typed season 0 stays (TMDB's specials never count), and when TMDB lists no episodes at all the typed counts stay; it still counts as the first check, so the first episode of an announced series sends a message.
+- `complete` treats a canceled series like an ended one. When TMDB has no status, the entry's own decides.
+- An entry whose airing status is empty or marked unknown is not finished, so it is looked up every day.
+- The episode numbers in a message come from the counts: a season raised from 4 to 6 is "E5–E6".
+- The entry counts as changed (`updated_at`) only when a count or the status did.
+- Only the answer 201 counts as sent. Messages of a trashed entry stay unsent; they go out if it is restored.
+- Another TMDB id on an entry that was already checked is no new first check: later checks only raise. Take the seasons over on the comparison screen to lower them.
+
 ### Not built
 Episode lengths (needs a new field), phone push (belongs to the notification service), a button "check now".
 
@@ -1570,6 +1582,7 @@ Episode lengths (needs a new field), phone push (belongs to the notification ser
 32. **Rebuild the ranking after a permanent delete:** Feature 14 → "Permanent delete and the rounds" (stored rounds of 2 to 5 entries; Delete permanently and Empty trash rebuild the whole ranking from the rounds left under the ranking's advisory lock, which submit and the import also take; no migration, legacy short rounds cleaned by code; export file version 11 (10 is step 30's shorts), normal mode only rounds of 5, full mode 2 to 5). Built on branch `feature/ranking-delete-rebuild`, not merged.
 33. **Similar media:** Feature 24 (the entry page's Similar tab with TMDB's recommendations; `GET /api/entries/{id}/similar-media` with the per-mode caches `tmdb-recs-*` and one session-filtered library lookup; the overlay with Open on TMDB and Open in library / Add to library; the add dialog's `start: 'tmdb'`). Built on branch `feature/similar-media`, not merged.
 34. **TMDB keywords as suggested tags:** Feature 25 (`keywords` appended to the details request; `keywords` on the preview and the comparison screen; the chips on the Check step and the comparison screen, the first 15 ticked, the rest behind "Show more" unticked; `EntryRequest.addTags` links the chosen ones as tags by name; no migration, no export change). Branch `feature/tmdb-keywords`.
+35. **New episodes, checked daily:** Feature 26 (only released episodes count; the daily check with `series_check` (V19) corrects existing series once and then raises; messages to the notification service from `episode_release` (V20); no endpoint, no export change).
 
 ## Key files
 Layout and rules: [architecture.md](architecture.md). Backend under `backend/src/main/java/com/pmdb/`, frontend under `frontend/src/app/`. Files of later steps are marked *(step n)*.

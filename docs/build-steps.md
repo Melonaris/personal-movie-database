@@ -42,7 +42,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 32 | Rebuild the ranking after a permanent delete (built; branch not merged) | opus | high |
 | 33 | Similar media tab on the entry page (done; branch not merged) | opus | high |
 | 34 | TMDB keywords as suggested tags (done; branch `feature/tmdb-keywords`, not merged) | opus | high |
-| 35 | New episodes, checked daily | opus | high |
+| 35 | New episodes, checked daily (done; branch `feature/episode-check`, not merged) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -100,13 +100,5 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 ## Step 34: TMDB keywords as suggested tags (done: 34.1 to 34.5)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 34: TMDB keywords as suggested tags"; the source is [plan.md](plan.md) → Feature 25 (with "As built (step 34)"). Built on branch `feature/tmdb-keywords` (cut from main at fa15bb8), not merged, never pushed.
 
-## Step 35: New episodes, checked daily
-**Model:** opus, high · **Source:** [plan.md](plan.md) → Feature 26 · **Branch:** `feature/episode-check` (from develop) · Migration: yes (next free version), no export change.
-
-- 35.1 **Docs:** plan.md Feature 26, this step, progress.md.
-- 35.2 **Only released episodes count:** reading `last_episode_to_air`, `next_episode_to_air` and the appended seasons; the release rule in one place with a `Clock`; used by the preview and the comparison screen. Fixtures made by hand (the local TMDB token is rejected, don't record). Tests: today / yesterday, undated in between and at the end, several seasons, more than 20 seasons, the shortcut without a second request, a failed season request.
-- 35.3 **The daily job:** migration `series_check`, the selection, the correction and the raise-only update, the schedule and its setting. Tests: each selection rule, the correction with its watchthrough floor, never lowering later, an ended series with episodes to come, one failing series, no TMDB key; a hidden series is updated and stays invisible in normal mode.
-- 35.4 **Messages:** migration `episode_release`, the client, sending after the run, the settings. Tests with WireMock: the exact JSON, one key per series, public / private, hidden after recording, trash, retry after a failure, not configured, nothing on the first check, no title or key in the log.
-- 35.5 **Wrap-up:** architecture.md, commands.md (settings), `.env.example`, full suites (`./mvnw test`, `-Pdemo`, `npm test -- --watch=false`), archive this description.
-
-**Done when:** adding or refreshing a series counts only released episodes, the job corrects existing series once and then raises the counts as episodes come out, each series sends its own message (hidden ones private), and all suites are green.
+## Step 35: New episodes, checked daily (done: 35.1 to 35.5)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 35: New episodes, checked daily"; the source is [plan.md](plan.md) → Feature 26 (with "As built (step 35)"). Built on branch `feature/episode-check` (from develop, not merged).
