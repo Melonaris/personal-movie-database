@@ -5,6 +5,8 @@ Updated after **every** sub-task, in the same commit as the work. This file plus
 - `[ ]` not started · `[~]` started, not finished (see the notes) · `[x]` done and committed
 
 ## Current position
+- **Release 2.2.0 (2026-12-22): step 35, the daily check for new episodes with its messages.** Image `pmdb-app:2.2.0`; migrations V19 and V20. Suites green on the feature branch before the merge (develop had not moved). Production: `schwiede-gitops`, `apps/pmdb` (network `notify-intake`, `PMDB_NOTIFY_KEY`). The first run (10:00) corrects the existing episode counts.
+- **Step 35 (New episodes, checked daily, plan.md Feature 26) is built** (35.1 to 35.5, 2026-12-22) on branch `feature/episode-check` (from develop, merged, released in 2.2.0): only released episodes count (add flow, comparison screen, daily check), the check at 10:00 corrects each series once and then only raises, messages to the notification service with one key per series. Migrations V19 `series_check` and V20 `episode_release`, no export change, no endpoint. Full suites green: backend `./mvnw test` 1033 / 0 failures (6 skipped), `-Pdemo` 1076 / 0 (7 skipped), `SchedulingConfigTest` (2) added after them; frontend `npm test` normal 1746 / 114 skipped, full 1794 / 66, demo 1749 / 111, both build checks passed. **Before the real app runs it:** take a backup (the first run changes existing episode counts, also downwards), a TMDB token TMDB accepts (the one in `backend/.env` gets 401; without a valid one every series fails and nothing changes), `TZ` for the container, `APP_NOTIFY_URL` / `APP_NOTIFY_KEY` and the sender `pmdb` in the notification service (commands.md → "Backend"). **Open:** never run against the real TMDB or the real notification service (hand-made fixtures and WireMock only).
 - **Old session table dropped (2.0.1, the user's go-ahead 2026-12-21 after 2.0.0 ran in production, branch `feature/drop-auth-session`, from develop):** `V18__drop_auth_session.sql`. From here a return to 1.4.1 needs a database backup. No other code change.
 - **Behind the single sign-on (2.0.0, the user's request 2026-12-21, branch `feature/sso`, from develop, released and live 2026-12-21):** own login, sessions and password hashes removed; every request needs the SSO service's token (architecture.md → "Login"); Logout / Leave full mode are form posts to the proxy; the ranking's login rounds come on the day's first visit; the demo has its own `/dev/login`. Full suites, all four frontend builds and both images green; tried in the demo and behind the real proxy and SSO service locally. 2.0.1 drops `auth_session`.
 - **Changelog page (ad hoc, 2026-12-06, branch `feature/changelog-page`, from develop):** the footer's version (logged in) opens `/changelog`, from `GET /api/changelog`; the Dockerfile copies `CHANGELOG.md` and the new `CHANGELOG.full.md` (full-only entries, never in CHANGELOG.md) into the jar, the server filters by session (architecture.md → "Changelog page"). Released versions only. Manual release step for `CHANGELOG.full.md` in commands.md → "Git flow" (release-tools stamps only CHANGELOG.md; not changed, it is outside this repo).
@@ -114,6 +116,13 @@ Steps 1 to 27 (incl. 3R and R) are done (27 = the actor picture tasks, built as 
 - [x] 34.3 Backend: saving (`addTags`)
 - [x] 34.4 Frontend: keyword chips on the Check step and the comparison screen
 - [x] 34.5 Wrap-up: architecture.md, full suites, archive
+
+### Step 35: New episodes, checked daily (branch `feature/episode-check`)
+- [x] 35.1 Docs
+- [x] 35.2 Only released episodes count
+- [x] 35.3 The daily job with the correction
+- [x] 35.4 Messages to the notification service
+- [x] 35.5 Wrap-up: architecture.md, settings, full suites, archive
 
 ## Review notes
 Found by the self-reviews, not fixed there because they touch code outside the reviewed step or need a design decision. For the later full review.

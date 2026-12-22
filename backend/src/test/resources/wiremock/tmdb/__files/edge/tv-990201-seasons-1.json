@@ -1,0 +1,290 @@
+{
+  "adult": false,
+  "softcore": false,
+  "genres": [
+    {
+      "id": 18,
+      "name": "Drama"
+    },
+    {
+      "id": 80,
+      "name": "Crime"
+    }
+  ],
+  "networks": [
+    {
+      "id": 174,
+      "logo_path": "/pmvRmATOCaDykE6JrVoeYxlFHw3.png",
+      "name": "AMC",
+      "origin_country": "US"
+    }
+  ],
+  "production_companies": [
+    {
+      "id": 11073,
+      "logo_path": "/wHs44fktdoj6c378ZbSWfzKsM2Z.png",
+      "name": "Sony Pictures Television",
+      "origin_country": "US"
+    },
+    {
+      "id": 33742,
+      "logo_path": "/2jdh2sEa0R6y6uT0F7g0IgA2WO8.png",
+      "name": "High Bridge Productions",
+      "origin_country": "US"
+    },
+    {
+      "id": 2605,
+      "logo_path": null,
+      "name": "Gran Via Productions",
+      "origin_country": "US"
+    }
+  ],
+  "created_by": [
+    {
+      "id": 66633,
+      "credit_id": "52542286760ee31328001a7b",
+      "name": "Vince Gilligan",
+      "original_name": "Vince Gilligan",
+      "gender": 2,
+      "profile_path": "/wJIxATESjzsjSgvRhVavOmdamXc.jpg"
+    }
+  ],
+  "id": 990201,
+  "name": "Fake Airing Test Series",
+  "original_name": "Fake Airing Test Series",
+  "overview": "Made-up test series.",
+  "first_air_date": "2020-01-06",
+  "poster_path": null,
+  "status": "Returning Series",
+  "last_episode_to_air": {
+    "air_date": "2021-01-18",
+    "episode_number": 3,
+    "episode_type": "standard",
+    "id": 2003,
+    "name": "Episode 3",
+    "overview": "",
+    "runtime": 45,
+    "season_number": 2,
+    "still_path": null
+  },
+  "next_episode_to_air": {
+    "air_date": "2099-01-05",
+    "episode_number": 4,
+    "episode_type": "standard",
+    "id": 2004,
+    "name": "Episode 4",
+    "overview": "",
+    "runtime": 45,
+    "season_number": 2,
+    "still_path": null
+  },
+  "seasons": [
+    {
+      "air_date": "2019-12-01",
+      "episode_count": 1,
+      "id": 99020100,
+      "name": "Season 0",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 0,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2020-01-06",
+      "episode_count": 3,
+      "id": 99020101,
+      "name": "Season 1",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 1,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2021-01-04",
+      "episode_count": 6,
+      "id": 99020102,
+      "name": "Season 2",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 2,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2099-09-07",
+      "episode_count": 2,
+      "id": 99020103,
+      "name": "Season 3",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 3,
+      "vote_average": 0
+    },
+    {
+      "air_date": null,
+      "episode_count": 0,
+      "id": 99020104,
+      "name": "Season 4",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 4,
+      "vote_average": 0
+    }
+  ],
+  "season/1": {
+    "_id": "000000000000000005e6ed45",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2020-01-06",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 1001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 1,
+        "still_path": null
+      },
+      {
+        "air_date": "2020-01-13",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 1002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 1,
+        "still_path": null
+      },
+      {
+        "air_date": "2020-01-20",
+        "episode_number": 3,
+        "episode_type": "standard",
+        "id": 1003,
+        "name": "Episode 3",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 1,
+        "still_path": null
+      }
+    ],
+    "id": 99020101,
+    "name": "Season 1",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 1,
+    "vote_average": 0
+  },
+  "season/2": {
+    "_id": "000000000000000005e6ed46",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2021-01-04",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 2001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      },
+      {
+        "air_date": null,
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 2002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      },
+      {
+        "air_date": "2021-01-18",
+        "episode_number": 3,
+        "episode_type": "standard",
+        "id": 2003,
+        "name": "Episode 3",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      },
+      {
+        "air_date": "2099-01-05",
+        "episode_number": 4,
+        "episode_type": "standard",
+        "id": 2004,
+        "name": "Episode 4",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      },
+      {
+        "air_date": "2099-01-12",
+        "episode_number": 5,
+        "episode_type": "standard",
+        "id": 2005,
+        "name": "Episode 5",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      },
+      {
+        "air_date": null,
+        "episode_number": 6,
+        "episode_type": "standard",
+        "id": 2006,
+        "name": "Episode 6",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      }
+    ],
+    "id": 99020102,
+    "name": "Season 2",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 2,
+    "vote_average": 0
+  },
+  "season/3": {
+    "_id": "000000000000000005e6ed47",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2099-09-07",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 3001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 3,
+        "still_path": null
+      },
+      {
+        "air_date": "",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 3002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 3,
+        "still_path": null
+      }
+    ],
+    "id": 99020103,
+    "name": "Season 3",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 3,
+    "vote_average": 0
+  }
+}

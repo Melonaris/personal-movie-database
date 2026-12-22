@@ -1,6 +1,5 @@
 package com.pmdb.service;
 
-import com.pmdb.model.SeasonInfo;
 import com.pmdb.model.TmdbSearchHit;
 import com.pmdb.model.TmdbValues;
 import com.pmdb.model.TmdbValues.CastMember;
@@ -20,7 +19,6 @@ import com.pmdb.model.tmdb.TmdbGenre;
 import com.pmdb.model.tmdb.TmdbKeywords;
 import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSearchPage;
-import com.pmdb.model.tmdb.TmdbSeason;
 import com.pmdb.model.tmdb.TmdbSeries;
 import com.pmdb.model.tmdb.TmdbVideos;
 import java.time.LocalDate;
@@ -42,17 +40,24 @@ import org.springframework.stereotype.Component;
  * <li>both types: title, original title, release / first-air date, description (TMDB's overview), poster path,
  * genres</li>
  * <li>movies: runtime</li>
- * <li>series: seasons with their episode counts and the airing status</li>
+ * <li>series: seasons with the number of their released episodes ({@link ReleasedEpisodes}, step 35) and the airing
+ * status</li>
  * <li>the cast (step 13): actors with their roles, from the credits appended to the details request</li>
  * <li>the studios (step 21, both types) and the networks (series)</li>
  * <li>the keywords (step 34), appended to the details request like the cast</li>
  * </ul>
  * TMDB sends {@code ""} or {@code 0} for things it doesn't know; those become null ("TMDB doesn't provide it").
- * Seasons leave out season 0 ("Specials") and announced seasons without episodes, so the computed season count is the
- * number of real seasons.
+ * Seasons leave out season 0 ("Specials") and seasons without a released episode, so the computed season count is the
+ * number of seasons that are out.
  */
 @Component
 public class TmdbMapper {
+
+	private final ReleasedEpisodes releasedEpisodes;
+
+	public TmdbMapper(ReleasedEpisodes releasedEpisodes) {
+		this.releasedEpisodes = releasedEpisodes;
+	}
 
 	public TmdbValues movie(TmdbMovie m) {
 		return new TmdbValues(EntryType.MOVIE, m.id(), text(m.title()), text(m.originalTitle()), date(m.releaseDate()),
@@ -64,7 +69,7 @@ public class TmdbMapper {
 	public TmdbValues series(TmdbSeries s) {
 		return new TmdbValues(EntryType.SERIES, s.id(), text(s.name()), text(s.originalName()), date(s.firstAirDate()),
 				text(s.overview()), text(s.posterPath()), null, seriesStatus(s.status()), genres(s.genres()),
-				seasons(s.seasons()), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
+				releasedEpisodes.seasons(s), flagged(s.adult(), s.softcore()), seriesCast(s.aggregateCredits()),
 				seriesComposers(s.aggregateCredits()), trailer(s.videos()), null, creators(s.createdBy()),
 				companies(s.productionCompanies()), companies(s.networks()), keywords(s.keywords()));
 	}
@@ -442,18 +447,6 @@ public class TmdbMapper {
 		return genres.stream()
 			.filter(g -> g.id() != null && text(g.name()) != null)
 			.map(g -> new GenreRef(g.id(), g.name().strip()))
-			.toList();
-	}
-
-	private static List<SeasonInfo> seasons(List<TmdbSeason> seasons) {
-		if (seasons == null) {
-			return null;
-		}
-		return seasons.stream()
-			.filter(s -> s.seasonNumber() != null && s.seasonNumber() > 0)
-			.filter(s -> s.episodeCount() != null && s.episodeCount() > 0)
-			.map(s -> new SeasonInfo(s.seasonNumber(), s.episodeCount()))
-			.sorted(Comparator.comparingInt(SeasonInfo::seasonNumber))
 			.toList();
 	}
 
