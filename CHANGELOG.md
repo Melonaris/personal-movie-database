@@ -6,6 +6,9 @@ New entries go under "Unreleased"; the release script gives them the version and
 
 ## [Unreleased]
 
+### Changed
+- TMDB: adding or refreshing a series counts only the episodes that are out (from the day after they air), not the announced ones.
+
 ## [2.1.0] - 2026-12-21
 
 ### Changed

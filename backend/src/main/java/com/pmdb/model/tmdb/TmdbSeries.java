@@ -12,6 +12,7 @@ import java.util.List;
  * part of the base response: the creators in TMDB's order; absent = none. {@code productionCompanies} and
  * {@code networks} (step 21) too: the studios and the networks in TMDB's order; absent = none. {@code keywords}
  * (step 34) are appended like the cast (a series' list is {@code keywords.results}); absent = none.
+ * {@code lastEpisodeToAir} and {@code nextEpisodeToAir} (step 35) are part of the base response; null = none.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TmdbSeries(Integer id, String name, @JsonProperty("original_name") String originalName,
@@ -21,7 +22,15 @@ public record TmdbSeries(Integer id, String name, @JsonProperty("original_name")
 		@JsonProperty("aggregate_credits") TmdbAggregateCredits aggregateCredits, TmdbVideos videos,
 		@JsonProperty("created_by") List<Creator> createdBy,
 		@JsonProperty("production_companies") List<TmdbCompany> productionCompanies, List<TmdbCompany> networks,
-		TmdbKeywords keywords) {
+		TmdbKeywords keywords, @JsonProperty("last_episode_to_air") TmdbEpisode lastEpisodeToAir,
+		@JsonProperty("next_episode_to_air") TmdbEpisode nextEpisodeToAir) {
+
+	/** The same series with other seasons (step 35: with their episodes read). */
+	public TmdbSeries withSeasons(List<TmdbSeason> seasons) {
+		return new TmdbSeries(id, name, originalName, firstAirDate, overview, posterPath, status, genres, seasons, adult,
+				softcore, aggregateCredits, videos, createdBy, productionCompanies, networks, keywords, lastEpisodeToAir,
+				nextEpisodeToAir);
+	}
 
 	/** One of the series' creators (step 20): TMDB's person id and name. */
 	@JsonIgnoreProperties(ignoreUnknown = true)

@@ -1,0 +1,28 @@
+{
+  "name": "edge-tv-990202-seasons-2",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/tv/990202",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "append_to_response": {
+        "equalTo": "season/21,season/22"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/tv-990202-seasons-2.json"
+  }
+}

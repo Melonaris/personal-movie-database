@@ -31,11 +31,11 @@ class TmdbLiveTest {
 
 	static TmdbClient client;
 
-	final TmdbMapper mapper = new TmdbMapper();
+	final TmdbMapper mapper = new TmdbMapper(TestTmdb.RELEASED);
 
 	@BeforeAll
 	static void connect() {
-		client = new TmdbClient(TmdbLive.properties(), RestClient.builder());
+		client = new TmdbClient(TmdbLive.properties(), RestClient.builder(), TestTmdb.RELEASED, TestTmdb.JSON);
 	}
 
 	@Test

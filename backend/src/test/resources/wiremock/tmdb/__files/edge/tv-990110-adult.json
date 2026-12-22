@@ -23,7 +23,21 @@
     "es"
   ],
   "last_air_date": "2013-09-29",
-  "last_episode_to_air": null,
+  "last_episode_to_air": {
+    "id": 62161,
+    "name": "Felina",
+    "overview": "All bad things must come to an end.",
+    "vote_average": 9.262,
+    "vote_count": 340,
+    "air_date": "2013-09-29",
+    "episode_number": 16,
+    "episode_type": "finale",
+    "production_code": "",
+    "runtime": 56,
+    "season_number": 5,
+    "show_id": 1396,
+    "still_path": "/pA0YwyhvdDXP3BEGL2grrIhq8aM.jpg"
+  },
   "name": "Fake Adult Test Series",
   "next_episode_to_air": null,
   "networks": [],
