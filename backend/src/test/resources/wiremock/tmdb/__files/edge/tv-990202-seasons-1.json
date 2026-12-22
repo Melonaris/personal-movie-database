@@ -1,0 +1,983 @@
+{
+  "adult": false,
+  "softcore": false,
+  "genres": [
+    {
+      "id": 18,
+      "name": "Drama"
+    },
+    {
+      "id": 80,
+      "name": "Crime"
+    }
+  ],
+  "networks": [
+    {
+      "id": 174,
+      "logo_path": "/pmvRmATOCaDykE6JrVoeYxlFHw3.png",
+      "name": "AMC",
+      "origin_country": "US"
+    }
+  ],
+  "production_companies": [
+    {
+      "id": 11073,
+      "logo_path": "/wHs44fktdoj6c378ZbSWfzKsM2Z.png",
+      "name": "Sony Pictures Television",
+      "origin_country": "US"
+    },
+    {
+      "id": 33742,
+      "logo_path": "/2jdh2sEa0R6y6uT0F7g0IgA2WO8.png",
+      "name": "High Bridge Productions",
+      "origin_country": "US"
+    },
+    {
+      "id": 2605,
+      "logo_path": null,
+      "name": "Gran Via Productions",
+      "origin_country": "US"
+    }
+  ],
+  "created_by": [
+    {
+      "id": 66633,
+      "credit_id": "52542286760ee31328001a7b",
+      "name": "Vince Gilligan",
+      "original_name": "Vince Gilligan",
+      "gender": 2,
+      "profile_path": "/wJIxATESjzsjSgvRhVavOmdamXc.jpg"
+    }
+  ],
+  "id": 990202,
+  "name": "Fake Long Test Series",
+  "original_name": "Fake Long Test Series",
+  "overview": "Made-up test series.",
+  "first_air_date": "2020-01-06",
+  "poster_path": null,
+  "status": "Returning Series",
+  "last_episode_to_air": {
+    "air_date": "2012-01-02",
+    "episode_number": 2,
+    "episode_type": "standard",
+    "id": 22002,
+    "name": "Episode 2",
+    "overview": "",
+    "runtime": 45,
+    "season_number": 22,
+    "still_path": null
+  },
+  "next_episode_to_air": {
+    "air_date": "2099-01-01",
+    "episode_number": 3,
+    "episode_type": "standard",
+    "id": 22003,
+    "name": "Episode 3",
+    "overview": "",
+    "runtime": 45,
+    "season_number": 22,
+    "still_path": null
+  },
+  "seasons": [
+    {
+      "air_date": "1991-01-01",
+      "episode_count": 2,
+      "id": 99020201,
+      "name": "Season 1",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 1,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1992-01-01",
+      "episode_count": 2,
+      "id": 99020202,
+      "name": "Season 2",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 2,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1993-01-01",
+      "episode_count": 2,
+      "id": 99020203,
+      "name": "Season 3",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 3,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1994-01-01",
+      "episode_count": 2,
+      "id": 99020204,
+      "name": "Season 4",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 4,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1995-01-01",
+      "episode_count": 2,
+      "id": 99020205,
+      "name": "Season 5",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 5,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1996-01-01",
+      "episode_count": 2,
+      "id": 99020206,
+      "name": "Season 6",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 6,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1997-01-01",
+      "episode_count": 2,
+      "id": 99020207,
+      "name": "Season 7",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 7,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1998-01-01",
+      "episode_count": 2,
+      "id": 99020208,
+      "name": "Season 8",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 8,
+      "vote_average": 0
+    },
+    {
+      "air_date": "1999-01-01",
+      "episode_count": 2,
+      "id": 99020209,
+      "name": "Season 9",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 9,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2000-01-01",
+      "episode_count": 2,
+      "id": 99020210,
+      "name": "Season 10",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 10,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2001-01-01",
+      "episode_count": 2,
+      "id": 99020211,
+      "name": "Season 11",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 11,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2002-01-01",
+      "episode_count": 2,
+      "id": 99020212,
+      "name": "Season 12",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 12,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2003-01-01",
+      "episode_count": 2,
+      "id": 99020213,
+      "name": "Season 13",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 13,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2004-01-01",
+      "episode_count": 2,
+      "id": 99020214,
+      "name": "Season 14",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 14,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2005-01-01",
+      "episode_count": 2,
+      "id": 99020215,
+      "name": "Season 15",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 15,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2006-01-01",
+      "episode_count": 2,
+      "id": 99020216,
+      "name": "Season 16",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 16,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2007-01-01",
+      "episode_count": 2,
+      "id": 99020217,
+      "name": "Season 17",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 17,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2008-01-01",
+      "episode_count": 2,
+      "id": 99020218,
+      "name": "Season 18",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 18,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2009-01-01",
+      "episode_count": 2,
+      "id": 99020219,
+      "name": "Season 19",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 19,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2010-01-01",
+      "episode_count": 2,
+      "id": 99020220,
+      "name": "Season 20",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 20,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2011-01-01",
+      "episode_count": 2,
+      "id": 99020221,
+      "name": "Season 21",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 21,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2012-01-01",
+      "episode_count": 3,
+      "id": 99020222,
+      "name": "Season 22",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 22,
+      "vote_average": 0
+    }
+  ],
+  "season/1": {
+    "_id": "000000000000000005e6eda9",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1991-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 1001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 1,
+        "still_path": null
+      },
+      {
+        "air_date": "1991-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 1002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 1,
+        "still_path": null
+      }
+    ],
+    "id": 99020201,
+    "name": "Season 1",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 1,
+    "vote_average": 0
+  },
+  "season/2": {
+    "_id": "000000000000000005e6edaa",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1992-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 2001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      },
+      {
+        "air_date": "1992-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 2002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 2,
+        "still_path": null
+      }
+    ],
+    "id": 99020202,
+    "name": "Season 2",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 2,
+    "vote_average": 0
+  },
+  "season/3": {
+    "_id": "000000000000000005e6edab",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1993-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 3001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 3,
+        "still_path": null
+      },
+      {
+        "air_date": "1993-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 3002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 3,
+        "still_path": null
+      }
+    ],
+    "id": 99020203,
+    "name": "Season 3",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 3,
+    "vote_average": 0
+  },
+  "season/4": {
+    "_id": "000000000000000005e6edac",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1994-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 4001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 4,
+        "still_path": null
+      },
+      {
+        "air_date": "1994-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 4002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 4,
+        "still_path": null
+      }
+    ],
+    "id": 99020204,
+    "name": "Season 4",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 4,
+    "vote_average": 0
+  },
+  "season/5": {
+    "_id": "000000000000000005e6edad",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1995-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 5001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 5,
+        "still_path": null
+      },
+      {
+        "air_date": "1995-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 5002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 5,
+        "still_path": null
+      }
+    ],
+    "id": 99020205,
+    "name": "Season 5",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 5,
+    "vote_average": 0
+  },
+  "season/6": {
+    "_id": "000000000000000005e6edae",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1996-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 6001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 6,
+        "still_path": null
+      },
+      {
+        "air_date": "1996-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 6002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 6,
+        "still_path": null
+      }
+    ],
+    "id": 99020206,
+    "name": "Season 6",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 6,
+    "vote_average": 0
+  },
+  "season/7": {
+    "_id": "000000000000000005e6edaf",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1997-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 7001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 7,
+        "still_path": null
+      },
+      {
+        "air_date": "1997-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 7002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 7,
+        "still_path": null
+      }
+    ],
+    "id": 99020207,
+    "name": "Season 7",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 7,
+    "vote_average": 0
+  },
+  "season/8": {
+    "_id": "000000000000000005e6edb0",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1998-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 8001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 8,
+        "still_path": null
+      },
+      {
+        "air_date": "1998-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 8002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 8,
+        "still_path": null
+      }
+    ],
+    "id": 99020208,
+    "name": "Season 8",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 8,
+    "vote_average": 0
+  },
+  "season/9": {
+    "_id": "000000000000000005e6edb1",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "1999-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 9001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 9,
+        "still_path": null
+      },
+      {
+        "air_date": "1999-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 9002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 9,
+        "still_path": null
+      }
+    ],
+    "id": 99020209,
+    "name": "Season 9",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 9,
+    "vote_average": 0
+  },
+  "season/10": {
+    "_id": "000000000000000005e6edb2",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2000-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 10001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 10,
+        "still_path": null
+      },
+      {
+        "air_date": "2000-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 10002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 10,
+        "still_path": null
+      }
+    ],
+    "id": 99020210,
+    "name": "Season 10",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 10,
+    "vote_average": 0
+  },
+  "season/11": {
+    "_id": "000000000000000005e6edb3",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2001-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 11001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 11,
+        "still_path": null
+      },
+      {
+        "air_date": "2001-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 11002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 11,
+        "still_path": null
+      }
+    ],
+    "id": 99020211,
+    "name": "Season 11",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 11,
+    "vote_average": 0
+  },
+  "season/12": {
+    "_id": "000000000000000005e6edb4",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2002-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 12001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 12,
+        "still_path": null
+      },
+      {
+        "air_date": "2002-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 12002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 12,
+        "still_path": null
+      }
+    ],
+    "id": 99020212,
+    "name": "Season 12",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 12,
+    "vote_average": 0
+  },
+  "season/13": {
+    "_id": "000000000000000005e6edb5",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2003-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 13001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 13,
+        "still_path": null
+      },
+      {
+        "air_date": "2003-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 13002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 13,
+        "still_path": null
+      }
+    ],
+    "id": 99020213,
+    "name": "Season 13",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 13,
+    "vote_average": 0
+  },
+  "season/14": {
+    "_id": "000000000000000005e6edb6",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2004-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 14001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 14,
+        "still_path": null
+      },
+      {
+        "air_date": "2004-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 14002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 14,
+        "still_path": null
+      }
+    ],
+    "id": 99020214,
+    "name": "Season 14",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 14,
+    "vote_average": 0
+  },
+  "season/15": {
+    "_id": "000000000000000005e6edb7",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2005-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 15001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 15,
+        "still_path": null
+      },
+      {
+        "air_date": "2005-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 15002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 15,
+        "still_path": null
+      }
+    ],
+    "id": 99020215,
+    "name": "Season 15",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 15,
+    "vote_average": 0
+  },
+  "season/16": {
+    "_id": "000000000000000005e6edb8",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2006-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 16001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 16,
+        "still_path": null
+      },
+      {
+        "air_date": "2006-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 16002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 16,
+        "still_path": null
+      }
+    ],
+    "id": 99020216,
+    "name": "Season 16",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 16,
+    "vote_average": 0
+  },
+  "season/17": {
+    "_id": "000000000000000005e6edb9",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2007-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 17001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 17,
+        "still_path": null
+      },
+      {
+        "air_date": "2007-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 17002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 17,
+        "still_path": null
+      }
+    ],
+    "id": 99020217,
+    "name": "Season 17",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 17,
+    "vote_average": 0
+  },
+  "season/18": {
+    "_id": "000000000000000005e6edba",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2008-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 18001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 18,
+        "still_path": null
+      },
+      {
+        "air_date": "2008-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 18002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 18,
+        "still_path": null
+      }
+    ],
+    "id": 99020218,
+    "name": "Season 18",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 18,
+    "vote_average": 0
+  },
+  "season/19": {
+    "_id": "000000000000000005e6edbb",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2009-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 19001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 19,
+        "still_path": null
+      },
+      {
+        "air_date": "2009-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 19002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 19,
+        "still_path": null
+      }
+    ],
+    "id": 99020219,
+    "name": "Season 19",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 19,
+    "vote_average": 0
+  },
+  "season/20": {
+    "_id": "000000000000000005e6edbc",
+    "air_date": null,
+    "episodes": [
+      {
+        "air_date": "2010-01-01",
+        "episode_number": 1,
+        "episode_type": "standard",
+        "id": 20001,
+        "name": "Episode 1",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 20,
+        "still_path": null
+      },
+      {
+        "air_date": "2010-01-02",
+        "episode_number": 2,
+        "episode_type": "standard",
+        "id": 20002,
+        "name": "Episode 2",
+        "overview": "",
+        "runtime": 45,
+        "season_number": 20,
+        "still_path": null
+      }
+    ],
+    "id": 99020220,
+    "name": "Season 20",
+    "overview": "",
+    "poster_path": null,
+    "season_number": 20,
+    "vote_average": 0
+  }
+}

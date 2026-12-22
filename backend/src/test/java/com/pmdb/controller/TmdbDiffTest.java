@@ -184,6 +184,18 @@ class TmdbDiffTest {
 			.isEqualTo(5);
 	}
 
+	/** Step 35: the comparison screen offers the released episodes, not the announced ones. */
+	@Test
+	void seasonsAreComparedByTheirReleasedEpisodes() throws Exception {
+		UUID id = api.createId(normal, series("Fake Airing Test Series").known("tmdbId", 990201)
+			.with("seasons", List.of(season(1, 3), season(2, 6), season(3, 2))));
+		JsonNode d = diff(normal, id);
+		assertThat(texts(d.get("differing"))).contains("seasons");
+		assertThat(d.get("tmdb").get("totalEpisodes").asInt()).isEqualTo(6);
+		api.update(normal, id, body().with("seasons", List.of(season(1, 3), season(2, 3))));
+		assertThat(texts(diff(normal, id).get("differing"))).doesNotContain("seasons");
+	}
+
 	/** Step 16: TMDB's trailer on the preview and in the diff; TMDB without one is no difference. */
 	@Test
 	void theTrailerIsOnThePreviewAndDiffersLikeAnyField() throws Exception {

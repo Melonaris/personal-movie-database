@@ -43,6 +43,11 @@ import org.springframework.context.annotation.Primary;
  * ({@code mappings/edge-*}). The opt-in {@code TmdbLiveTest.tmdbStillSendsTheAdultAndSoftcoreFlags} tells when TMDB
  * stops sending the flags these copies rely on.
  * <p>
+ * Running series (step 35) are made by hand from the recorded bodies' shape: tv {@code 990201} "Fake Airing Test Series"
+ * (season 2 with 3 of 6 episodes out, one of them without a date, the next in 2099; season 3 announced), {@code 990202}
+ * (22 seasons, so two season requests) and {@code 990203} (the same, the second season request answers 500). Their
+ * {@code *-seasons-<n>} stubs answer {@code append_to_response=season/1,...}.
+ * <p>
  * Recommendations (step 33) are <b>derived</b> too, never recorded: {@code edge/recommendations-movie-949.json} is a
  * page made of recorded search results (Heat's and three of The Lord of the Rings'), the adult 990100 first, Heat (949)
  * itself fourth and a made-up "Fake Recommendation Test Movie" with id 4242 (no poster) third, 25 results so the

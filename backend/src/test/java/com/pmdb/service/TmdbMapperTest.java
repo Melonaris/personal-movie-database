@@ -38,13 +38,13 @@ class TmdbMapperTest {
 
 	static TmdbClient client;
 
-	final TmdbMapper mapper = new TmdbMapper();
+	final TmdbMapper mapper = new TmdbMapper(TestTmdb.RELEASED);
 
 	@BeforeAll
 	static void start() {
 		tmdb = TmdbWireMockConfiguration.startServer();
 		client = new TmdbClient(TmdbWireMockConfiguration.properties(tmdb, TmdbWireMockConfiguration.TEST_KEY),
-				RestClient.builder());
+				RestClient.builder(), TestTmdb.RELEASED, TestTmdb.JSON);
 	}
 
 	@AfterAll
@@ -100,6 +100,15 @@ class TmdbMapperTest {
 		// derived: the same with a season 3 announced without episodes yet
 		assertThat(mapper.series(client.series(false,990002)).seasons()).containsExactly(new SeasonInfo(1, 9),
 				new SeasonInfo(2, 7));
+	}
+
+	/** Step 35: announced episodes don't count, nor a season without a released one. */
+	@Test
+	void aRunningSeriesCountsOnlyItsReleasedEpisodes() {
+		assertThat(mapper.series(client.series(false, 990201)).seasons()).containsExactly(new SeasonInfo(1, 3),
+				new SeasonInfo(2, 3));
+		List<SeasonInfo> many = mapper.series(client.series(false, 990202)).seasons();
+		assertThat(many).hasSize(22).allSatisfy(s -> assertThat(s.episodeCount()).isEqualTo(2));
 	}
 
 	@Test
@@ -246,7 +255,7 @@ class TmdbMapperTest {
 				new TmdbCredits(null), null, null, null)).cast()).isEmpty();
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null,
 				new TmdbAggregateCredits(List.of(new TmdbAggregateCredits.Member(1, "No roles", 0, List.of(), false,
-						null))), null, null, null, null, null)).cast()).as("an actor without a role").isEmpty();
+						null))), null, null, null, null, null, null, null)).cast()).as("an actor without a role").isEmpty();
 	}
 
 	private static CastMember member(List<CastMember> cast, String name) {
@@ -365,7 +374,7 @@ class TmdbMapperTest {
 		// Game of Thrones (1399)
 		TmdbValues got = mapper.series(new TmdbSeries(1399, "Game of Thrones", null, null, null, null, null, null, null,
 				null, null, null, null, List.of(new TmdbSeries.Creator(9813, "David Benioff"),
-						new TmdbSeries.Creator(228068, "D.B. Weiss")), null, null, null));
+						new TmdbSeries.Creator(228068, "D.B. Weiss")), null, null, null, null, null));
 		assertThat(got.creators()).containsExactly(new FilmmakerRef(9813, "David Benioff"),
 				new FilmmakerRef(228068, "D.B. Weiss"));
 		assertThat(got.directorsIfCarried()).as("a series' directors are not read").isNull();
@@ -375,7 +384,7 @@ class TmdbMapperTest {
 		assertThat(mapper.series(client.series(false, 1396)).creators())
 			.containsExactly(new FilmmakerRef(66633, "Vince Gilligan"));
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null, null,
-				null, null, null, null)).creators()).as("absent").isEmpty();
+				null, null, null, null, null, null)).creators()).as("absent").isEmpty();
 	}
 
 	@Test
@@ -390,7 +399,7 @@ class TmdbMapperTest {
 			.directors()).containsExactly(new FilmmakerRef(2, "x".repeat(300)));
 		assertThat(mapper.series(new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null, null,
 				java.util.Arrays.asList(null, new TmdbSeries.Creator(0, "Zero"), new TmdbSeries.Creator(7, "  Seven "),
-						new TmdbSeries.Creator(7, "Again")), null, null, null)).creators())
+						new TmdbSeries.Creator(7, "Again")), null, null, null, null, null)).creators())
 			.containsExactly(new FilmmakerRef(7, "Seven"));
 	}
 
@@ -485,7 +494,7 @@ class TmdbMapperTest {
 				new CompanyRef(8, "x".repeat(300)));
 		assertThat(TmdbMapper.companies(null)).isEmpty();
 		TmdbSeries noCompanies = new TmdbSeries(6, "x", null, null, null, null, null, null, null, null, null, null,
-				null, null, null, null, null);
+				null, null, null, null, null, null, null);
 		assertThat(mapper.series(noCompanies).studios()).as("absent").isEmpty();
 		assertThat(mapper.series(noCompanies).networksIfCarried()).as("a series carries its (empty) networks")
 			.isEmpty();

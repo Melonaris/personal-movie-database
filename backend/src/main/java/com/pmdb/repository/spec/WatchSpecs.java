@@ -34,6 +34,11 @@ public final class WatchSpecs {
 		return (root, query, cb) -> cb.equal(root.get("id"), id);
 	}
 
+	/** Rows of an entry that is not in the trash. */
+	public static <T> Specification<T> ofLiveEntry() {
+		return (root, query, cb) -> cb.isNull(root.get("entry").get("deletedAt"));
+	}
+
 	/** IN_PROGRESS watchthroughs. */
 	public static Specification<Watchthrough> running() {
 		return (root, query, cb) -> cb.equal(root.get("status"), WatchthroughStatus.IN_PROGRESS);

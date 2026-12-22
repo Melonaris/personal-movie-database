@@ -1,0 +1,28 @@
+{
+  "name": "edge-tv-990202-seasons-1",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPath": "/3/tv/990202",
+    "queryParameters": {
+      "language": {
+        "equalTo": "en-US"
+      },
+      "append_to_response": {
+        "equalTo": "season/1,season/2,season/3,season/4,season/5,season/6,season/7,season/8,season/9,season/10,season/11,season/12,season/13,season/14,season/15,season/16,season/17,season/18,season/19,season/20"
+      }
+    },
+    "headers": {
+      "Authorization": {
+        "matches": "Bearer .+"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json;charset=utf-8"
+    },
+    "bodyFileName": "edge/tv-990202-seasons-1.json"
+  }
+}

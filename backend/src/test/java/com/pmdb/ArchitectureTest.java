@@ -24,11 +24,13 @@ import com.pmdb.repository.ComposerRepository;
 import com.pmdb.repository.FilmmakerRepository;
 import com.pmdb.repository.EntryRepository;
 import com.pmdb.repository.EntryShortRepository;
+import com.pmdb.repository.EpisodeReleaseRepository;
 import com.pmdb.repository.GenreRepository;
 import com.pmdb.repository.NetworkRepository;
 import com.pmdb.repository.PersonRepository;
 import com.pmdb.repository.RoundEntryRepository;
 import com.pmdb.repository.SavedSearchRepository;
+import com.pmdb.repository.SeriesCheckRepository;
 import com.pmdb.repository.SeriesSeasonRepository;
 import com.pmdb.repository.StudioRepository;
 import com.pmdb.repository.TagRepository;
@@ -221,7 +223,8 @@ class ArchitectureTest {
 					PersonRepository.class, CastRoleRepository.class, ComposerRepository.class,
 					FilmmakerRepository.class, StudioRepository.class, NetworkRepository.class,
 					RoundEntryRepository.class, CollectionRepository.class, CollectionChildRepository.class,
-					CollectionMemberRepository.class, EntryShortRepository.class)
+					CollectionMemberRepository.class, EntryShortRepository.class, SeriesCheckRepository.class,
+					EpisodeReleaseRepository.class)
 			.map(Class::getName), TestSupplement.lines(TestSupplement.GUARDED_REPOSITORIES).stream())
 		.collect(Collectors.toSet());
 
@@ -268,6 +271,19 @@ class ArchitectureTest {
 		.dependOnClassesThat()
 		.belongToAnyOf(com.pmdb.security.CurrentSession.class)
 		.as("only security/ and config/ use CurrentSession");
+
+	/**
+	 * Services get the {@code SessionContext} from the request. Only the daily episode check (step 35), which has none,
+	 * acts as {@code SessionContext.FULL}; its helpers get it passed (plus a build profile's own classes).
+	 */
+	static final ArchRule FULL_CONTEXT_ONLY_IN_THE_EPISODE_CHECK = noClasses().that()
+		.resideInAnyPackage("com.pmdb.service..", "com.pmdb.controller..", "com.pmdb.config..")
+		.and()
+		.doNotHaveFullyQualifiedName("com.pmdb.service.EpisodeCheckService")
+		.and(com.tngtech.archunit.base.DescribedPredicate.describe("are not a build profile's own",
+				(JavaClass c) -> !TestSupplement.lines(TestSupplement.PROFILE_CLASSES).contains(c.getName())))
+		.should()
+		.accessField(SessionContext.class, "FULL");
 
 	/** No Hibernate filter: hidden filtering is VisibilitySpecs only (review R27). */
 	static final ArchRule NO_HIBERNATE_FILTERS = noClasses().should()
@@ -477,6 +493,7 @@ class ArchitectureTest {
 		NO_STATIC_SESSION_LOOKUP.check(MAIN);
 		CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG.check(MAIN);
 		NO_HIBERNATE_FILTERS.check(MAIN);
+		FULL_CONTEXT_ONLY_IN_THE_EPISODE_CHECK.check(MAIN);
 	}
 
 	@Test
@@ -590,6 +607,10 @@ class ArchitectureTest {
 			.hasMessageContaining("SecurityContextHolder");
 		assertThatThrownBy(() -> CURRENT_SESSION_ONLY_IN_SECURITY_AND_CONFIG.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("CurrentSession.isFull");
+		assertThatThrownBy(() -> FULL_CONTEXT_ONLY_IN_THE_EPISODE_CHECK
+			.check(new ClassFileImporter().importClasses(com.pmdb.service.BadFullContext.class)))
+			.isInstanceOf(AssertionError.class)
+			.hasMessageContaining("SessionContext.FULL");
 		assertThatThrownBy(() -> NO_HIBERNATE_FILTERS.check(bad)).isInstanceOf(AssertionError.class)
 			.hasMessageContaining("Filter");
 		assertThatThrownBy(() -> EVERY_REPOSITORY_IS_CLASSIFIED.check(badUnlisted)).isInstanceOf(AssertionError.class)

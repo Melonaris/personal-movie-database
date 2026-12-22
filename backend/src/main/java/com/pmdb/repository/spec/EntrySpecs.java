@@ -7,11 +7,13 @@ import com.pmdb.model.entity.Composer;
 import com.pmdb.model.entity.Entry;
 import com.pmdb.model.entity.Filmmaker;
 import com.pmdb.model.entity.Person;
+import com.pmdb.model.entity.SeriesCheck;
 import com.pmdb.model.entity.WatchEvent;
 import com.pmdb.model.entity.Watchthrough;
 import com.pmdb.model.enums.EntryListFilter;
 import com.pmdb.model.enums.EntryStatus;
 import com.pmdb.model.enums.EntryType;
+import com.pmdb.model.enums.SeriesStatus;
 import com.pmdb.model.enums.WatchthroughStatus;
 import com.pmdb.model.field.AppliesTo;
 import com.pmdb.model.field.FieldMetadata;
@@ -19,7 +21,9 @@ import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.data.jpa.domain.PredicateSpecification;
@@ -110,6 +114,24 @@ public final class EntrySpecs {
 				.where(cb.equal(member.get("collectionId"), collectionId),
 						cb.equal(member.get("entryId"), root.get("id")));
 			return cb.exists(sq);
+		};
+	}
+
+	/**
+	 * Series the daily episode check looks up (step 35, plan.md → Feature 26): with a TMDB id, and not finished (airing
+	 * status neither ENDED nor CANCELED; none counts as not finished) or without a check that found it complete, i.e. never
+	 * checked yet or with episodes still to come. No session needed: the caller filters the entry.
+	 */
+	public static Specification<Entry> dueForEpisodeCheck() {
+		return (root, query, cb) -> {
+			Subquery<Integer> complete = query.subquery(Integer.class);
+			Root<SeriesCheck> check = complete.from(SeriesCheck.class);
+			complete.select(cb.literal(1))
+				.where(cb.equal(check.get("entryId"), root.get("id")), cb.isTrue(check.get("complete")));
+			List<SeriesStatus> finished = Arrays.stream(SeriesStatus.values()).filter(SeriesStatus::isFinished).toList();
+			return cb.and(cb.equal(root.get("type"), EntryType.SERIES), cb.isNotNull(root.get("tmdbId")),
+					cb.or(cb.isNull(root.get("seriesStatus")), cb.not(root.get("seriesStatus").in(finished)),
+							cb.not(cb.exists(complete))));
 		};
 	}
 

@@ -42,6 +42,7 @@ Every step runs as **one subagent** with the model and effort given here (see th
 | 32 | Rebuild the ranking after a permanent delete (built; branch not merged) | opus | high |
 | 33 | Similar media tab on the entry page (done; branch not merged) | opus | high |
 | 34 | TMDB keywords as suggested tags (done; branch `feature/tmdb-keywords`, not merged) | opus | high |
+| 35 | New episodes, checked daily (done; branch `feature/episode-check`, not merged) | opus | high |
 
 `fable` steps may use `opus` instead if usage limits are tight; the choice is noted in progress.md.
 
@@ -98,3 +99,6 @@ All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](ar
 
 ## Step 34: TMDB keywords as suggested tags (done: 34.1 to 34.5)
 All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 34: TMDB keywords as suggested tags"; the source is [plan.md](plan.md) → Feature 25 (with "As built (step 34)"). Built on branch `feature/tmdb-keywords` (cut from main at fa15bb8), not merged, never pushed.
+
+## Step 35: New episodes, checked daily (done: 35.1 to 35.5)
+All sub-tasks and the step's "Done when" are in [archive/build-steps-done.md](archive/build-steps-done.md) → "Step 35: New episodes, checked daily"; the source is [plan.md](plan.md) → Feature 26 (with "As built (step 35)"). Built on branch `feature/episode-check` (from develop, not merged).

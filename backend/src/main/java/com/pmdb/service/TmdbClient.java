@@ -6,8 +6,13 @@ import com.pmdb.model.enums.EntryType;
 import com.pmdb.model.properties.TmdbProperties;
 import com.pmdb.model.tmdb.TmdbMovie;
 import com.pmdb.model.tmdb.TmdbSearchPage;
+import com.pmdb.model.tmdb.TmdbSeason;
 import com.pmdb.model.tmdb.TmdbSeries;
 import java.net.http.HttpClient;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +25,9 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The TMDB v3 API, proxied so the key never reaches the browser. Asks in English ({@code language=en-US}); responses
@@ -57,14 +65,24 @@ public class TmdbClient {
 	/** The video languages the details request asks for (step 16): English, then none. */
 	static final String VIDEO_LANGUAGES = "en,null";
 
+	/** TMDB appends at most this many {@code season/<n>} to one request (step 35). */
+	static final int SEASONS_PER_REQUEST = 20;
+
 	private static final Logger log = LoggerFactory.getLogger(TmdbClient.class);
 
 	private final TmdbProperties properties;
 
+	private final ReleasedEpisodes releasedEpisodes;
+
+	private final JsonMapper json;
+
 	private final RestClient http;
 
-	public TmdbClient(TmdbProperties properties, RestClient.Builder builder) {
+	public TmdbClient(TmdbProperties properties, RestClient.Builder builder, ReleasedEpisodes releasedEpisodes,
+			JsonMapper json) {
 		this.properties = properties;
+		this.releasedEpisodes = releasedEpisodes;
+		this.json = json;
 		JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(
 				HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
 		requests.setReadTimeout(properties.readTimeout());
@@ -134,6 +152,9 @@ public class TmdbClient {
 	 * and its videos and keywords ({@code append_to_response=aggregate_credits,videos,keywords}, steps 13, 16 and 34);
 	 * {@code fullAccess} picks the mode's cache. In normal mode
 	 * a tv show TMDB flags {@code adult} doesn't exist (see {@link #notAdultUnlessFull}), and neither does its cast.
+	 * <p>
+	 * Step 35: unless the details prove that everything is released, the seasons carry their episodes (more requests, see
+	 * {@link #withEpisodes}); all of it is one cached answer.
 	 */
 	@Caching(cacheable = {
 			@Cacheable(cacheNames = TMDB_SERIES_NORMAL, key = "#id", condition = "!#fullAccess"),
@@ -141,7 +162,63 @@ public class TmdbClient {
 	public TmdbSeries series(boolean fullAccess, int id) {
 		TmdbSeries series = get(TmdbSeries.class,
 				u -> withVideos(u.path("/tv/" + id), "aggregate_credits"));
-		return notAdultUnlessFull(fullAccess, series, series.adult());
+		return withEpisodes(notAdultUnlessFull(fullAccess, series, series.adult()));
+	}
+
+	/**
+	 * A tv show as TMDB has it now, past the caches (step 35: the daily check must see today's answer and warm no
+	 * session's cache): its details without the cast, videos and keywords, and its episodes like {@link #series}. Adult
+	 * titles are read as well; nothing of this answers a session.
+	 */
+	public TmdbSeries currentSeries(int id) {
+		return withEpisodes(get(TmdbSeries.class, u -> u.path("/tv/" + id)));
+	}
+
+	/**
+	 * The series with the episodes of every season that has some, from {@code season/<n>} appended to the details
+	 * request, at most {@link #SEASONS_PER_REQUEST} per request; unchanged when the details alone prove that everything is
+	 * released ({@link ReleasedEpisodes#provenByDetails}). A failed request, or an answer without one of the seasons,
+	 * fails the whole lookup: a half count is never used.
+	 */
+	private TmdbSeries withEpisodes(TmdbSeries series) {
+		List<Integer> numbers = ReleasedEpisodes.seasonsWithEpisodes(series)
+			.stream()
+			.map(TmdbSeason::seasonNumber)
+			.distinct()
+			.toList();
+		if (numbers.isEmpty() || releasedEpisodes.provenByDetails(series)) {
+			return series;
+		}
+		Map<Integer, TmdbSeason> read = new HashMap<>();
+		for (int from = 0; from < numbers.size(); from += SEASONS_PER_REQUEST) {
+			List<Integer> part = numbers.subList(from, Math.min(from + SEASONS_PER_REQUEST, numbers.size()));
+			String appended = String.join(",", part.stream().map(n -> "season/" + n).toList());
+			JsonNode body = get(JsonNode.class,
+					u -> u.path("/tv/" + series.id()).queryParam("append_to_response", appended));
+			for (Integer number : part) {
+				TmdbSeason season = season(body.get("season/" + number));
+				if (season == null || season.episodes() == null) {
+					log.warn("TMDB left out a season it was asked for");
+					throw new TmdbUnavailableException("TMDB sent an incomplete answer");
+				}
+				read.put(number, season);
+			}
+		}
+		List<TmdbSeason> seasons = new ArrayList<>();
+		for (TmdbSeason s : series.seasons()) {
+			seasons.add(s != null && s.hasEpisodes() ? s.withEpisodes(read.get(s.seasonNumber()).episodes()) : s);
+		}
+		return series.withSeasons(seasons);
+	}
+
+	/** An appended {@code season/<n>}; null when it is missing or unreadable. */
+	private TmdbSeason season(JsonNode node) {
+		try {
+			return node == null || !node.isObject() ? null : json.treeToValue(node, TmdbSeason.class);
+		}
+		catch (JacksonException e) {
+			return null;
+		}
 	}
 
 	/**

@@ -40,6 +40,14 @@ For development use the demo database (`db-demo`, `127.0.0.1:5433`). The real da
   default 6.0) and `APP_RANKING_SCORE_SPREAD` (above 0, default 1.0); empty or missing = the default, anything else
   invalid stops the app at startup. Restart the backend after a change (scores are computed per request, nothing to
   migrate).
+- Optional, the daily check for new episodes (plan.md Feature 26; needs the TMDB key):
+  - `APP_EPISODES_CRON`: when it runs, six cron fields; empty = `0 0 10 * * *` (10:00 every day), `-` = off. An invalid
+    one stops the app at startup. The time and the check's "today" are the server's: set `TZ` (e.g. `Europe/Berlin`) for
+    the container, which is UTC without it.
+  - `APP_NOTIFY_URL` and `APP_NOTIFY_KEY`: the notification service's full intake address (`http://<host>:<port>/intake/messages`)
+    and this app's key there (sender `pmdb`). Without both nothing is recorded or sent.
+  - A backend started from source against a real library with a TMDB key runs the check too: set `APP_EPISODES_CRON=-`
+    in `backend/.env` if it shouldn't. Tests, the throwaway run and the demo container never start it.
 - Tests: `./mvnw test` (needs Docker for Testcontainers); one class: `./mvnw -q test -Dtest=ClassName`. Test logs go to
   `target/surefire-reports/<class>-output.txt`; the console shows only the summary and the failures. Read a log file
   only when a test fails.

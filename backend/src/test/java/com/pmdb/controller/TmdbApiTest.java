@@ -154,6 +154,18 @@ class TmdbApiTest {
 		assertThat(tlou.get("seasonCount").asInt()).isEqualTo(2);
 	}
 
+	/** Step 35: announced episodes are not counted; without all episodes there is no preview. */
+	@Test
+	void theSeriesPreviewCountsOnlyReleasedEpisodes() throws Exception {
+		freshCaches();
+		JsonNode p = ok(api.get(normal, "/api/tmdb/preview?type=SERIES&tmdbId=990201"));
+		assertThat(p.get("seasonCount").asInt()).isEqualTo(2);
+		assertThat(p.get("totalEpisodes").asInt()).isEqualTo(6);
+		ok(api.get(normal, "/api/tmdb/preview?type=SERIES&tmdbId=990201"));
+		tmdb.verify(2, getRequestedFor(urlPathEqualTo("/3/tv/990201"))); // details and seasons, then the cache
+		assertThat(api.get(normal, "/api/tmdb/preview?type=SERIES&tmdbId=990203").getStatus()).isEqualTo(503);
+	}
+
 	@Test
 	void whatTmdbDoesNotProvideIsLeftOut() throws Exception {
 		JsonNode p = ok(api.get(normal, "/api/tmdb/preview?type=MOVIE&tmdbId=550000"));

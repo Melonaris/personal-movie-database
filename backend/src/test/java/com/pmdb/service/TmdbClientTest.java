@@ -1,7 +1,9 @@
 package com.pmdb.service;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,7 +47,7 @@ class TmdbClientTest {
 	}
 
 	static TmdbClient client(String key) {
-		return new TmdbClient(TmdbWireMockConfiguration.properties(tmdb, key), RestClient.builder());
+		return new TmdbClient(TmdbWireMockConfiguration.properties(tmdb, key), RestClient.builder(), TestTmdb.RELEASED, TestTmdb.JSON);
 	}
 
 	@Test
@@ -114,6 +116,58 @@ class TmdbClientTest {
 		assertThat(tmdb.getAllServeEvents()).hasSize(2);
 	}
 
+	/** Step 35: a finished series needs no second request, its details prove that everything is out. */
+	@Test
+	void noSecondRequestWhenTheDetailsProveThatEverythingIsReleased() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		tmdb.resetRequests();
+		assertThat(client.series(false, 1396).seasons()).allSatisfy(s -> assertThat(s.episodes()).isNull());
+		assertThat(client.series(false, 990002).seasons()).as("a season announced without episodes").hasSize(3);
+		assertThat(tmdb.getAllServeEvents()).hasSize(2);
+	}
+
+	/** Step 35: otherwise the seasons that have episodes are appended to one more request, without the specials. */
+	@Test
+	void theEpisodesOfARunningSeriesComeFromTheAppendedSeasons() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		tmdb.resetRequests();
+		TmdbSeries s = client.series(false, 990201);
+		assertThat(s.aggregateCredits()).as("the fixture has none").isNull();
+		assertThat(s.seasons()).extracting(x -> x.episodes() == null ? null : x.episodes().size())
+			.containsExactly(null, 3, 6, 2, null);
+		assertThat(s.seasons().get(2).episodes().get(1).airDate()).isNull();
+		tmdb.verify(1, getRequestedFor(urlPathEqualTo("/3/tv/990201")).withQueryParam("append_to_response",
+				equalTo("season/1,season/2,season/3")).withQueryParam("language", equalTo("en-US")));
+		assertThat(tmdb.getAllServeEvents()).hasSize(2);
+	}
+
+	/** Step 35: TMDB appends at most 20 per request. */
+	@Test
+	void moreThanTwentySeasonsAreReadInMoreRequests() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		tmdb.resetRequests();
+		TmdbSeries s = client.series(false, 990202);
+		assertThat(s.seasons()).hasSize(22).allSatisfy(x -> assertThat(x.episodes()).hasSize(x.episodeCount()));
+		assertThat(tmdb.getAllServeEvents()).hasSize(3);
+	}
+
+	/** Step 35: a half count is never used: one failed or missing season fails the lookup. */
+	@Test
+	void aFailedSeasonRequestFailsTheWholeLookup() {
+		TmdbClient client = client(TmdbWireMockConfiguration.TEST_KEY);
+		assertThatThrownBy(() -> client.series(false, 990203)).isInstanceOf(TmdbUnavailableException.class);
+		var broken = tmdb.stubFor(get(urlPathEqualTo("/3/tv/990201")).atPriority(1)
+			.withQueryParam("append_to_response", equalTo("season/1,season/2,season/3"))
+			.willReturn(okJson("{\"id\": 990201, \"season/1\": {\"episodes\": []}, \"season/3\": {\"episodes\": []}}")));
+		try {
+			assertThatThrownBy(() -> client.series(false, 990201)).as("season 2 is missing")
+				.isInstanceOf(TmdbUnavailableException.class);
+		}
+		finally {
+			tmdb.removeStub(broken);
+		}
+	}
+
 	@Test
 	void theTokenIsSentAsABearerHeaderNeverInTheUrl() {
 		tmdb.resetRequests();
@@ -178,7 +232,7 @@ class TmdbClientTest {
 	void aDroppedConnectionOrATimeoutIsReportedAsNotReachable(CapturedOutput output) {
 		TmdbProperties impatient = new TmdbProperties(TmdbWireMockConfiguration.TEST_KEY, tmdb.baseUrl() + "/3",
 				"en-US", Duration.ofMillis(500), Duration.ofMillis(500));
-		TmdbClient client = new TmdbClient(impatient, RestClient.builder());
+		TmdbClient client = new TmdbClient(impatient, RestClient.builder(), TestTmdb.RELEASED, TestTmdb.JSON);
 		assertThatThrownBy(() -> client.movie(false,999502)).isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB is not reachable right now");
 		assertThatThrownBy(() -> client.movie(false,999504)).isInstanceOf(TmdbUnavailableException.class)
@@ -190,7 +244,7 @@ class TmdbClientTest {
 	void anUnreachableTmdbIsReportedWithoutTheUrlOrKey(CapturedOutput output) {
 		TmdbProperties down = new TmdbProperties("secret-key-123", "http://localhost:1/3", "en-US",
 				Duration.ofMillis(500), Duration.ofMillis(500));
-		assertThatThrownBy(() -> new TmdbClient(down, RestClient.builder()).movie(false,949))
+		assertThatThrownBy(() -> new TmdbClient(down, RestClient.builder(), TestTmdb.RELEASED, TestTmdb.JSON).movie(false,949))
 			.isInstanceOf(TmdbUnavailableException.class)
 			.hasMessage("TMDB is not reachable right now");
 		assertThat(output.getAll()).doesNotContain("secret-key-123").doesNotContain("localhost:1");

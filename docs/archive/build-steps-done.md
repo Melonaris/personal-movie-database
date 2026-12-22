@@ -618,3 +618,14 @@ Built as "step 30" (commits `step 30.1` to `step 30.4`) before main took step 30
 - 34.5 **Wrap-up:** architecture.md (TMDB keywords section, the `EntryRequest` list, the frontend lists), plan.md "As built" readings, full suites (`./mvnw test`, `-Pdemo`, `npm test -- --watch=false`), archive this description.
 
 **Done when:** the preview and the comparison screen carry the keywords, the Check step and the comparison screen offer them as chips (15 ticked, the rest behind Show more unticked), a save links exactly the ticked ones as tags in both modes without touching or revealing hidden tags, and all suites are green.
+
+## Step 35: New episodes, checked daily
+**Model:** opus, high · **Source:** [plan.md](../plan.md) → Feature 26 · **Branch:** `feature/episode-check` (from develop) · Migration: yes (next free version), no export change.
+
+- 35.1 **Docs:** plan.md Feature 26, this step, progress.md.
+- 35.2 **Only released episodes count:** reading `last_episode_to_air`, `next_episode_to_air` and the appended seasons; the release rule in one place with a `Clock`; used by the preview and the comparison screen. Fixtures made by hand (the local TMDB token is rejected, don't record). Tests: today / yesterday, undated in between and at the end, several seasons, more than 20 seasons, the shortcut without a second request, a failed season request.
+- 35.3 **The daily job:** migration `series_check`, the selection, the correction and the raise-only update, the schedule and its setting. Tests: each selection rule, the correction with its watchthrough floor, never lowering later, an ended series with episodes to come, one failing series, no TMDB key; a hidden series is updated and stays invisible in normal mode.
+- 35.4 **Messages:** migration `episode_release`, the client, sending after the run, the settings. Tests with WireMock: the exact JSON, one key per series, public / private, hidden after recording, trash, retry after a failure, not configured, nothing on the first check, no title or key in the log.
+- 35.5 **Wrap-up:** architecture.md, commands.md (settings), `.env.example`, full suites (`./mvnw test`, `-Pdemo`, `npm test -- --watch=false`), archive this description.
+
+**Done when:** adding or refreshing a series counts only released episodes, the job corrects existing series once and then raises the counts as episodes come out, each series sends its own message (hidden ones private), and all suites are green.
